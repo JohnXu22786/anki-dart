@@ -412,7 +412,7 @@
 - [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — `note_editor_media_markup_test.dart`存在未执行；暂存路径测试需定位
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — 本任务未运行备份测试；源码和本地化说明限定便携备份及导入包大小，但未验证真实文件内容/恢复
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 仅核查服务分流，未改文件
-- [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — `apps/anki/test/deck_picker_screen_test.dart`覆盖相关菜单/检查UI；不覆盖平台交互集成
+- [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — [Flutter 双 SQLite 文件测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50431170719/job/155604752706)：真实菜单确认后重开，选中库 `nextPos` 从 101 校准为 0，另一库保持 202；取消、关闭与切换配置不校准，双库笔记、卡片及复习记录不变。[独立 Core 记录后端测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50260593452/job/155017996507)仅验证租约与调用边界
 - [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 — `deck_picker_screen_test.dart`检查进度及失败UI，不验证低空间行为
 - [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 — database_check_test.dart:259、273、313、329、344 覆盖重复序号、无模板卡、缺失类型、UTF-8 和标签
 - [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作UI；空卡测试未证明删除后可撤销

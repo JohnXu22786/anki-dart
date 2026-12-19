@@ -200,6 +200,14 @@ abstract interface class DeckPickerNewNotePortProvider {
 }
 
 /// Runs the shared collection database check and forwards its live progress.
+typedef CapturedDatabaseCheck = Future<DatabaseCheckResult> Function({
+  required void Function(DatabaseCheckProgress progress) onProgress,
+});
+
+abstract interface class DeckPickerDatabaseCheckTargetProvider {
+  CapturedDatabaseCheck? captureDatabaseCheckTarget();
+}
+
 abstract interface class DeckPickerDatabaseCheckProvider {
   Future<DatabaseCheckResult> checkDatabase({
     required void Function(DatabaseCheckProgress progress) onProgress,
@@ -810,6 +818,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   final RestorableInt _handledAddNoteGeneration = RestorableInt(0);
   final RestorableInt _handledDeckOptionsLaunchGeneration = RestorableInt(0);
   bool _checkingDatabase = false;
+  bool _confirmingDatabaseCheck = false;
   Future<void> _selectionTail = Future<void>.value();
   List<DeckPickerDeck> _loadedDecks = const [];
   @override
@@ -1111,10 +1120,57 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   Future<void> _checkDatabase() async {
     if (widget.repository is! DeckPickerDatabaseCheckProvider ||
-        _checkingDatabase) {
+        _checkingDatabase ||
+        _confirmingDatabaseCheck) {
       return;
     }
-    final provider = widget.repository as DeckPickerDatabaseCheckProvider;
+    // Bind the confirmation to the collection selected when the user
+    // requested the check. A profile switch while the dialog is open must not
+    // redirect the repair to a different collection.
+    final repository = widget.repository;
+    final profileId = widget.profileId;
+    final provider = repository as DeckPickerDatabaseCheckProvider;
+    final check = provider is DeckPickerDatabaseCheckTargetProvider
+        ? (provider as DeckPickerDatabaseCheckTargetProvider)
+              .captureDatabaseCheckTarget()
+        : provider.checkDatabase;
+    final strings = AppLocalizations.of(context)!;
+    if (check == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.databaseCheckFailed(strings.tryAgain))),
+      );
+      return;
+    }
+    _confirmingDatabaseCheck = true;
+    late final bool? confirmed;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          title: Text(strings.checkDatabase),
+          content: Text(strings.databaseCheckConfirmation),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(strings.ok),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _confirmingDatabaseCheck = false;
+    }
+    if (!mounted ||
+        confirmed != true ||
+        widget.profileId != profileId ||
+        !identical(widget.repository, repository)) {
+      return;
+    }
     final progressNotifier = ValueNotifier<DatabaseCheckProgress?>(null);
     setState(() {
       _checkingDatabase = true;
@@ -1158,7 +1214,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     try {
       late final DatabaseCheckResult result;
       try {
-        result = await provider.checkDatabase(
+        result = await check(
           onProgress: (progress) {
             progressNotifier.value = progress;
           },
@@ -1573,7 +1629,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                     itemBuilder: (context) => [
                       PopupMenuItem(
                         value: 'check-database',
-                        enabled: !_checkingDatabase,
+                        enabled:
+                            !_checkingDatabase && !_confirmingDatabaseCheck,
                         child: Text(s.checkDatabase),
                       ),
                       if (widget.repository is DeckPickerSyncAccountProvider &&

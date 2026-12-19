@@ -244,6 +244,8 @@ void main() {
     await tester.tap(find.byTooltip('Check Database').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
     await tester.pump();
 
     expect(repository.databaseCheckCalls, 1);
@@ -252,6 +254,124 @@ void main() {
     expect(find.text('Database check failed: Try again'), findsOneWidget);
     expect(find.textContaining('secret-note'), findsNothing);
     expect(find.textContaining('credential'), findsNothing);
+  });
+
+  testWidgets('database check confirmation can be cancelled or dismissed', (
+    tester,
+  ) async {
+    final repository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 1, name: 'Default'),
+    ]);
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Check Database'), findsOneWidget);
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(find.text(strings.databaseCheckConfirmation), findsOneWidget);
+    expect(repository.databaseCheckCalls, 0);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repository.databaseCheckCalls, 0);
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(repository.databaseCheckCalls, 0);
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pumpAndSettle();
+    expect(repository.databaseCheckCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('database confirmation is bound to the selected collection', (
+    tester,
+  ) async {
+    final firstRepository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 1, name: 'First'),
+    ]);
+    final secondRepository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 2, name: 'Second'),
+    ]);
+    var selectedRepository = firstRepository;
+    late StateSetter updateRepository;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            updateRepository = setState;
+            return DeckPickerScreen(repository: selectedRepository);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+
+    updateRepository(() => selectedRepository = secondRepository);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(firstRepository.databaseCheckCalls, 0);
+    expect(secondRepository.databaseCheckCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('database confirmation rejects a profile change on the same repository', (
+    tester,
+  ) async {
+    final firstRepository = _DatabaseCheckDeckRepository([
+      DeckPickerDeck(id: 1, name: 'First'),
+    ]);
+    var profileId = 'first';
+    late StateSetter updateRepository;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            updateRepository = setState;
+            return DeckPickerScreen(
+              repository: firstRepository,
+              profileId: profileId,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Check Database').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+
+    updateRepository(() => profileId = 'second');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(firstRepository.databaseCheckCalls, 0);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('database check shows progress and a repair summary', (
@@ -266,6 +386,8 @@ void main() {
     await tester.tap(find.byTooltip('Check Database').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check Database').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
     await tester.pump();
 
     expect(repository.databaseCheckCalls, 1);

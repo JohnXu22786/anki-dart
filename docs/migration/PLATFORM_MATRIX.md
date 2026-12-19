@@ -412,7 +412,7 @@
 - [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — 暂存文件生命周期和已上传集合媒体的回收不同
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — AnkiDroid自动备份委托Core；Dart另有包含媒体的便携备份/导出与浏览器存储约束，不能把no-media历史备份视作包含媒体
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 本地扫描未见同等重命名和批量引用修正
-- [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — Android先显示确认框；Flutter菜单动作立即执行，没有同等确认步骤
+- [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — Android 先提示确认；Flutter 维护菜单也会确认并绑定所选资料库。[Flutter 双 SQLite 文件测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50431170719/job/155604752706)覆盖取消、关闭、切换配置与选中库检查；未验收 Android 系统对话框路径
 - [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 — Android低空间时可选择继续或取消；Dart未见同等检查
 - [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 — Core 返回本地化问题列表，SQLite 返回各修复类别计数
 - [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — Android删除结果Snackbar直接带undo动作；Flutter结果提示只有计数，未连接撤销操作

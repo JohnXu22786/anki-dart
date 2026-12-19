@@ -136,10 +136,23 @@ void main() {
       final strings = AppLocalizations.of(
         tester.element(find.byType(DeckPickerScreen)),
       )!;
-      final menu = find.byTooltip(strings.checkDatabase).first;
+      final menu = find
+          .byKey(const ValueKey('deck-picker-maintenance-menu'))
+          .hitTestable();
       await _pumpUntil(tester, () => menu.evaluate().isNotEmpty);
       await tester.tap(menu);
-      final item = find.text(strings.checkDatabase).hitTestable().last;
+      final maintenanceItem = find.byWidgetPredicate(
+        (widget) =>
+            widget is PopupMenuItem<String> &&
+            widget.value == 'check-database' &&
+            widget.enabled,
+      );
+      final item = find
+          .descendant(
+            of: maintenanceItem,
+            matching: find.text(strings.checkDatabase),
+          )
+          .hitTestable();
       await _pumpUntil(tester, () => item.evaluate().isNotEmpty);
       await tester.tap(item);
       final confirmation = find.text(strings.databaseCheckConfirmation);

@@ -463,5 +463,5 @@
 - [A14-21](areas/A14.md) 卡片脚本 API · 查询与界面 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 静态核对方法名及页面桥接，未执行卡片脚本
-- [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — 检索 apps/anki/lib 与 SQLite 维护实现，未对真实数据执行操作
+- [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — [SQLite CI 作业](https://github.com/JohnXu22786/anki-dart/actions/runs/50470285239/job/155729566741) 通过 `collection_recovery_test.dart` 的 `reopens recovered snapshot with all collection records preserved` 用例：仅破坏关闭的临时 schema-11 副本索引，`quick_check` 返回 `[ok]`，`integrity_check` 返回 `[row 1 missing from index ix_notes_usn]`。恢复副本独立存在，只读重开后完整性检查通过，`col/notes/cards/revlog/graves` 全行全列与基线一致；健康原件和损坏输入的字节均不变，健康库被拒绝且不生成恢复文件。仅验证隔离内核，未验证用户入口、Core、媒体或平台端到端恢复，状态仍为 MISSING。
 - [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — 检索 apps/anki/lib 和 android/app/src/main 未见 snooze，点击路由测试未覆盖延迟投递

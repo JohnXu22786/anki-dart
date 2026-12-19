@@ -318,7 +318,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（125）
+## PARTIAL（126）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -374,6 +374,7 @@
 - [A13-04](areas/A13.md) 将修改过的内置类型恢复为原始定义 — Core 可写，非 Core 分支抛 UnsupportedError
 - [A13-07](areas/A13.md) 转换时映射或丢弃卡片模板并处理有损转换资格 — Cloze转换由Core语义约束；Dart SQLite路径用显式映射
 - [A13-10](areas/A13.md) 删除模板并确认损失 — 共享对话框列出模板名，未见同等孤儿卡数量预检
+- [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — 共享 Flutter 编辑器通过当前集合的模板编辑端口保存与读回。Linux Flutter 文件 SQLite 的改名、关库重开及卡片/复习记录不变已验；Core、Web 持久化和 Android、iOS、Windows、macOS 的实际用户操作未据此验证。
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen.dart:983–984 插入控件受 canManageTemplates 限制
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — Android支持多选、逐个删除并聚合异常；Dart无批量管理页
 - [A14-06](areas/A14.md) 应用字段过滤器：text、cloze、cloze-only、hint — browser_card_template_renderer.dart:550–553 本地拒绝 MathJax 填空及图片遮挡，Core 路径独立
@@ -446,9 +447,8 @@
 - [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — 搜索调度与列表更新机制不同
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — Android日志与Dart错误通道、用户反馈方式不同
 
-## MISSING（17）
+## MISSING（16）
 
-- [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — 保存模型可携带名称，缺少编辑操作
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — Android可复制及改名；Dart页面当前未提供对应生产port能力
 - [A13-21](areas/A13.md) 新增字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-22](areas/A13.md) 删除字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计

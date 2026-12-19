@@ -318,7 +318,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（125）
+## PARTIAL（126）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -374,6 +374,7 @@
 - [A13-04](areas/A13.md) 将修改过的内置类型恢复为原始定义 — `test/card_template_fragment_restore_notetype_to_stock_test.dart`仅测源序回调；不覆盖Core保存
 - [A13-07](areas/A13.md) 转换时映射或丢弃卡片模板并处理有损转换资格 — `test/change_note_type_template_mapping_update_test.dart`、`test/change_note_type_discarded_templates_test.dart`为逻辑测试
 - [A13-10](areas/A13.md) 删除模板并确认损失 — card_template_editor_screen_test.dart 和 card_template_editor_core_mapping_test.dart，未验证真实集合
+- [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — #579 [Flutter app tests / d5674cf](https://github.com/JohnXu22786/anki-dart/actions/runs/50481313609/job/155763779694) 在 Linux Flutter 上以真实临时 SQLite 文件从 320px 编辑器用 IME Done 改名，保存后关库重开确认新模板名称已保存，序号、卡片与复习记录不变。该作业 1322 项通过、2 项跳过；同作业的增删重排用例不关闭其他审计编号。Core、Web 持久化及各设备未据此验证。
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen_test.dart:384、459 控件交互
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — 未发现批量删除Dart入口或测试
 - [A14-06](areas/A14.md) 应用字段过滤器：text、cloze、cloze-only、hint — field_filter相关测试仅验证适配器；非Core模板全量测试
@@ -446,9 +447,8 @@
 - [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — card_browser_screen_test.dart:172 刷新期间长按旧行，未证明多次查询逆序返回时显示正确
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — 可定位错误保存及捕获路径；未核验日志过滤和遥测隐私策略
 
-## MISSING（17）
+## MISSING（16）
 
-- [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — `test/card_template_editor_screen_test.dart`覆盖编辑控制但无模板重命名；Android `CardTemplateEditor.kt`实现原生改名
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 未找到Dart类型复制/重命名控制器测试；Android源实现可查
 - [A13-21](areas/A13.md) 新增字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-22](areas/A13.md) 删除字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件

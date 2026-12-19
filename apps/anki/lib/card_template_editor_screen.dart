@@ -163,6 +163,7 @@ abstract interface class CardTemplateEditorPort {
   bool get canSave;
   String? get saveUnavailableMessage;
 
+  /// Returns persisted templates with their current ordinals in collection order.
   Future<CardTemplateEditorDocument> loadNotetypeTemplates(Int64 notetypeId);
 
   /// Completes only after collection persistence and undo tracking complete.
@@ -205,6 +206,7 @@ final class _CardTemplateEditorScreenState
   int _templateIndex = 0;
   bool _loading = true;
   bool _saving = false;
+  bool _saveReadbackFailed = false;
   String? _error;
   String? _savedMessage;
   late CardTemplateEditorPort _activePort;
@@ -254,6 +256,7 @@ final class _CardTemplateEditorScreenState
     final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
+      _saveReadbackFailed = false;
       _error = null;
       _savedMessage = null;
       _original = null;
@@ -283,7 +286,7 @@ final class _CardTemplateEditorScreenState
     }
   }
 
-  void _syncText() {
+  void _syncText({bool preserveUnchanged = false}) {
     final document = _edited;
     if (document == null) return;
     final value = switch (_view) {
@@ -297,6 +300,7 @@ final class _CardTemplateEditorScreenState
             : document.templates[_templateIndex].answer,
       CardTemplateEditorEditTab.STYLING => document.styling,
     };
+    if (preserveUnchanged && _text.text == value) return;
     _text.value = TextEditingValue(
       text: value,
       selection: TextSelection.collapsed(offset: value.length),
@@ -386,6 +390,99 @@ final class _CardTemplateEditorScreenState
     });
   }
 
+  Future<void> _renameTemplate(AppLocalizations strings) async {
+    final document = _edited!;
+    if (_saving || !document.canManageTemplates || document.templates.isEmpty) {
+      return;
+    }
+    final selectedIndex = _templateIndex;
+    final template = document.templates[selectedIndex];
+    var draft = template.name;
+    String? validationError;
+    StateSetter? updateDialog;
+    BuildContext? dialogContext;
+
+    void submit() {
+      final candidate = draft.trim();
+      final sameName = candidate.toLowerCase() == template.name.trim().toLowerCase();
+      final duplicate = document.templates.indexed.any(
+        (entry) =>
+            entry.$1 != selectedIndex &&
+            entry.$2.name.trim().toLowerCase() == candidate.toLowerCase(),
+      );
+      final error = candidate.isEmpty
+          ? strings.cardTemplateNameEmpty
+          : sameName
+          ? strings.cardTemplateNameSame
+          : duplicate
+          ? strings.cardTemplateNameExists
+          : null;
+      if (error != null) {
+        updateDialog?.call(() => validationError = error);
+        return;
+      }
+      Navigator.pop(dialogContext!, candidate);
+    }
+
+    final accepted = await showDialog<String>(
+      context: context,
+      builder: (builderContext) {
+        dialogContext = builderContext;
+        return StatefulBuilder(
+          builder: (context, setState) {
+            updateDialog = setState;
+            return AlertDialog(
+              title: Text(strings.rename),
+              content: TextFormField(
+                key: const Key('card-template-rename-name'),
+                initialValue: template.name,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: strings.cardTemplate,
+                  errorText: validationError,
+                ),
+                onChanged: (value) {
+                  draft = value;
+                  if (validationError != null) {
+                    setState(() => validationError = null);
+                  }
+                },
+                onFieldSubmitted: (_) => submit(),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(builderContext),
+                  child: Text(
+                    MaterialLocalizations.of(context).cancelButtonLabel,
+                  ),
+                ),
+                FilledButton(
+                  key: const Key('card-template-rename-confirm'),
+                  onPressed: submit,
+                  child: Text(strings.rename),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (!mounted || accepted == null ||
+        !identical(_edited, document) ||
+        selectedIndex >= _edited!.templates.length ||
+        !identical(_edited!.templates[selectedIndex], template)) {
+      return;
+    }
+    final templates = List<CardTemplateEditorTemplate>.of(document.templates);
+    templates[selectedIndex] = template.copyWith(name: accepted);
+    setState(() {
+      _edited = document.copyWith(templates: templates);
+      _error = null;
+      _savedMessage = null;
+    });
+  }
+
   void _removeTemplate() {
     final document = _edited!;
     if (!document.canManageTemplates || document.templates.length < 2) return;
@@ -463,12 +560,13 @@ final class _CardTemplateEditorScreenState
   }
 
   Future<void> _save() async {
-    if (_saving || !_dirty || _locateIssue()) return;
+    if (_saving || _saveReadbackFailed || !_dirty || _locateIssue()) return;
     setState(() {
       _saving = true;
       _error = null;
       _savedMessage = null;
     });
+    var writeCompleted = false;
     try {
       final edited = _edited!;
       final retained = edited.templates.map((t) => t.sourceOrdinal).toSet();
@@ -506,25 +604,33 @@ final class _CardTemplateEditorScreenState
         }
       }
       await _activePort.saveNotetypeTemplates(edited);
+      writeCompleted = true;
       if (!mounted) return;
-      final refreshed =
-          edited.templates.length != _original!.templates.length ||
-              edited.templates.indexed.any(
-                (entry) => entry.$2.name != _original!.templates[entry.$1].name,
-              )
-          ? await _activePort.loadNotetypeTemplates(edited.notetypeId)
-          : edited;
-      if (!mounted) return;
-      final saved = edited.copyWith(
-        canRestoreStock: refreshed.canRestoreStock,
-        templates: [
-          for (var index = 0; index < edited.templates.length; index++)
-            edited.templates[index].copyWith(sourceOrdinal: index),
-        ],
+      final refreshed = await _activePort.loadNotetypeTemplates(
+        edited.notetypeId,
       );
+      if (!mounted) return;
+      if (refreshed.notetypeId != edited.notetypeId ||
+          refreshed.templates.length != edited.templates.length) {
+        throw StateError(
+          'The saved card template list did not match the draft.',
+        );
+      }
+      // The write uses original ordinals to identify existing cards. The
+      // readback uses destination ordinals after additions, moves or deletions.
+      for (final (index, actual) in refreshed.templates.indexed) {
+        final expected = edited.templates[index];
+        if (actual.name.trim() != expected.name.trim() ||
+            actual.sourceOrdinal != index) {
+          throw StateError(
+            'The saved card template did not match the requested name or position.',
+          );
+        }
+      }
       setState(() {
-        _original = saved;
-        _edited = saved;
+        _original = refreshed;
+        _edited = refreshed;
+        _syncText(preserveUnchanged: true);
         _saving = false;
         _savedMessage = AppLocalizations.of(context)!.cardTemplateSaved;
       });
@@ -538,7 +644,13 @@ final class _CardTemplateEditorScreenState
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = error.toString();
+        _saveReadbackFailed = writeCompleted;
+        // A completed write may have changed card ordinals. Require a fresh
+        // collection load instead of letting Save replay the old draft mapping.
+        _error = writeCompleted
+            ? 'The save completed, but its result could not be confirmed. '
+                  'Reload the card templates before making more changes.\n$error'
+            : error.toString();
       });
     }
   }
@@ -730,7 +842,7 @@ final class _CardTemplateEditorScreenState
 
   Future<void> _requestClose() async {
     if (_saving) return;
-    if (_dirty) {
+    if (_dirty && !_saveReadbackFailed) {
       final discard = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -764,7 +876,7 @@ final class _CardTemplateEditorScreenState
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
     return PopScope(
-      canPop: !_dirty && !_saving,
+      canPop: (!_dirty || _saveReadbackFailed) && !_saving,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _requestClose();
       },
@@ -780,7 +892,11 @@ final class _CardTemplateEditorScreenState
           actions: [
             TextButton(
               key: const Key('card-template-save'),
-              onPressed: _dirty && !_saving && _activePort.canSave
+              onPressed:
+                  _dirty &&
+                      !_saving &&
+                      !_saveReadbackFailed &&
+                      _activePort.canSave
                   ? _save
                   : null,
               child: _saving
@@ -794,13 +910,17 @@ final class _CardTemplateEditorScreenState
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : _error != null && _edited == null
+            : _error != null && (_edited == null || _saveReadbackFailed)
             ? Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_error!),
-                    TextButton(onPressed: _load, child: Text(strings.tryAgain)),
+                    Text(_error!, key: const Key('card-template-save-error')),
+                    TextButton(
+                      key: const Key('card-template-editor-reload'),
+                      onPressed: _load,
+                      child: Text(strings.tryAgain),
+                    ),
                   ],
                 ),
               )
@@ -868,6 +988,7 @@ final class _CardTemplateEditorScreenState
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       DropdownButtonFormField<int>(
+                        isExpanded: true,
                         key: const Key('card-template-select-template'),
                         initialValue: _templateIndex,
                         decoration: InputDecoration(
@@ -877,7 +998,11 @@ final class _CardTemplateEditorScreenState
                           for (var i = 0; i < document.templates.length; i++)
                             DropdownMenuItem(
                               value: i,
-                              child: Text(document.templates[i].name),
+                              child: Text(
+                                document.templates[i].name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                         ],
                         onChanged: _saving
@@ -898,6 +1023,14 @@ final class _CardTemplateEditorScreenState
                                   ? null
                                   : () => _addTemplate(strings),
                               icon: const Icon(Icons.add),
+                            ),
+                            IconButton(
+                              key: const Key('card-template-rename'),
+                              tooltip: strings.rename,
+                              onPressed: _saving || !document.canManageTemplates
+                                  ? null
+                                  : () => _renameTemplate(strings),
+                              icon: const Icon(Icons.drive_file_rename_outline),
                             ),
                             IconButton(
                               key: const Key('card-template-remove'),

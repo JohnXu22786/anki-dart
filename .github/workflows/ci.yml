@@ -523,6 +523,21 @@ jobs:
       - name: Resolve SQLite adapter dependencies
         working-directory: packages/anki_collection_sqlite
         run: dart pub get
+      - name: Show exact Dart formatter patch for detached recovery test
+        if: github.event_name == 'push' && github.ref_name == 'v13-b/a20-18-formatter-diagnostic'
+        working-directory: packages/anki_collection_sqlite
+        run: |
+          set -eu
+          dart --version
+          target=test/collection_recovery_test.dart
+          before=$(mktemp)
+          cp "$target" "$before"
+          dart format "$target"
+          echo 'BEGIN A20-18 FORMAT PATCH'
+          patch_status=0
+          diff -u --label "a/$target" --label "b/$target" "$before" "$target" || patch_status=$?
+          echo 'END A20-18 FORMAT PATCH'
+          test "$patch_status" -le 1
       - name: Check formatting
         working-directory: packages/anki_collection_sqlite
         run: dart format --output=none --set-exit-if-changed lib test tool

@@ -1,6 +1,9 @@
 {
   "importComplete": "导入完成：{summary}",
   "@importComplete": {"placeholders": {"summary": {"type": "String"}}},
+  "collectionImportCommittedUnavailable": "导入已完成，但未能重新打开资料库。无需再次导入。",
+  "collectionImportReopen": "重新打开资料库",
+  "collectionImportReopenFailed": "仍无法打开已导入的资料库。可以再次打开，无需重新导入。",
   "importFailed": "导入失败，请检查文件后重试。",
   "displayImportInvalid": "无效值",
   "displayImportDuplicate": "重复设置",

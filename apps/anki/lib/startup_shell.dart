@@ -1068,6 +1068,8 @@ final class _StartupShellState extends State<StartupShell>
     if (_showDeckPicker) {
       return DeckPickerScreen(
         repository: widget.services.deckPicker,
+        canReopenCommittedImport: () =>
+            mounted && _showDeckPicker && !_switchingProfile,
         incomingShare: _incoming,
         profileId: _snapshot?.active?.id.toString(),
         shortcutHost: widget.services.deckShortcuts,

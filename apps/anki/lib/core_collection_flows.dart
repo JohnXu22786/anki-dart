@@ -230,13 +230,26 @@ final class CoreCollectionFlows implements BackupHistoryActions {
             collections.openProfileId != importProfile) {
           throw StateError('The active collection changed. Import was cancelled.');
         }
-        await files.withStagedImportFile(file, (packagePath) async {
-          await _importCollectionPackageWithBackend(
-            backend,
-            collectionPath,
-            packagePath,
-          );
-        });
+        final captureReopen = collections.captureCommittedImportReopen(backend);
+        CollectionImportCommittedReopenException? committed;
+        try {
+          await files.withStagedImportFile(file, (packagePath) async {
+            try {
+              await _importCollectionPackageWithBackend(
+                backend,
+                collectionPath,
+                packagePath,
+                captureReopen: captureReopen,
+              );
+            } on CollectionImportCommittedReopenException catch (error) {
+              committed = error;
+            }
+          });
+        } on Object {
+          if (committed == null) rethrow;
+        }
+        final recovery = committed;
+        if (recovery != null) throw recovery;
       }, exclusive: true);
       onProgress?.call(ImportProgress(completed: 1, total: 1));
       return 'Collection replaced';
@@ -284,6 +297,7 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     String packagePath, {
     String? mediaFolder,
     String? mediaDb,
+    CommittedCollectionReopen? Function()? captureReopen,
   }) async {
     final directory = path.dirname(collectionPath);
     final targetMediaFolder = mediaFolder ?? path.join(directory, 'media');
@@ -314,6 +328,13 @@ final class CoreCollectionFlows implements BackupHistoryActions {
       await _ensureCoreCollectionOpen(backend, collectionPath);
     } on Object catch (reopenError, stackTrace) {
       collections.markCoreCollectionUnavailable();
+      if (importError == null && captureReopen != null) {
+        // A stale profile removes the action, not the fact of the commit.
+        Error.throwWithStackTrace(
+          CollectionImportCommittedReopenException(captureReopen()),
+          stackTrace,
+        );
+      }
       final message = importError == null
           ? 'The collection package was imported, but the collection could not be reopened: $reopenError'
           : 'Collection package import failed ($importError), and reopening the collection also failed ($reopenError).';

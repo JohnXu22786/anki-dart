@@ -176,6 +176,7 @@ final class CollectionDeckPickerRepository
         DeckPickerExportDeckProvider,
         DeckPickerImportProvider,
         DeckPickerImportTargetProvider,
+        DeckPickerCommittedImportRecoveryProvider,
         DeckPickerPackageImportProvider,
         DeckPickerCollectionPackageImportProvider,
         DeckPickerCsvImportProvider,
@@ -438,12 +439,38 @@ final class CollectionDeckPickerRepository
     if (mutation) _coreUndoGeneration++;
   }
 
-  /// Clears any cached undo entries after a collection backup replaces data.
-  Future<void> invalidateUndoAfterCollectionRestore() async {
-    if (!collections.coreOwnsCollection) return;
+  @override
+  CommittedCollectionReopen? committedImportRecoveryFor(String? profileId) =>
+      collections.committedImportRecoveryFor(profileId);
+
+  @override
+  Stream<CommittedCollectionReopen> get committedImportRecoveryChanges =>
+      collections.committedReopenChanges;
+
+  @override
+  Future<bool> reopenCommittedImport(
+    CommittedCollectionReopen recovery, {
+    required bool Function() stillCurrent,
+  }) {
+    if (!collections.ownsPendingCommittedReopen(recovery)) {
+      return Future.value(false);
+    }
+    return recovery.reopen(
+      stillCurrent: stillCurrent,
+      invalidateUndo: _clearUndoAfterCollectionReplacement,
+    );
+  }
+
+  void _clearUndoAfterCollectionReplacement() {
     _coreUndoStatusEpoch++;
     _coreUndoGeneration++;
     _coreUndoStatus = collection_proto.UndoStatus();
+  }
+
+  /// Clears any cached undo entries after a collection backup replaces data.
+  Future<void> invalidateUndoAfterCollectionRestore() async {
+    if (!collections.coreOwnsCollection) return;
+    _clearUndoAfterCollectionReplacement();
     await _refreshCoreUndoStatus();
   }
 

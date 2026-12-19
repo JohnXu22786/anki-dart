@@ -28,6 +28,105 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
+  test('committed reopen cannot outlive A to B to A selection', () async {
+    const a = ProfileId.defaultId;
+    const b = ProfileId('p_1234');
+    final locationStarted = Completer<void>();
+    final allowLocation = Completer<void>();
+    final opened = <ProfileId>[];
+    var blockLocation = false;
+    final runtime = CollectionRuntime(
+      coreOwnsCollection: true,
+      locationForProfile: (profile) async {
+        if (blockLocation) {
+          blockLocation = false;
+          locationStarted.complete();
+          await allowLocation.future;
+        }
+        return '${profile.value}.anki2';
+      },
+      createCoreBackend: (_) async => _FakeCoreBackend(),
+      openCoreCollectionForProfile: (profile, _, _) async {
+        opened.add(profile);
+      },
+    );
+    addTearDown(runtime.close);
+    await runtime.openCore(a);
+    final capture = runtime.captureCommittedImportReopen(runtime.coreBackend!);
+    runtime.markCoreCollectionUnavailable();
+    final recovery = capture()!;
+    blockLocation = true;
+    final attempt = recovery.reopen(stillCurrent: () => true);
+    await locationStarted.future;
+    final switchAway = runtime.switchProfile(b, () async {});
+    expect(recovery.isPending, isFalse);
+    allowLocation.complete();
+    expect(await attempt, isFalse);
+    await switchAway;
+    await runtime.openCore(b);
+    expect(await recovery.reopen(stillCurrent: () => true), isFalse);
+    expect(runtime.isOpenFor(b), isTrue);
+    await runtime.switchProfile(a, () async {});
+    await runtime.openCore(a);
+    expect(await recovery.reopen(stillCurrent: () => true), isFalse);
+    expect(opened, [a, b, a]);
+  });
+
+  test('in-flight native reopen finishes but cannot restore stale calls', () async {
+    const a = ProfileId.defaultId;
+    const b = ProfileId('p_1234');
+    final nativeStarted = Completer<void>();
+    final finishNative = Completer<void>();
+    final persistingSwitch = Completer<void>();
+    final finishSwitch = Completer<void>();
+    var pauseOpen = false;
+    var routeCurrent = true;
+    final runtime = CollectionRuntime(
+      coreOwnsCollection: true,
+      locationForProfile: (profile) async => '${profile.value}.anki2',
+      createCoreBackend: (_) async => _FakeCoreBackend(),
+      openCoreCollectionForProfile: (profile, _, _) async {
+        if (pauseOpen) {
+          nativeStarted.complete();
+          await finishNative.future;
+        }
+      },
+    );
+    addTearDown(() async {
+      if (!finishNative.isCompleted) finishNative.complete();
+      if (!finishSwitch.isCompleted) finishSwitch.complete();
+      await runtime.close();
+    });
+    await runtime.openCore(a);
+    final capture = runtime.captureCommittedImportReopen(runtime.coreBackend!);
+    runtime.markCoreCollectionUnavailable();
+    final recovery = capture()!;
+    expect(await recovery.reopen(stillCurrent: () => false), isFalse);
+    expect(recovery.isPending, isTrue);
+    pauseOpen = true;
+    final reopening = recovery.reopen(stillCurrent: () => routeCurrent);
+    await nativeStarted.future;
+    expect(await recovery.reopen(stillCurrent: () => routeCurrent), isFalse);
+    routeCurrent = false;
+    final switching = runtime.switchProfile(b, () async {
+      persistingSwitch.complete();
+      await finishSwitch.future;
+    });
+    finishNative.complete();
+    expect(await reopening, isFalse);
+    expect(recovery.isPending, isFalse);
+    await persistingSwitch.future;
+    await expectLater(
+      runtime.withCoreCollection((_, _) async => fail('stale Core call')),
+      throwsStateError,
+    );
+    finishSwitch.complete();
+    await switching;
+    pauseOpen = false;
+    await runtime.openCore(b);
+    expect(runtime.isOpenFor(b), isTrue);
+  });
+
   test('profile open reuses, switches, and flushes its connection', () async {
     final locations = <String>[];
     var flushCount = 0;

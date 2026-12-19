@@ -33,6 +33,35 @@ final class _CoreOperationTicket {
   final finished = Completer<void>();
 }
 
+/// Permission to reopen only the just-imported collection.
+final class CommittedCollectionReopen {
+  CommittedCollectionReopen._(this._runtime, this._profile, this._lifecycle);
+
+  final CollectionRuntime _runtime;
+  final ProfileId _profile;
+  final Object _lifecycle;
+  bool _opening = false;
+  bool _reopened = false;
+  bool _reopenFailed = false;
+
+  bool get isPending => _runtime._isPendingCommittedReopen(this);
+  bool get isOpening => _opening;
+  bool get hasReopenFailure => _reopenFailed;
+  bool get reopenedCurrentOwner =>
+      _reopened && identical(_runtime._collectionLifecycle, _lifecycle);
+
+  Future<bool> reopen({
+    required bool Function() stillCurrent,
+    void Function()? invalidateUndo,
+  }) => _runtime._reopenCommitted(this, stillCurrent, invalidateUndo);
+}
+
+final class CollectionImportCommittedReopenException implements Exception {
+  const CollectionImportCommittedReopenException(this.recovery);
+
+  final CommittedCollectionReopen? recovery;
+}
+
 /// Owns the open collection connection for the currently selected profile.
 ///
 /// Profile paths derive from immutable IDs, so renaming a profile does not
@@ -99,6 +128,24 @@ final class CollectionRuntime {
   CollectionSqliteStorage? _storage;
   CoreBackendTransport? _coreBackend;
   bool _initialized = false;
+  Object _collectionLifecycle = Object();
+  CommittedCollectionReopen? _pendingCommittedReopen;
+  final _committedReopenChanges =
+      StreamController<CommittedCollectionReopen>.broadcast();
+
+  Stream<CommittedCollectionReopen> get committedReopenChanges =>
+      _committedReopenChanges.stream;
+
+  bool ownsPendingCommittedReopen(CommittedCollectionReopen recovery) =>
+      _isPendingCommittedReopen(recovery);
+
+  void _discardCommittedReopen() {
+    final recovery = _pendingCommittedReopen;
+    _collectionLifecycle = Object();
+    _pendingCommittedReopen = null;
+    if (recovery != null) _committedReopenChanges.add(recovery);
+  }
+
   bool _closeNeedsRetry = false;
   bool _coreCallsAccepted = false;
   bool _coreCollectionAvailable = false;
@@ -235,6 +282,72 @@ final class CollectionRuntime {
     _coreCollectionWasConsumed = true;
     _initialized = false;
     _closeNeedsRetry = true;
+  }
+
+  /// A switch/close/open requested while Core is importing disqualifies the
+  /// captured request even if the same profile is selected again afterwards.
+  CommittedCollectionReopen? Function() captureCommittedImportReopen(
+    CoreBackendTransport owner,
+  ) {
+    final profile = _openProfile;
+    final lifecycle = _collectionLifecycle;
+    return () {
+      if (profile == null ||
+          !identical(_collectionLifecycle, lifecycle) ||
+          !identical(_coreBackend, owner) ||
+          _selectedProfile != profile ||
+          _openProfile != profile) {
+        return null;
+      }
+      final recovery = CommittedCollectionReopen._(this, profile, lifecycle);
+      _pendingCommittedReopen = recovery;
+      _committedReopenChanges.add(recovery);
+      return recovery;
+    };
+  }
+
+  CommittedCollectionReopen? committedImportRecoveryFor(String? profileId) {
+    final recovery = _pendingCommittedReopen;
+    return recovery != null &&
+            recovery._profile.value == profileId &&
+            _isPendingCommittedReopen(recovery)
+        ? recovery
+        : null;
+  }
+
+  bool _isPendingCommittedReopen(CommittedCollectionReopen recovery) =>
+      identical(_pendingCommittedReopen, recovery) &&
+      identical(_collectionLifecycle, recovery._lifecycle) &&
+      _selectedProfile == recovery._profile;
+
+  Future<bool> _reopenCommitted(
+    CommittedCollectionReopen recovery,
+    bool Function() stillCurrent,
+    void Function()? invalidateUndo,
+  ) async {
+    bool eligible() => _isPendingCommittedReopen(recovery) && stillCurrent();
+    if (recovery._opening || !eligible()) return false;
+    recovery._opening = true;
+    recovery._reopenFailed = false;
+    _committedReopenChanges.add(recovery);
+    try {
+      return await _serializeOperation(() async {
+        if (!eligible()) return false;
+        final opened = await _openCore(recovery._profile, admit: eligible);
+        if (!opened || !_isPendingCommittedReopen(recovery)) return false;
+        _pendingCommittedReopen = null;
+        recovery._reopened = true;
+        // This callback targets the stable repository, not the initiating view.
+        invalidateUndo?.call();
+        return true;
+      });
+    } on Object {
+      if (_isPendingCommittedReopen(recovery)) recovery._reopenFailed = true;
+      rethrow;
+    } finally {
+      recovery._opening = false;
+      _committedReopenChanges.add(recovery);
+    }
   }
 
   /// Uses Anki Core's pinned answer comparison implementation.
@@ -568,6 +681,7 @@ final class CollectionRuntime {
 
   /// Flushes and closes the active collection connection, preserving its file.
   Future<void> close() {
+    _discardCommittedReopen();
     _coreCallsAccepted = false;
     return _serializeOperation(() async {
       await _pauseCoreCalls();
@@ -641,47 +755,68 @@ final class CollectionRuntime {
   /// owner. SQLite-backed repositories remain unavailable until they use Core
   /// service commands.
   Future<void> openCore(ProfileId profileId) {
+    _discardCommittedReopen();
     _coreCallsAccepted = false;
     return _serializeOperation(() async {
-      await _pauseCoreCalls();
-      if (!coreOwnsCollection) {
-        throw StateError('This collection runtime is not Core-owned.');
-      }
-      if (_selectedProfile != null && _selectedProfile != profileId) {
-        throw StateError('Collection profile is not the active profile.');
-      }
-      if (_openProfile == profileId &&
-          _coreBackend != null &&
-          !_closeNeedsRetry) {
-        _coreCollectionAvailable = true;
-        _coreCallsAccepted = true;
-        return;
-      }
-      await _closeActive();
-      final location = await _locationForProfile(profileId);
-      final backend = await _createCoreBackend!(profileId);
-      try {
-        await _openCoreCollectionForProfile!(profileId, backend, location);
-      } catch (_) {
-        try {
-          await backend.close();
-        } catch (_) {
-          // Retain a backend that could not be cleaned up so a later close or
-          // profile switch can retry instead of losing its native handle.
-          _coreBackend = backend;
-          _openProfile = profileId;
-          _closeNeedsRetry = true;
-        }
-        rethrow;
-      }
-      _selectedProfile ??= profileId;
-      _openProfile = profileId;
-      _coreBackend = backend;
-      _initialized = true;
-      _coreCollectionAvailable = true;
-      _coreCollectionWasConsumed = false;
-      _coreCallsAccepted = true;
+      await _openCore(profileId);
     });
+  }
+
+  Future<bool> _openCore(
+    ProfileId profileId, {
+    bool Function()? admit,
+  }) async {
+    await _pauseCoreCalls();
+    if (admit?.call() == false) return false;
+    if (!coreOwnsCollection) {
+      throw StateError('This collection runtime is not Core-owned.');
+    }
+    if (_selectedProfile != null && _selectedProfile != profileId) {
+      throw StateError('Collection profile is not the active profile.');
+    }
+    if (_openProfile == profileId &&
+        _coreBackend != null &&
+        !_closeNeedsRetry) {
+      _coreCollectionAvailable = true;
+      _coreCallsAccepted = true;
+      return true;
+    }
+    await _closeActive();
+    if (admit?.call() == false) return false;
+    final location = await _locationForProfile(profileId);
+    if (admit?.call() == false) return false;
+    final backend = await _createCoreBackend!(profileId);
+    try {
+      if (admit?.call() == false) {
+        await backend.close();
+        return false;
+      }
+      await _openCoreCollectionForProfile!(profileId, backend, location);
+    } catch (_) {
+      try {
+        await backend.close();
+      } catch (_) {
+        // Retain a backend that could not be cleaned up so a later close or
+        // profile switch can retry instead of losing its native handle.
+        _coreBackend = backend;
+        _openProfile = profileId;
+        _closeNeedsRetry = true;
+      }
+      rethrow;
+    }
+    _selectedProfile ??= profileId;
+    _openProfile = profileId;
+    _coreBackend = backend;
+    _initialized = true;
+    _coreCollectionAvailable = true;
+    _coreCollectionWasConsumed = false;
+    _coreCallsAccepted = admit == null || admit();
+    // Route disposal after the native open started does not prevent normal
+    // use by a later route for the same profile.
+    if (admit != null && _pendingCommittedReopen != null) {
+      _coreCallsAccepted = true;
+    }
+    return true;
   }
 
   /// Flushes committed writes without racing a profile switch or close.
@@ -714,6 +849,7 @@ final class CollectionRuntime {
     ProfileId targetProfileId,
     Future<void> Function() persistSelection,
   ) {
+    _discardCommittedReopen();
     _coreCallsAccepted = false;
     return _serializeOperation(() async {
       await _pauseCoreCalls();

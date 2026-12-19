@@ -40,6 +40,15 @@ import 'package:sqlite3/sqlite3.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets('COLPKG cancel leaves both profiles intact after reopen', (
+    tester,
+  ) => _runRejectedColpkgJourney(tester, confirm: false));
+
+  testWidgets(
+    'invalid COLPKG confirmed from menu leaves active collection usable after reopen',
+    (tester) => _runRejectedColpkgJourney(tester, confirm: true),
+  );
+
   testWidgets('Android capacity reads the active disposable Core database', (
     tester,
   ) async {
@@ -493,6 +502,454 @@ void main() {
   });
 }
 
+typedef _ColpkgFixture = ({
+  ProfileId profile,
+  Directory directory,
+  String deckName,
+  String front,
+  String back,
+  Int64 noteId,
+  Int64 cardId,
+  _ColpkgEvidence before,
+});
+
+typedef _ColpkgEvidence = ({
+  List<Map<String, Object?>> notes,
+  List<Map<String, Object?>> cards,
+  List<_ReviewEvidence> history,
+  List<String> mediaNames,
+  List<int> mediaBytes,
+});
+
+const _colpkgMediaName = 'acceptance-colpkg.svg';
+const _colpkgMediaReference = '<img src="acceptance-colpkg.svg">';
+const _colpkgEditMarker = 'Deliberate edit after rejected collection package';
+
+Widget _colpkgDeckPicker(
+  CollectionRuntime runtime,
+  ProfileId profile, {
+  ImportFilePicker? picker,
+}) {
+  final repository = CollectionDeckPickerRepository(
+    runtime,
+    importFileHandler: CoreCollectionFlows(runtime).importFile,
+  );
+  final screen = picker == null
+      ? DeckPickerScreen(repository: repository, profileId: profile.value)
+      : DeckPickerScreen(
+          repository: repository,
+          profileId: profile.value,
+          importFilePicker: picker,
+        );
+  return MaterialApp(
+    locale: const Locale('en'),
+    localizationsDelegates: appLocalizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: screen,
+  );
+}
+
+_ColpkgEvidence _readClosedColpkgEvidence(Directory directory, Int64 cardId) {
+  final database = sqlite3.open(
+    '${directory.path}/collection.anki2',
+    mode: OpenMode.readOnly,
+  );
+  try {
+    final media = Directory('${directory.path}/media');
+    return (
+      notes: database
+          .select('SELECT id, mid, tags, flds, sfld FROM notes ORDER BY id')
+          .map((row) => Map<String, Object?>.from(row))
+          .toList(),
+      cards: database
+          .select(
+            'SELECT id, nid, did, ord, type, queue, due, ivl, factor, '
+            'reps, lapses FROM cards ORDER BY id',
+          )
+          .map((row) => Map<String, Object?>.from(row))
+          .toList(),
+      history: _readClosedHistory(directory, cardId),
+      mediaNames: media
+          .listSync(followLinks: false)
+          .map((entry) => entry.uri.pathSegments.last)
+          .toList()
+        ..sort(),
+      mediaBytes: File('${media.path}/$_colpkgMediaName').readAsBytesSync(),
+    );
+  } finally {
+    database.close();
+  }
+}
+
+Future<_ColpkgFixture> _seedColpkgFixture(
+  WidgetTester tester,
+  Directory root,
+  String suffix,
+) async {
+  final profile = ProfileId('colpkg-$suffix');
+  final directory = Directory('${root.path}/$suffix');
+  final runtime = _acceptanceRuntime(() => directory);
+  final repository = CollectionDeckPickerRepository(runtime);
+  final services = CoreCollectionServices(runtime.runCoreServiceMethod);
+  final deckName = 'COLPKG $suffix deck';
+  final front = 'COLPKG $suffix front';
+  final bareBack = 'COLPKG $suffix back';
+  final back = '$bareBack$_colpkgMediaReference';
+  final mediaBytes = ('<svg xmlns="http://www.w3.org/2000/svg">'
+      '<text x="1" y="12">$suffix</text></svg>').codeUnits;
+  late DeckPickerDeck deck;
+  late Int64 noteId;
+  late Int64 cardId;
+  try {
+    await tester.runAsync(() async {
+      await directory.create();
+      await runtime.openCore(profile);
+      await repository.createDeck(deckName);
+      deck = (await repository.loadDecks()).singleWhere(
+        (deck) => deck.name == deckName,
+      );
+      final defaults = await services.defaultsForAdding();
+      final note = await services.newNote(defaults.notetypeId);
+      note.fields[0] = front;
+      note.fields[1] = bareBack;
+      final saved = await services.addNote(
+        notes.AddNoteRequest(
+          note: note,
+          deckId: deck.exactId ?? Int64(deck.id),
+        ),
+      );
+      noteId = saved.noteId;
+      cardId = (await services.cardsOfNote(noteId)).cids.single;
+      await File(
+        '${directory.path}/media/$_colpkgMediaName',
+      ).writeAsBytes(mediaBytes, flush: true);
+    });
+
+    await tester.pumpWidget(_colpkgDeckPicker(runtime, profile));
+    final study = find.byKey(ValueKey('deck-study-${deck.id}'));
+    await _pumpUntil(tester, () => study.evaluate().isNotEmpty);
+    await tester.ensureVisible(study);
+    await tester.tap(study);
+    final reviewer = find.byType(ReviewerScreen);
+    await _pumpUntil(tester, () => reviewer.evaluate().isNotEmpty);
+    final strings = AppLocalizations.of(tester.element(reviewer))!;
+    final show = find.widgetWithText(FilledButton, strings.reviewerShowAnswer);
+    await _pumpUntil(tester, () => show.evaluate().isNotEmpty);
+    await tester.ensureVisible(show);
+    await tester.tap(show);
+    final good = find.byKey(const ValueKey('review-rating-good'));
+    await _pumpUntil(tester, () => good.evaluate().isNotEmpty);
+    await tester.tap(good);
+    await _waitForGradedCard(tester, services, cardId);
+    await tester.runAsync(() async {
+      final stored = await services.getNote(noteId);
+      stored.fields[1] = back;
+      await services.updateNote(stored);
+      await runtime.flushPendingWrites();
+    });
+  } finally {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.runAsync(runtime.close);
+  }
+
+  final before = _readClosedColpkgEvidence(directory, cardId);
+  expect(before.notes.single['id'], noteId.toInt());
+  expect(before.notes.single['flds'], '$front\u001f$back');
+  expect(before.cards.single['id'], cardId.toInt());
+  expect(before.cards.single['reps'], 1);
+  expect(before.history.single.ease, 3);
+  expect(before.mediaNames, [_colpkgMediaName]);
+  expect(before.mediaBytes, mediaBytes);
+  return (
+    profile: profile,
+    directory: directory,
+    deckName: deckName,
+    front: front,
+    back: back,
+    noteId: noteId,
+    cardId: cardId,
+    before: before,
+  );
+}
+
+final class _InvalidColpkgPicker implements ImportFilePicker {
+  int picks = 0;
+  int reads = 0;
+
+  @override
+  Future<ImportFile?> pickImportFile() async {
+    picks++;
+    return ImportFile.fromByteStream(
+      name: 'invalid.colpkg',
+      size: 4,
+      byteStream: _bytes(),
+    );
+  }
+
+  Stream<apkg_data.Uint8List> _bytes() async* {
+    reads++;
+    yield apkg_data.Uint8List.fromList([1, 2, 3, 4]);
+  }
+}
+
+final class _NativeColpkgRpcProbe {
+  int calls = 0;
+  CoreBackendException? rejection;
+}
+
+/// Observes only the real native collection-package RPC. The normal transport
+/// and its optional start-ack capability still do all the actual work.
+final class _ColpkgObservedTransport
+    implements CoreBackendTransport, CoreBackendTransportWithStartAck {
+  _ColpkgObservedTransport(this.native, this.probe);
+
+  final NativeCoreBackendTransport native;
+  final _NativeColpkgRpcProbe probe;
+
+  Future<apkg_data.Uint8List> _observe(
+    int service,
+    int method,
+    Future<apkg_data.Uint8List> Function() run,
+  ) {
+    if (service != CoreServiceMethod.backendImportExportService ||
+        method != CoreServiceMethod.importCollectionPackage) {
+      return run();
+    }
+    return _recordNativeImport(run);
+  }
+
+  Future<apkg_data.Uint8List> _recordNativeImport(
+    Future<apkg_data.Uint8List> Function() run,
+  ) async {
+    probe.calls++;
+    try {
+      return await run();
+    } on CoreBackendException catch (error) {
+      probe.rejection = error;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<apkg_data.Uint8List> runServiceMethod(
+    int serviceId,
+    int methodId,
+    apkg_data.Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) => _observe(
+    serviceId,
+    methodId,
+    () => native.runServiceMethod(
+      serviceId,
+      methodId,
+      protobufRequest,
+      allowConcurrent: allowConcurrent,
+    ),
+  );
+
+  @override
+  Future<apkg_data.Uint8List> runServiceMethodWithStartAck(
+    int serviceId,
+    int methodId,
+    apkg_data.Uint8List protobufRequest, {
+    required void Function() onStarted,
+    bool allowConcurrent = false,
+  }) => _observe(
+    serviceId,
+    methodId,
+    () => native.runServiceMethodWithStartAck(
+      serviceId,
+      methodId,
+      protobufRequest,
+      onStarted: onStarted,
+      allowConcurrent: allowConcurrent,
+    ),
+  );
+
+  @override
+  Future<apkg_data.Uint8List> runDbCommand(apkg_data.Uint8List jsonRequest) =>
+      native.runDbCommand(jsonRequest);
+
+  @override
+  Future<void> openCollection({
+    required String collectionPath,
+    required String mediaFolderPath,
+    required String mediaDbPath,
+  }) => native.openCollection(
+    collectionPath: collectionPath,
+    mediaFolderPath: mediaFolderPath,
+    mediaDbPath: mediaDbPath,
+  );
+
+  @override
+  Future<void> closeCollection() => native.closeCollection();
+
+  @override
+  Future<void> close() => native.close();
+}
+
+Future<void> _assertColpkgFixtureReopens(
+  WidgetTester tester,
+  _ColpkgFixture fixture, {
+  required String expectedBack,
+}) async {
+  await tester.runAsync(() async {
+    final reopened = _acceptanceRuntime(() => fixture.directory);
+    try {
+      await reopened.openCore(fixture.profile);
+      final repository = CollectionDeckPickerRepository(reopened);
+      final services = CoreCollectionServices(reopened.runCoreServiceMethod);
+      expect(
+        (await repository.loadDecks()).map((deck) => deck.name),
+        contains(fixture.deckName),
+      );
+      expect(
+        (await services.getNote(fixture.noteId)).fields,
+        [fixture.front, expectedBack],
+      );
+      expect((await services.cardsOfNote(fixture.noteId)).cids, [fixture.cardId]);
+      expect((await services.getCard(fixture.cardId)).reps, 1);
+    } finally {
+      await reopened.close();
+    }
+  });
+
+  final actual = _readClosedColpkgEvidence(fixture.directory, fixture.cardId);
+  final before = fixture.before;
+  expect(actual.notes, [
+    {...before.notes.single, 'flds': '${fixture.front}\u001f$expectedBack'},
+  ]);
+  expect(actual.cards, before.cards);
+  expect(actual.history, before.history);
+  expect(actual.mediaNames, before.mediaNames);
+  expect(actual.mediaBytes, before.mediaBytes);
+}
+
+Future<void> _runRejectedColpkgJourney(
+  WidgetTester tester, {
+  required bool confirm,
+}) async {
+  final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+  SharedPreferencesAsyncPlatform.instance =
+      InMemorySharedPreferencesAsync.empty();
+  Directory? root;
+  CollectionRuntime? openRuntime;
+  try {
+    final fixtureRoot = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('anki-colpkg-acceptance-'),
+    ))!;
+    root = fixtureRoot;
+    final active = await _seedColpkgFixture(tester, fixtureRoot, 'active');
+    final other = await _seedColpkgFixture(tester, fixtureRoot, 'other');
+    final probe = _NativeColpkgRpcProbe();
+    final runtime = _acceptanceRuntime(
+      () => active.directory,
+      colpkgProbe: probe,
+    );
+    openRuntime = runtime;
+    await tester.runAsync(() => runtime.openCore(active.profile));
+
+    final picker = _InvalidColpkgPicker();
+    await tester.pumpWidget(
+      _colpkgDeckPicker(runtime, active.profile, picker: picker),
+    );
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(DeckPickerScreen)),
+    )!;
+    final add = find.byKey(const ValueKey('deck-picker-add')).hitTestable();
+    await _pumpUntil(tester, () => add.evaluate().isNotEmpty);
+    await tester.tap(add);
+    final import = find.text(strings.importDeck).hitTestable();
+    await _pumpUntil(tester, () => import.evaluate().isNotEmpty);
+    await tester.tap(import);
+
+    final warning = find.text(strings.coreReplaceWarning);
+    await _pumpUntil(tester, () => warning.evaluate().isNotEmpty);
+    expect(find.text(strings.coreReplaceTitle), findsOneWidget);
+    expect(picker.picks, 1);
+    expect(picker.reads, 0);
+    expect(probe.calls, 0);
+    expect(probe.rejection, isNull);
+    final dialog = find.byType(AlertDialog);
+    final action = find.descendant(
+      of: dialog,
+      matching: confirm
+          ? find.widgetWithText(FilledButton, strings.coreReplaceAction)
+          : find.widgetWithText(TextButton, strings.deckPickerCancel),
+    ).hitTestable();
+    expect(action, findsOneWidget);
+    await tester.tap(action);
+
+    var expectedBack = active.back;
+    if (confirm) {
+      final error = find.text(strings.importFailed);
+      await _pumpUntil(tester, () => error.evaluate().isNotEmpty);
+      expect(picker.reads, 1);
+      expect(probe.calls, 1);
+      expect(probe.rejection?.status, 2);
+      expect(probe.rejection?.bytes, isNotEmpty);
+      final snackBar = find.byType(SnackBar);
+      expect(snackBar, findsOneWidget);
+      expect(find.descendant(of: snackBar, matching: error), findsOneWidget);
+      expect(
+        find.descendant(of: snackBar, matching: find.text(strings.importRetry)),
+        findsOneWidget,
+      );
+      // Dismiss the actual failure only; do not select Retry.
+      ScaffoldMessenger.of(tester.element(find.byType(DeckPickerScreen)))
+          .hideCurrentSnackBar();
+      await _pumpUntil(tester, () => error.evaluate().isEmpty);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(snackBar, findsNothing);
+
+      expectedBack = '$_colpkgEditMarker$_colpkgMediaReference';
+      final services = CoreCollectionServices(runtime.runCoreServiceMethod);
+      await tester.runAsync(() async {
+        final note = await services.getNote(active.noteId);
+        expect(note.fields, [active.front, active.back]);
+        note.fields[1] = expectedBack;
+        await services.updateNote(note);
+        await runtime.flushPendingWrites();
+      });
+    } else {
+      await _pumpUntil(tester, () => dialog.evaluate().isEmpty);
+      expect(picker.reads, 0);
+      expect(probe.calls, 0);
+      expect(probe.rejection, isNull);
+      expect(find.text(strings.importInProgress), findsNothing);
+      expect(find.text(strings.importFailed), findsNothing);
+    }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.runAsync(runtime.close);
+    openRuntime = null;
+    await _assertColpkgFixtureReopens(tester, active, expectedBack: expectedBack);
+    await _assertColpkgFixtureReopens(tester, other, expectedBack: other.back);
+    expect(probe.calls, confirm ? 1 : 0);
+    expect(picker.picks, 1);
+
+    debugPrint(
+      'acceptance: COLPKG ${confirm ? 'rejected' : 'cancelled'} '
+      'with both disposable profiles verified after reopen',
+    );
+  } finally {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    try {
+      await tester.runAsync(() async {
+        await openRuntime?.close();
+        final directory = root;
+        if (directory != null) await directory.delete(recursive: true);
+      });
+    } finally {
+      SharedPreferencesAsyncPlatform.instance = previousPreferences;
+    }
+  }
+}
+
 enum _ApkgMenuConsent { cancel, contentOnly, optIn }
 
 final class _AcceptanceApkgPicker implements ImportFilePicker {
@@ -563,23 +1020,29 @@ Future<void> _chooseApkgThroughMenu(
   }
 }
 
-CollectionRuntime _acceptanceRuntime(Directory Function() directory) =>
-    CollectionRuntime(
-      locationForProfile: (_) async => '${directory().path}/collection.anki2',
-      coreOwnsCollection: true,
-      createCoreBackend: (_) => NativeCoreBackendTransport.open(
-        initRequest: BackendInit().writeToBuffer(),
-      ),
-      openCoreCollectionForProfile: (_, backend, location) async {
-        final root = directory().path;
-        final media = await Directory('$root/media').create(recursive: true);
-        await backend.openCollection(
-          collectionPath: location,
-          mediaFolderPath: media.path,
-          mediaDbPath: '$root/media.db',
-        );
-      },
+CollectionRuntime _acceptanceRuntime(
+  Directory Function() directory, {
+  _NativeColpkgRpcProbe? colpkgProbe,
+}) => CollectionRuntime(
+  locationForProfile: (_) async => '${directory().path}/collection.anki2',
+  coreOwnsCollection: true,
+  createCoreBackend: (_) async {
+    final core = await NativeCoreBackendTransport.open(
+      initRequest: BackendInit().writeToBuffer(),
     );
+    if (colpkgProbe == null) return core;
+    return _ColpkgObservedTransport(core, colpkgProbe);
+  },
+  openCoreCollectionForProfile: (_, backend, location) async {
+    final root = directory().path;
+    final media = await Directory('$root/media').create(recursive: true);
+    await backend.openCollection(
+      collectionPath: location,
+      mediaFolderPath: media.path,
+      mediaDbPath: '$root/media.db',
+    );
+  },
+);
 
 typedef _ReviewEvidence = ({
   int ease,

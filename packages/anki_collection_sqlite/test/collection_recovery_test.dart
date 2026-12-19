@@ -91,6 +91,183 @@ void main() {
     }
   });
 
+  test(
+    'reopens recovered snapshot with all collection records preserved',
+    () async {
+      createFixture();
+      final setup = sqlite3.open(source.path);
+      try {
+        setup.execute(
+          "INSERT INTO cards VALUES (222, 111, 1, 0, 1712345678, 3, 2, 2, 41, 9, 2500, 4, 1, 0, 0, 0, 5, 'opaque-card-data')",
+        );
+        setup.execute(
+          'INSERT INTO revlog VALUES (333, 222, 1, 3, 9, -1, 2500, 20, 1)',
+        );
+        setup.execute(
+          'INSERT INTO graves (usn, oid, type) VALUES (2, 444, 0)',
+        );
+        setup.execute(
+          'INSERT INTO graves (usn, oid, type) VALUES (3, 555, 1)',
+        );
+        setup.execute(
+          'UPDATE col SET crt = 123456789, mod = 1712345678, usn = 6, '
+          'dty = 1, ls = 1712345600 WHERE id = 1',
+        );
+      } finally {
+        setup.close();
+      }
+
+      List<List<Object?>> rows(Database db, String query) =>
+          db.select(query).map((row) => row.values.toList()).toList();
+
+      Map<String, List<List<Object?>>> snapshot(Database db) => {
+        'col': rows(db, 'SELECT * FROM col ORDER BY id'),
+        'notes': rows(db, 'SELECT * FROM notes ORDER BY id'),
+        'cards': rows(db, 'SELECT * FROM cards ORDER BY id'),
+        'revlog': rows(db, 'SELECT * FROM revlog ORDER BY id'),
+        'graves': rows(db, 'SELECT * FROM graves ORDER BY oid, type, usn'),
+      };
+
+      final originalBytes = await source.readAsBytes();
+      late final Map<String, List<List<Object?>>> expectedRows;
+      final healthyDb = sqlite3.open(source.path, mode: OpenMode.readOnly);
+      try {
+        expectedRows = snapshot(healthyDb);
+        for (final table in ['col', 'notes', 'cards', 'revlog', 'graves']) {
+          expect(
+            expectedRows[table],
+            isNotEmpty,
+            reason: '$table must be populated',
+          );
+        }
+        expect(
+          healthyDb.select('PRAGMA quick_check').single.values.single,
+          'ok',
+        );
+        expect(
+          healthyDb.select('PRAGMA integrity_check').single.values.single,
+          'ok',
+        );
+      } finally {
+        healthyDb.close();
+      }
+
+      // A healthy supported collection is not a recovery candidate. The engine
+      // must not publish a second file or modify the caller-owned snapshot.
+      await expectLater(
+        rebuildDetachedCollectionIndexes(workspace),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('safely recover'),
+          ),
+        ),
+      );
+      expect(await source.readAsBytes(), originalBytes);
+      expect((await workspace.list().toList()).map((entry) => entry.path), [
+        source.path,
+      ]);
+
+      final createdDamagedWorkspace =
+          await Directory.systemTemp.createTemp('anki-recovery-damaged-');
+      addTearDown(() => createdDamagedWorkspace.delete(recursive: true));
+      final damagedWorkspace = Directory(
+        await createdDamagedWorkspace.resolveSymbolicLinks(),
+      );
+      final damagedSource = await source.copy(
+        '${damagedWorkspace.path}${Platform.pathSeparator}collection.anki2',
+      );
+
+      final db = sqlite3.open(damagedSource.path, mode: OpenMode.readOnly);
+      late final int pageSize;
+      late final int indexPage;
+      try {
+        pageSize = db.select('PRAGMA page_size').single.values.single as int;
+        indexPage =
+            db
+                    .select(
+                      "SELECT rootpage FROM sqlite_schema "
+                      "WHERE name='ix_notes_usn'",
+                    )
+                    .single['rootpage']
+                as int;
+      } finally {
+        db.close();
+      }
+
+      // Corrupt only the one-row note index, preserving all table records.
+      final damagedBytes = await damagedSource.readAsBytes();
+      final pageStart = (indexPage - 1) * pageSize;
+      expect(damagedBytes[pageStart], 0x0a);
+      final cellOffset = ByteData.sublistView(damagedBytes).getUint16(
+        pageStart + 8,
+      );
+      final cell = pageStart + cellOffset;
+      expect(damagedBytes.sublist(cell, cell + 6), [5, 3, 1, 1, 17, 111]);
+      damagedBytes[cell + 4] = 18;
+      await damagedSource.writeAsBytes(damagedBytes, flush: true);
+
+      final damaged = sqlite3.open(
+        damagedSource.path,
+        mode: OpenMode.readOnly,
+      );
+      late final List<String> quickCheckOutput;
+      late final List<String> integrityCheckOutput;
+      try {
+        quickCheckOutput = damaged
+            .select('PRAGMA quick_check')
+            .map((row) => row.values.single as String)
+            .toList();
+        integrityCheckOutput = damaged
+            .select('PRAGMA integrity_check')
+            .map((row) => row.values.single as String)
+            .toList();
+      } finally {
+        damaged.close();
+      }
+
+      // quick_check skips verifying index contents against table rows. The
+      // full integrity_check reports this shape-preserving index key mismatch.
+      print('A20-18 PRAGMA quick_check output: $quickCheckOutput');
+      print('A20-18 PRAGMA integrity_check output: $integrityCheckOutput');
+      expect(quickCheckOutput, ['ok']);
+      expect(
+        integrityCheckOutput,
+        ['row 1 missing from index ix_notes_usn'],
+      );
+
+      final recovered = await rebuildDetachedCollectionIndexes(
+        damagedWorkspace,
+      );
+      expect(recovered.path, isNot(damagedSource.path));
+      expect(await recovered.exists(), isTrue);
+      expect(
+        await FileSystemEntity.identical(damagedSource.path, recovered.path),
+        isFalse,
+      );
+      expect(await source.readAsBytes(), originalBytes);
+      expect(await damagedSource.readAsBytes(), damagedBytes);
+
+      final result = sqlite3.open(recovered.path, mode: OpenMode.readOnly);
+      try {
+        final integrityCheck = result
+            .select('PRAGMA integrity_check')
+            .map((row) => row.values.single)
+            .toList();
+        expect(integrityCheck, ['ok']);
+        expect(snapshot(result), expectedRows);
+      } finally {
+        result.close();
+      }
+
+      // Reopening and comparing the detached result must not alter either
+      // caller-owned file: the healthy baseline or the damaged snapshot.
+      expect(await source.readAsBytes(), originalBytes);
+      expect(await damagedSource.readAsBytes(), damagedBytes);
+    },
+  );
+
   test('rejects unsupported schema and removes only the staged copy', () async {
     createFixture(unknownSchema: true);
     final bytes = await source.readAsBytes();

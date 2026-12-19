@@ -298,7 +298,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(probeCalls, 3);
       await tester.runAsync(() => open(second));
-      pendingProbe!.complete(short);
+      pendingProbe.complete(short);
       pendingProbe = null;
       await tester.pumpAndSettle();
       expect(proceed, findsNothing);
@@ -340,7 +340,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(probeCalls, 5);
       await tester.pumpWidget(const SizedBox.shrink());
-      pendingProbe!.complete(short);
+      pendingProbe.complete(short);
       pendingProbe = null;
       await tester.pumpAndSettle();
       expect(proceed, findsNothing);

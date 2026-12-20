@@ -2456,9 +2456,9 @@ INSERT OR REPLACE INTO cards (
     final existingOrds = existing.map((card) => card.templateIdx).toSet();
     final ordinals = <int>[];
     if (notetype.isCloze) {
-      final clozes = clozeNumbersInFields(note.fields)
-          .map((number) => (number - 1).clamp(0, 499))
-          .toSet();
+      final clozes = clozeNumbersInFields(
+        note.fields,
+      ).map((number) => (number - 1).clamp(0, 499)).toSet();
       ordinals.addAll(
         clozes.where((ordinal) => !existingOrds.contains(ordinal)),
       );
@@ -2789,8 +2789,9 @@ INSERT OR REPLACE INTO cards (
         current.fields.length != snapshot.length ||
         targetId == current.notetypeId)
       throw StateError('Stale note type mapping');
-    final old = (await getNotetypesByIds([NotetypeId(current.notetypeId)]))
-        .single;
+    final old = (await getNotetypesByIds([
+      NotetypeId(current.notetypeId),
+    ])).single;
     final type = (await getNotetypesByIds([NotetypeId(targetId)])).single;
     final cloze = old.isCloze || type.isCloze;
     _checkEditorMap(sources, old.fields.length, type.fields.length);
@@ -9297,13 +9298,14 @@ GROUP BY did
     return true;
   }
 
-  Future<void> _unburyIfDayRolledOver(int today) =>
-      _withExternalCollectionMutation(() async {
-        final lastUnburied = _readConfigInt('lastUnburied') ?? 0;
-        if (!(lastUnburied < today || today + 7 < lastUnburied)) return;
-        _database.execute('begin');
-        try {
-          _database.execute('''
+  Future<void> _unburyIfDayRolledOver(
+    int today,
+  ) => _withExternalCollectionMutation(() async {
+    final lastUnburied = _readConfigInt('lastUnburied') ?? 0;
+    if (!(lastUnburied < today || today + 7 < lastUnburied)) return;
+    _database.execute('begin');
+    try {
+      _database.execute('''
 UPDATE cards
 SET queue = CASE
   WHEN type = 0 THEN 0
@@ -9313,26 +9315,26 @@ SET queue = CASE
 END
 WHERE queue IN (-2, -3)
 ''');
-          _database.execute(
-            'INSERT OR REPLACE INTO config (key, usn, mtime_secs, val) VALUES (?, -1, ?, ?)',
-            [
-              'lastUnburied',
-              DateTime.now().millisecondsSinceEpoch ~/ 1000,
-              utf8.encode(jsonEncode(today)),
-            ],
-          );
-          _database.execute('commit');
-          discardExistingNoteUpdateUndoHistory();
-          await _flush();
-        } catch (error, stackTrace) {
-          try {
-            _database.execute('rollback');
-          } catch (_) {
-            // Preserve the unbury failure.
-          }
-          Error.throwWithStackTrace(error, stackTrace);
-        }
-      });
+      _database.execute(
+        'INSERT OR REPLACE INTO config (key, usn, mtime_secs, val) VALUES (?, -1, ?, ?)',
+        [
+          'lastUnburied',
+          DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          utf8.encode(jsonEncode(today)),
+        ],
+      );
+      _database.execute('commit');
+      discardExistingNoteUpdateUndoHistory();
+      await _flush();
+    } catch (error, stackTrace) {
+      try {
+        _database.execute('rollback');
+      } catch (_) {
+        // Preserve the unbury failure.
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  });
 
   int? _readConfigInt(String key) {
     final rows = _database.select('SELECT val FROM config WHERE key = ?', [
@@ -10016,8 +10018,9 @@ WHERE queue IN (-2, -3)
     final currentState = await currentReschedulingFilteredNewCardState(
       cardId: cardId,
     );
-    final transitions = NewCardState(position: currentState.position)
-        .nextStates(context);
+    final transitions = NewCardState(
+      position: currentState.position,
+    ).nextStates(context);
 
     protoScheduler.SchedulingState wrap(LearningCardTransition transition) =>
         protoScheduler.SchedulingState(
@@ -10533,12 +10536,13 @@ WHERE queue IN (-2, -3)
     }
 
     final againDelaySecs = kind.value.previewAgainSecs;
-    return FilteredPreviewState.current(scheduledSecs: againDelaySecs)
-        .nextStates(
-          againDelaySecs: againDelaySecs,
-          hardDelaySecs: kind.value.previewHardSecs,
-          goodDelaySecs: kind.value.previewGoodSecs,
-        );
+    return FilteredPreviewState.current(
+      scheduledSecs: againDelaySecs,
+    ).nextStates(
+      againDelaySecs: againDelaySecs,
+      hardDelaySecs: kind.value.previewHardSecs,
+      goodDelaySecs: kind.value.previewGoodSecs,
+    );
   }
 
   /// Returns generated protocol states for a stored card in a non-rescheduling

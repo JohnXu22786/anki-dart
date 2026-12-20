@@ -1483,6 +1483,17 @@ Future<void> _runValidColpkgJourney(
           path.equals(reopened.mediaDbPath, path.join(targetPath, 'media.db')),
           isTrue,
         );
+        // The runtime can publish recovery before staging cleanup finishes
+        // and the importer delivers its error and removes this progress dialog.
+        final importProgress = find.descendant(
+          of: find.byType(AlertDialog, skipOffstage: false),
+          matching: find.text(strings.importInProgress, skipOffstage: false),
+          skipOffstage: false,
+        );
+        await _pumpUntil(
+          tester,
+          () => importError != null && importProgress.evaluate().isEmpty,
+        );
         expect(importError, isA<CollectionImportCommittedReopenException>());
         expect(complete, findsNothing);
         expect(committed, findsOneWidget);

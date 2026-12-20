@@ -4418,6 +4418,24 @@ class AppLocalizationsMs extends AppLocalizations {
   String get emptyCardsDeleteFailed => 'Could not delete empty cards.';
 
   @override
+  String get emptyCardsUndoUnavailable =>
+      'This deletion can no longer be undone.';
+
+  @override
+  String get emptyCardsUndoApplied => 'The deleted cards were restored.';
+
+  @override
+  String get emptyCardsUndoPersistenceUnconfirmed =>
+      'The cards were restored, but saving the changes could not be confirmed. Do not repeat Undo.';
+
+  @override
+  String get emptyCardsCollectionChanged => 'The active collection changed.';
+
+  @override
+  String get emptyCardsPersistenceUnconfirmed =>
+      'The cards were deleted, but saving the changes could not be confirmed. Do not repeat the deletion.';
+
+  @override
   String emptyCardsDeletedCount(int count) {
     return '$count empty cards deleted.';
   }

@@ -32,35 +32,324 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  for (final fromV11 in [false, true]) {
+    test(
+      fromV11
+          ? 'schema 11 production migration captures exact empty-card graves'
+          : 'empty-card deletion receipt restores exact persisted rows once',
+      () async {
+        final initial = await _openLatestCollection(path);
+        if (fromV11) {
+          await initial.close(
+            desiredVersion: 11,
+            callbacks: _Callbacks(initial),
+          );
+        } else {
+          await initial.close();
+        }
+        final seed = sqlite3.open(path);
+        try {
+          expect(
+            seed.select('SELECT ver FROM col').single['ver'],
+            fromV11 ? 11 : 18,
+          );
+          final legacyKeys = seed
+              .select('PRAGMA table_info(graves)')
+              .where((column) => (column['pk'] as int) > 0);
+          expect(
+            legacyKeys.map((column) => column['name']),
+            fromV11 ? isEmpty : hasLength(2),
+          );
+          seed.execute("""
+        INSERT INTO notes (id,guid,mid,mod,usn,tags,flds,sfld,csum,flags,data)
+          VALUES (201,'shared',1,0,-1,'','shared',0,0,0,''),
+                 (202,'guide-orphan',1,1777777777,19,' alpha beta ',
+                  'orphan front' || char(31) || 'orphan back',819,817,13,
+                  'opaque legacy data'),
+                 (203,'control',1,0,-1,'','control',0,0,0,'');
+        INSERT INTO cards
+          (id,nid,did,ord,mod,usn,type,queue,due,ivl,factor,reps,lapses,
+           `left`,odue,odid,flags,data)
+          VALUES (301,201,1,0,0,-1,0,0,11,0,0,0,0,0,0,0,0,''),
+                 (302,201,1,1,0,-1,0,0,12,0,0,0,0,0,0,0,0,''),
+                 (303,202,1,0,0,-1,0,0,13,0,0,0,0,0,0,0,0,''),
+                 (304,203,1,0,0,-1,0,0,14,0,0,0,0,0,0,0,0,'');
+        INSERT INTO revlog VALUES(1001,301,-1,3,7,4,2500,987,1),
+                                 (1002,303,-1,2,5,3,2500,321,1);
+        INSERT INTO graves (oid,type,usn) VALUES (301,0,47),(900,1,48);
+      """);
+        } finally {
+          seed.close();
+        }
+
+        Map<String, List<Map<String, Object?>>> readRows(Database connection) =>
+            {
+              for (final table in ['notes', 'cards', 'revlog', 'graves'])
+                table: connection
+                    .select('SELECT * FROM $table ORDER BY 1,2')
+                    .map((row) => Map<String, Object?>.from(row))
+                    .toList(),
+            };
+
+        // The stock driver takes an exclusive SQLite lock. Read the connection
+        // owned by it until it is closed; only then open the physical read-only file.
+        late Database live;
+        final database = await _openLatestCollection(
+          path,
+          driver: CollectionSqliteDriver(
+            openDatabase: (location) => live = sqlite3.open(location),
+          ),
+        );
+        final original = readRows(live);
+        try {
+          expect(live.select('SELECT ver FROM col').single['ver'], 18);
+          expect(database.canCaptureEmptyCardDeletionGraves, isTrue);
+          expect(original['notes']!.every((row) => row.length == 11), isTrue);
+          expect(original['notes']!.singleWhere((row) => row['id'] == 202), {
+            'id': 202,
+            'guid': 'guide-orphan',
+            'mid': 1,
+            'mod': 1777777777,
+            'usn': 19,
+            'tags': ' alpha beta ',
+            'flds': 'orphan front\u001forphan back',
+            'sfld': 819,
+            'csum': 817,
+            'flags': 13,
+            'data': 'opaque legacy data',
+          });
+          CollectionUndoReceipt? receipt;
+          await database.runUndoableCollectionOperation(
+            operation: CollectionUndoOperation.deleteCards,
+            onReceipt: (value) => receipt = value,
+            apply: () async {
+              for (final card in [301, 303]) {
+                await database.removeCard(Int64(card));
+                database.addDeletionGrave(Int64(card), note: false);
+              }
+              await database.removeNote(Int64(202));
+              database.addDeletionGrave(Int64(202), note: true);
+            },
+          );
+          expect(receipt, isNotNull);
+          final deleted = readRows(live);
+          expect(
+            deleted['notes'],
+            original['notes']!.where((row) => row['id'] != 202).toList(),
+          );
+          expect(
+            deleted['cards'],
+            original['cards']!
+                .where((row) => ![301, 303].contains(row['id']))
+                .toList(),
+          );
+          expect(deleted['revlog'], original['revlog']);
+          expect(deleted['graves'], [
+            {'oid': 202, 'type': 1, 'usn': -1},
+            {'oid': 301, 'type': 0, 'usn': 47},
+            {'oid': 303, 'type': 0, 'usn': -1},
+            {'oid': 900, 'type': 1, 'usn': 48},
+          ]);
+
+          // Block the storage journal while the click queues. The simulated owner
+          // invalidation cannot be checked before the click is granted the lock.
+          final entered = Completer<void>();
+          final release = Completer<void>();
+          final delay = database.runUndoableCollectionOperation(
+            apply: () async {
+              entered.complete();
+              await release.future;
+            },
+          );
+          await entered.future;
+          var ownerIsCurrent = true;
+          final click = database.undoCollectionReceipt(
+            receipt!,
+            ownerIsCurrent: () => ownerIsCurrent,
+          );
+          ownerIsCurrent = false;
+          release.complete();
+          await delay;
+          expect(await click, isFalse);
+          expect(readRows(live), deleted);
+
+          expect(
+            await database.undoCollectionReceipt(
+              receipt!,
+              ownerIsCurrent: () => true,
+            ),
+            isTrue,
+          );
+          expect(
+            await database.undoCollectionReceipt(
+              receipt!,
+              ownerIsCurrent: () => true,
+            ),
+            isFalse,
+          );
+          expect(readRows(live), original);
+        } finally {
+          await database.close();
+        }
+        final reopened = sqlite3.open(path, mode: OpenMode.readOnly);
+        try {
+          expect(readRows(reopened), original);
+          expect(reopened.select('SELECT ver FROM col').single['ver'], 18);
+        } finally {
+          reopened.close();
+        }
+      },
+    );
+  }
+
   test(
-    'scheduled APKG requires consent, maps IDs and atomically deduplicates history',
+    'collection owner changing before commit preserves data and redo',
     () async {
-      final sourcePath = '${directory.path}/source.anki2';
-      final initial = await _openLatestCollection(path);
-      var next = BigInt.one;
-      await initial.addInitialStockNoteTypes(
-        names: _InitialText().stockNotetypeNames,
-        randomU64: () => next += BigInt.one,
-        now: DateTime.now(),
-      );
-      final mid = await initial.queryInt(
-        "select id from notetypes where name='Basic'",
-      );
-      final deck = await initial.getOrCreateNormalDeckUndoable('Target');
-      await initial.executeBatch(
-        "INSERT INTO deck_config(id,name,mtime_secs,usn,config) VALUES(1,'Default',0,-1,X'')",
-      );
-      await initial.close();
-      await File(path).copy(sourcePath);
-      final source = await _openLatestCollection(sourcePath);
-      await source.importNotesAtomically([
-        Note(
-          notetypeId: Int64(mid),
-          guid: 'history',
-          fields: ['question', 'answer'],
+      final database = await _openLatestCollection(path);
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      try {
+        await database.runUndoableCollectionOperation(
+          operation: CollectionUndoOperation.deleteCards,
+          apply: () async => database.addDeletionGrave(Int64(601), note: false),
+        );
+        await database.undoLastCollectionOperation();
+        expect(database.canRedoCollectionOperation, isTrue);
+        final generation = database.collectionUndoGeneration;
+        var current = true;
+        CollectionUndoReceipt? receipt;
+        final waiting = database.runUndoableCollectionOperation(
+          operation: CollectionUndoOperation.deleteCards,
+          onReceipt: (value) => receipt = value,
+          verifyBeforeCommit: () {
+            if (!current) throw StateError('fixture owner changed');
+          },
+          apply: () async {
+            database.addDeletionGrave(Int64(602), note: true);
+            entered.complete();
+            await release.future;
+          },
+        );
+        final fails = expectLater(waiting, throwsStateError);
+        await entered.future;
+        current = false;
+        release.complete();
+        await fails;
+        expect(receipt, isNull);
+        expect(database.hasDeletionGrave(Int64(602), note: true), isFalse);
+        expect(database.hasDeletionGrave(Int64(601), note: false), isFalse);
+        expect(database.collectionUndoGeneration, generation);
+        expect(database.canRedoCollectionOperation, isTrue);
+        await database.redoLastCollectionOperation();
+        expect(database.hasDeletionGrave(Int64(601), note: false), isTrue);
+        expect(database.hasDeletionGrave(Int64(602), note: true), isFalse);
+      } finally {
+        if (!release.isCompleted) release.complete();
+        await database.close();
+      }
+    },
+  );
+
+  test(
+    'exact receipt distinguishes committed SQL from unconfirmed flush',
+    () async {
+      var failFlush = false;
+      var flushFailures = 0;
+      final database = await _openLatestCollection(
+        path,
+        driver: CollectionSqliteDriver(
+          openDatabase: (file) => sqlite3.open(file),
+          flush: () {
+            if (failFlush) {
+              flushFailures++;
+              throw StateError('fixture persistence failure');
+            }
+          },
         ),
-      ], deckId: deck.id);
-      await source.executeBatch('''
+      );
+      try {
+        failFlush = true;
+        var deletionUnconfirmed = false;
+        CollectionUndoReceipt? receipt;
+        await database.runUndoableCollectionOperation(
+          operation: CollectionUndoOperation.deleteCards,
+          onPersistenceUnconfirmed: () => deletionUnconfirmed = true,
+          onReceipt: (value) => receipt = value,
+          apply: () async => database.addDeletionGrave(Int64(701), note: false),
+        );
+        expect(flushFailures, 1);
+        expect(deletionUnconfirmed, isTrue);
+        expect(receipt, isNull);
+        expect(database.hasDeletionGrave(Int64(701), note: false), isTrue);
+
+        failFlush = false;
+        await database.flushPendingWrites();
+        await database.runUndoableCollectionOperation(
+          operation: CollectionUndoOperation.deleteCards,
+          onReceipt: (value) => receipt = value,
+          apply: () async => database.addDeletionGrave(Int64(702), note: true),
+        );
+        expect(receipt, isNotNull);
+        failFlush = true;
+        var undoUnconfirmed = false;
+        expect(
+          await database.undoCollectionReceipt(
+            receipt!,
+            ownerIsCurrent: () => true,
+            onPersistenceUnconfirmed: () => undoUnconfirmed = true,
+          ),
+          isTrue,
+        );
+        expect(
+          flushFailures,
+          3,
+          reason: 'Undo retried persistence, never replay',
+        );
+        expect(undoUnconfirmed, isTrue);
+        expect(database.hasDeletionGrave(Int64(701), note: false), isTrue);
+        expect(database.hasDeletionGrave(Int64(702), note: true), isFalse);
+        expect(
+          await database.undoCollectionReceipt(
+            receipt!,
+            ownerIsCurrent: () => true,
+          ),
+          isFalse,
+        );
+        expect(flushFailures, 3);
+      } finally {
+        failFlush = false;
+        await database.close();
+      }
+    },
+  );
+
+  test('scheduled APKG requires consent, maps IDs and atomically deduplicates history', () async {
+    final sourcePath = '${directory.path}/source.anki2';
+    final initial = await _openLatestCollection(path);
+    var next = BigInt.one;
+    await initial.addInitialStockNoteTypes(
+      names: _InitialText().stockNotetypeNames,
+      randomU64: () => next += BigInt.one,
+      now: DateTime.now(),
+    );
+    final mid = await initial.queryInt(
+      "select id from notetypes where name='Basic'",
+    );
+    final deck = await initial.getOrCreateNormalDeckUndoable('Target');
+    await initial.executeBatch(
+      "INSERT INTO deck_config(id,name,mtime_secs,usn,config) VALUES(1,'Default',0,-1,X'')",
+    );
+    await initial.close();
+    await File(path).copy(sourcePath);
+    final source = await _openLatestCollection(sourcePath);
+    await source.importNotesAtomically([
+      Note(
+        notetypeId: Int64(mid),
+        guid: 'history',
+        fields: ['question', 'answer'],
+      ),
+    ], deckId: deck.id);
+    await source.executeBatch('''
     INSERT OR REPLACE INTO config(key,usn,mtime_secs,val) VALUES('schedVer',-1,0,X'32'),('rollover',-1,0,X'36');
     ALTER TABLE revlog RENAME COLUMN lastIvl TO lastivl;
     ALTER TABLE revlog RENAME TO revlog_temp;
@@ -68,180 +357,175 @@ void main() {
     UPDATE cards SET id=42,type=2,queue=2,due=12,ivl=7,reps=2;
     INSERT INTO revlog VALUES(1000,42,-1,3,7,4,2500,987,1);
     ''');
-      final sourceDay = source.timingTodayForNow().daysElapsed;
-      await source.close();
-      final storage = await _openLatestCollection(
-        path,
-        driver: CollectionSqliteDriver(
-          openDatabase: (location) => sqlite3.open(location),
-          readOnlySnapshot: <T>(bytes, read) async {
-            final copy = await File(
-              '${directory.path}/copy.sqlite',
-            ).writeAsBytes(bytes);
-            final db = sqlite3.open(copy.path, mode: OpenMode.readOnly);
-            try {
-              return await read(db);
-            } finally {
-              db.close();
-            }
-          },
-        ),
-      );
-      addTearDown(storage.close);
-      Future<Uint8List> package() async => ApkgPackageBuilder.build(
-        collectionDatabase: await File(sourcePath).readAsBytes(),
-        compatibilityDatabase: Uint8List.fromList([0]),
-        legacy: false,
-      );
-      final bytes = await package();
-      Future<CollectionApkgImportResult> run({
-        bool consent = true,
-        int duplicates = 0,
-      }) => storage.importApkg(
-        bytes,
-        deckId: deck.id,
-        confirmScheduling: (cards, reviews, existing) async {
-          expect((cards, reviews, existing), (1, 1, duplicates));
-          return consent;
+    final sourceDay = source.timingTodayForNow().daysElapsed;
+    await source.close();
+    final storage = await _openLatestCollection(
+      path,
+      driver: CollectionSqliteDriver(
+        openDatabase: (location) => sqlite3.open(location),
+        readOnlySnapshot: <T>(bytes, read) async {
+          final copy = await File('${directory.path}/copy.sqlite')
+              .writeAsBytes(bytes);
+          final db = sqlite3.open(copy.path, mode: OpenMode.readOnly);
+          try {
+            return await read(db);
+          } finally {
+            db.close();
+          }
         },
-      );
-      final rejected = throwsA(isA<CollectionApkgImportRejectedException>());
-      await expectLater(storage.importApkg(bytes, deckId: deck.id), rejected);
-      await expectLater(
-        run(consent: false),
-        throwsA(isA<ApkgImportCancelled>()),
-      );
-      expect(await storage.queryInt('SELECT count(*) FROM notes'), 0);
-      await storage.executeBatch(
-        "CREATE TRIGGER fail_log BEFORE INSERT ON revlog BEGIN SELECT RAISE(ABORT,'quota'); END;",
-      );
-      await expectLater(run(), throwsA(isA<SqliteException>()));
-      expect(await storage.queryInt('SELECT count(*) FROM notes'), 0);
-      await storage.executeBatch('DROP TRIGGER fail_log');
-      expect((await run()).added, 1);
-      expect(
-        await storage.queryInt('SELECT due FROM cards'),
-        12 + storage.timingTodayForNow().daysElapsed - sourceDay,
-      );
-      expect(
-        await storage.queryInt(
-          'SELECT count(*) FROM cards c JOIN revlog r ON r.cid=c.id WHERE c.id!=42 AND c.ivl=7 AND r.time=987',
-        ),
-        1,
-      );
-      expect((await run(duplicates: 1)).preserved, 1);
-      expect(await storage.queryInt('SELECT count(*) FROM revlog'), 1);
-      await storage.executeBatch(
-        'UPDATE cards SET type=0,queue=0,reps=0,ivl=0,factor=2211',
-      );
-      await expectLater(run(), rejected);
-      expect(await storage.queryInt('SELECT factor FROM cards'), 2211);
-      await storage.executeBatch('UPDATE cards SET ivl=20');
-      await expectLater(run(), rejected);
-      expect(await storage.queryInt('SELECT ivl FROM cards'), 20);
-      await storage.executeBatch(
-        'DELETE FROM revlog; DELETE FROM cards; DELETE FROM notes;',
-      );
-      final suspended = sqlite3.open(sourcePath);
-      suspended.createCollation(
-        name: 'unicase',
-        function: (a, b) => (a ?? '').compareTo(b ?? ''),
-      );
-      suspended.execute(
-        'ALTER TABLE cards RENAME COLUMN type TO TYPE; ALTER TABLE cards RENAME COLUMN queue TO QUEUE; ALTER TABLE cards RENAME COLUMN did TO DID;',
-      );
-      suspended.execute(
-        'DELETE FROM revlog; UPDATE cards SET queue=-1,type=0,reps=0,ivl=0;',
-      );
-      suspended.close();
-      await expectLater(
-        storage.importApkg(await package(), deckId: deck.id),
-        rejected,
-      );
-      for (var attempt = 0; attempt < 2; attempt++) {
-        await storage.importApkg(
-          await package(),
-          deckId: deck.id,
-          confirmScheduling: (_, _, _) async => true,
-        );
-        expect(await storage.queryInt('SELECT queue FROM cards'), -1);
-      }
-      final invalidQueue = sqlite3.open(sourcePath);
-      invalidQueue.execute('UPDATE cards SET type=1,queue=1,due=5');
-      invalidQueue.close();
-      await expectLater(
-        storage.importApkg(
-          await package(),
-          deckId: deck.id,
-          confirmScheduling: (_, _, _) async =>
-              fail('invalid queue reached consent'),
-        ),
-        rejected,
-      );
-      await storage.executeBatch('DELETE FROM cards; DELETE FROM notes;');
-      final fresh = sqlite3.open(sourcePath);
-      fresh.execute('UPDATE cards SET type=0,queue=0,due=500,data=?', [
-        '{"s":2,"d":4,"cd":"sample"}',
-      ]);
-      fresh.execute('INSERT INTO revlog VALUES(1000,42,-1,3,7,4,2500,987,1)');
-      fresh.close();
-      final freshBytes = await package();
+      ),
+    );
+    addTearDown(storage.close);
+    Future<Uint8List> package() async => ApkgPackageBuilder.build(
+      collectionDatabase: await File(sourcePath).readAsBytes(),
+      compatibilityDatabase: Uint8List.fromList([0]),
+      legacy: false,
+    );
+    final bytes = await package();
+    Future<CollectionApkgImportResult> run({
+      bool consent = true,
+      int duplicates = 0,
+    }) => storage.importApkg(
+      bytes,
+      deckId: deck.id,
+      confirmScheduling: (cards, reviews, existing) async {
+        expect((cards, reviews, existing), (1, 1, duplicates));
+        return consent;
+      },
+    );
+    final rejected = throwsA(isA<CollectionApkgImportRejectedException>());
+    await expectLater(storage.importApkg(bytes, deckId: deck.id), rejected);
+    await expectLater(run(consent: false), throwsA(isA<ApkgImportCancelled>()));
+    expect(await storage.queryInt('SELECT count(*) FROM notes'), 0);
+    await storage.executeBatch(
+      "CREATE TRIGGER fail_log BEFORE INSERT ON revlog BEGIN SELECT RAISE(ABORT,'quota'); END;",
+    );
+    await expectLater(run(), throwsA(isA<SqliteException>()));
+    expect(await storage.queryInt('SELECT count(*) FROM notes'), 0);
+    await storage.executeBatch('DROP TRIGGER fail_log');
+    expect((await run()).added, 1);
+    expect(
+      await storage.queryInt('SELECT due FROM cards'),
+      12 + storage.timingTodayForNow().daysElapsed - sourceDay,
+    );
+    expect(
+      await storage.queryInt(
+        'SELECT count(*) FROM cards c JOIN revlog r ON r.cid=c.id WHERE c.id!=42 AND c.ivl=7 AND r.time=987',
+      ),
+      1,
+    );
+    expect((await run(duplicates: 1)).preserved, 1);
+    expect(await storage.queryInt('SELECT count(*) FROM revlog'), 1);
+    await storage.executeBatch(
+      'UPDATE cards SET type=0,queue=0,reps=0,ivl=0,factor=2211',
+    );
+    await expectLater(run(), rejected);
+    expect(await storage.queryInt('SELECT factor FROM cards'), 2211);
+    await storage.executeBatch('UPDATE cards SET ivl=20');
+    await expectLater(run(), rejected);
+    expect(await storage.queryInt('SELECT ivl FROM cards'), 20);
+    await storage.executeBatch(
+      'DELETE FROM revlog; DELETE FROM cards; DELETE FROM notes;',
+    );
+    final suspended = sqlite3.open(sourcePath);
+    suspended.createCollation(
+      name: 'unicase',
+      function: (a, b) => (a ?? '').compareTo(b ?? ''),
+    );
+    suspended.execute(
+      'ALTER TABLE cards RENAME COLUMN type TO TYPE; ALTER TABLE cards RENAME COLUMN queue TO QUEUE; ALTER TABLE cards RENAME COLUMN did TO DID;',
+    );
+    suspended.execute(
+      'DELETE FROM revlog; UPDATE cards SET queue=-1,type=0,reps=0,ivl=0;',
+    );
+    suspended.close();
+    await expectLater(
+      storage.importApkg(await package(), deckId: deck.id),
+      rejected,
+    );
+    for (var attempt = 0; attempt < 2; attempt++) {
       await storage.importApkg(
-        freshBytes,
+        await package(),
         deckId: deck.id,
         confirmScheduling: (_, _, _) async => true,
       );
-      expect(
-        await storage.queryInt(
-          "SELECT count(*) FROM cards WHERE due=500 AND data LIKE '%sample%'",
-        ),
-        1,
-      );
-      await storage.executeBatch(
-        """UPDATE cards SET data='{"cd":"sample", "d":4.0,"s":2}'""",
-      );
-      await storage.importApkg(
+      expect(await storage.queryInt('SELECT queue FROM cards'), -1);
+    }
+    final invalidQueue = sqlite3.open(sourcePath);
+    invalidQueue.execute('UPDATE cards SET type=1,queue=1,due=5');
+    invalidQueue.close();
+    await expectLater(
+      storage.importApkg(
+        await package(),
+        deckId: deck.id,
+        confirmScheduling: (_, _, _) async =>
+            fail('invalid queue reached consent'),
+      ),
+      rejected,
+    );
+    await storage.executeBatch('DELETE FROM cards; DELETE FROM notes;');
+    final fresh = sqlite3.open(sourcePath);
+    fresh.execute('UPDATE cards SET type=0,queue=0,due=500,data=?', [
+      '{"s":2,"d":4,"cd":"sample"}',
+    ]);
+    fresh.execute('INSERT INTO revlog VALUES(1000,42,-1,3,7,4,2500,987,1)');
+    fresh.close();
+    final freshBytes = await package();
+    await storage.importApkg(
+      freshBytes,
+      deckId: deck.id,
+      confirmScheduling: (_, _, _) async => true,
+    );
+    expect(
+      await storage.queryInt(
+        "SELECT count(*) FROM cards WHERE due=500 AND data LIKE '%sample%'",
+      ),
+      1,
+    );
+    await storage.executeBatch(
+      """UPDATE cards SET data='{"cd":"sample", "d":4.0,"s":2}'""",
+    );
+    await storage.importApkg(
+      freshBytes,
+      deckId: deck.id,
+      confirmScheduling: (_, _, _) async => true,
+    );
+    await storage.executeBatch('UPDATE cards SET due=501');
+    await expectLater(
+      storage.importApkg(
         freshBytes,
         deckId: deck.id,
         confirmScheduling: (_, _, _) async => true,
-      );
-      await storage.executeBatch('UPDATE cards SET due=501');
-      await expectLater(
-        storage.importApkg(
-          freshBytes,
-          deckId: deck.id,
-          confirmScheduling: (_, _, _) async => true,
-        ),
-        rejected,
-      );
-      final malformed = sqlite3.open(sourcePath);
-      malformed.execute("UPDATE cards SET type=0,queue=-1,data=?", [
-        '{"s":3,"d":5,"cd":42}',
-      ]);
-      malformed.close();
-      await expectLater(
-        storage.importApkg(
-          await package(),
-          deckId: deck.id,
-          confirmScheduling: (_, _, _) async =>
-              fail('invalid data reached consent'),
-        ),
-        rejected,
-      );
-      final broken = sqlite3.open(sourcePath);
-      broken.execute("UPDATE cards SET data='{}'");
-      broken.execute('UPDATE revlog SET cid=999');
-      broken.close();
-      await expectLater(
-        storage.importApkg(
-          await package(),
-          deckId: deck.id,
-          confirmScheduling: (_, _, _) async => true,
-        ),
-        rejected,
-      );
-    },
-  );
+      ),
+      rejected,
+    );
+    final malformed = sqlite3.open(sourcePath);
+    malformed.execute("UPDATE cards SET type=0,queue=-1,data=?", [
+      '{"s":3,"d":5,"cd":42}',
+    ]);
+    malformed.close();
+    await expectLater(
+      storage.importApkg(
+        await package(),
+        deckId: deck.id,
+        confirmScheduling: (_, _, _) async =>
+            fail('invalid data reached consent'),
+      ),
+      rejected,
+    );
+    final broken = sqlite3.open(sourcePath);
+    broken.execute("UPDATE cards SET data='{}'");
+    broken.execute('UPDATE revlog SET cid=999');
+    broken.close();
+    await expectLater(
+      storage.importApkg(
+        await package(),
+        deckId: deck.id,
+        confirmScheduling: (_, _, _) async => true,
+      ),
+      rejected,
+    );
+  });
   test(
     'per-row routing rejects a conflicting template override before writing',
     () async {
@@ -335,291 +619,293 @@ void main() {
     }
   });
 
-  test(
-    'exports a readable current and schema-11 APKG without changing live DB',
-    () async {
-      final database = await _openLatestCollection(path);
-      final before = await database.queryInt('select ver from col');
-      final sourceConf =
-          jsonDecode(await database.queryString('SELECT conf FROM col'))
-              as Map<String, dynamic>;
-      final sourceCreationOffset = sourceConf['creationOffset'];
-      final profileConf = {
-        ...sourceConf,
-        'activeDecks': [88],
-        'curDeck': 99,
-        'profileOnly': true,
-      };
-      await database.executeBatch(
-        "UPDATE col SET conf = '${jsonEncode(profileConf).replaceAll("'", "''")}'",
-      );
+  test('exports a readable current and schema-11 APKG without changing live DB', () async {
+    final database = await _openLatestCollection(path);
+    final before = await database.queryInt('select ver from col');
+    final sourceConf = jsonDecode(
+      await database.queryString('SELECT conf FROM col'),
+    ) as Map<String, dynamic>;
+    final sourceCreationOffset = sourceConf['creationOffset'];
+    final profileConf = {
+      ...sourceConf,
+      'activeDecks': [88],
+      'curDeck': 99,
+      'profileOnly': true,
+    };
+    await database.executeBatch(
+      "UPDATE col SET conf = '${jsonEncode(profileConf).replaceAll("'", "''")}'",
+    );
 
-      final bytes = await database.exportApkg(
-        options: const ApkgExportOptions(withMedia: false),
-      );
-      final archive = ZipDecoder().decodeBytes(bytes);
-      final current = zstdDecode(
-        Uint8List.fromList(
-          archive.findFile('collection.anki21b')!.content as List<int>,
-        ),
-      );
-      final compatibility = archive.findFile('collection.anki2')!;
-      final currentPath = '${directory.path}/export-current.anki2';
-      final compatibilityPath = '${directory.path}/export-legacy.anki2';
-      await File(currentPath).writeAsBytes(current);
-      await File(
-        compatibilityPath,
-      ).writeAsBytes(compatibility.content as List<int>);
-      final currentDb = sqlite3.open(currentPath);
-      final compatibilityDb = sqlite3.open(compatibilityPath);
-      expect(currentDb.select('select ver from col').single['ver'], 18);
-      expect(compatibilityDb.select('select ver from col').single['ver'], 11);
-      final exportedConf =
-          jsonDecode(
-                currentDb.select('SELECT conf FROM col').single['conf']
-                    as String,
-              )
-              as Map<String, dynamic>;
-      expect(exportedConf['activeDecks'], [1]);
-      expect(exportedConf['curDeck'], 1);
-      expect(exportedConf['profileOnly'], isNull);
-      expect(exportedConf['creationOffset'], sourceCreationOffset);
-      expect(
-        compatibilityDb.select('SELECT conf FROM col').single['conf'],
-        isNot(contains('profileOnly')),
-      );
-      currentDb.close();
-      compatibilityDb.close();
-      expect(await database.queryInt('select ver from col'), before);
-      expect(
-        jsonDecode(await database.queryString('SELECT conf FROM col')),
-        profileConf,
-      );
-      await database.close();
-    },
-  );
-
-  test('deck selection includes descendants and excludes sibling notes', () async {
-    final mediaStore = _MemoryMediaStorage({
-      ' clip.mp3': [8],
-      'a:b': [6],
-      'latex-060219fbf3ddb74306abddaf4504276ad793b029.png': [9],
-      'photo.png': [1, 2, 3],
-      'private.pdf': [7],
-      'z%20.png': [4, 5],
-    });
-    final initial = await _openLatestCollection(path);
-    var notetypeRandom = BigInt.one;
-    await initial.addInitialStockNoteTypes(
-      names: _InitialText().stockNotetypeNames,
-      randomU64: () {
-        final value = notetypeRandom;
-        notetypeRandom += BigInt.one;
-        return value;
-      },
-      now: DateTime.now(),
+    final bytes = await database.exportApkg(
+      options: const ApkgExportOptions(withMedia: false),
     );
-    final now = DateTime.now().millisecondsSinceEpoch - 60000;
-    final noteId = now;
-    final siblingNoteId = now + 1;
-    final selectedCardId = now + 2;
-    final siblingCardId = now + 3;
-    final notetypeId = await initial.queryInt(
-      "select id from notetypes where name = 'Basic'",
-    );
-    await initial.close();
-    final seed = sqlite3.open(path);
-    seed.createCollation(
-      name: 'unicase',
-      function: (left, right) =>
-          (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
-    );
-    final rootKind = proto.Deck_KindContainer(
-      normal: proto.Deck_Normal(configId: Int64.ONE),
-    ).writeToBuffer();
-    for (final deck in [
-      (2, 'Root'),
-      (3, 'Root\x1fChild'),
-      (4, 'Root\x1fSibling'),
-    ]) {
-      seed.execute(
-        'insert into decks (id, name, mtime_secs, usn, common, kind) '
-        'values (?, ?, 0, -1, ?, ?)',
-        [deck.$1, deck.$2, proto.Deck_Common().writeToBuffer(), rootKind],
-      );
-    }
-    seed.execute(
-      'insert into notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, '
-      'flags, data) values (?, ?, ?, 0, -1, ?, ?, 0, 0, 0, ?)',
-      [
-        noteId,
-        'selected',
-        notetypeId,
-        'marked leech kept',
-        '<img src="photo.png"><img src="z%20.png">'
-            '<img src="a:b">'
-            '<div data="private.pdf"></div>'
-            '<img src="../unsafe.png">'
-            '<img src="missing.png">'
-            '[sound: clip.mp3][\$]<b>hello</b>&nbsp; world[/\$]\x1fback',
-        '',
-      ],
-    );
-    seed.execute(
-      'insert into notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, '
-      'flags, data) values (?, ?, ?, 0, -1, ?, ?, 0, 0, 0, ?)',
-      [siblingNoteId, 'sibling', notetypeId, '', 'other\x1fback', ''],
-    );
-    seed.execute(
-      'insert into cards (id, nid, did, ord, mod, usn, type, queue, due, '
-      'ivl, factor, reps, lapses, `left`, odue, odid, flags, data) '
-      'values (?, ?, 3, 0, 0, -1, 2, 2, 10, 5, 2500, 1, 0, 0, 0, 0, 4, ?)',
-      [selectedCardId, noteId, '{}'],
-    );
-    seed.execute(
-      'insert into cards (id, nid, did, ord, mod, usn, type, queue, due, '
-      'ivl, factor, reps, lapses, `left`, odue, odid, flags, data) '
-      'values (?, ?, 4, 0, 0, -1, 2, 2, 10, 5, 2500, 1, 0, 0, 0, 0, 4, ?)',
-      [siblingCardId, siblingNoteId, '{}'],
-    );
-    seed.execute(
-      'insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) '
-      'values (?, ?, -1, 3, 10, 5, 2500, 1000, 1)',
-      [now + 4, selectedCardId],
-    );
-    seed.execute(
-      'insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) '
-      'values (?, ?, -1, 3, 10, 5, 2500, 1000, 1)',
-      [now + 5, siblingCardId],
-    );
-    for (final tag in ['marked', 'leech', 'kept', 'other', 'stale']) {
-      seed.execute('INSERT INTO tags (tag, usn) VALUES (?, -1)', [tag]);
-    }
-    for (final key in ['curDeck', '_nt_9_lastDeck', 'profileOnly']) {
-      seed.execute(
-        'INSERT INTO config (key, usn, mtime_secs, val) VALUES (?, -1, 0, ?)',
-        [key, utf8.encode('"private"')],
-      );
-    }
-
-    seed.close();
-    final database = await _openLatestCollection(
-      path,
-      driver: _driverWithMedia(mediaStore),
-    );
-    final apkg = await database.exportApkg(
-      limit: ApkgExportLimit(deckId: Int64(3)),
-    );
-    final archive = ZipDecoder().decodeBytes(apkg);
-    final currentBytes = zstdDecode(
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final current = zstdDecode(
       Uint8List.fromList(
         archive.findFile('collection.anki21b')!.content as List<int>,
       ),
     );
-    final currentPath = '${directory.path}/selected-export.db';
-    await File(currentPath).writeAsBytes(currentBytes);
-    final exported = sqlite3.open(currentPath);
-    exported.createCollation(
-      name: 'unicase',
-      function: (left, right) =>
-          (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
-    );
-    expect(exported.select('select id from notes').map((row) => row['id']), [
-      noteId,
-    ]);
-    expect(exported.select('select id from cards').map((row) => row['id']), [
-      selectedCardId,
-    ]);
-    expect(exported.select('select flags from cards').single['flags'], 0);
-    expect(exported.select('select tags from notes').single['tags'], 'kept');
+    final compatibility = archive.findFile('collection.anki2')!;
+    final currentPath = '${directory.path}/export-current.anki2';
+    final compatibilityPath = '${directory.path}/export-legacy.anki2';
+    await File(currentPath).writeAsBytes(current);
+    await File(compatibilityPath)
+        .writeAsBytes(compatibility.content as List<int>);
+    final currentDb = sqlite3.open(currentPath);
+    final compatibilityDb = sqlite3.open(compatibilityPath);
+    expect(currentDb.select('select ver from col').single['ver'], 18);
+    expect(compatibilityDb.select('select ver from col').single['ver'], 11);
+    final exportedConf = jsonDecode(
+      currentDb.select('SELECT conf FROM col').single['conf'] as String,
+    ) as Map<String, dynamic>;
+    expect(exportedConf['activeDecks'], [1]);
+    expect(exportedConf['curDeck'], 1);
+    expect(exportedConf['profileOnly'], isNull);
+    expect(exportedConf['creationOffset'], sourceCreationOffset);
     expect(
-      exported.select('SELECT DISTINCT ntid FROM fields').single['ntid'],
-      notetypeId,
+      compatibilityDb.select('SELECT conf FROM col').single['conf'],
+      isNot(contains('profileOnly')),
     );
-    expect(exported.select('select count(*) from tags').single[0], 0);
-    expect(exported.select('select count(*) from config').single[0], 0);
-    expect(exported.select('select count(*) from revlog').single[0], 0);
-    expect(exported.select('select count(*) from decks').single[0], 2);
-    expect(archive.findFile('0'), isNotNull);
+    currentDb.close();
+    compatibilityDb.close();
+    expect(await database.queryInt('select ver from col'), before);
     expect(
-      zstdDecode(
-        Uint8List.fromList(archive.findFile('0')!.content as List<int>),
-      ),
-      [8],
+      jsonDecode(await database.queryString('SELECT conf FROM col')),
+      profileConf,
     );
-    expect(
-      zstdDecode(
-        Uint8List.fromList(archive.findFile('1')!.content as List<int>),
-      ),
-      [9],
-    );
-    expect(
-      zstdDecode(
-        Uint8List.fromList(archive.findFile('2')!.content as List<int>),
-      ),
-      [1, 2, 3],
-    );
-    expect(
-      zstdDecode(
-        Uint8List.fromList(archive.findFile('3')!.content as List<int>),
-      ),
-      [4, 5],
-    );
-    expect(archive.findFile('4'), isNull);
-    exported.close();
-
-    final legacyApkg = await database.exportApkg(
-      limit: ApkgExportLimit(deckId: Int64(3)),
-      options: const ApkgExportOptions(
-        withScheduling: true,
-        withDeckConfigs: true,
-        legacy: true,
-      ),
-    );
-    final legacyArchive = ZipDecoder().decodeBytes(legacyApkg);
-    final legacyCurrentPath = '${directory.path}/legacy-current.db';
-    final legacyCompatibilityPath = '${directory.path}/legacy-compat.db';
-    await File(legacyCurrentPath).writeAsBytes(
-      legacyArchive.findFile('collection.anki21')!.content as List<int>,
-    );
-    await File(legacyCompatibilityPath).writeAsBytes(
-      legacyArchive.findFile('collection.anki2')!.content as List<int>,
-    );
-    final legacyCurrent = sqlite3.open(legacyCurrentPath);
-    final legacyCompatibility = sqlite3.open(legacyCompatibilityPath);
-    legacyCurrent.createCollation(
-      name: 'unicase',
-      function: (left, right) =>
-          (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
-    );
-    legacyCompatibility.createCollation(
-      name: 'unicase',
-      function: (left, right) =>
-          (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
-    );
-    expect(legacyCurrent.select('select ver from col').single['ver'], 18);
-    expect(legacyCompatibility.select('select ver from col').single['ver'], 11);
-    expect(legacyCurrent.select('select count(*) from revlog').single[0], 1);
-    expect(legacyCurrent.select('select flags from cards').single['flags'], 4);
-    expect(
-      jsonDecode(
-        utf8.decode(legacyArchive.findFile('media')!.content as List<int>),
-      ),
-      {
-        '0': ' clip.mp3',
-        '1': 'latex-060219fbf3ddb74306abddaf4504276ad793b029.png',
-        '2': 'photo.png',
-        '3': 'z%20.png',
-      },
-    );
-    expect(legacyArchive.findFile('0')!.content, [8]);
-    expect(legacyArchive.findFile('1')!.content, [9]);
-    expect(legacyArchive.findFile('2')!.content, [1, 2, 3]);
-    expect(legacyArchive.findFile('3')!.content, [4, 5]);
-    legacyCurrent.close();
-    legacyCompatibility.close();
     await database.close();
   });
+
+  test(
+    'deck selection includes descendants and excludes sibling notes',
+    () async {
+      final mediaStore = _MemoryMediaStorage({
+        ' clip.mp3': [8],
+        'a:b': [6],
+        'latex-060219fbf3ddb74306abddaf4504276ad793b029.png': [9],
+        'photo.png': [1, 2, 3],
+        'private.pdf': [7],
+        'z%20.png': [4, 5],
+      });
+      final initial = await _openLatestCollection(path);
+      var notetypeRandom = BigInt.one;
+      await initial.addInitialStockNoteTypes(
+        names: _InitialText().stockNotetypeNames,
+        randomU64: () {
+          final value = notetypeRandom;
+          notetypeRandom += BigInt.one;
+          return value;
+        },
+        now: DateTime.now(),
+      );
+      final now = DateTime.now().millisecondsSinceEpoch - 60000;
+      final noteId = now;
+      final siblingNoteId = now + 1;
+      final selectedCardId = now + 2;
+      final siblingCardId = now + 3;
+      final notetypeId = await initial.queryInt(
+        "select id from notetypes where name = 'Basic'",
+      );
+      await initial.close();
+      final seed = sqlite3.open(path);
+      seed.createCollation(
+        name: 'unicase',
+        function: (left, right) =>
+            (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
+      );
+      final rootKind = proto.Deck_KindContainer(
+        normal: proto.Deck_Normal(configId: Int64.ONE),
+      ).writeToBuffer();
+      for (final deck in [
+        (2, 'Root'),
+        (3, 'Root\x1fChild'),
+        (4, 'Root\x1fSibling'),
+      ]) {
+        seed.execute(
+          'insert into decks (id, name, mtime_secs, usn, common, kind) '
+          'values (?, ?, 0, -1, ?, ?)',
+          [deck.$1, deck.$2, proto.Deck_Common().writeToBuffer(), rootKind],
+        );
+      }
+      seed.execute(
+        'insert into notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, '
+        'flags, data) values (?, ?, ?, 0, -1, ?, ?, 0, 0, 0, ?)',
+        [
+          noteId,
+          'selected',
+          notetypeId,
+          'marked leech kept',
+          '<img src="photo.png"><img src="z%20.png">'
+              '<img src="a:b">'
+              '<div data="private.pdf"></div>'
+              '<img src="../unsafe.png">'
+              '<img src="missing.png">'
+              '[sound: clip.mp3][\$]<b>hello</b>&nbsp; world[/\$]\x1fback',
+          '',
+        ],
+      );
+      seed.execute(
+        'insert into notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, '
+        'flags, data) values (?, ?, ?, 0, -1, ?, ?, 0, 0, 0, ?)',
+        [siblingNoteId, 'sibling', notetypeId, '', 'other\x1fback', ''],
+      );
+      seed.execute(
+        'insert into cards (id, nid, did, ord, mod, usn, type, queue, due, '
+        'ivl, factor, reps, lapses, `left`, odue, odid, flags, data) '
+        'values (?, ?, 3, 0, 0, -1, 2, 2, 10, 5, 2500, 1, 0, 0, 0, 0, 4, ?)',
+        [selectedCardId, noteId, '{}'],
+      );
+      seed.execute(
+        'insert into cards (id, nid, did, ord, mod, usn, type, queue, due, '
+        'ivl, factor, reps, lapses, `left`, odue, odid, flags, data) '
+        'values (?, ?, 4, 0, 0, -1, 2, 2, 10, 5, 2500, 1, 0, 0, 0, 0, 4, ?)',
+        [siblingCardId, siblingNoteId, '{}'],
+      );
+      seed.execute(
+        'insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) '
+        'values (?, ?, -1, 3, 10, 5, 2500, 1000, 1)',
+        [now + 4, selectedCardId],
+      );
+      seed.execute(
+        'insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) '
+        'values (?, ?, -1, 3, 10, 5, 2500, 1000, 1)',
+        [now + 5, siblingCardId],
+      );
+      for (final tag in ['marked', 'leech', 'kept', 'other', 'stale']) {
+        seed.execute('INSERT INTO tags (tag, usn) VALUES (?, -1)', [tag]);
+      }
+      for (final key in ['curDeck', '_nt_9_lastDeck', 'profileOnly']) {
+        seed.execute(
+          'INSERT INTO config (key, usn, mtime_secs, val) VALUES (?, -1, 0, ?)',
+          [key, utf8.encode('"private"')],
+        );
+      }
+
+      seed.close();
+      final database = await _openLatestCollection(
+        path,
+        driver: _driverWithMedia(mediaStore),
+      );
+      final apkg = await database.exportApkg(
+        limit: ApkgExportLimit(deckId: Int64(3)),
+      );
+      final archive = ZipDecoder().decodeBytes(apkg);
+      final currentBytes = zstdDecode(
+        Uint8List.fromList(
+          archive.findFile('collection.anki21b')!.content as List<int>,
+        ),
+      );
+      final currentPath = '${directory.path}/selected-export.db';
+      await File(currentPath).writeAsBytes(currentBytes);
+      final exported = sqlite3.open(currentPath);
+      exported.createCollation(
+        name: 'unicase',
+        function: (left, right) =>
+            (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
+      );
+      expect(exported.select('select id from notes').map((row) => row['id']), [
+        noteId,
+      ]);
+      expect(exported.select('select id from cards').map((row) => row['id']), [
+        selectedCardId,
+      ]);
+      expect(exported.select('select flags from cards').single['flags'], 0);
+      expect(exported.select('select tags from notes').single['tags'], 'kept');
+      expect(
+        exported.select('SELECT DISTINCT ntid FROM fields').single['ntid'],
+        notetypeId,
+      );
+      expect(exported.select('select count(*) from tags').single[0], 0);
+      expect(exported.select('select count(*) from config').single[0], 0);
+      expect(exported.select('select count(*) from revlog').single[0], 0);
+      expect(exported.select('select count(*) from decks').single[0], 2);
+      expect(archive.findFile('0'), isNotNull);
+      expect(
+        zstdDecode(
+          Uint8List.fromList(archive.findFile('0')!.content as List<int>),
+        ),
+        [8],
+      );
+      expect(
+        zstdDecode(
+          Uint8List.fromList(archive.findFile('1')!.content as List<int>),
+        ),
+        [9],
+      );
+      expect(
+        zstdDecode(
+          Uint8List.fromList(archive.findFile('2')!.content as List<int>),
+        ),
+        [1, 2, 3],
+      );
+      expect(
+        zstdDecode(
+          Uint8List.fromList(archive.findFile('3')!.content as List<int>),
+        ),
+        [4, 5],
+      );
+      expect(archive.findFile('4'), isNull);
+      exported.close();
+
+      final legacyApkg = await database.exportApkg(
+        limit: ApkgExportLimit(deckId: Int64(3)),
+        options: const ApkgExportOptions(
+          withScheduling: true,
+          withDeckConfigs: true,
+          legacy: true,
+        ),
+      );
+      final legacyArchive = ZipDecoder().decodeBytes(legacyApkg);
+      final legacyCurrentPath = '${directory.path}/legacy-current.db';
+      final legacyCompatibilityPath = '${directory.path}/legacy-compat.db';
+      await File(legacyCurrentPath).writeAsBytes(
+        legacyArchive.findFile('collection.anki21')!.content as List<int>,
+      );
+      await File(legacyCompatibilityPath).writeAsBytes(
+        legacyArchive.findFile('collection.anki2')!.content as List<int>,
+      );
+      final legacyCurrent = sqlite3.open(legacyCurrentPath);
+      final legacyCompatibility = sqlite3.open(legacyCompatibilityPath);
+      legacyCurrent.createCollation(
+        name: 'unicase',
+        function: (left, right) =>
+            (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
+      );
+      legacyCompatibility.createCollation(
+        name: 'unicase',
+        function: (left, right) =>
+            (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
+      );
+      expect(legacyCurrent.select('select ver from col').single['ver'], 18);
+      expect(
+        legacyCompatibility.select('select ver from col').single['ver'],
+        11,
+      );
+      expect(legacyCurrent.select('select count(*) from revlog').single[0], 1);
+      expect(
+        legacyCurrent.select('select flags from cards').single['flags'],
+        4,
+      );
+      expect(
+        jsonDecode(
+          utf8.decode(legacyArchive.findFile('media')!.content as List<int>),
+        ),
+        {
+          '0': ' clip.mp3',
+          '1': 'latex-060219fbf3ddb74306abddaf4504276ad793b029.png',
+          '2': 'photo.png',
+          '3': 'z%20.png',
+        },
+      );
+      expect(legacyArchive.findFile('0')!.content, [8]);
+      expect(legacyArchive.findFile('1')!.content, [9]);
+      expect(legacyArchive.findFile('2')!.content, [1, 2, 3]);
+      expect(legacyArchive.findFile('3')!.content, [4, 5]);
+      legacyCurrent.close();
+      legacyCompatibility.close();
+      await database.close();
+    },
+  );
 
   test(
     'large APKG selections exceed the common SQLite bind-variable limit',
@@ -807,9 +1093,8 @@ void main() {
         [
           'Default\x1fFiltered',
           proto.Deck_Common(newStudied: 5).writeToBuffer(),
-          proto.Deck_KindContainer(
-            filtered: proto.Deck_Filtered(),
-          ).writeToBuffer(),
+          proto.Deck_KindContainer(filtered: proto.Deck_Filtered())
+              .writeToBuffer(),
         ],
       );
       seed.execute(
@@ -882,149 +1167,134 @@ void main() {
     },
   );
 
-  test(
-    'scheduling-on export restores filtered card when home deck is absent',
-    () async {
-      final initial = await _openLatestCollection(path);
-      var random = BigInt.one;
-      await initial.addInitialStockNoteTypes(
-        names: _InitialText().stockNotetypeNames,
-        randomU64: () {
-          final value = random;
-          random += BigInt.one;
-          return value;
-        },
-        now: DateTime.now(),
-      );
-      final notetypeId = await initial.queryInt(
-        "SELECT id FROM notetypes WHERE name = 'Basic'",
-      );
-      await initial.close();
+  test('scheduling-on export restores filtered card when home deck is absent', () async {
+    final initial = await _openLatestCollection(path);
+    var random = BigInt.one;
+    await initial.addInitialStockNoteTypes(
+      names: _InitialText().stockNotetypeNames,
+      randomU64: () {
+        final value = random;
+        random += BigInt.one;
+        return value;
+      },
+      now: DateTime.now(),
+    );
+    final notetypeId = await initial.queryInt(
+      "SELECT id FROM notetypes WHERE name = 'Basic'",
+    );
+    await initial.close();
 
-      final noteId = DateTime.now().millisecondsSinceEpoch - 30000;
-      final cardId = noteId + 1;
-      final seed = sqlite3.open(path);
-      seed.createCollation(
-        name: 'unicase',
-        function: (left, right) =>
-            (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
-      );
-      seed.execute(
-        'INSERT INTO decks (id, name, mtime_secs, usn, common, kind) '
-        'VALUES (2, ?, 0, -1, ?, ?)',
-        [
-          'Home',
-          proto.Deck_Common().writeToBuffer(),
-          proto.Deck_KindContainer(
-            normal: proto.Deck_Normal(configId: Int64.ONE),
-          ).writeToBuffer(),
-        ],
-      );
-      seed.execute(
-        'INSERT INTO decks (id, name, mtime_secs, usn, common, kind) '
-        'VALUES (3, ?, 0, -1, ?, ?)',
-        [
-          'Filtered',
-          proto.Deck_Common().writeToBuffer(),
-          proto.Deck_KindContainer(
-            filtered: proto.Deck_Filtered(),
-          ).writeToBuffer(),
-        ],
-      );
-      seed.execute(
-        'INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, '
-        'flags, data) VALUES (?, ?, ?, 0, -1, ?, ?, 0, 0, 0, ?)',
-        [
-          noteId,
-          'missing-home-deck',
-          notetypeId,
-          'marked',
-          'front\x1fback',
-          '',
-        ],
-      );
-      seed.execute(
-        'INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, '
-        'ivl, factor, reps, lapses, `left`, odue, odid, flags, data) '
-        'VALUES (?, ?, 3, 0, 0, -1, 2, 2, 100, 15, 2500, 2, 1, 0, 44, 2, 4, ?)',
-        [cardId, noteId, '{}'],
-      );
-      seed.execute(
-        'INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, '
-        'flags, data) VALUES (?, ?, ?, 0, -1, ?, ?, 0, 0, 0, ?)',
-        [
-          noteId + 3,
-          'missing-home-deck',
-          notetypeId,
-          'marked',
-          'front2\x1fback2',
-          '',
-        ],
-      );
-      seed.execute(
-        'INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, '
-        'ivl, factor, reps, lapses, `left`, odue, odid, flags, data) '
-        'VALUES (?, ?, 3, 0, 0, -1, 2, 2, 101, 15, 2500, 2, 1, 0, 55, 99, 2, ?)',
-        [cardId + 4, noteId + 3, '{}'],
-      );
-      seed.execute(
-        'INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, '
-        'type) VALUES (?, ?, -1, 3, 15, 10, 2500, 3000, 1)',
-        [noteId + 2, cardId],
-      );
-      seed.close();
+    final noteId = DateTime.now().millisecondsSinceEpoch - 30000;
+    final cardId = noteId + 1;
+    final seed = sqlite3.open(path);
+    seed.createCollation(
+      name: 'unicase',
+      function: (left, right) =>
+          (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
+    );
+    seed.execute(
+      'INSERT INTO decks (id, name, mtime_secs, usn, common, kind) '
+      'VALUES (2, ?, 0, -1, ?, ?)',
+      [
+        'Home',
+        proto.Deck_Common().writeToBuffer(),
+        proto.Deck_KindContainer(normal: proto.Deck_Normal(configId: Int64.ONE))
+            .writeToBuffer(),
+      ],
+    );
+    seed.execute(
+      'INSERT INTO decks (id, name, mtime_secs, usn, common, kind) '
+      'VALUES (3, ?, 0, -1, ?, ?)',
+      [
+        'Filtered',
+        proto.Deck_Common().writeToBuffer(),
+        proto.Deck_KindContainer(filtered: proto.Deck_Filtered())
+            .writeToBuffer(),
+      ],
+    );
+    seed.execute(
+      'INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, '
+      'flags, data) VALUES (?, ?, ?, 0, -1, ?, ?, 0, 0, 0, ?)',
+      [noteId, 'missing-home-deck', notetypeId, 'marked', 'front\x1fback', ''],
+    );
+    seed.execute(
+      'INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, '
+      'ivl, factor, reps, lapses, `left`, odue, odid, flags, data) '
+      'VALUES (?, ?, 3, 0, 0, -1, 2, 2, 100, 15, 2500, 2, 1, 0, 44, 2, 4, ?)',
+      [cardId, noteId, '{}'],
+    );
+    seed.execute(
+      'INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, '
+      'flags, data) VALUES (?, ?, ?, 0, -1, ?, ?, 0, 0, 0, ?)',
+      [
+        noteId + 3,
+        'missing-home-deck',
+        notetypeId,
+        'marked',
+        'front2\x1fback2',
+        '',
+      ],
+    );
+    seed.execute(
+      'INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, '
+      'ivl, factor, reps, lapses, `left`, odue, odid, flags, data) '
+      'VALUES (?, ?, 3, 0, 0, -1, 2, 2, 101, 15, 2500, 2, 1, 0, 55, 99, 2, ?)',
+      [cardId + 4, noteId + 3, '{}'],
+    );
+    seed.execute(
+      'INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, '
+      'type) VALUES (?, ?, -1, 3, 15, 10, 2500, 3000, 1)',
+      [noteId + 2, cardId],
+    );
+    seed.close();
 
-      final database = await _openLatestCollection(path);
-      final apkg = await database.exportApkg(
-        limit: ApkgExportLimit(cardIds: [Int64(cardId), Int64(cardId + 4)]),
-        options: const ApkgExportOptions(
-          withScheduling: true,
-          withMedia: false,
-        ),
-      );
-      final archive = ZipDecoder().decodeBytes(apkg);
-      final current = zstdDecode(
-        Uint8List.fromList(
-          archive.findFile('collection.anki21b')!.content as List<int>,
-        ),
-      );
-      final exportPath = '${directory.path}/filtered-scheduled-export.db';
-      await File(exportPath).writeAsBytes(current);
-      final exported = sqlite3.open(exportPath);
-      exported.createCollation(
-        name: 'unicase',
-        function: (left, right) =>
-            (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
-      );
+    final database = await _openLatestCollection(path);
+    final apkg = await database.exportApkg(
+      limit: ApkgExportLimit(cardIds: [Int64(cardId), Int64(cardId + 4)]),
+      options: const ApkgExportOptions(withScheduling: true, withMedia: false),
+    );
+    final archive = ZipDecoder().decodeBytes(apkg);
+    final current = zstdDecode(
+      Uint8List.fromList(
+        archive.findFile('collection.anki21b')!.content as List<int>,
+      ),
+    );
+    final exportPath = '${directory.path}/filtered-scheduled-export.db';
+    await File(exportPath).writeAsBytes(current);
+    final exported = sqlite3.open(exportPath);
+    exported.createCollation(
+      name: 'unicase',
+      function: (left, right) =>
+          (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
+    );
 
-      final cards = exported.select(
-        'SELECT id, did, odid, due, queue, flags FROM cards ORDER BY id',
-      );
-      expect(cards.length, 2);
-      expect(cards[0]['did'], 3);
-      expect(cards[0]['odid'], 0);
-      expect(cards[0]['due'], 44);
-      expect(cards[0]['queue'], 2);
-      expect(cards[0]['flags'], 4);
-      expect(cards[1]['did'], 3);
-      expect(cards[1]['odid'], 0);
-      expect(cards[1]['due'], 55);
-      expect(cards[1]['queue'], 2);
-      expect(cards[1]['flags'], 2);
-      expect(
-        exported.select('SELECT id FROM decks').map((row) => row['id']).toSet(),
-        {2, 3},
-      );
-      expect(exported.select('SELECT id FROM revlog').length, 1);
-      final kind = proto.Deck_KindContainer.fromBuffer(
-        exported.select('SELECT kind FROM decks WHERE id = 3').single['kind']
-            as List<int>,
-      );
-      expect(kind.hasNormal(), isTrue);
-      exported.close();
-      await database.close();
-    },
-  );
+    final cards = exported.select(
+      'SELECT id, did, odid, due, queue, flags FROM cards ORDER BY id',
+    );
+    expect(cards.length, 2);
+    expect(cards[0]['did'], 3);
+    expect(cards[0]['odid'], 0);
+    expect(cards[0]['due'], 44);
+    expect(cards[0]['queue'], 2);
+    expect(cards[0]['flags'], 4);
+    expect(cards[1]['did'], 3);
+    expect(cards[1]['odid'], 0);
+    expect(cards[1]['due'], 55);
+    expect(cards[1]['queue'], 2);
+    expect(cards[1]['flags'], 2);
+    expect(
+      exported.select('SELECT id FROM decks').map((row) => row['id']).toSet(),
+      {2, 3},
+    );
+    expect(exported.select('SELECT id FROM revlog').length, 1);
+    final kind = proto.Deck_KindContainer.fromBuffer(
+      exported.select('SELECT kind FROM decks WHERE id = 3').single['kind']
+          as List<int>,
+    );
+    expect(kind.hasNormal(), isTrue);
+    exported.close();
+    await database.close();
+  });
 
   test('creates schema 11 and current-schema reopen is a no-op', () async {
     final database = await CollectionSqliteStorage.open(
@@ -1091,9 +1361,9 @@ void main() {
     'reads the study time limit from legacy collection preferences',
     () async {
       final database = await _openLatestCollection(path);
-      final config =
-          jsonDecode(await database.queryString('SELECT conf FROM col'))
-              as Map<String, dynamic>;
+      final config = jsonDecode(
+        await database.queryString('SELECT conf FROM col'),
+      ) as Map<String, dynamic>;
       expect(database.readLegacyCollectionConfigInt('timeLim'), isNull);
 
       config['timeLim'] = 180;
@@ -1111,148 +1381,151 @@ void main() {
     },
   );
 
-  test('source callbacks create localized defaults and reopen unchanged', () async {
-    final database = await CollectionSqliteStorage.open(
-      driver: _nativeDriver,
-      location: path,
-      options: _schemaOptions,
-    );
-    var random = BigInt.zero;
-    final migrations = _Callbacks(database);
-    final callbacks = CollectionSqliteInitializationCallbacks(
-      storage: database,
-      text: _InitialText(),
-      migrations: migrations,
-      localMinutesWest: (_) => -480,
-      randomU64: () {
-        final value = random;
-        random += BigInt.one;
-        return value;
-      },
-      clock: () => DateTime.utc(2026, 5, 9, 12),
-    );
+  test(
+    'source callbacks create localized defaults and reopen unchanged',
+    () async {
+      final database = await CollectionSqliteStorage.open(
+        driver: _nativeDriver,
+        location: path,
+        options: _schemaOptions,
+      );
+      var random = BigInt.zero;
+      final migrations = _Callbacks(database);
+      final callbacks = CollectionSqliteInitializationCallbacks(
+        storage: database,
+        text: _InitialText(),
+        migrations: migrations,
+        localMinutesWest: (_) => -480,
+        randomU64: () {
+          final value = random;
+          random += BigInt.one;
+          return value;
+        },
+        clock: () => DateTime.utc(2026, 5, 9, 12),
+      );
 
-    final result = await openOrCreateCollection(
-      database,
-      callbacks,
-      serverMode: false,
-    );
+      final result = await openOrCreateCollection(
+        database,
+        callbacks,
+        serverMode: false,
+      );
 
-    expect(result.created, isTrue);
-    expect(await database.queryInt('select ver from col'), 18);
-    expect(
-      await database.queryInt('select crt from col'),
-      DateTime.utc(2026, 5, 8, 20).millisecondsSinceEpoch ~/ 1000,
-    );
-    expect(
-      await database.queryInt('select scm from col'),
-      DateTime.utc(2026, 5, 9, 12).millisecondsSinceEpoch,
-    );
-    final config = jsonDecode(
-      await database.queryString('select conf from col'),
-    );
-    expect(config['activeDecks'], [1]);
-    expect(config['creationOffset'], -480);
-    expect(await database.queryString('select name from decks'), 'Default');
-    expect(await database.queryInt('select id from deck_config'), 1);
-    expect(
-      await database.queryString('select name from deck_config'),
-      'Default',
-    );
-    expect(
-      await database.queryString('select hex(config) from deck_config'),
-      DeckConfig.defaults().inner
-          .writeToBuffer()
-          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-          .join()
-          .toUpperCase(),
-    );
-    expect(await database.queryInt('select count(*) from notetypes'), 6);
-    expect(
-      await database.queryString(
-        "select group_concat(name, '|') from (select name from notetypes order by id)",
-      ),
-      'Basic|Basic (and reversed card)|Basic (optional reversed card)|Basic (type answer)|Cloze|Image Occlusion',
-    );
-    final basicConfig = notetype_proto.Notetype_Config.fromBuffer(
-      _decodeHex(
+      expect(result.created, isTrue);
+      expect(await database.queryInt('select ver from col'), 18);
+      expect(
+        await database.queryInt('select crt from col'),
+        DateTime.utc(2026, 5, 8, 20).millisecondsSinceEpoch ~/ 1000,
+      );
+      expect(
+        await database.queryInt('select scm from col'),
+        DateTime.utc(2026, 5, 9, 12).millisecondsSinceEpoch,
+      );
+      final config = jsonDecode(
+        await database.queryString('select conf from col'),
+      );
+      expect(config['activeDecks'], [1]);
+      expect(config['creationOffset'], -480);
+      expect(await database.queryString('select name from decks'), 'Default');
+      expect(await database.queryInt('select id from deck_config'), 1);
+      expect(
+        await database.queryString('select name from deck_config'),
+        'Default',
+      );
+      expect(
+        await database.queryString('select hex(config) from deck_config'),
+        DeckConfig.defaults().inner
+            .writeToBuffer()
+            .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+            .join()
+            .toUpperCase(),
+      );
+      expect(await database.queryInt('select count(*) from notetypes'), 6);
+      expect(
         await database.queryString(
-          "select hex(config) from notetypes where name = 'Basic'",
+          "select group_concat(name, '|') from (select name from notetypes order by id)",
         ),
-      ),
-    );
-    expect(
-      basicConfig.reqs.single.kind,
-      notetype_proto.Notetype_Config_CardRequirement_Kind.KIND_ANY,
-    );
-    expect(basicConfig.reqs.single.fieldOrds, [0]);
-    final optionalConfig = notetype_proto.Notetype_Config.fromBuffer(
-      _decodeHex(
-        await database.queryString(
-          "select hex(config) from notetypes where name = 'Basic (optional reversed card)'",
-        ),
-      ),
-    );
-    expect(optionalConfig.reqs.map((req) => req.kind), [
-      notetype_proto.Notetype_Config_CardRequirement_Kind.KIND_ANY,
-      notetype_proto.Notetype_Config_CardRequirement_Kind.KIND_ALL,
-    ]);
-    expect(optionalConfig.reqs[1].fieldOrds, [1, 2]);
-    final stockRequirements = <String, List<String>>{
-      'Basic': ['1:0'],
-      'Basic (and reversed card)': ['1:0', '1:1'],
-      'Basic (optional reversed card)': ['1:0', '2:1,2'],
-      'Basic (type answer)': ['1:0,1'],
-      'Cloze': ['1:0'],
-      'Image Occlusion': ['1:0,1,2'],
-    };
-    for (final entry in stockRequirements.entries) {
-      final stockConfig = notetype_proto.Notetype_Config.fromBuffer(
+        'Basic|Basic (and reversed card)|Basic (optional reversed card)|Basic (type answer)|Cloze|Image Occlusion',
+      );
+      final basicConfig = notetype_proto.Notetype_Config.fromBuffer(
         _decodeHex(
           await database.queryString(
-            "select hex(config) from notetypes where name = '${entry.key}'",
+            "select hex(config) from notetypes where name = 'Basic'",
           ),
         ),
       );
       expect(
-        stockConfig.reqs
-            .map((req) => '${req.kind.value}:${req.fieldOrds.join(',')}')
-            .toList(),
-        entry.value,
-        reason: entry.key,
+        basicConfig.reqs.single.kind,
+        notetype_proto.Notetype_Config_CardRequirement_Kind.KIND_ANY,
       );
-    }
-    expect(
-      await database.queryInt('select count(*) from fields'),
-      greaterThan(6),
-    );
-    expect(
-      await database.queryInt('select count(*) from templates'),
-      greaterThan(6),
-    );
-    expect(await database.queryString('select key from config'), 'curModel');
-    expect(
-      await database.queryInt(
-        'select cast(val as text) = cast((select id from notetypes order by id limit 1) as text) from config',
-      ),
-      1,
-    );
+      expect(basicConfig.reqs.single.fieldOrds, [0]);
+      final optionalConfig = notetype_proto.Notetype_Config.fromBuffer(
+        _decodeHex(
+          await database.queryString(
+            "select hex(config) from notetypes where name = 'Basic (optional reversed card)'",
+          ),
+        ),
+      );
+      expect(optionalConfig.reqs.map((req) => req.kind), [
+        notetype_proto.Notetype_Config_CardRequirement_Kind.KIND_ANY,
+        notetype_proto.Notetype_Config_CardRequirement_Kind.KIND_ALL,
+      ]);
+      expect(optionalConfig.reqs[1].fieldOrds, [1, 2]);
+      final stockRequirements = <String, List<String>>{
+        'Basic': ['1:0'],
+        'Basic (and reversed card)': ['1:0', '1:1'],
+        'Basic (optional reversed card)': ['1:0', '2:1,2'],
+        'Basic (type answer)': ['1:0,1'],
+        'Cloze': ['1:0'],
+        'Image Occlusion': ['1:0,1,2'],
+      };
+      for (final entry in stockRequirements.entries) {
+        final stockConfig = notetype_proto.Notetype_Config.fromBuffer(
+          _decodeHex(
+            await database.queryString(
+              "select hex(config) from notetypes where name = '${entry.key}'",
+            ),
+          ),
+        );
+        expect(
+          stockConfig.reqs
+              .map((req) => '${req.kind.value}:${req.fieldOrds.join(',')}')
+              .toList(),
+          entry.value,
+          reason: entry.key,
+        );
+      }
+      expect(
+        await database.queryInt('select count(*) from fields'),
+        greaterThan(6),
+      );
+      expect(
+        await database.queryInt('select count(*) from templates'),
+        greaterThan(6),
+      );
+      expect(await database.queryString('select key from config'), 'curModel');
+      expect(
+        await database.queryInt(
+          'select cast(val as text) = cast((select id from notetypes order by id limit 1) as text) from config',
+        ),
+        1,
+      );
 
-    await database.close();
-    final reopened = await CollectionSqliteStorage.open(
-      driver: _nativeDriver,
-      location: path,
-      options: _schemaOptions,
-    );
-    final reopenedResult = await openOrCreateCollection(
-      reopened,
-      callbacks,
-      serverMode: false,
-    );
-    expect(reopenedResult.created, isFalse);
-    expect(await reopened.queryInt('select count(*) from notetypes'), 6);
-    await reopened.close();
-  });
+      await database.close();
+      final reopened = await CollectionSqliteStorage.open(
+        driver: _nativeDriver,
+        location: path,
+        options: _schemaOptions,
+      );
+      final reopenedResult = await openOrCreateCollection(
+        reopened,
+        callbacks,
+        serverMode: false,
+      );
+      expect(reopenedResult.created, isFalse);
+      expect(await reopened.queryInt('select count(*) from notetypes'), 6);
+      await reopened.close();
+    },
+  );
 
   test(
     'server creation omits the timezone offset and callback failure rolls back',
@@ -1472,61 +1745,64 @@ void main() {
     },
   );
 
-  test('deck storage persists rows through the collection connection', () async {
-    final database = await CollectionSqliteStorage.open(
-      driver: _nativeDriver,
-      location: path,
-      options: _schemaOptions,
-    );
-    await openOrCreateCollection(
-      database,
-      _Callbacks(database),
-      serverMode: true,
-    );
+  test(
+    'deck storage persists rows through the collection connection',
+    () async {
+      final database = await CollectionSqliteStorage.open(
+        driver: _nativeDriver,
+        location: path,
+        options: _schemaOptions,
+      );
+      await openOrCreateCollection(
+        database,
+        _Callbacks(database),
+        serverMode: true,
+      );
 
-    final added = database.decks.addDeck(
-      Deck(
-        name: 'Parent :: Child',
-        mtimeSecs: Int64(123),
-        usn: 4,
-        common: proto.Deck_Common(studyCollapsed: true),
-        kind: NormalDeckKind(proto.Deck_Normal(configId: Int64(7))),
-      ),
-    );
+      final added = database.decks.addDeck(
+        Deck(
+          name: 'Parent :: Child',
+          mtimeSecs: Int64(123),
+          usn: 4,
+          common: proto.Deck_Common(studyCollapsed: true),
+          kind: NormalDeckKind(proto.Deck_Normal(configId: Int64(7))),
+        ),
+      );
 
-    expect(added.id, isNot(Int64.ZERO));
-    expect(database.decks.getDeck(added.id)!.name, 'Parent::Child');
-    expect(database.decks.getDeckByName('parent\x1fchild')!.id, added.id);
-    expect(database.decks.getDeckId('parent\x1fchild'), added.id);
-    expect(
-      database.decks.getDeck(added.id)!.toProto().normal.configId,
-      Int64(7),
-    );
-    expect(
-      database.decks.getAllDeckNames(),
-      contains((added.id, 'Parent::Child')),
-    );
-    database.decks.db.execute(
-      "UPDATE decks SET name = '  Parent' || char(31) || 'Child  ' WHERE id = ?",
-      [added.id.toInt()],
-    );
-    expect(database.decks.getDeck(added.id)!.name, '  Parent::Child  ');
-    database.decks.removeDeck(added.id);
-    expect(database.decks.getDeck(added.id), isNull);
+      expect(added.id, isNot(Int64.ZERO));
+      expect(database.decks.getDeck(added.id)!.name, 'Parent::Child');
+      expect(database.decks.getDeckByName('parent\x1fchild')!.id, added.id);
+      expect(database.decks.getDeckId('parent\x1fchild'), added.id);
+      expect(
+        database.decks.getDeck(added.id)!.toProto().normal.configId,
+        Int64(7),
+      );
+      expect(
+        database.decks.getAllDeckNames(),
+        contains((added.id, 'Parent::Child')),
+      );
+      database.decks.db.execute(
+        "UPDATE decks SET name = '  Parent' || char(31) || 'Child  ' WHERE id = ?",
+        [added.id.toInt()],
+      );
+      expect(database.decks.getDeck(added.id)!.name, '  Parent::Child  ');
+      database.decks.removeDeck(added.id);
+      expect(database.decks.getDeck(added.id), isNull);
 
-    final largeId = Int64.parseInt('9007199254740993');
-    database.decks.addOrUpdateDeckWithExistingId(
-      Deck(
-        id: largeId,
-        name: 'Large ID',
-        mtimeSecs: Int64(456),
-        usn: 5,
-        kind: NormalDeckKind(proto.Deck_Normal(configId: Int64(7))),
-      ),
-    );
-    expect(database.decks.getDeck(largeId)!.id, largeId);
-    await database.close();
-  });
+      final largeId = Int64.parseInt('9007199254740993');
+      database.decks.addOrUpdateDeckWithExistingId(
+        Deck(
+          id: largeId,
+          name: 'Large ID',
+          mtimeSecs: Int64(456),
+          usn: 5,
+          kind: NormalDeckKind(proto.Deck_Normal(configId: Int64(7))),
+        ),
+      );
+      expect(database.decks.getDeck(largeId)!.id, largeId);
+      await database.close();
+    },
+  );
 
   test(
     'deck description update preserves exact ID, Markdown, and undo',

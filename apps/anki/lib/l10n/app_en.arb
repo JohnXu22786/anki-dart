@@ -2131,6 +2131,11 @@
   "emptyCardsDeleting": "Deleting empty cards…",
   "emptyCardsLoadFailed": "Could not load empty cards.",
   "emptyCardsDeleteFailed": "Could not delete empty cards.",
+  "emptyCardsUndoUnavailable": "This deletion can no longer be undone.",
+  "emptyCardsUndoApplied": "The deleted cards were restored.",
+  "emptyCardsUndoPersistenceUnconfirmed": "The cards were restored, but saving the changes could not be confirmed. Do not repeat Undo.",
+  "emptyCardsCollectionChanged": "The active collection changed.",
+  "emptyCardsPersistenceUnconfirmed": "The cards were deleted, but saving the changes could not be confirmed. Do not repeat the deletion.",
   "emptyCardsDeletedCount": "{count} empty cards deleted.",
   "@emptyCardsDeletedCount": {
     "placeholders": {

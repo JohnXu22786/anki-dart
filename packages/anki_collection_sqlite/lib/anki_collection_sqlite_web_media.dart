@@ -26,6 +26,7 @@ final class IndexedDbCollectionMediaStorage
     implements
         CollectionMediaStorage,
         CollectionMediaImportStorage,
+        CollectionEditorMediaPublishStorage,
         CollectionMediaTrashPurge,
         CollectionMediaTrash {
   IndexedDbCollectionMediaStorage._(this._database);
@@ -118,6 +119,103 @@ final class IndexedDbCollectionMediaStorage
         await completed;
       } catch (_) {
         // Preserve the first failure.
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<CollectionEditorMediaPublicationResult> publishEditorMediaIfAbsent(
+    Map<String, List<int>> files, {
+    String? expectedVersion,
+  }) async {
+    if (files.isEmpty && expectedVersion == null) {
+      return (outcome: CollectionEditorMediaPublication.published, version: null);
+    }
+    final safeFiles = <String, Uint8List>{};
+    final String version;
+    final web.IDBTransaction transaction;
+    try {
+      _ensureOpen();
+      if (files.length > CollectionSqliteStorage.editorImageDraftMaxFiles) {
+        throw const FormatException();
+      }
+      var total = 0;
+      for (final entry in files.entries) {
+        final name = validateAnkiMediaFilename(entry.key);
+        total += entry.value.length;
+        if (name.lastIndexOf('.') <= 0 ||
+            safeFiles.containsKey(name) ||
+            entry.value.isEmpty ||
+            entry.value.length > CollectionSqliteStorage.editorImageMaxBytes ||
+            total > CollectionSqliteStorage.editorImageDraftMaxBytes) {
+          throw const FormatException();
+        }
+        safeFiles[name] = Uint8List.fromList(entry.value);
+      }
+      version = _newVersion();
+      transaction = _database.transaction(_storeName.toJS, 'readwrite');
+    } catch (error, trace) {
+      Error.throwWithStackTrace(CollectionEditorMediaPublicationNotStarted(error), trace);
+    }
+    final completed = Completer<bool>();
+    transaction.oncomplete = ((web.Event _) {
+      completed.complete(true);
+    }).toJS;
+    transaction.onabort = ((web.Event _) {
+      completed.complete(false);
+    }).toJS;
+    // A request error is not the terminal transaction outcome. Leave its
+    // default abort behavior in place and wait for onabort/oncomplete.
+    try {
+      final store = transaction.objectStore(_storeName);
+      // Queue both reads before awaiting. Their callbacks keep the browser
+      // transaction active; no unrelated async work runs in this transaction.
+      final keysFuture = _requestResult<JSArray>(store.getAllKeys());
+      final versionFuture = expectedVersion == null
+          ? Future<JSAny?>.value()
+          : _requestResult<JSAny?>(store.get(_versionKey.toJS));
+      final reads = await Future.wait<JSAny?>([keysFuture, versionFuture]);
+      final keys = (reads[0] as JSArray).toDart
+          .map((key) => (key as JSString).toDart).toSet();
+      final current = (reads[1] as JSString?)?.toDart;
+      final refused = expectedVersion != null && current != expectedVersion
+          ? CollectionEditorMediaPublication.changed
+          : safeFiles.keys.any(keys.contains)
+          ? CollectionEditorMediaPublication.nameTaken
+          : null;
+      if (refused != null) {
+        // There are no queued mutations. Still wait for a terminal abort
+        // before classifying a refusal as definitely not published.
+        transaction.abort();
+        if (!await completed.future) return (outcome: refused, version: null);
+        throw StateError('Media refusal transaction was not aborted.');
+      }
+      if (safeFiles.isEmpty) {
+        if (await completed.future) {
+          return (
+            outcome: CollectionEditorMediaPublication.published,
+            version: expectedVersion,
+          );
+        }
+        throw StateError('Media publication verification was aborted.');
+      }
+      store.put(version.toJS, _versionKey.toJS);
+      for (final entry in safeFiles.entries) {
+        store.add(entry.value.toJS, entry.key.toJS);
+      }
+      if (await completed.future) {
+        return (outcome: CollectionEditorMediaPublication.published, version: version);
+      }
+      throw transaction.error ?? StateError('Editor media write aborted.');
+    } catch (_) {
+      if (!completed.isCompleted) {
+        try {
+          transaction.abort();
+        } catch (_) {
+          // Already completing; wait for the terminal event.
+        }
+        await completed.future;
       }
       rethrow;
     }

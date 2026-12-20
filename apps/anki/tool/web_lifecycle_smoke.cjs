@@ -145,6 +145,9 @@ async function flutterContext(browser) {
     const databases = await page.evaluate(() => indexedDB.databases());
     assertCollectionDatabase(databases);
     await page.getByRole('button', { name: 'Open decks' }).click();
+    await exerciseDraftImageJourney(browser);
+    // The isolated feature context may have taken browser focus, especially on WebKit.
+    await page.bringToFront();
     await exerciseStudyJourney(page);
     await createDeck(page, 'Before snapshot');
     await page.getByRole('button', { name: 'Preferences' }).click();
@@ -577,6 +580,422 @@ async function exerciseStudyJourney(page) {
   // targeting the menu so Enter cannot open the Browser note editor.
   await button(/^Journey New: 1 Learning: 1 Due: 0/).waitFor();
 }
+// Real chooser → editor → persisted profile-local IndexedDB media.
+async function exerciseDraftImageJourney(browser) {
+  // Separate storage so this test cannot change the stock backup smoke's
+  // exact single-file manifest and other journey fixtures.
+  const testContext = await flutterContext(browser);
+  try {
+    const page = await testContext.newPage();
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    await button('Set up Anki').click();
+    await page.getByText('Active profile: Default').waitFor();
+    await button('Profiles').click();
+    await button(/Add profile/).click();
+    await page.getByLabel('Profile name').fill('Web Work');
+    await button('Add').click();
+    await button(/Web Work/).first().click();
+    await button('Close').click();
+    await page.getByText('Active profile: Web Work').waitFor();
+    await button('Open decks').click();
+    await verifyDraftImageMedia(page);
+  } finally {
+    await testContext.close();
+  }
+}
+
+async function verifyDraftImageMedia(page) {
+  const assert = require('node:assert/strict');
+  const button = name => page.getByRole('button', { name, exact: true });
+  const press = name => button(name).press('Enter');
+  const savedPng = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jgdcAAAAASUVORK5CYII=',
+    'base64',
+  );
+  const selectedPng = Buffer.concat([savedPng, Buffer.from([19, 41])]);
+  const filename = 'draft & proof.png';
+  const distinct = 'draft & proof_1.png';
+  const mediaSnapshot = () => page.evaluate(async () => {
+    // SharedPreferencesAsyncWeb stores the app's encoded String under the
+    // literal key. Resolve the selected profile rather than guessing by DB names.
+    const encoded = window.localStorage.getItem('anki.shared.runtime.v1');
+    if (encoded == null) throw new Error('Profile record is missing');
+    const state = JSON.parse(JSON.parse(encoded));
+    if (state.version !== 1 || !Array.isArray(state.profiles)) {
+      throw new Error('Unexpected profile record');
+    }
+    const selected = state.profiles.find(({ id }) => id === state.activeProfileId);
+    const control = state.profiles.find(({ id }) => id === 'default');
+    if (selected?.name !== 'Web Work' || !control || selected.id === control.id) {
+      throw new Error('Expected active Web Work and unselected Default');
+    }
+    const openExisting = name => new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      // This assertion must not create the supposedly persisted store.
+      request.onupgradeneeded = () => request.transaction.abort();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error('Read probe blocked: ' + name));
+    });
+    const profileKey = id => btoa(String.fromCharCode(...new TextEncoder().encode(id)))
+      .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    const files = {};
+    async function capture(profile) {
+      const key = profileKey(profile.id);
+      const base = 'anki.collection.media.v1.' + key;
+      const metadata = await openExisting('anki.collection.backups.' + key);
+      let current;
+      try {
+        current = await new Promise((resolve, reject) => {
+          const tx = metadata.transaction('metadata', 'readonly');
+          const request = tx.objectStore('metadata').get('active-media');
+          tx.oncomplete = () => resolve(request.result);
+          tx.onabort = () => reject(tx.error ?? new Error('Media pointer read aborted'));
+        });
+      } finally {
+        metadata.close();
+      }
+      const name = current ?? base;
+      if (typeof name !== 'string' || (name !== base && !name.startsWith(base + '.'))) {
+        throw new Error('Invalid active media pointer: ' + String(name));
+      }
+      const db = await openExisting(name);
+      try {
+        const rows = await new Promise((resolve, reject) => {
+          const tx = db.transaction('anki_media_v1', 'readonly');
+          const result = [];
+          const cursor = tx.objectStore('anki_media_v1').openCursor();
+          cursor.onsuccess = () => {
+            const row = cursor.result;
+            if (row == null) return;
+            if (typeof row.key !== 'string') {
+              tx.abort();
+              return;
+            }
+            result.push([row.key, row.value]);
+            row.continue();
+          };
+          tx.oncomplete = () => resolve(result);
+          tx.onabort = () => reject(tx.error ?? new Error('Media snapshot aborted'));
+        });
+        if (rows.some(([key]) => key.startsWith('\u0000apkg-stage:'))) {
+          throw new Error('Unexpected APKG staging keys: ' + name);
+        }
+        files[name] = Object.fromEntries(await Promise.all(rows
+          .filter(([key]) => !key.startsWith('\u0000'))
+          .map(async ([key, value]) => {
+            if (value instanceof Blob) {
+              return [key, Array.from(new Uint8Array(await value.arrayBuffer()))];
+            }
+            if (!(value instanceof Uint8Array)) throw new Error('Unexpected media bytes: ' + key);
+            return [key, Array.from(value)];
+          })));
+      } finally {
+        db.close();
+      }
+      return name;
+    }
+    const active = await capture(selected);
+    const unselected = await capture(control);
+    if (active === unselected) throw new Error('Two profiles resolve to one media store');
+    return { active, unselected, files };
+  });
+  const media = async () => (await mediaSnapshot()).files;
+  const activeField = async name => {
+    const input = page.getByRole('textbox', { name, exact: true });
+    await input.click();
+    const focused = input.and(page.locator(':focus'));
+    await focused.waitFor();
+    return focused;
+  };
+  const type = async (name, value) => {
+    const focused = await activeField(name);
+    await focused.evaluate(element => new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        element.select();
+        resolve();
+      }));
+    }));
+    await page.keyboard.insertText(value);
+    await page.waitForFunction(expected => document.activeElement.value === expected, value);
+  };
+  const read = async name => (await activeField(name)).evaluate(el => el.value);
+  const add = async (front, back) => {
+    await press(/^More actions for Draft media proof/);
+    await press('Add card');
+    await type('Front', front);
+    await type('Back', back);
+  };
+  const insert = async (bytes, expected, pickedName = filename) => {
+    // The exact tooltip appears once per field; the demo inserts into Back.
+    await activeField('Back');
+    await page.keyboard.press('End');
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Insert image', exact: true }).nth(1).click();
+    await (await chooser).setFiles({ name: pickedName, mimeType: 'image/png', buffer: bytes });
+    await page.getByRole('button', {
+      name: 'Insert image', exact: true, disabled: false,
+    }).nth(1).waitFor();
+    assert.ok((await read('Back')).includes(expected));
+    assert.match(await read('Back'), /<img src="/);
+  };
+  const save = async () => {
+    await button('Save').click();
+    // Use a reset field to prove the actual Save finished, not just a button
+    // that was already enabled when the click was sent.
+    await page.getByRole('button', { name: 'Save', exact: true, disabled: false }).waitFor();
+    await activeField('Front');
+    await page.waitForFunction(() => document.activeElement?.value === '');
+    await button('Cancel').last().click();
+    await button(/^Draft media proof New: /).waitFor();
+  };
+  await createDeck(page, 'Draft media proof');
+  const opened = await mediaSnapshot();
+  const original = opened.files;
+  const key = opened.active;
+  assert.ok(Object.hasOwn(original, opened.unselected), 'expected actual Default control media');
+  const firstMarkup = '<img src="draft &amp; proof.png">';
+  const secondMarkup = '<img src="draft &amp; proof_1.png">';
+
+  await add('Seed media card', 'Original attachment ');
+  await insert(savedPng, firstMarkup);
+  assert.deepEqual(await media(), original, 'first select published before save');
+  await save();
+  const seed = await media();
+  assert.deepEqual(seed, {
+    ...original, [key]: { ...original[key], [filename]: Array.from(savedPng) },
+  });
+
+  await add('Shared media card', 'Shared attachment ' + firstMarkup);
+  await save();
+  assert.deepEqual(await media(), seed, 'saving a second reference changed shared media');
+
+  await add('Canceled media card', 'Canceled attachment ');
+  await insert(selectedPng, secondMarkup);
+  assert.deepEqual(await media(), seed, 'same-name selection wrote before cancel');
+  await button('Cancel').last().click();
+  await button(/^Draft media proof New: 2/).waitFor();
+  assert.deepEqual(await media(), seed, 'cancel changed the media database');
+
+  await add('Removed media card', 'Removed attachment ');
+  await insert(selectedPng, secondMarkup);
+  await type('Back', 'Removed attachment, no image');
+  await save();
+  assert.deepEqual(await media(), seed, 'unreferenced draft image was published');
+
+  await add('Saved media card', 'Saved attachment ');
+  await insert(selectedPng, secondMarkup);
+  assert.deepEqual(await media(), seed, 'later select published before save');
+  await save();
+  const expected = { ...seed, [key]: { ...seed[key], [distinct]: Array.from(selectedPng) } };
+  assert.deepEqual(await media(), expected, 'save changed unrelated media or duplicated the image');
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await waitForFlutterReady(page);
+  await page.locator('flt-semantics-placeholder').press('Enter');
+  await page.getByText('Active profile: Web Work').waitFor();
+  await button('Open decks').click();
+  assert.deepEqual(await media(), expected, 'media files/bytes/other profile changed after reload');
+  await button(/^Draft media proof New: 4/).waitFor();
+  await press(/^More actions for Draft media proof/);
+  await press('Browse cards');
+  await button(/^Sort field: Saved media card/).waitFor();
+  await press(/^Sort field: Saved media card/);
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
+  assert.equal(await read('Back'), 'Saved attachment ' + secondMarkup);
+  await insert(savedPng, '<img src="draft &amp; proof_2.png">');
+  assert.deepEqual(await media(), expected, 'edit staged image leaked before cancel');
+  await button('Cancel').last().click();
+  await press(/^Sort field: Saved media card/);
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
+  assert.equal(await read('Back'), 'Saved attachment ' + secondMarkup);
+  assert.deepEqual(await media(), expected, 'edit cancellation changed exact persisted media');
+  await button('Cancel').last().click();
+  await press('Back');
+  await button(/^Draft media proof New: 4/).waitFor();
+  await press(/^More actions for Draft media proof/);
+  await press('Browse cards');
+  await press(/^Sort field: Saved media card/);
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
+  const thirdMarkup = '<img src="draft &amp; proof_2.png">';
+  await insert(savedPng, thirdMarkup);
+  await button('Change selected text').click();
+  await page.getByRole('menuitem', { name: 'Duplicate as new note' }).click();
+  await page.getByRole('heading', { name: 'Add note' }).waitFor();
+  assert.ok((await read('Back')).includes(thirdMarkup), 'copy did not retain draft markup');
+  assert.deepEqual(await media(), expected, 'copy opened a published draft');
+  await button('Cancel').last().click();
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
+  assert.ok((await read('Back')).includes(thirdMarkup));
+  await button('Save').click();
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor({ state: 'hidden' });
+  const afterCopy = {
+    ...expected,
+    [key]: { ...expected[key], ['draft & proof_2.png']: Array.from(savedPng) },
+  };
+  assert.deepEqual(await media(), afterCopy, 'canceling nested copy released the parent image');
+  await press('Back');
+  await button(/^Draft media proof New: 4/).waitFor();
+  // An isolated fixture writer reserves one name after two actual chooser
+  // selections. Both orderings are observed in the note field rather than
+  // assumed. Nonconflicting-first catches naive sequential partial writes.
+  const actorBytes = Array.from(Buffer.concat([savedPng, Buffer.from([77, 19])]));
+  async function injectExactConflict(collision) {
+    const beforeActor = await mediaSnapshot();
+    assert.equal(beforeActor.active, key);
+    await page.evaluate(async ({ name, collision, actorBytes }) => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.onupgradeneeded = () => request.transaction.abort();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error('Collision fixture store is blocked'));
+      });
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction('anki_media_v1', 'readwrite');
+          const store = tx.objectStore('anki_media_v1');
+          store.add(new Uint8Array(actorBytes), collision);
+          store.put('isolated-a19-15-fixture-' + collision, '\u0000media-version');
+          tx.oncomplete = resolve;
+          tx.onabort = () => reject(tx.error ?? new Error('Collision fixture aborted'));
+        });
+      } finally {
+        db.close();
+      }
+    }, { name: beforeActor.active, collision, actorBytes });
+  }
+  let persistedRaceMedia = afterCopy;
+  async function rejectCollision({ note, collision, extra, collisionFirst, recover }) {
+    const conflictMarkup = '<img src="' + collision + '">';
+    const freeMarkup = '<img src="' + extra + '">';
+    await add(note, 'Collision attachment ');
+    const choose = [
+      [savedPng, freeMarkup, extra],
+      [selectedPng, conflictMarkup, collision],
+    ];
+    if (collisionFirst) choose.reverse();
+    for (const selection of choose) await insert(...selection);
+    const expectedDraft = await read('Back');
+    assert.equal(expectedDraft, 'Collision attachment ' + choose[0][1] + choose[1][1],
+      'HTML order differs from the requested publication ordering');
+    assert.deepEqual(await media(), persistedRaceMedia,
+      'a candidate image was published before Save');
+    await injectExactConflict(collision);
+    persistedRaceMedia = {
+      ...persistedRaceMedia,
+      [key]: { ...persistedRaceMedia[key], [collision]: actorBytes },
+    };
+    assert.deepEqual(await media(), persistedRaceMedia,
+      'isolated fixture changed more than its race file');
+    await button('Save').click();
+    await page.getByText('An image name is no longer available.', { exact: false }).waitFor();
+    assert.equal(await read('Back'), expectedDraft,
+      'conflict changed the user draft');
+    assert.deepEqual(await media(), persistedRaceMedia,
+      'batch conflict overwrote a file or partially published a free name');
+    if (!recover) {
+      await button('Cancel').last().click();
+      await button(/^Draft media proof New: 4(?:\s|$)/).waitFor();
+      return;
+    }
+    // Resolve the conflict in the actual editor by retaining only the other
+    // image reference; do not delete or adopt the fixture's media by name.
+    await type('Back', 'Recovered attachment ' + freeMarkup);
+    await save();
+    persistedRaceMedia = {
+      ...persistedRaceMedia,
+      [key]: { ...persistedRaceMedia[key], [extra]: Array.from(savedPng) },
+    };
+    assert.deepEqual(await media(), persistedRaceMedia,
+      'legitimate retry did not publish exactly the remaining free image');
+  }
+  await rejectCollision({
+    note: 'Collision editor card', collision: 'race-last.png',
+    extra: 'free-first.png', collisionFirst: false, recover: false,
+  });
+  await rejectCollision({
+    note: 'Recovered collision card', collision: 'race-first.png',
+    extra: 'free-last.png', collisionFirst: true, recover: true,
+  });
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await waitForFlutterReady(page);
+  await page.locator('flt-semantics-placeholder').press('Enter');
+  await page.getByText('Active profile: Web Work').waitFor();
+  await button('Open decks').click();
+  await button(/^Draft media proof New: 5(?:\s|$)/).waitFor();
+  assert.deepEqual(await media(), persistedRaceMedia,
+    'collision or edit changed persistence across reload');
+  await press(/^More actions for Draft media proof/);
+  await press('Browse cards');
+  await button(/^Sort field: Saved media card/).waitFor();
+  assert.equal(await button(/^Sort field: Collision editor card/).count(), 0,
+    'failed collision save created a note');
+  await press(/^Sort field: Recovered collision card/);
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
+  assert.equal(await read('Back'), 'Recovered attachment <img src="free-last.png">',
+    'resolved draft persisted the wrong image reference');
+  await button('Cancel').last().click();
+  await press(/^Sort field: Saved media card/);
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
+  const afterEditReload = await read('Back');
+  assert.equal(afterEditReload, 'Saved attachment ' + secondMarkup + thirdMarkup,
+    'persisted edit lost existing or newly saved media reference');
+  await button('Cancel').last().click();
+  await press(/^Sort field: Seed media card/);
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
+  assert.equal(await read('Back'), 'Original attachment ' + firstMarkup,
+    'unrelated note lost its original shared media reference');
+  await button('Cancel').last().click();
+  await press(/^Sort field: Shared media card/);
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
+  assert.equal(await read('Back'), 'Shared attachment ' + firstMarkup,
+    'second persisted note lost its shared media reference');
+  await button('Cancel').last().click();
+  await press('Back');
+  console.log('A19-15 exact-name race did not overwrite or partially publish the batch');
+  console.log('A19-15 real draft image chooser, cancel, save and reload preserved exact note and media');
+  console.log('A19-15 canceling a nested copy did not release the parent draft image');
+
+  // Use the actual picker and a canonically decomposed UTF-8 basename.
+  const decomposed = 'Cafe\u0301 preuve.png';
+  const canonical = 'Caf\u00e9 preuve.png';
+  const unicodeMarkup = '<img src="' + canonical + '">';
+  assert.notEqual(decomposed, canonical);
+  assert.equal(decomposed.normalize('NFC'), canonical);
+  await add('Unicode media card', 'Unicode attachment ');
+  await insert(selectedPng, unicodeMarkup, decomposed);
+  assert.equal(await read('Back'), 'Unicode attachment ' + unicodeMarkup);
+  assert.deepEqual(await media(), persistedRaceMedia, 'Unicode selection published before Save');
+  await save();
+  await button(/^Draft media proof New: 6(?:\s|$)/).waitFor();
+  const expectedUnicode = {
+    ...persistedRaceMedia,
+    [key]: { ...persistedRaceMedia[key], [canonical]: Array.from(selectedPng) },
+  };
+  assert.deepEqual(await media(), expectedUnicode, 'Unicode Save did not publish exact NFC name and bytes');
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await waitForFlutterReady(page);
+  await page.locator('flt-semantics-placeholder').press('Enter');
+  await page.getByText('Active profile: Web Work').waitFor();
+  await button('Open decks').click();
+  assert.deepEqual(await media(), expectedUnicode, 'Unicode media or control profile changed on reload');
+  await button(/^Draft media proof New: 6(?:\s|$)/).waitFor();
+  await press(/^More actions for Draft media proof/);
+  await press('Browse cards');
+  await press(/^Sort field: Unicode media card/);
+  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
+  assert.equal(await read('Back'), 'Unicode attachment ' + unicodeMarkup);
+  await button('Cancel').last().click();
+  await press('Back');
+  console.log('A19-15 decomposed chooser filename saved and reopened with exact NFC note and media');
+}
+
 async function verifyPortableBackup(page, browser) {
   // Seed a binary attachment in the active, disposable Web Work profile.
   await page.evaluate(async () => {

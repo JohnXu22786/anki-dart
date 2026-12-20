@@ -862,6 +862,17 @@ final class _DeckOptionsOptimizationDraft {
   final String? cardStateCustomizer;
 }
 
+/// Runs a bounded ordinary editor-media action under the note-mutation lock.
+/// The fields are the exact ordered names used by the pending SQLite write.
+/// The participant may only perform media work and check the captured route;
+/// it must not re-enter collection mutations, close, or the runtime lifecycle.
+/// Media persistence is independent of the SQLite transaction.
+typedef EditorMediaBeforeNoteWrite = Future<void> Function(
+  Int64 notetypeId,
+  List<String> fieldNames,
+  bool normalizeNoteText,
+);
+
 final class CollectionSqliteStorage
     implements CollectionOpenDatabase, CollectionSchemaMigrationDatabase {
   static const _validFsrsParameterCounts = {0, 17, 19, 21};
@@ -1898,6 +1909,42 @@ final class CollectionSqliteStorage
   Future<void> writeCollectionConfigInt64(String key, Int64 value) =>
       _writeConfigValue(key, value.toString());
 
+  /// Changes the current model and current deck's legacy editor default
+  /// together, with no asynchronous gap after checking the draft route.
+  Future<Notetype> writeDraftEditorTypeDefaults(
+    Int64 notetypeId, {
+    required void Function() beforeEditorWrite,
+    required Deck Function(Deck) withNotetypeDefault,
+  }) async {
+    final notetype = await _withExternalCollectionMutation(() async {
+      final values = await getNotetypesByIds([NotetypeId(notetypeId)]);
+      if (values.length != 1 || _closing || _connectionClosed || _closed) {
+        throw StateError('The editor collection or target note type changed.');
+      }
+      final deck = _deckStorage.getDeck(currentDeckId);
+      final updated = deck == null ? null : withNotetypeDefault(deck);
+      beforeEditorWrite();
+      _database.execute('SAVEPOINT scoped_editor_type_defaults');
+      try {
+        _writeConfigValueSync('curModel', notetypeId.toString());
+        if (updated != null) _deckStorage.updateDeck(updated);
+        _database.execute('RELEASE scoped_editor_type_defaults');
+      } catch (error, trace) {
+        try {
+          _database.execute('ROLLBACK TO scoped_editor_type_defaults');
+          _database.execute('RELEASE scoped_editor_type_defaults');
+        } catch (_) {
+          // Preserve the original failure.
+        }
+        Error.throwWithStackTrace(error, trace);
+      }
+      discardExistingNoteUpdateUndoHistory();
+      return values.single;
+    });
+    await _flushIfAutocommit();
+    return notetype;
+  }
+
   /// Returns source-compatible Deck row operations on this collection.
   DeckStorage get decks => _deckStorage;
 
@@ -1922,10 +1969,12 @@ final class CollectionSqliteStorage
   /// returned undo record contains Core's old-note snapshot, and this storage
   /// records its inverse in the same bounded collection journal used by
   /// callback-backed collection operations.
-  Future<ExistingNoteUpdateResult> updateExistingNote(Note edited) =>
-      _serializeNoteUpdate(() async {
+  Future<ExistingNoteUpdateResult> updateExistingNote(
+    Note edited, {
+    EditorMediaBeforeNoteWrite? prepareEditorMedia,
+  }) => _serializeNoteUpdate(() async {
         final operationDone = await _acquireCollectionUndoOperation();
-        _collectionUndoStepCounter++;
+        if (prepareEditorMedia == null) _collectionUndoStepCounter++;
         Session? session;
         try {
           session = _createCollectionUndoSession();
@@ -1937,6 +1986,7 @@ final class CollectionSqliteStorage
             () => _updateExistingNote(
               edited,
               operationTimeMillis: operationTimeMillis,
+              prepareEditorMedia: prepareEditorMedia,
             ),
             zoneValues: {_collectionUndoOperationZoneKey: this},
           );
@@ -1998,7 +2048,7 @@ final class CollectionSqliteStorage
             _collectionUndoGeneration++;
             _collectionUndoLastEntryGeneration = _collectionUndoGeneration;
             await _flushIfAutocommit(preserveNoteUpdateHistory: true);
-          } else if (_collectionRedoSteps.isNotEmpty) {
+          } else if (prepareEditorMedia == null && _collectionRedoSteps.isNotEmpty) {
             // Core starts a normal undoable step before it knows whether the
             // operation changes anything, so even a semantic no-op invalidates
             // redo history.
@@ -2290,6 +2340,7 @@ INSERT OR REPLACE INTO cards (
   Future<ExistingNoteUpdateResult> _updateExistingNote(
     Note edited, {
     required int operationTimeMillis,
+    EditorMediaBeforeNoteWrite? prepareEditorMedia,
   }) async {
     if (_closing || _connectionClosed || _closed) {
       throw StateError('collection storage is closing');
@@ -2303,7 +2354,20 @@ INSERT OR REPLACE INTO cards (
       ..mtimeSecs = original.mtimeSecs
       ..fieldsMut();
     edited.mtimeSecs = original.mtimeSecs;
-    if (!_semanticNoteDiffers(original, candidate)) {
+    final editorNormalizeText = prepareEditorMedia == null
+        ? null
+        : _normalizeNoteText;
+    if (editorNormalizeText != null) {
+      // Compare the projected *persisted* fields on the scoped path. In
+      // particular, a no-op must not publish a normalized filename while
+      // leaving a previously persisted, non-normalized reference behind.
+      final projected = candidate.fields.map(
+        (value) => normalizeNoteField(value, normalizeText: editorNormalizeText),
+      ).toList(growable: false);
+      candidate.fieldsMut().setAll(0, projected);
+    }
+    final unchanged = !_semanticNoteDiffers(original, candidate);
+    if (unchanged && prepareEditorMedia == null) {
       return ExistingNoteUpdateResult(
         changed: false,
         note: edited,
@@ -2317,7 +2381,25 @@ INSERT OR REPLACE INTO cards (
     }
     final notetype = notetypes.single;
     final existingCards = await allCardsOfNote(edited.id);
-    final normalizeText = _normalizeNoteText;
+    final normalizeText = editorNormalizeText ?? _normalizeNoteText;
+    if (prepareEditorMedia != null) {
+      if (original.notetypeId != edited.notetypeId) {
+        throw StateError('The original editor note type changed.');
+      }
+      await _runEditorMediaBeforeNoteWrite(
+        notetype,
+        prepareEditorMedia,
+        normalizeText,
+      );
+      if (unchanged) {
+        return ExistingNoteUpdateResult(
+          changed: false,
+          note: edited,
+          addedCards: const [],
+        );
+      }
+      _collectionUndoStepCounter++;
+    }
     final nextPositionConfigBefore = _readExistingNoteUpdateConfigSnapshot(
       'nextPos',
     );
@@ -2398,6 +2480,9 @@ INSERT OR REPLACE INTO cards (
     }
     return result;
   }
+
+  /// Current persistence policy for ordinary editor field projection.
+  bool get editorNormalizesNoteText => _normalizeNoteText;
 
   bool get _normalizeNoteText {
     final value =
@@ -2703,6 +2788,7 @@ INSERT OR REPLACE INTO cards (
     required List<String> tags,
     required List<int> fieldMap,
     required List<int> templateMap,
+    void Function()? beforeEditorWrite,
   }) async {
     final snapshot = List.of(fields), savedTags = List.of(tags);
     final sources = List.of(fieldMap), templates = List.of(templateMap);
@@ -2717,6 +2803,7 @@ INSERT OR REPLACE INTO cards (
         tags: savedTags,
         fieldMap: sources,
         templateMap: templates,
+        beforeEditorWrite: beforeEditorWrite,
       ),
     );
   }
@@ -2778,6 +2865,7 @@ INSERT OR REPLACE INTO cards (
     required List<int> fieldMap,
     required List<int> templateMap,
     bool advanceSchema = true,
+    void Function()? beforeEditorWrite,
   }) async {
     final snapshot = List.of(fields), savedTags = List.of(tags);
     final sources = List.of(fieldMap), templates = List.of(templateMap);
@@ -2810,6 +2898,12 @@ INSERT OR REPLACE INTO cards (
       fields: [for (final i in sources) i < 0 ? '' : snapshot[i]],
       tags: savedTags,
     );
+    if (beforeEditorWrite != null) {
+      if (_closing || _connectionClosed || _closed) {
+        throw StateError('collection storage is closing');
+      }
+      beforeEditorWrite();
+    }
     _canonifyEditedTags(note);
     note.prepareForUpdate(type, normalizeText: _normalizeNoteText);
     note.markModified(-1, mtimeSecs: now ~/ 1000);
@@ -2982,22 +3076,84 @@ INSERT OR REPLACE INTO cards (
   bool get canWriteMedia =>
       _driver.mediaStorage is CollectionMediaImportStorage;
 
+  bool get canPublishEditorMedia =>
+      _driver.mediaStorage is CollectionEditorMediaPublishStorage;
+
+  static const editorImageMaxBytes = 20 * 1024 * 1024;
+  static const editorImageDraftMaxBytes = 48 * 1024 * 1024;
+  static const editorImageDraftMaxFiles = 32;
+
+  void _validateEditorImage(String name, List<int> bytes) {
+    validateAnkiMediaFilename(name);
+    if (name.lastIndexOf('.') <= 0 ||
+        bytes.isEmpty ||
+        bytes.length > editorImageMaxBytes) {
+      throw const FormatException();
+    }
+  }
+
+  Iterable<String> _editorImageNames(String name) sync* {
+    final dot = name.lastIndexOf('.');
+    for (var i = 0; i < 1000; i++) {
+      yield i == 0
+          ? name
+          : validateAnkiMediaFilename(
+              '${name.substring(0, dot)}_$i${name.substring(dot)}',
+            );
+    }
+  }
+
+  /// Chooses a usable provisional basename without writing to media storage.
+  Future<String> suggestEditorImageName(
+    String name,
+    List<int> bytes, {
+    required Iterable<String> draftNames,
+  }) async {
+    // Canonicalize before reserving an exact destination; ordinary editor
+    // markup will then use the same basename as the published file.
+    final normalized = unorm.nfc(name);
+    _validateEditorImage(normalized, bytes);
+    final occupied = {...(await listMedia()), ...draftNames};
+    for (final candidate in _editorImageNames(normalized)) {
+      if (!occupied.contains(candidate)) return candidate;
+    }
+    throw StateError('Too many files with the same name');
+  }
+
+  /// Publishes exact names together or reports a known no-write collision.
+  /// Does not roll back media after a note error.
+  Future<CollectionEditorMediaPublicationResult> publishEditorMediaIfAbsent(
+    Map<String, List<int>> files, {
+    String? expectedVersion,
+  }) async {
+    final store = _driver.mediaStorage;
+    try {
+      if (store is! CollectionEditorMediaPublishStorage) {
+        throw const PortableIoUnsupported('editor media publication');
+      }
+      if (files.length > editorImageDraftMaxFiles) throw const FormatException();
+      var total = 0;
+      for (final entry in files.entries) {
+        _validateEditorImage(entry.key, entry.value);
+        total += entry.value.length;
+        if (total > editorImageDraftMaxBytes) throw const FormatException();
+      }
+    } catch (error, trace) {
+      Error.throwWithStackTrace(CollectionEditorMediaPublicationNotStarted(error), trace);
+    }
+    return (store as CollectionEditorMediaPublishStorage)
+        .publishEditorMediaIfAbsent(files, expectedVersion: expectedVersion);
+  }
+
   Future<String> addEditorImage(String name, List<int> bytes) async {
     validateAnkiMediaFilename(name);
     final store = _driver.mediaStorage;
     if (store is! CollectionMediaImportStorage)
       throw const PortableIoUnsupported('media insertion');
     final writer = store as CollectionMediaImportStorage;
-    final dot = name.lastIndexOf('.');
-    if (dot <= 0 || bytes.isEmpty || bytes.length > 20 * 1024 * 1024)
-      throw const FormatException();
+    _validateEditorImage(name, bytes);
     final occupied = (await listMedia()).toSet();
-    for (var i = 0; i < 1000; i++) {
-      final candidate = i == 0
-          ? name
-          : validateAnkiMediaFilename(
-              '${name.substring(0, dot)}_$i${name.substring(dot)}',
-            );
+    for (final candidate in _editorImageNames(name)) {
       if (occupied.contains(candidate)) continue;
       final token = await writer.addFilesIfAbsent({candidate: bytes});
       if (token == null) continue;
@@ -3045,7 +3201,29 @@ INSERT OR REPLACE INTO cards (
   /// with its original ID. The driver's async flush occurs after SQLite
   /// commits; if that flush fails, this future reports a post-commit error and
   /// the caller must re-read the collection before retrying.
-  Future<AddNoteResult> addNoteToDeck(Note note, Int64 deckId) async {
+  Future<void> _runEditorMediaBeforeNoteWrite(
+    Notetype notetype,
+    EditorMediaBeforeNoteWrite prepare,
+    bool normalizeText,
+  ) async {
+    if (_closing || _connectionClosed || _closed || notetype.isImageOcclusion) {
+      throw StateError('The ordinary editor collection or note type changed.');
+    }
+    await prepare(
+      notetype.id.value,
+      List<String>.unmodifiable(notetype.fields.map((field) => field.name)),
+      normalizeText,
+    );
+    if (_closing || _connectionClosed || _closed) {
+      throw StateError('collection storage is closing');
+    }
+  }
+
+  Future<AddNoteResult> addNoteToDeck(
+    Note note,
+    Int64 deckId, {
+    EditorMediaBeforeNoteWrite? prepareEditorMedia,
+  }) async {
     final operationResult = await _withExternalCollectionMutation(() async {
       if (_closing || _connectionClosed || _closed) {
         throw StateError('collection storage is closing');
@@ -3063,6 +3241,21 @@ INSERT OR REPLACE INTO cards (
         throw StateError('note ID must be zero before it can be added');
       }
       final notetype = notetypes.single;
+      final normalizeText = _normalizeNoteText;
+      if (prepareEditorMedia != null) {
+        if (_deckStorage.getDeck(deckId)?.configId == null) {
+          throw StateError('The selected note deck no longer exists.');
+        }
+        await _runEditorMediaBeforeNoteWrite(
+          notetype,
+          prepareEditorMedia,
+          normalizeText,
+        );
+        if (note.id != Int64.ZERO || note.notetypeId != notetype.id.value ||
+            _deckStorage.getDeck(deckId)?.configId == null) {
+          throw StateError('The editor note or deck changed during media preparation.');
+        }
+      }
       final operationMillis =
           _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
       final originalId = note.id;
@@ -3070,7 +3263,7 @@ INSERT OR REPLACE INTO cards (
       late final AddNoteResult result;
       try {
         final addedTags = _canonifyEditedTags(note);
-        note.prepareForUpdate(notetype, normalizeText: _normalizeNoteText);
+        note.prepareForUpdate(notetype, normalizeText: normalizeText);
         note.markModified(-1, mtimeSecs: operationMillis ~/ 1000);
         _noteStorage.addNote(note);
 

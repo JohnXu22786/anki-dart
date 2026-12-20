@@ -730,17 +730,82 @@ async function verifyDraftImageMedia(page) {
     await type('Back', back);
   };
   const insert = async (bytes, expected, pickedName = filename) => {
-    // The exact tooltip appears once per field; the demo inserts into Back.
-    await activeField('Back');
-    await page.keyboard.press('End');
-    const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Insert image', exact: true }).nth(1).click();
-    await (await chooser).setFiles({ name: pickedName, mimeType: 'image/png', buffer: bytes });
-    await page.getByRole('button', {
-      name: 'Insert image', exact: true, disabled: false,
-    }).nth(1).waitFor();
-    assert.ok((await read('Back')).includes(expected));
-    assert.match(await read('Back'), /<img src="/);
+    const back = page.getByRole('textbox', {
+      name: 'Back', exact: true, disabled: false,
+    });
+    try {
+      await page.bringToFront();
+      const frontBefore = await read('Front');
+      const editable = await activeField('Back');
+      await page.keyboard.press('Control+End');
+      // End alone can stop at a wrapped visual line rather than the field end.
+      await page.waitForFunction(() => {
+        const field = document.activeElement;
+        return typeof field?.value === 'string' &&
+          field.selectionStart === field.value.length &&
+          field.selectionEnd === field.value.length;
+      });
+      const before = await editable.evaluate(field => field.value);
+      assert.ok(!before.includes(expected), 'test must insert previously absent markup');
+
+      // Both accessible suffix buttons have the same name. Identify the one
+      // aligned with Back when Flutter exposes usable bounds. The stock
+      // two-field fixture can otherwise use its known Back button order.
+      const buttons = page.getByRole('button', { name: 'Insert image', exact: true });
+      await buttons.first().waitFor({ state: 'visible' });
+      const count = await buttons.count();
+      const backBounds = await editable.boundingBox();
+      const aligned = [];
+      if (backBounds) {
+        for (let i = 0; i < count; i++) {
+          const rect = await buttons.nth(i).boundingBox();
+          const middle = rect && rect.y + rect.height / 2;
+          if (middle !== null && middle >= backBounds.y &&
+              middle <= backBounds.y + backBounds.height) aligned.push(i);
+        }
+      }
+      assert.ok(aligned.length === 1 || count === 2, 'could not identify Back image button');
+      const target = buttons.nth(aligned.length === 1 ? aligned[0] : 1);
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        target.click(),
+      ]);
+      await chooser.setFiles({ name: pickedName, mimeType: 'image/png', buffer: bytes });
+
+      // The chooser may transiently move focus or rebuild Flutter's suffix
+      // semantics. Completion is an exact change in the real Back input,
+      // not the nth enabled button reappearing in the accessibility tree.
+      await page.bringToFront();
+      await back.click();
+      const focused = back.and(page.locator(':focus'));
+      await focused.waitFor();
+      await page.waitForFunction(
+        value => document.activeElement?.value === value,
+        before + expected,
+      );
+      assert.equal(await focused.evaluate(field => field.value), before + expected);
+      assert.equal(await read('Front'), frontBefore, 'image insertion changed the Front field');
+    } catch (error) {
+      const controls = await page.evaluate(() => {
+        const clip = value => (value ?? '').trim().slice(0, 180);
+        const describe = el => ({
+          role: el.getAttribute('role') ?? el.tagName,
+          label: clip(el.getAttribute('aria-label') ?? el.textContent),
+          value: clip(typeof el.value === 'string' ? el.value : ''),
+          disabled: el.getAttribute('aria-disabled') ?? el.disabled ?? null,
+        });
+        return {
+          active: document.activeElement ? describe(document.activeElement) : null,
+          controls: Array.from(document.querySelectorAll(
+            'flt-semantics-host [role="textbox"], flt-semantics-host [role="button"], ' +
+            'flt-semantics-host [role="dialog"], flt-semantics-host [aria-live], ' +
+            'flt-text-editing-host input:not([type="file"]), flt-text-editing-host textarea',
+          )).slice(0, 25).map(describe),
+        };
+      }).catch(() => null);
+      console.error('A19-15 image insertion diagnostics', JSON.stringify({ pickedName, expected, controls }));
+      throw error;
+    }
   };
   const save = async () => {
     await button('Save').click();

@@ -105,6 +105,17 @@ jobs:
       - name: Resolve Flutter app dependencies
         working-directory: apps/anki
         run: flutter pub get
+      - name: Isolate the A19-15 diagnostic Core build outside the worktree
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v13/a19-15-editor-draft-media-diagnostics'
+        shell: bash
+        env:
+          A19_ISOLATED_CARGO_TARGET: ${{ runner.temp }}/a19-15-native-core-target
+        run: |
+          set -euo pipefail
+          [[ "$A19_ISOLATED_CARGO_TARGET" == "$RUNNER_TEMP/a19-15-native-core-target" && "$A19_ISOLATED_CARGO_TARGET" == /* ]]
+          test ! -e "$A19_ISOLATED_CARGO_TARGET"
+          test ! -L "$A19_ISOLATED_CARGO_TARGET"
+          printf 'CARGO_TARGET_DIR=%s\n' "$A19_ISOLATED_CARGO_TARGET" >> "$GITHUB_ENV"
       - name: Test and build the pinned native Core bridge
         working-directory: apps/anki
         run: |
@@ -114,15 +125,21 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/v13/a19-15-editor-draft-media-diagnostics'
         shell: bash
         env:
-          ANKI_CORE_BRIDGE_LIBRARY: ${{ github.workspace }}/apps/anki/rust/anki_core_bridge/target/release/libanki_core_bridge.so
+          ANKI_CORE_BRIDGE_LIBRARY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/v13/a19-15-editor-draft-media-diagnostics' && format('{0}/a19-15-native-core-target/release/libanki_core_bridge.so', runner.temp) || format('{0}/apps/anki/rust/anki_core_bridge/target/release/libanki_core_bridge.so', github.workspace) }}
         run: |
           set -euo pipefail
           flutter --version --machine | python3 -c 'import json,re,sys; x=json.load(sys.stdin); assert x["frameworkVersion"]=="3.47.9" and re.match(r"^3\.13\.7(?:$|\s)",x["dartSdkVersion"]), "Unexpected Flutter/Dart pin"'
           dart --version 2>&1 | python3 -c 'import re,sys; assert re.search(r"Dart SDK version: 3\.13\.7(?:$|\s)",sys.stdin.read()), "Unexpected PATH Dart pin"'
+          [[ "$CARGO_TARGET_DIR" == "$RUNNER_TEMP/a19-15-native-core-target" ]]
+          [[ "$ANKI_CORE_BRIDGE_LIBRARY" == "$CARGO_TARGET_DIR/release/libanki_core_bridge.so" ]]
+          test -f "$ANKI_CORE_BRIDGE_LIBRARY"
+          test ! -L "$ANKI_CORE_BRIDGE_LIBRARY"
+          [[ "$(realpath "$ANKI_CORE_BRIDGE_LIBRARY")" == "$CARGO_TARGET_DIR/release/libanki_core_bridge.so" ]]
+          echo 'A19_15_NATIVE_CORE_FROM_ISOLATED_TARGET'
           echo 'A19_15_SDK Flutter=3.47.9 Dart=3.13.7'
           python3 - <<'PY'
           import json, subprocess
-          expected = json.loads(r'''{"packages/anki_collection_sqlite/lib/src/portable_package_io.dart":"6282a3433701dd67a078e0ea5cb3d4c4ec0e976f","packages/anki_collection_sqlite/lib/anki_collection_sqlite_web_media.dart":"80c78807374c69707ecab2b4c004b49ad5927eeb","packages/anki_collection_sqlite/lib/src/collection_sqlite_storage.dart":"ad6af921d0cdbf1fcf984ace7c67d1c732993567","apps/anki/lib/note_editor_screen.dart":"d41afe99e256752783a3fb2b62cf8cafac9903ab","apps/anki/lib/collection_card_browser_controller.dart":"db2b686835a30ee41f1802cc3b11a8edbaac2b00","apps/anki/lib/l10n/app_en.arb":"772cc3b2c63bfc4c0e54909b83e58858352695fd","apps/anki/lib/note_editor_media.dart":"d66f6c160d85206e8614e8226b7d40cde54642c8","apps/anki/lib/reviewer_screen.dart":"ba6ed85e48b9bb390a5e83334c1f468b03615122","apps/anki/tool/web_lifecycle_smoke.cjs":"41bdb49923095569bbc7bf042f5255d3c6937db7","apps/anki/test/note_editor_draft_media_sqlite_test.dart":"8813d4e924102ade968b8a3b6d71fa47a3ae1354"}''')
+          expected = json.loads(r'''{"packages/anki_collection_sqlite/lib/src/portable_package_io.dart":"6282a3433701dd67a078e0ea5cb3d4c4ec0e976f","packages/anki_collection_sqlite/lib/anki_collection_sqlite_web_media.dart":"80c78807374c69707ecab2b4c004b49ad5927eeb","packages/anki_collection_sqlite/lib/src/collection_sqlite_storage.dart":"ad6af921d0cdbf1fcf984ace7c67d1c732993567","apps/anki/lib/note_editor_screen.dart":"d41afe99e256752783a3fb2b62cf8cafac9903ab","apps/anki/lib/collection_card_browser_controller.dart":"db2b686835a30ee41f1802cc3b11a8edbaac2b00","apps/anki/lib/l10n/app_en.arb":"772cc3b2c63bfc4c0e54909b83e58858352695fd","apps/anki/lib/note_editor_media.dart":"d66f6c160d85206e8614e8226b7d40cde54642c8","apps/anki/lib/reviewer_screen.dart":"ba6ed85e48b9bb390a5e83334c1f468b03615122","apps/anki/tool/web_lifecycle_smoke.cjs":"7aa1ecfc1f55470b716431e4ff1751f74c359912","apps/anki/test/note_editor_draft_media_sqlite_test.dart":"8813d4e924102ade968b8a3b6d71fa47a3ae1354"}''')
           for path, digest in expected.items():
               committed = subprocess.check_output(["git", "rev-parse", "HEAD:" + path], text=True).strip()
               working = subprocess.check_output(["git", "hash-object", "--no-filters", "--", path], text=True).strip()
@@ -149,7 +166,7 @@ jobs:
           unexpected = (paths("diff", "HEAD", "--name-only", "-z", "--no-renames") - authored - generated)
           unexpected |= paths("ls-files", "--others", "--exclude-standard", "-z")
           if unexpected:
-              raise SystemExit(f"Unexpected paths: {sorted(unexpected)!r}")
+              raise SystemExit(f"Unexpected paths ({len(unexpected)} total; first 16): {sorted(unexpected)[:16]!r}")
           for entry in subprocess.check_output(["git", "diff", "HEAD", "--raw", "-z", "--no-renames"]).split(b"\0")[0::2]:
               if entry:
                   f = entry.split()
@@ -234,7 +251,7 @@ jobs:
       - name: Test Flutter app
         working-directory: apps/anki
         env:
-          ANKI_CORE_BRIDGE_LIBRARY: ${{ github.workspace }}/apps/anki/rust/anki_core_bridge/target/release/libanki_core_bridge.so
+          ANKI_CORE_BRIDGE_LIBRARY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/v13/a19-15-editor-draft-media-diagnostics' && format('{0}/a19-15-native-core-target/release/libanki_core_bridge.so', runner.temp) || format('{0}/apps/anki/rust/anki_core_bridge/target/release/libanki_core_bridge.so', github.workspace) }}
         run: flutter test
 
   flutter-web:

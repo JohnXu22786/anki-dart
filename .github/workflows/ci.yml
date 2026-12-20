@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.13.7
@@ -89,6 +89,9 @@ jobs:
       CARGO_TARGET_DIR: ${{ github.workspace }}/apps/anki/rust/anki_core_bridge/target
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.9
@@ -103,6 +106,342 @@ jobs:
       - name: Resolve Flutter app dependencies
         working-directory: apps/anki
         run: flutter pub get
+      - name: A20-10 temporary candidate generation and targeted tests (diagnostics only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v13/a20-10-post-l10n-diagnostics'
+        shell: bash
+        run: |
+          set -euo pipefail
+          format_paths=(
+            apps/anki/lib/collection_runtime.dart
+            apps/anki/lib/deck_picker_repository.dart
+            apps/anki/lib/deck_picker_screen.dart
+            apps/anki/lib/empty_cards_screen.dart
+            apps/anki/test/empty_cards_screen_test.dart
+            apps/anki/test/empty_cards_undo_sqlite_test.dart
+            packages/anki_collection_sqlite/lib/src/collection_sqlite_storage.dart
+            packages/anki_collection_sqlite/test/collection_sqlite_storage_test.dart
+          )
+          flutter --version --machine | python3 -c 'import json,re,sys; x=json.load(sys.stdin); assert x["frameworkVersion"] == "3.47.9" and re.match(r"^3\.13\.7(?:$|\s)", x["dartSdkVersion"]), "Unexpected bundled Flutter/Dart versions"'
+          dart --version 2>&1 | python3 -c 'import re,sys; assert re.search(r"Dart SDK version: 3\.13\.7(?:$|\s)", sys.stdin.read()), "Formatter and tests are not running on Dart SDK 3.13.7"'
+          echo 'A20_10_SDK Flutter=3.47.9 Dart=3.13.7'
+
+          # Check an untouched repository against the committed diagnostic input;
+          # stock app pub get may already have generated the tracked locale files.
+          check_paths() {
+            python3 - "$@" <<'PY'
+          import re
+          import subprocess
+          import sys
+
+          def git_paths(*args):
+              return set(subprocess.check_output(["git", *args]).decode("utf-8").split("\0")) - {""}
+
+          handwritten = set(sys.argv[1:])
+          generated = {
+              path for path in git_paths("ls-tree", "-r", "--name-only", "-z", "HEAD", "apps/anki/lib/l10n")
+              if re.fullmatch(r"apps/anki/lib/l10n/app_localizations(?:_[a-z0-9_]+)?\.dart", path)
+          }
+          changed = git_paths("diff", "HEAD", "--name-only", "-z")
+          untracked = git_paths("ls-files", "--others", "--exclude-standard", "-z")
+          staged = git_paths("diff", "--cached", "HEAD", "--name-only", "-z")
+          unexpected = changed - handwritten - generated
+          if unexpected or untracked or staged:
+              print("A20_10_SCOPE_REJECT outside_tracked=%d untracked=%d staged=%d" %
+                    tuple(min(x,999999) for x in (len(unexpected),len(untracked),len(staged))))
+              raise SystemExit("Tracked/untracked edited outside A20-10 allowlist")
+          if len(generated) != 80:
+              raise SystemExit("Tracked localization allowlist differs from prerequisite")
+          PY
+          }
+
+          check_paths "${format_paths[@]}"
+          baseline=a1f36ff0dd536cc51396d5387a7634defa9759ea
+          python3 - "$baseline" <<'PY'
+          import json,subprocess,sys
+          baseline = sys.argv[1]
+          pre = json.loads("{\"apps/anki/lib/collection_runtime.dart\":\"0a00aa4c3b044c7b5b8de2a6bb0df18c864e31d6\",\"apps/anki/lib/deck_picker_repository.dart\":\"44c689ba2b58bbe7c624d0f1abd99015b54d319b\",\"apps/anki/lib/deck_picker_screen.dart\":\"a964707e3e8f100e6e41cb5eb2b36212abf1a716\",\"apps/anki/lib/empty_cards_screen.dart\":\"775ec287f7be0edc6bbddd152d89589d5aa90d09\",\"apps/anki/lib/l10n/app_en.arb\":\"0840867e203c8c965538624d14b84a5cfb754309\",\"apps/anki/test/empty_cards_screen_test.dart\":\"86e785220b483d74763c37fc6500d694617b223e\",\"apps/anki/test/empty_cards_undo_sqlite_test.dart\":null,\"packages/anki_collection_sqlite/lib/src/collection_sqlite_storage.dart\":\"409d48bcc59b465d4d550ea753545aa4191fe90a\",\"packages/anki_collection_sqlite/test/collection_sqlite_storage_test.dart\":\"7ef698f64f04459a707860a316b2cd605f0ffa59\"}")
+          post = json.loads("{\"apps/anki/lib/collection_runtime.dart\":\"85e1d83a175455cc1bb99b03e320891f07707515\",\"apps/anki/lib/deck_picker_repository.dart\":\"988cf9ea504a168f08007dc08365566316142055\",\"apps/anki/lib/deck_picker_screen.dart\":\"3287d6c129cb136f5096bb0933c1407c5e07e219\",\"apps/anki/lib/empty_cards_screen.dart\":\"90a59caf2425627a810ad687bcbaff45fdadf12d\",\"apps/anki/lib/l10n/app_en.arb\":\"5a2b472c7c3b58cc96cea4e7d693bcd7a168c405\",\"apps/anki/test/empty_cards_screen_test.dart\":\"fa735610003c51f34d2299a888f5023e5d7fd643\",\"apps/anki/test/empty_cards_undo_sqlite_test.dart\":\"1567c68d7c85f58b4d4a65057c557ec44602c248\",\"packages/anki_collection_sqlite/lib/src/collection_sqlite_storage.dart\":\"5143f20cd3ba614db7b78e8629c6541ac540b58e\",\"packages/anki_collection_sqlite/test/collection_sqlite_storage_test.dart\":\"836b8a5ce80a06255ef1cd151a6b175379230674\"}")
+          generated = json.loads("{\"apps/anki/lib/l10n/app_localizations_af.dart\":\"e845aeab846f93411dcce058be67448c15eb5ee8\",\"apps/anki/lib/l10n/app_localizations_am.dart\":\"f34af78ce9722f0eea115e24a62b51ebf2a01519\",\"apps/anki/lib/l10n/app_localizations_ar.dart\":\"4586e5fe3210cd804ee21c753df7bb1ddc372cca\",\"apps/anki/lib/l10n/app_localizations_az.dart\":\"730dd893083a7c5eb8f1d7c528e5759c8e2e017c\",\"apps/anki/lib/l10n/app_localizations_be.dart\":\"9ec5df1b4c45aeec23fb6759877a9d5323d0ca49\",\"apps/anki/lib/l10n/app_localizations_bg.dart\":\"cb278dcce864bfecc58028330c592ed7e0d32ca0\",\"apps/anki/lib/l10n/app_localizations_bn.dart\":\"d17d061d1a8cb1c85bb38e80929400bd0bd48adb\",\"apps/anki/lib/l10n/app_localizations_ca.dart\":\"449b4bb58a14e1aeecccc47e98d00a937490f404\",\"apps/anki/lib/l10n/app_localizations_ckb.dart\":\"de49e2b90c82dcd8ff83226e0637d95fd67c5e74\",\"apps/anki/lib/l10n/app_localizations_cs.dart\":\"36fa5923e00c1c0bf7d261373292a44254577d90\",\"apps/anki/lib/l10n/app_localizations_da.dart\":\"33c675b3666c3c3fce181f0bd7de56c47d304634\",\"apps/anki/lib/l10n/app_localizations_de.dart\":\"ffd3c22291a1ca2021cab5d8af0f039335f668ac\",\"apps/anki/lib/l10n/app_localizations_el.dart\":\"0eb553cbb758b98afe792a096786bdebd179def4\",\"apps/anki/lib/l10n/app_localizations_en.dart\":\"a83e4567c49747d32239199d79cf762ced9c7130\",\"apps/anki/lib/l10n/app_localizations_eo.dart\":\"74f22a8d41f65a8a33adaa13e450c137d330a85f\",\"apps/anki/lib/l10n/app_localizations_es.dart\":\"94d789be8f2cad4c213f22623be030cff3c9df19\",\"apps/anki/lib/l10n/app_localizations_et.dart\":\"0902fa38e768cfd6ecdadd0cdfea6fb2d459fd1b\",\"apps/anki/lib/l10n/app_localizations_eu.dart\":\"f6affd29c751898d9135968135861c5f35a54d25\",\"apps/anki/lib/l10n/app_localizations_fa.dart\":\"dca71a4df930f4f2b457d7acf49191262dc49a1f\",\"apps/anki/lib/l10n/app_localizations_fi.dart\":\"8d06315739c26fae1b856882e18e95d4712dcde5\",\"apps/anki/lib/l10n/app_localizations_fil.dart\":\"cd5aa8f2e1b013edda00e3d2de0317ec16dc7243\",\"apps/anki/lib/l10n/app_localizations_fr.dart\":\"1523e075f182e4a02634f8abcddc83fca00390ce\",\"apps/anki/lib/l10n/app_localizations_fy.dart\":\"4f8ef85c4f44a86f01e9a412d6f235ea1b552be8\",\"apps/anki/lib/l10n/app_localizations_ga.dart\":\"909d83fe8eb39b92729ffd65ffd020e181efdd9c\",\"apps/anki/lib/l10n/app_localizations_gl.dart\":\"0ece8d35fb9f886e6e091ac750e4b895ad9b8fba\",\"apps/anki/lib/l10n/app_localizations_got.dart\":\"de0da0d160a59e44057f29ace7fa7aff219eade0\",\"apps/anki/lib/l10n/app_localizations_gu.dart\":\"f8a91cef9513ff661d5bb5688220c0a7ad498418\",\"apps/anki/lib/l10n/app_localizations_he.dart\":\"61ae321adaa474b079fc8eea9cd491d380818d2b\",\"apps/anki/lib/l10n/app_localizations_hi.dart\":\"ebcd0ebdebdb26d92dc5d60019507b1a3826b718\",\"apps/anki/lib/l10n/app_localizations_hr.dart\":\"f98f7665bb1f95493ccdc116d766c832ab51feef\",\"apps/anki/lib/l10n/app_localizations_hu.dart\":\"761c08d7774e087a564a7e763f7326b3c4381b5d\",\"apps/anki/lib/l10n/app_localizations_hy.dart\":\"1e17686d102e3600cd5e6e8bfda25d01edf3a38e\",\"apps/anki/lib/l10n/app_localizations_id.dart\":\"51c9cde7bb7479d8a1aa85897f17d526034678dd\",\"apps/anki/lib/l10n/app_localizations_it.dart\":\"e6c6e443edceb4bae182286492d8a2f43f677a03\",\"apps/anki/lib/l10n/app_localizations_ja.dart\":\"e1456095aa112d245fc20f1ed50439ee4af6646b\",\"apps/anki/lib/l10n/app_localizations_ka.dart\":\"09ada1e72dbe283ffd22efba5aa87ceab2037935\",\"apps/anki/lib/l10n/app_localizations_kk.dart\":\"9326ce715a56f051fa721251da8d67ff2a6f292c\",\"apps/anki/lib/l10n/app_localizations_km.dart\":\"3fa2f0668146dd523167d7755892311e4e7c027b\",\"apps/anki/lib/l10n/app_localizations_kn.dart\":\"d8fd34f64b35bfaa04cd14f889ef4d0ff84abf1b\",\"apps/anki/lib/l10n/app_localizations_ko.dart\":\"841975322e2181109509c59908eb75b781491745\",\"apps/anki/lib/l10n/app_localizations_ku.dart\":\"93a5621ce4d9378b6a1bf59ee2c4e714589cc0a8\",\"apps/anki/lib/l10n/app_localizations_ky.dart\":\"055fcaa12570bbcc5a5cf7f89f53424aab0baea5\",\"apps/anki/lib/l10n/app_localizations_lt.dart\":\"bebf7e357cbd01445c5f54a964e770583a5fd997\",\"apps/anki/lib/l10n/app_localizations_lv.dart\":\"18bd91cc1d73f8758256972495333f06725b8432\",\"apps/anki/lib/l10n/app_localizations_mk.dart\":\"efbc938678e7e1368e284e830c16c1b55691e42c\",\"apps/anki/lib/l10n/app_localizations_ml.dart\":\"f0e3016fb6087f5af077e823842a07f6f38d659d\",\"apps/anki/lib/l10n/app_localizations_mn.dart\":\"63ac4006a88144e688a08e51d6b4fc86501c5c81\",\"apps/anki/lib/l10n/app_localizations_mr.dart\":\"f4f121019fa328b6ef8f7512a40e023f5f29b603\",\"apps/anki/lib/l10n/app_localizations_ms.dart\":\"867fe8fd8e8b7d9e0a639cbe03a45d8ba9096f93\",\"apps/anki/lib/l10n/app_localizations_my.dart\":\"5edd8a28829c65a6315da64e6685d0804bd162cf\",\"apps/anki/lib/l10n/app_localizations_nl.dart\":\"13a2d1cf7a7bfd88f49d2c533b323313195266c1\",\"apps/anki/lib/l10n/app_localizations_nn.dart\":\"e98ad0088e3c1003746d2339b92d44b774bb8925\",\"apps/anki/lib/l10n/app_localizations_no.dart\":\"5c00cf540b9121ea0c9b375236dee494ff1ff379\",\"apps/anki/lib/l10n/app_localizations_or.dart\":\"a3d5ba4765cfcd1a1abc1d484957c7c949017ced\",\"apps/anki/lib/l10n/app_localizations_pa.dart\":\"61f2288993ff099a5535d5f77033905467820413\",\"apps/anki/lib/l10n/app_localizations_pl.dart\":\"c1044a42d0742b0e7e8631efbad2f130561f9ccf\",\"apps/anki/lib/l10n/app_localizations_pt.dart\":\"c9e0724ae00ded19e8c914273a94fbba00291952\",\"apps/anki/lib/l10n/app_localizations_ro.dart\":\"27a42adbeefc161ccea90040fb85a6de13cffd35\",\"apps/anki/lib/l10n/app_localizations_ru.dart\":\"b71a7d3358dae814d714405f222152bc6a5971d2\",\"apps/anki/lib/l10n/app_localizations_sat.dart\":\"e25ac8d037fc830ebf0fb82968920d6d3b800ea8\",\"apps/anki/lib/l10n/app_localizations_sc.dart\":\"b83ffe26cfc33453be68569034d576bcec566d29\",\"apps/anki/lib/l10n/app_localizations_sk.dart\":\"b4345151ac564175baaf64d3b2e2ccdb0b82ad8c\",\"apps/anki/lib/l10n/app_localizations_sl.dart\":\"2f48a5d677b3a7a984d71a251c5128def2c80154\",\"apps/anki/lib/l10n/app_localizations_sq.dart\":\"53a9b136c53db1580f10e59e2a4f40ce2552fa23\",\"apps/anki/lib/l10n/app_localizations_sr.dart\":\"181d6aed9e29c3659853d9761dac0bfd06f76cd7\",\"apps/anki/lib/l10n/app_localizations_sv.dart\":\"06fd65824e0c51e766e3ab070e2c8de51f555e16\",\"apps/anki/lib/l10n/app_localizations_ta.dart\":\"2bde12f7421b5af60124b01d5572fa4a9c87ee63\",\"apps/anki/lib/l10n/app_localizations_te.dart\":\"80be440d6ea1d7479916c7e6610e3f19e0162770\",\"apps/anki/lib/l10n/app_localizations_th.dart\":\"1997628539a6e6e7a91bfe4785d6c4b4d96eb91f\",\"apps/anki/lib/l10n/app_localizations_ti.dart\":\"9fcac4d2b4fdb259da9903095a0f71f9836c98fd\",\"apps/anki/lib/l10n/app_localizations_tl.dart\":\"ab0dfe505750dda10b5a0a1520fed38b83caa32b\",\"apps/anki/lib/l10n/app_localizations_tr.dart\":\"ebd690eac855f793e52b8849946c6d22d90a85bc\",\"apps/anki/lib/l10n/app_localizations_tt.dart\":\"3fccfe3cb0af8c71977f81a7404c62c9b01ee880\",\"apps/anki/lib/l10n/app_localizations_ug.dart\":\"a3553a2bd586908d35e25baa1f546c5c8d57f646\",\"apps/anki/lib/l10n/app_localizations_uk.dart\":\"adc5012814cf782e7b7ccd3f17b9f0cc3bb2a45b\",\"apps/anki/lib/l10n/app_localizations_ur.dart\":\"0abc6621bab49d6812fe24ee64e3b7f30d6a9b18\",\"apps/anki/lib/l10n/app_localizations_uz.dart\":\"01bffac4eb1f4a01766b66b710f6b90f43cd0d4e\",\"apps/anki/lib/l10n/app_localizations_vi.dart\":\"f0be560e2f9c689f621590f00465e112c48afbd2\",\"apps/anki/lib/l10n/app_localizations_zh.dart\":\"82c9d43121bc8ae5170847237e26749dacefd77a\",\"apps/anki/lib/l10n/app_localizations.dart\":\"b4dc6b6b7ed71ff71d0bf9ee72d32e38010b8ab5\"}")
+          def git(*args):
+              return subprocess.check_output(["git",*args]).decode()
+          def entry(ref,path):
+              fields=git("ls-tree",ref,"--",path).strip().split()
+              if not fields: return None
+              if len(fields)!=4 or fields[0]!="100644" or fields[1]!="blob" or fields[3]!=path:
+                  raise SystemExit("Unexpected Git file type in rebased bundle")
+              return fields[2]
+          if git("rev-parse","HEAD^").strip()!=baseline:
+              raise SystemExit("Diagnostic branch is not a direct child of blessed new main")
+          names=set(git("diff-tree","--no-commit-id","--name-only","-r","HEAD").splitlines())
+          if names!=set(post)|{".github/workflows/ci.yml"}:
+              raise SystemExit("Diagnostic commit does not contain exactly nine approved candidate files and workflow")
+          if any(entry(baseline,p)!=blob for p,blob in pre.items()):
+              raise SystemExit("Original A20-10 baseline source blobs diverged")
+          if any(entry("HEAD",p)!=blob for p,blob in post.items()):
+              raise SystemExit("Candidate source blobs do not match reviewed bundle or malformed fixture correction")
+          if any(entry(baseline,p)!=blob or entry("HEAD",p)!=blob for p,blob in generated.items()):
+              raise SystemExit("Prerequisite 80 generated blobs differ from individually reviewed manifest")
+          PY
+          tmp_dir="$(mktemp -d "$RUNNER_TEMP/a20-10-freeze.XXXXXXXX")"
+          control="$tmp_dir/control"
+          guard="$tmp_dir/a20-renderer-guard.py"
+          state="$tmp_dir/state.json"
+          cleanup() {
+            git worktree remove --force "$control" || true
+            rm -f -- "$guard" "$state" "$tmp_dir/state.patch"
+            rmdir -- "$tmp_dir"
+          }
+          trap cleanup EXIT
+          git worktree add --detach "$control" "$baseline"
+          cat > "$guard" <<'PY'
+          import base64
+          import gzip
+          import hashlib
+          import io
+          import json
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+          
+          mode, baseline, control, statefile, *fmt = sys.argv[1:]
+          control = Path(control)
+          statefile = Path(statefile)
+          l10n = Path("apps/anki/lib/l10n")
+          en = (l10n / "app_en.arb").as_posix()
+          gen_pattern = re.compile(r"app_localizations(?:_[a-z0-9_]+)?\.dart")
+          keys = {
+              "emptyCardsUndoUnavailable": "This deletion can no longer be undone.",
+              "emptyCardsUndoApplied": "The deleted cards were restored.",
+              "emptyCardsUndoPersistenceUnconfirmed": "The cards were restored, but saving the changes could not be confirmed. Do not repeat Undo.",
+              "emptyCardsCollectionChanged": "The active collection changed.",
+              "emptyCardsPersistenceUnconfirmed": "The cards were deleted, but saving the changes could not be confirmed. Do not repeat the deletion.",
+          }
+          
+          def require(condition, failure):
+              if not condition:
+                  raise SystemExit(failure)
+          
+          def run(*args):
+              return subprocess.check_output(args)
+          
+          def tree_names(ref, root):
+              b = run("git", "ls-tree", "-r", "--name-only", "-z", ref, root)
+              return {part.decode("utf-8") for part in b.split(b"\0") if part}
+          
+          def files_under(base):
+              return {
+                  p.relative_to(base).as_posix()
+                  for p in (base / l10n).rglob("*") if p.is_file()
+              }
+          
+          def generated(paths):
+              return {p for p in paths if gen_pattern.fullmatch(Path(p).name)}
+          
+          def sha(data):
+              return hashlib.sha256(data).hexdigest()
+          
+          def unique_object(pairs):
+              result = {}
+              for key, value in pairs:
+                  require(key not in result, "Duplicate localization JSON key")
+                  result[key] = value
+              return result
+          
+          def check_paths_at(base, all_l10n):
+              require(files_under(base) == all_l10n, "Renderer input/output file-set drift")
+          
+          def read_all(base, paths):
+              return {p: (base / p).read_bytes() for p in sorted(paths)}
+          
+          def hashes(base, paths):
+              return {p: sha((base / p).read_bytes()) for p in sorted(paths)}
+          
+          def summarize_drift(kind, p, a, b):
+              # Limited metadata, never source contents or absolute runner paths.
+              import difflib
+              old = a.decode("utf-8").splitlines()
+              new = b.decode("utf-8").splitlines()
+              counts = [0, 0, 0]
+              for tag, i, j, k, m in difflib.SequenceMatcher(None, old, new).get_opcodes():
+                  if tag != "equal":
+                      counts[0] += 1
+                      counts[1] += j-i
+                      counts[2] += m-k
+              print("A20_10_DRIFT " + json.dumps({
+                  "kind": kind, "path": p, "old_bytes": len(a), "new_bytes": len(b),
+                  "old_sha256": sha(a), "new_sha256": sha(b), "opcodes": counts[0],
+                  "lines_removed": counts[1], "lines_added": counts[2],
+              }, sort_keys=True))
+          
+          def expected_only(path, before, after):
+              s = after.decode("utf-8")
+              is_abstract = Path(path).name == "app_localizations.dart"
+              english = Path(path).name == "app_localizations_en.dart"
+              for key, value in keys.items():
+                  k = re.escape(key)
+                  v = re.escape(value)
+                  if is_abstract:
+                      pattern = (
+                          r"(?m)^\n  /// No description provided for @" + k + r"\.\n"
+                          r"  ///\n  /// In en, this message translates to:\n"
+                          r"  /// \*\*'" + v + r"'\*\*\n"
+                          r"  String get " + k + r";\n"
+                      )
+                  else:
+                      pattern = (
+                          r"(?m)^\n  @override\n  String get " + k +
+                          r" =>(?: |\n      )'" + v + r"';\n"
+                      )
+                  s, removed = re.subn(pattern, "", s)
+                  if (is_abstract and removed != 1) or (english and removed == 0):
+                      return False
+                  # A locale may inherit the fallback instead of materializing an override.
+              return s.encode("utf-8") == before
+          
+          all_l10n = tree_names(baseline, l10n.as_posix())
+          gen = generated(all_l10n)
+          require(len(gen) == 80, "Unexpected generated path count")
+          require(all_l10n == tree_names("HEAD", l10n.as_posix()), "Tracked localization path set changed")
+          check_paths_at(control, all_l10n)
+          check_paths_at(Path("."), all_l10n)
+          inputs = all_l10n - gen
+          before_input = read_all(control, inputs)
+          after_input = read_all(Path("."), inputs)
+          require(set(inputs) and {p for p in inputs if before_input[p] != after_input[p]} == {en},
+                  "Localization renderer input changed beyond reviewed English ARB")
+          for key, data in before_input.items():
+              require(data == run("git", "show", f"{baseline}:{key}"), "Control renderer input drift from pinned Git")
+          pre = json.loads(before_input[en], object_pairs_hook=unique_object)
+          post = json.loads(after_input[en], object_pairs_hook=unique_object)
+          require(not pre.keys() & keys.keys() and post == {**pre, **keys}, "English ARB is not exactly five additive keys")
+          for name in ("l10n.yaml", "pubspec.yaml", "pubspec.lock"):
+              p = Path("apps/anki") / name
+              require((control / p).read_bytes() == p.read_bytes() ==
+                      run("git", "show", f"{baseline}:{p.as_posix()}"),
+                      "Localization configuration or dependency lock drift")
+          allow = sorted(set(fmt) | gen)
+          frozen_paths = sorted(set(allow) | inputs | {"apps/anki/l10n.yaml", "apps/anki/pubspec.yaml", "apps/anki/pubspec.lock"})
+          
+          frozen_patch=statefile.with_suffix(".patch")
+          def snapshot_bundle():
+              git = ["git", "-c", "color.ui=never", "diff", "--no-ext-diff",
+                     "--no-textconv", "--no-renames", "HEAD"]
+              stats = run(*git, "--numstat", "-z", "--", *allow)
+              metadata = []
+              for record in filter(None, stats.split(b"\0")):
+                  added, deleted, name = record.decode("utf-8").split("\t", 2)
+                  require(added.isdecimal() and deleted.isdecimal(), "Binary output prohibited")
+                  require(name in allow, "Output path outside reviewed list")
+                  data = Path(name).read_bytes()
+                  metadata.append({"path": name, "added": int(added), "removed": int(deleted),
+                                   "bytes": len(data), "sha256": sha(data),
+                                   "git_blob": run("git", "hash-object", "--", name).decode().strip()})
+              require(0 < len(metadata) <= 128 and len({e["path"] for e in metadata}) == len(metadata),
+                      "Invalid output manifest")
+              patch = run(*git, "--full-index", "--", *allow)
+              require(0 < len(patch) <= 512 * 1024, "Raw patch outside strict bounds")
+              for row in metadata:
+                  f = row["path"]
+                  stage = run("git", "ls-files", "--stage", "--", f).decode().strip().split()
+                  require(len(stage)==4 and stage[0]=="100644" and stage[2]=="0" and stage[3]==f,
+                          "Output path is not tracked ordinary 100644")
+              return metadata, patch
+          
+          def freeze_write(path,data):
+              with path.open("xb") as f:
+                  f.write(data)
+              path.chmod(0o400)
+          
+          def freeze_read(path,limit):
+              require(path.is_file() and not path.is_symlink() and (path.stat().st_mode & 0o777) == 0o400,
+                      "Frozen artifact changed file type/mode")
+              with path.open("rb") as f:
+                  data=f.read(limit+1)
+              require(0 < len(data) <= limit, "Frozen artifact exceeds byte cap")
+              return data
+          
+          if mode == "audit":
+              versioned = {p: run("git", "show", f"{baseline}:{p}") for p in sorted(gen)}
+              control_out = read_all(control, gen)
+              drift = [p for p in sorted(gen) if control_out[p] != versioned[p]]
+              if drift:
+                  for p in drift:
+                      summarize_drift("baseline-generator-vs-committed", p, versioned[p], control_out[p])
+                  raise SystemExit("Clean baseline generation drift; no transfer")
+              candidate = read_all(Path("."), gen)
+              bad = [p for p in sorted(gen) if not expected_only(p, control_out[p], candidate[p])]
+              if bad:
+                  for p in bad:
+                      summarize_drift("candidate-not-additive", p, control_out[p], candidate[p])
+                  raise SystemExit("Candidate renderer drift beyond reviewed getters; no transfer")
+              metadata,patch = snapshot_bundle()
+              snap=json.dumps({"tree":hashes(Path("."),frozen_paths),"manifest":metadata,
+                               "head":run("git","rev-parse","HEAD").decode().strip(),
+                               "raw_bytes":len(patch),"raw_sha256":sha(patch)},sort_keys=True).encode("utf-8")
+              require(len(snap)<=64*1024,"Frozen inventory exceeds byte cap")
+              freeze_write(frozen_patch,patch)
+              freeze_write(statefile,snap)
+              print("A20_10_RENDERER_MATCH additive-getters-only")
+          elif mode == "export":
+              snapshot=json.loads(freeze_read(statefile,64*1024),object_pairs_hook=unique_object)
+              require(snapshot["head"] == run("git","rev-parse","HEAD").decode().strip()
+                      and snapshot["tree"] == hashes(Path("."), frozen_paths),
+                      "Audited/formatted source or generated output mutated during tests")
+              metadata,live = snapshot_bundle()
+              patch = freeze_read(frozen_patch,512*1024)
+              require(metadata == snapshot["manifest"] and snapshot["raw_bytes"] == len(patch)
+                      and snapshot["raw_sha256"] == sha(patch) and patch == live,
+                      "Frozen patch or manifest differs after targeted tests")
+              as_gzip = io.BytesIO()
+              with gzip.GzipFile(filename="", fileobj=as_gzip, mode="wb", compresslevel=9, mtime=0) as zipped:
+                  zipped.write(patch)
+              compressed = as_gzip.getvalue()
+              require(0 < len(compressed) <= 128 * 1024, "Compressed patch outside strict bounds")
+              chunks = [base64.b64encode(compressed[i:i+3072]).decode("ascii")
+                        for i in range(0, len(compressed), 3072)]
+              wire_bytes = sum(map(len, chunks))
+              require(wire_bytes <= 175000, "Base64 wire payload outside strict bounds")
+              manifest = json.dumps(metadata, sort_keys=True, separators=(",", ":"))
+              require(len(manifest.encode("utf-8")) <= 32768, "Manifest outside strict bounds")
+              for row in metadata:
+                  print("A20_10_FILE " + json.dumps(row, sort_keys=True, separators=(",", ":")))
+              print(f"A20_10_GZIP_BEGIN raw={len(patch)} rawsha={sha(patch)} "
+                    f"compressed={len(compressed)} gzsha={sha(compressed)} "
+                    f"wire={wire_bytes} chunks={len(chunks)} files={len(metadata)} "
+                    f"manifestsha={sha(manifest.encode('utf-8'))} base={run('git','rev-parse','HEAD').decode().strip()}")
+              for i, chunk in enumerate(chunks, 1):
+                  print(f"A20_10_GZIP_CHUNK {i:03d} {chunk}")
+              print("A20_10_GZIP_END")
+          else:
+              raise SystemExit("Unsupported audit mode")
+          PY
+          verify_twice() {
+            local workspace="$1" generated_before generated_after
+            # Fingerprint all tracked/untracked renderer file names and contents within l10n.
+            local digest_script='import hashlib,pathlib; r=pathlib.Path("apps/anki/lib/l10n"); h=hashlib.sha256(); [h.update(p.relative_to(r).as_posix().encode()+b"\0"+hashlib.sha256(p.read_bytes()).digest()) for p in sorted(r.rglob("*")) if p.is_file()]; print(h.hexdigest())'
+            (cd "$workspace/apps/anki" && flutter gen-l10n)
+            generated_before="$(cd "$workspace" && python3 -c "$digest_script")"
+            (cd "$workspace/apps/anki" && flutter gen-l10n)
+            generated_after="$(cd "$workspace" && python3 -c "$digest_script")"
+            test "$generated_before" = "$generated_after"
+          }
+          (cd "$control/apps/anki" && flutter pub get)
+          verify_twice "$control"
+          verify_twice "$PWD"
+          dart format "${format_paths[@]}"
+          check_paths "${format_paths[@]}"
+          python3 "$guard" audit "$baseline" "$control" "$state" "${format_paths[@]}"
+          git diff --check HEAD
+          (cd packages/anki_collection_sqlite && dart pub get && \
+            dart test -r expanded test/collection_sqlite_storage_test.dart)
+          echo A20_10_STORAGE_TESTS_PASSED
+          (cd apps/anki && flutter test -r expanded \
+            test/empty_cards_screen_test.dart test/empty_cards_undo_sqlite_test.dart)
+          echo A20_10_APP_TESTS_PASSED
+          check_paths "${format_paths[@]}"
+          git diff --check HEAD
+          python3 "$guard" export "$baseline" "$control" "$state" "${format_paths[@]}"
       - name: Test and build the pinned native Core bridge
         working-directory: apps/anki
         run: |

@@ -2785,21 +2785,76 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     if (repository is! EmptyCardsProvider) return;
     final provider = repository as EmptyCardsProvider;
     if (!provider.isEmptyCardsAvailable) return;
+    final profile = widget.profileId;
+    final selection = _selectionGeneration;
+    final route = ModalRoute.of(context);
+    bool routeIsCurrent() =>
+        mounted &&
+        identical(widget.repository, repository) &&
+        widget.profileId == profile &&
+        _selectionGeneration == selection &&
+        route != null &&
+        identical(ModalRoute.of(context), route) &&
+        route.isCurrent;
+    EmptyCardsDeletionResult? outcome;
     final deletedCount = await Navigator.of(context).push<int>(
       MaterialPageRoute<int>(
         builder: (_) => EmptyCardsScreen(
           provider: provider,
           onSearch: widget.onStatisticsSearch,
+          onDeletionResult: (result) => outcome = result,
         ),
       ),
     );
-    if (!mounted || deletedCount == null) return;
-    _reload();
+    final result = outcome;
+    bool ownerAndRouteAreCurrent() =>
+        routeIsCurrent() && (result?.isCurrent?.call() ?? true);
+    if (deletedCount == null || !ownerAndRouteAreCurrent()) return;
+    if (deletedCount > 0) _reload();
+    final strings = AppLocalizations.of(context)!;
+    final undo = result?.undo;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          AppLocalizations.of(context)!.emptyCardsDeletedCount(deletedCount),
+          (result?.persistenceUnconfirmed ?? false)
+              ? strings.emptyCardsPersistenceUnconfirmed
+              : strings.emptyCardsDeletedCount(deletedCount),
         ),
+        action: deletedCount > 0 && undo != null && (result?.canUndo?.call() ?? false)
+            ? SnackBarAction(
+                label: strings.collectionOperationUndo(
+                  _localizedDeckPickerUndoLabel(strings, 'deleteCards'),
+                ),
+                onPressed: () async {
+                  if (!ownerAndRouteAreCurrent()) return;
+                  final EmptyCardsUndoOutcome undoOutcome;
+                  try {
+                    undoOutcome = await undo(ownerAndRouteAreCurrent);
+                  } on Object {
+                    if (ownerAndRouteAreCurrent()) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(strings.deckActionFailed)),
+                      );
+                    }
+                    return;
+                  }
+                  if (!ownerAndRouteAreCurrent()) return;
+                  if (undoOutcome != EmptyCardsUndoOutcome.unavailable) {
+                    _reload();
+                  }
+                  final message = switch (undoOutcome) {
+                    EmptyCardsUndoOutcome.applied => strings.emptyCardsUndoApplied,
+                    EmptyCardsUndoOutcome.unavailable =>
+                      strings.emptyCardsUndoUnavailable,
+                    EmptyCardsUndoOutcome.persistenceUnconfirmed =>
+                      strings.emptyCardsUndoPersistenceUnconfirmed,
+                  };
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(message)),
+                  );
+                },
+              )
+            : null,
       ),
     );
   }

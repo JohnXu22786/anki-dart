@@ -32,6 +32,253 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+
+  for (final fromV11 in [false, true]) {
+    test(
+      fromV11
+          ? 'schema 11 production migration captures exact empty-card graves'
+          : 'empty-card deletion receipt restores exact persisted rows once',
+      () async {
+        final initial = await _openLatestCollection(path);
+        if (fromV11) {
+          await initial.close(desiredVersion: 11, callbacks: _Callbacks(initial));
+        } else {
+          await initial.close();
+        }
+    final seed = sqlite3.open(path);
+    try {
+      expect(seed.select('SELECT ver FROM col').single['ver'], fromV11 ? 11 : 18);
+      final legacyKeys = seed.select('PRAGMA table_info(graves)').where(
+        (column) => (column['pk'] as int) > 0,
+      );
+      expect(legacyKeys.map((column) => column['name']), fromV11 ? isEmpty : hasLength(2));
+      seed.execute("""
+        INSERT INTO notes (id,guid,mid,mod,usn,tags,flds,sfld,csum,flags,data)
+          VALUES (201,'shared',1,0,-1,'','shared',0,0,0,''),
+                 (202,'guide-orphan',1,1777777777,19,' alpha beta ',
+                  'orphan front' || char(31) || 'orphan back',819,817,13,
+                  'opaque legacy data'),
+                 (203,'control',1,0,-1,'','control',0,0,0,'');
+        INSERT INTO cards
+          (id,nid,did,ord,mod,usn,type,queue,due,ivl,factor,reps,lapses,
+           `left`,odue,odid,flags,data)
+          VALUES (301,201,1,0,0,-1,0,0,11,0,0,0,0,0,0,0,0,''),
+                 (302,201,1,1,0,-1,0,0,12,0,0,0,0,0,0,0,0,''),
+                 (303,202,1,0,0,-1,0,0,13,0,0,0,0,0,0,0,0,''),
+                 (304,203,1,0,0,-1,0,0,14,0,0,0,0,0,0,0,0,'');
+        INSERT INTO revlog VALUES(1001,301,-1,3,7,4,2500,987,1),
+                                 (1002,303,-1,2,5,3,2500,321,1);
+        INSERT INTO graves (oid,type,usn) VALUES (301,0,47),(900,1,48);
+      """);
+    } finally {
+      seed.close();
+    }
+
+    Map<String, List<Map<String, Object?>>> readRows(Database connection) => {
+      for (final table in ['notes', 'cards', 'revlog', 'graves'])
+        table: connection.select('SELECT * FROM $table ORDER BY 1,2').map(
+          (row) => Map<String, Object?>.from(row),
+        ).toList(),
+    };
+
+    // The stock driver takes an exclusive SQLite lock. Read the connection
+    // owned by it until it is closed; only then open the physical read-only file.
+    late Database live;
+    final database = await _openLatestCollection(
+      path,
+      driver: CollectionSqliteDriver(
+        openDatabase: (location) => live = sqlite3.open(location),
+      ),
+    );
+    final original = readRows(live);
+    try {
+      expect(live.select('SELECT ver FROM col').single['ver'], 18);
+      expect(database.canCaptureEmptyCardDeletionGraves, isTrue);
+      expect(original['notes']!.every((row) => row.length == 11), isTrue);
+      expect(original['notes']!.singleWhere((row) => row['id'] == 202), {
+        'id': 202,
+        'guid': 'guide-orphan',
+        'mid': 1,
+        'mod': 1777777777,
+        'usn': 19,
+        'tags': ' alpha beta ',
+        'flds': 'orphan front\u001forphan back',
+        'sfld': 819,
+        'csum': 817,
+        'flags': 13,
+        'data': 'opaque legacy data',
+      });
+      CollectionUndoReceipt? receipt;
+      await database.runUndoableCollectionOperation(
+        operation: CollectionUndoOperation.deleteCards,
+        onReceipt: (value) => receipt = value,
+        apply: () async {
+          for (final card in [301, 303]) {
+            await database.removeCard(Int64(card));
+            database.addDeletionGrave(Int64(card), note: false);
+          }
+          await database.removeNote(Int64(202));
+          database.addDeletionGrave(Int64(202), note: true);
+        },
+      );
+      expect(receipt, isNotNull);
+      final deleted = readRows(live);
+      expect(deleted['notes'],
+          original['notes']!.where((row) => row['id'] != 202).toList());
+      expect(deleted['cards'],
+          original['cards']!.where((row) => ![301, 303].contains(row['id'])).toList());
+      expect(deleted['revlog'], original['revlog']);
+      expect(deleted['graves'], [
+        {'oid': 202, 'type': 1, 'usn': -1},
+        {'oid': 301, 'type': 0, 'usn': 47},
+        {'oid': 303, 'type': 0, 'usn': -1},
+        {'oid': 900, 'type': 1, 'usn': 48},
+      ]);
+
+      // Block the storage journal while the click queues. The simulated owner
+      // invalidation cannot be checked before the click is granted the lock.
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      final delay = database.runUndoableCollectionOperation(apply: () async {
+        entered.complete();
+        await release.future;
+      });
+      await entered.future;
+      var ownerIsCurrent = true;
+      final click = database.undoCollectionReceipt(
+        receipt!, ownerIsCurrent: () => ownerIsCurrent,
+      );
+      ownerIsCurrent = false;
+      release.complete();
+      await delay;
+      expect(await click, isFalse);
+      expect(readRows(live), deleted);
+
+      expect(await database.undoCollectionReceipt(
+        receipt!, ownerIsCurrent: () => true,
+      ), isTrue);
+      expect(await database.undoCollectionReceipt(
+        receipt!, ownerIsCurrent: () => true,
+      ), isFalse);
+      expect(readRows(live), original);
+    } finally {
+      await database.close();
+    }
+    final reopened = sqlite3.open(path, mode: OpenMode.readOnly);
+    try {
+      expect(readRows(reopened), original);
+      expect(reopened.select('SELECT ver FROM col').single['ver'], 18);
+    } finally {
+      reopened.close();
+    }
+      },
+    );
+  }
+
+  test('collection owner changing before commit preserves data and redo', () async {
+    final database = await _openLatestCollection(path);
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    try {
+      await database.runUndoableCollectionOperation(
+        operation: CollectionUndoOperation.deleteCards,
+        apply: () async => database.addDeletionGrave(Int64(601), note: false),
+      );
+      await database.undoLastCollectionOperation();
+      expect(database.canRedoCollectionOperation, isTrue);
+      final generation = database.collectionUndoGeneration;
+      var current = true;
+      CollectionUndoReceipt? receipt;
+      final waiting = database.runUndoableCollectionOperation(
+        operation: CollectionUndoOperation.deleteCards,
+        onReceipt: (value) => receipt = value,
+        verifyBeforeCommit: () {
+          if (!current) throw StateError('fixture owner changed');
+        },
+        apply: () async {
+          database.addDeletionGrave(Int64(602), note: true);
+          entered.complete();
+          await release.future;
+        },
+      );
+      final fails = expectLater(waiting, throwsStateError);
+      await entered.future;
+      current = false;
+      release.complete();
+      await fails;
+      expect(receipt, isNull);
+      expect(database.hasDeletionGrave(Int64(602), note: true), isFalse);
+      expect(database.hasDeletionGrave(Int64(601), note: false), isFalse);
+      expect(database.collectionUndoGeneration, generation);
+      expect(database.canRedoCollectionOperation, isTrue);
+      await database.redoLastCollectionOperation();
+      expect(database.hasDeletionGrave(Int64(601), note: false), isTrue);
+      expect(database.hasDeletionGrave(Int64(602), note: true), isFalse);
+    } finally {
+      if (!release.isCompleted) release.complete();
+      await database.close();
+    }
+  });
+
+  test('exact receipt distinguishes committed SQL from unconfirmed flush', () async {
+    var failFlush = false;
+    var flushFailures = 0;
+    final database = await _openLatestCollection(
+      path,
+      driver: CollectionSqliteDriver(
+        openDatabase: (file) => sqlite3.open(file),
+        flush: () {
+          if (failFlush) {
+            flushFailures++;
+            throw StateError('fixture persistence failure');
+          }
+        },
+      ),
+    );
+    try {
+      failFlush = true;
+      var deletionUnconfirmed = false;
+      CollectionUndoReceipt? receipt;
+      await database.runUndoableCollectionOperation(
+        operation: CollectionUndoOperation.deleteCards,
+        onPersistenceUnconfirmed: () => deletionUnconfirmed = true,
+        onReceipt: (value) => receipt = value,
+        apply: () async => database.addDeletionGrave(Int64(701), note: false),
+      );
+      expect(flushFailures, 1);
+      expect(deletionUnconfirmed, isTrue);
+      expect(receipt, isNull);
+      expect(database.hasDeletionGrave(Int64(701), note: false), isTrue);
+
+      failFlush = false;
+      await database.flushPendingWrites();
+      await database.runUndoableCollectionOperation(
+        operation: CollectionUndoOperation.deleteCards,
+        onReceipt: (value) => receipt = value,
+        apply: () async => database.addDeletionGrave(Int64(702), note: true),
+      );
+      expect(receipt, isNotNull);
+      failFlush = true;
+      var undoUnconfirmed = false;
+      expect(await database.undoCollectionReceipt(
+        receipt!,
+        ownerIsCurrent: () => true,
+        onPersistenceUnconfirmed: () => undoUnconfirmed = true,
+      ), isTrue);
+      expect(flushFailures, 3, reason: 'Undo retried persistence, never replay');
+      expect(undoUnconfirmed, isTrue);
+      expect(database.hasDeletionGrave(Int64(701), note: false), isTrue);
+      expect(database.hasDeletionGrave(Int64(702), note: true), isFalse);
+      expect(await database.undoCollectionReceipt(
+        receipt!, ownerIsCurrent: () => true,
+      ), isFalse);
+      expect(flushFailures, 3);
+    } finally {
+      failFlush = false;
+      await database.close();
+    }
+  });
+
   test(
     'scheduled APKG requires consent, maps IDs and atomically deduplicates history',
     () async {

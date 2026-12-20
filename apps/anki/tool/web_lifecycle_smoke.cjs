@@ -585,8 +585,9 @@ async function exerciseDraftImageJourney(browser) {
   // Separate storage so this test cannot change the stock backup smoke's
   // exact single-file manifest and other journey fixtures.
   const testContext = await flutterContext(browser);
+  let page;
   try {
-    const page = await testContext.newPage();
+    page = await testContext.newPage();
     const button = name => page.getByRole('button', { name, exact: true });
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await waitForFlutterReady(page);
@@ -602,8 +603,152 @@ async function exerciseDraftImageJourney(browser) {
     await page.getByText('Active profile: Web Work').waitFor();
     await button('Open decks').click();
     await verifyDraftImageMedia(page);
+  } catch (error) {
+    // This isolated page is still open; the stock outer catch sees the
+    // unrelated main-page route after this context is closed.
+    if (page && !page.isClosed()) {
+      let timer;
+      const describePage = page.evaluate(() => {
+        const clip = value => (value ?? '').trim().slice(0, 240);
+        const describe = node => ({
+          role: node.getAttribute('role') ?? node.tagName,
+          name: clip(node.getAttribute('aria-label') ?? node.textContent),
+          value: typeof node.value === 'string' ? clip(node.value) : null,
+          disabled: node.getAttribute('aria-disabled') ?? node.disabled ?? null,
+        });
+        return {
+          active: document.activeElement ? describe(document.activeElement) : null,
+          controls: Array.from(document.querySelectorAll(
+            'flt-semantics-host :is(h1,h2,h3,[role="heading"],[role="textbox"],' +
+            '[role="button"],[role="dialog"],[aria-live]), ' +
+            'flt-text-editing-host textarea, flt-text-editing-host input:not([type="file"])',
+          )).slice(0, 36).map(describe),
+        };
+      }).catch(() => null);
+      const labels = await Promise.race([
+        describePage,
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), 1500); }),
+      ]).finally(() => clearTimeout(timer));
+      console.error('A19-15 isolated editor diagnostics', JSON.stringify({
+        proof: error.a19EditorProof ?? null,
+        labels,
+      }));
+      if (error.a19EditorProof?.persisted) {
+        try {
+          const physical = await probeDraftImagePersistedRow(page, error.a19EditorProof);
+          console.error('A19-15 read-only persisted fixture diagnostic', JSON.stringify(physical));
+        } catch (probeError) {
+          console.error('A19-15 persisted fixture diagnostic unavailable:', String(
+            probeError?.message ?? probeError,
+          ).slice(0, 280));
+        }
+      }
+    }
+    throw error;
   } finally {
     await testContext.close();
+  }
+}
+
+// Failure-only supplementary evidence for the one fixture row. This does
+// not grant a pass: the live editor assertion always keeps its original error.
+async function probeDraftImagePersistedRow(page, {noteFront, expectedBack}) {
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { DatabaseSync } = require('node:sqlite');
+  const { createHash } = require('node:crypto');
+  const deadline = Date.now() + 12000;
+  let timer;
+  const remaining = () => {
+    const budget = deadline - Date.now();
+    if (budget <= 0) throw new Error('Read-only portable evidence reached its deadline');
+    return budget;
+  };
+  const button = name => page.getByRole('button', { name, exact: true, disabled: false });
+  async function read() {
+    // Reuse this isolated page; a new tab would compete for the profile lease.
+    await page.bringToFront();
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: remaining() });
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter', { timeout: remaining() });
+    await page.getByText('Active profile: Web Work', { exact: true })
+      .waitFor({ timeout: remaining() });
+    await button('Open decks').click({ timeout: remaining() });
+    await page.getByRole('button', { name: /Preferences/, disabled: false })
+      .click({ timeout: remaining() });
+    await page.getByRole('button', { name: /Browser-local collection snapshots/, disabled: false })
+      .press('Enter', { timeout: remaining() });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: remaining() }),
+      button('Download with media').press('Enter', { timeout: remaining() }),
+    ]);
+    const archive = await download.path();
+    remaining();
+    if ((await fs.stat(archive)).size > 4 * 1024 * 1024) {
+      throw new Error('Unexpectedly large isolated fixture archive');
+    }
+    const bytes = await fs.readFile(archive);
+    if (bytes.length < 48) throw new Error('Truncated portable fixture archive');
+    const start = 48 + bytes.readUInt32BE(8);
+    if (start > bytes.length) throw new Error('Truncated portable fixture manifest');
+    const manifest = JSON.parse(bytes.subarray(48, start));
+    const end = start + manifest.database.length;
+    if (!Number.isSafeInteger(manifest.database.length) ||
+        manifest.database.length <= 0 || end > bytes.length) {
+      throw new Error('Invalid portable fixture database bounds');
+    }
+    const requestedFiles = new Set(Array.from(
+      expectedBack.matchAll(/<img src="([^"]+)">/g),
+      match => match[1].replaceAll('&amp;', '&'),
+    ));
+    const media = [];
+    let offset = end;
+    for (const entry of manifest.media) {
+      if (!Number.isSafeInteger(entry.length) || entry.length < 0 ||
+          offset + entry.length > bytes.length) throw new Error('Invalid media bounds');
+      if (requestedFiles.has(entry.name)) {
+        media.push({
+          name: entry.name,
+          sha256: createHash('sha256').update(bytes.subarray(offset, offset + entry.length)).digest('hex'),
+        });
+      }
+      offset += entry.length;
+    }
+    remaining();
+    const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-a19-fixture-probe-'));
+    try {
+      const filename = path.join(dir, 'readonly.anki2');
+      await fs.writeFile(filename, bytes.subarray(start, end), { flag: 'wx' });
+      const db = new DatabaseSync(filename, { readOnly: true });
+      try {
+        const matches = db.prepare(
+          'SELECT CAST(id AS TEXT) AS id, flds FROM notes ' +
+          'WHERE substr(flds, 1, instr(flds, char(31)) - 1) = ? LIMIT 2',
+        ).all(noteFront);
+        return {
+          expectedFront: noteFront,
+          namedMedia: media,
+          rows: matches.map(({id, flds}) => {
+            const [front, back] = flds.split('\u001f');
+            return { id, front, back: (back ?? '').slice(0, 300), exactBack: back === expectedBack };
+          }),
+        };
+      } finally {
+        db.close();
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  }
+  try {
+    return await Promise.race([
+      read(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Read-only portable evidence exceeded 12 s')), 12000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -723,6 +868,86 @@ async function verifyDraftImageMedia(page) {
     await page.waitForFunction(expected => document.activeElement.value === expected, value);
   };
   const read = async name => (await activeField(name)).evaluate(el => el.value);
+  const phaseTimeout = 8000;
+  const editorHeading = name => page.getByRole('heading', { name, exact: true });
+  const browseRow = front => {
+    // These controlled fixture sort fields are distinct and contain no regex
+    // metacharacters. The editor's actual Front is checked again after open.
+    assert.match(front, /^[A-Za-z ]+$/);
+    return page.getByRole('button', {
+      name: new RegExp('^Sort field: ' + front),
+      disabled: false,
+    });
+  };
+  async function requireEditorFields(phase, front, expectedBack, {
+    title = 'Edit note',
+    persisted = false,
+  } = {}) {
+    const other = title === 'Edit note' ? 'Add note' : 'Edit note';
+    const proof = { phase, title, noteFront: front, expectedBack, persisted, samples: {} };
+    try {
+      await page.bringToFront();
+      await editorHeading(title).waitFor({ state: 'visible', timeout: phaseTimeout });
+      await editorHeading(other).waitFor({ state: 'hidden', timeout: phaseTimeout });
+      await page.getByRole('button', { name: 'Save', exact: true, disabled: false })
+        .waitFor({ state: 'visible', timeout: phaseTimeout });
+      for (const [label, value] of [['Front', front], ['Back', expectedBack]]) {
+        const field = page.getByRole('textbox', { name: label, exact: true, disabled: false });
+        const focused = field.and(page.locator(':focus'));
+        await field.waitFor({ state: 'visible', timeout: phaseTimeout });
+        await field.click({ timeout: phaseTimeout });
+        const until = Date.now() + phaseTimeout;
+        let samples = 0;
+        // Flutter can rebind the semantic textbox to a different HTML input.
+        // Read the currently focused *labeled locator* on each poll; never
+        // infer the field from document.activeElement or a previous handle.
+        while (Date.now() < until && samples < 2) {
+          if (await focused.count() === 1) {
+            const observed = await focused.evaluate(element => element.value ?? null,
+              undefined, { timeout: Math.max(1, until - Date.now()) })
+              .catch(() => null);
+            proof.samples[label] = observed;
+            samples = observed === value ? samples + 1 : 0;
+          } else {
+            samples = 0;
+            if (await field.isVisible()) {
+              await field.click({ timeout: Math.max(1, until - Date.now()) });
+            }
+          }
+          if (samples < 2) await page.waitForTimeout(32);
+        }
+        assert.equal(samples, 2, phase + ': ' + label + ' never bound its expected live value');
+        assert.equal(proof.samples[label], value);
+      }
+      await editorHeading(title).waitFor({ state: 'visible', timeout: phaseTimeout });
+      await editorHeading(other).waitFor({ state: 'hidden', timeout: phaseTimeout });
+      return proof.samples;
+    } catch (error) {
+      error.a19EditorProof = proof;
+      throw error;
+    }
+  }
+
+  async function requireBrowserRow(front) {
+    await page.bringToFront();
+    await editorHeading('Edit note').waitFor({ state: 'hidden', timeout: phaseTimeout });
+    await editorHeading('Add note').waitFor({ state: 'hidden', timeout: phaseTimeout });
+    const row = browseRow(front);
+    await row.waitFor({ state: 'visible', timeout: phaseTimeout });
+    return row;
+  }
+
+  async function openFixtureEditor(front, back, phase) {
+    const row = await requireBrowserRow(front);
+    await row.press('Enter', { timeout: phaseTimeout });
+    return requireEditorFields(phase, front, back, { persisted: true });
+  }
+
+  async function cancelFixtureEditor(front) {
+    await button('Cancel').last().click({ timeout: phaseTimeout });
+    return requireBrowserRow(front);
+  }
+
   const add = async (front, back) => {
     await press(/^More actions for Draft media proof/);
     await press('Add card');
@@ -867,87 +1092,38 @@ async function verifyDraftImageMedia(page) {
   await button(/^Draft media proof New: 4/).waitFor();
   await press(/^More actions for Draft media proof/);
   await press('Browse cards');
-  await button(/^Sort field: Saved media card/).waitFor();
-  await press(/^Sort field: Saved media card/);
-  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
-  assert.equal(await read('Back'), 'Saved attachment ' + secondMarkup);
-  await insert(savedPng, '<img src="draft &amp; proof_2.png">');
+  const savedFront = 'Saved media card';
+  const originalSavedBack = 'Saved attachment ' + secondMarkup;
+  await openFixtureEditor(savedFront, originalSavedBack, 'first open after note reload');
+  const thirdMarkup = '<img src="draft &amp; proof_2.png">';
+  await insert(savedPng, thirdMarkup);
   assert.deepEqual(await media(), expected, 'edit staged image leaked before cancel');
-  await button('Cancel').last().click();
-  await press(/^Sort field: Saved media card/);
-  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
-  assert.equal(await read('Back'), 'Saved attachment ' + secondMarkup);
+  await cancelFixtureEditor(savedFront);
+  await openFixtureEditor(savedFront, originalSavedBack, 'reopen the same row after edit cancel');
   assert.deepEqual(await media(), expected, 'edit cancellation changed exact persisted media');
-  await button('Cancel').last().click();
+  await cancelFixtureEditor(savedFront);
   await press('Back');
   await button(/^Draft media proof New: 4/).waitFor();
   await press(/^More actions for Draft media proof/);
   await press('Browse cards');
-  await press(/^Sort field: Saved media card/);
-  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
-  const thirdMarkup = '<img src="draft &amp; proof_2.png">';
+  await openFixtureEditor(savedFront, originalSavedBack, 'open saved note for duplicate workflow');
   await insert(savedPng, thirdMarkup);
-  const exactParentBack = 'Saved attachment ' + secondMarkup + thirdMarkup;
+  const exactParentBack = originalSavedBack + thirdMarkup;
 
-  async function requireDuplicateRoute(title, hiddenTitle, expectedBack) {
-    const heading = name => page.getByRole('heading', { name, exact: true });
-    try {
-      await page.bringToFront();
-      await heading(title).waitFor({ state: 'visible' });
-      await heading(hiddenTitle).waitFor({ state: 'hidden' });
-      await page.getByRole('button', { name: 'Save', exact: true, disabled: false }).waitFor();
-      for (const [label, value] of [['Front', 'Saved media card'], ['Back', expectedBack]]) {
-        const field = page.getByRole('textbox', { name: label, exact: true, disabled: false });
-        await field.click();
-        const focused = field.and(page.locator(':focus'));
-        await focused.waitFor();
-        // The semantic focus change can precede the Flutter editing host's
-        // first bound value. Allow the field to settle, then prove its exact
-        // live value rather than reading before the nested route attaches it.
-        await focused.evaluate(() => new Promise(resolve =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve))));
-        await page.waitForFunction(expected => document.activeElement?.value === expected, value);
-        assert.equal(await focused.evaluate(element => element.value), value);
-      }
-      await heading(title).waitFor({ state: 'visible' });
-      await heading(hiddenTitle).waitFor({ state: 'hidden' });
-    } catch (error) {
-      const snapshot = await page.evaluate(() => {
-        const clip = value => (value ?? '').trim().slice(0, 220);
-        const describe = node => ({
-          role: node.getAttribute('role') ?? node.tagName,
-          name: clip(node.getAttribute('aria-label') ?? node.textContent),
-          value: clip(typeof node.value === 'string' ? node.value : ''),
-          disabled: node.getAttribute('aria-disabled') ?? node.disabled ?? null,
-        });
-        return {
-          active: document.activeElement ? describe(document.activeElement) : null,
-          controls: Array.from(document.querySelectorAll(
-            'flt-semantics-host :is(h1,h2,h3,[role="heading"],[role="textbox"],' +
-            '[role="button"],[role="dialog"],[aria-live]), ' +
-            'flt-text-editing-host textarea, flt-text-editing-host input:not([type="file"])',
-          )).slice(0, 32).map(describe),
-        };
-      }).catch(() => null);
-      console.error('A19-15 duplicate route diagnostics', JSON.stringify({
-        title, hiddenTitle, expectedBack, snapshot,
-      }));
-      throw error;
-    }
-  }
-
-  await requireDuplicateRoute('Edit note', 'Add note', exactParentBack);
+  await requireEditorFields('parent before duplicate', savedFront, exactParentBack);
   await button('Change selected text').click();
   await page.getByRole('menuitem', { name: 'Duplicate as new note' }).click();
-  await requireDuplicateRoute('Add note', 'Edit note', exactParentBack);
+  await requireEditorFields('independent child after duplicate', savedFront, exactParentBack, {
+    title: 'Add note',
+  });
   assert.deepEqual(await media(), expected, 'copy opened a published draft');
   // Prove the newly focused Child Back is an independent controller, not a
   // leftover parent textarea with the same copied value.
   await type('Back', exactParentBack + ' unsaved child-only text');
   await button('Cancel').last().click();
-  await requireDuplicateRoute('Edit note', 'Add note', exactParentBack);
+  await requireEditorFields('parent restored after child cancel', savedFront, exactParentBack);
   await button('Save').click();
-  await page.getByRole('heading', { name: 'Edit note' }).waitFor({ state: 'hidden' });
+  await requireBrowserRow(savedFront);
   const afterCopy = {
     ...expected,
     [key]: { ...expected[key], ['draft & proof_2.png']: Array.from(savedPng) },
@@ -1051,27 +1227,21 @@ async function verifyDraftImageMedia(page) {
   await button(/^Sort field: Saved media card/).waitFor();
   assert.equal(await button(/^Sort field: Collision editor card/).count(), 0,
     'failed collision save created a note');
-  await press(/^Sort field: Recovered collision card/);
-  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
-  assert.equal(await read('Back'), 'Recovered attachment <img src="free-last.png">',
-    'resolved draft persisted the wrong image reference');
-  await button('Cancel').last().click();
-  await press(/^Sort field: Saved media card/);
-  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
-  const afterEditReload = await read('Back');
-  assert.equal(afterEditReload, 'Saved attachment ' + secondMarkup + thirdMarkup,
-    'persisted edit lost existing or newly saved media reference');
-  await button('Cancel').last().click();
-  await press(/^Sort field: Seed media card/);
-  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
-  assert.equal(await read('Back'), 'Original attachment ' + firstMarkup,
-    'unrelated note lost its original shared media reference');
-  await button('Cancel').last().click();
-  await press(/^Sort field: Shared media card/);
-  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
-  assert.equal(await read('Back'), 'Shared attachment ' + firstMarkup,
-    'second persisted note lost its shared media reference');
-  await button('Cancel').last().click();
+  const recoveredFront = 'Recovered collision card';
+  await openFixtureEditor(recoveredFront, 'Recovered attachment <img src="free-last.png">',
+    'resolved draft persisted the exact free reference');
+  await cancelFixtureEditor(recoveredFront);
+  await openFixtureEditor(savedFront, exactParentBack,
+    'persisted edit retained existing and newly saved media references');
+  await cancelFixtureEditor(savedFront);
+  const seedFront = 'Seed media card';
+  await openFixtureEditor(seedFront, 'Original attachment ' + firstMarkup,
+    'unrelated note kept its original shared media reference');
+  await cancelFixtureEditor(seedFront);
+  const sharedFront = 'Shared media card';
+  await openFixtureEditor(sharedFront, 'Shared attachment ' + firstMarkup,
+    'second persisted note kept its shared media reference');
+  await cancelFixtureEditor(sharedFront);
   await press('Back');
   console.log('A19-15 exact-name race did not overwrite or partially publish the batch');
   console.log('A19-15 real draft image chooser, cancel, save and reload preserved exact note and media');
@@ -1104,10 +1274,10 @@ async function verifyDraftImageMedia(page) {
   await button(/^Draft media proof New: 6(?:\s|$)/).waitFor();
   await press(/^More actions for Draft media proof/);
   await press('Browse cards');
-  await press(/^Sort field: Unicode media card/);
-  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
-  assert.equal(await read('Back'), 'Unicode attachment ' + unicodeMarkup);
-  await button('Cancel').last().click();
+  const unicodeFront = 'Unicode media card';
+  await openFixtureEditor(unicodeFront, 'Unicode attachment ' + unicodeMarkup,
+    'reloaded Unicode note kept exact NFC reference');
+  await cancelFixtureEditor(unicodeFront);
   await press('Back');
   console.log('A19-15 decomposed chooser filename saved and reopened with exact NFC note and media');
 }

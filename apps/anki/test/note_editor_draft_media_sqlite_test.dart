@@ -411,7 +411,36 @@ void main() {
   TextField? fieldWidget(WidgetTester tester, int index) =>
       field(index).evaluate().length == 1 ? tester.widget<TextField>(field(index)) : null;
 
-  Future<void> tapReady(WidgetTester tester, Finder finder, String phase) async {
+  Future<void> tapReady(
+    WidgetTester tester,
+    Finder finder,
+    String phase, {
+    bool revealInEditorForm = false,
+  }) async {
+    if (revealInEditorForm && finder.evaluate().isEmpty) {
+      // The form's ListView lazily builds the bottom Save/Cancel Wrap.
+      // Target its own outer Scrollable, not an editable field or dialog.
+      final form = find.descendant(
+        of: find.byType(NoteEditorScreen),
+        matching: find.byType(ListView),
+      );
+      expect(form, findsOneWidget, reason: '$phase editor form');
+      final scrollable = find.descendant(
+        of: form,
+        matching: find.byElementPredicate(
+          (element) => element.widget is Scrollable &&
+              element.findAncestorWidgetOfExactType<EditableText>() == null,
+        ),
+      );
+      expect(scrollable, findsOneWidget, reason: '$phase outer editor scroll');
+      await tester.scrollUntilVisible(
+        finder,
+        220,
+        scrollable: scrollable,
+        maxScrolls: 14,
+        duration: const Duration(milliseconds: 60),
+      );
+    }
     await reach(tester, '$phase built', () => finder.evaluate().length == 1);
     await tester.ensureVisible(finder);
     final hit = finder.hitTestable();
@@ -521,7 +550,9 @@ void main() {
       expect(store.publishWrites, 0);
 
       failNextFlush = true;
-      await tapReady(tester, find.byKey(saveKey), 'first Save');
+      await tapReady(
+        tester, find.byKey(saveKey), 'first Save', revealInEditorForm: true,
+      );
       final pending = find.text(strings.noteEditorPendingRecoveryMessage);
       await reach(tester, 'post-commit failure and pending notice', () =>
           pending.evaluate().length == 1 && !failNextFlush && store.publishWrites == 1);
@@ -530,7 +561,9 @@ void main() {
       expect(store.file(filename).readAsBytesSync(), bytes);
       store.externalWrite(filename, bytes);
 
-      await tapReady(tester, find.byKey(saveKey), 'recovery Save');
+      await tapReady(
+        tester, find.byKey(saveKey), 'recovery Save', revealInEditorForm: true,
+      );
       final changed = find.text(strings.noteEditorDraftImageCommittedChanged);
       await reach(tester, 'changed generation notice and disabled retry', () {
         final save = find.byKey(saveKey);
@@ -539,7 +572,12 @@ void main() {
       });
       expect(changed, findsOneWidget);
       expect(store.publishWrites, 1);
-      await tapReady(tester, find.widgetWithText(TextButton, strings.noteEditorCancel), 'cancel committed draft');
+      await tapReady(
+        tester,
+        find.widgetWithText(TextButton, strings.noteEditorCancel),
+        'cancel committed draft',
+        revealInEditorForm: true,
+      );
       await reach(tester, 'honest leave warning', () =>
           find.descendant(of: find.byType(AlertDialog), matching: changed).evaluate().length == 1);
       await tapReady(tester, find.text(strings.noteEditorLeaveAnyway), 'Leave anyway');
@@ -600,7 +638,9 @@ void main() {
       expect(converted.isImageOcclusion, isTrue);
 
       await enterField(tester, 0, 'edited after conversion');
-      await tapReady(tester, find.byKey(saveKey), 'Save after IO conversion');
+      await tapReady(
+        tester, find.byKey(saveKey), 'Save after IO conversion', revealInEditorForm: true,
+      );
       await reach(tester, 'return after real existing note save', () =>
           find.text('Open editor fixture').hitTestable().evaluate().length == 1 &&
           field(0).evaluate().isEmpty);

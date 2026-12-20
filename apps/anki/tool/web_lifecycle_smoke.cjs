@@ -476,14 +476,39 @@ async function exerciseStudyJourney(page) {
   await press('Back');
   await button(/^Journey New: 0 Learning: 1 Due: 0/).waitFor();
 
+  await page.bringToFront();
   await press(/^More actions for Journey/);
   await press('Export deck');
+  const exportOptions = page.getByRole('alertdialog').filter({
+    has: page.getByText('Export deck', { exact: true }),
+  });
+  await exportOptions.waitFor({ state: 'visible' });
   await press(/^Export format/);
-  await page.getByRole('menuitem', { name: /Notes in plain text/ }).click();
-  await button('Export').click();
+  const plainTextOption = page.getByRole('menuitem', { name: /Notes in plain text/ });
+  await plainTextOption.click();
+  await plainTextOption.waitFor({ state: 'hidden' });
+  const selectedFormat = exportOptions.getByRole('button', {
+    name: /^Export format\s+Notes in plain text \(\.txt\)$/,
+    expanded: false,
+  });
+  await selectedFormat.waitFor({ state: 'visible' });
+  const exportButton = exportOptions.getByRole('button', {
+    name: 'Export', exact: true, disabled: false,
+  });
+  await exportButton.waitFor({ state: 'visible' });
+  await exportButton.click();
+  await exportOptions.waitFor({ state: 'hidden' });
+  const ready = page.getByRole('alertdialog').filter({
+    has: page.getByText('Export ready', { exact: true }),
+  });
+  await ready.waitFor({ state: 'visible' });
+  const saveButton = ready.getByRole('button', {
+    name: 'Save', exact: true, disabled: false,
+  });
+  await saveButton.waitFor({ state: 'visible' });
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    button('Save').click(),
+    saveButton.click(),
   ]);
   const text = await require('node:fs/promises').readFile(await download.path(), 'utf8');
   if (!text.includes('Journey question\tRevised answer') || text.includes('Original answer')) {

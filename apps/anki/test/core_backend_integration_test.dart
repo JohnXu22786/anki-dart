@@ -52,6 +52,11 @@ import 'package:anki_dart/deck_picker.dart'
         DeckPickerExportDeckRequest,
         DeckPickerExportFormat,
         DeckPickerExportOptions;
+import 'package:anki_app/l10n/app_localizations.dart';
+import 'package:anki_app/reviewer_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:anki_app/typed_answer_comparison.dart';
@@ -1237,6 +1242,291 @@ void main() {
       }
     },
   );
+
+  testWidgets('Reviewer retry does not replay a committed native rating', (
+    tester,
+  ) async {
+    final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    Directory? root;
+    final profile = ProfileId.defaultId;
+    late _FailAfterCoreOperationTransport faultingBackend;
+    late CollectionRuntime runtime;
+    var originalStarted = false;
+    var originalClosed = false;
+    var originalReadPending = false;
+    Future<bool>? originalClose;
+    var freshOwnerMayBeOpen = false;
+    var readOnlyProbeMayBeOpen = false;
+    final questions = <Int64, String>{};
+    final cardsBefore = <Int64, cards.Card>{};
+
+    String collectionPath() => '${root!.path}/collection.anki2';
+    CollectionRuntime createRuntime({required bool inject}) => CollectionRuntime(
+      locationForProfile: (_) async => collectionPath(),
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async {
+        final native = await NativeCoreBackendTransport.open(
+          initRequest: BackendInit().writeToBuffer(),
+        );
+        return inject
+            ? (faultingBackend = _FailAfterCoreOperationTransport(native))
+            : native;
+      },
+      openCoreCollectionForProfile: (_, backend, location) async {
+        final media = Directory('${root!.path}/media');
+        await media.create(recursive: true);
+        await backend.openCollection(
+          collectionPath: location,
+          mediaFolderPath: media.path,
+          mediaDbPath: '${root!.path}/media.db',
+        );
+      },
+    );
+    CoreCollectionServices servicesFor(CollectionRuntime owner) =>
+        CoreCollectionServices(
+          (serviceId, methodId, request) => owner.coreBackend!
+              .runServiceMethod(serviceId, methodId, request),
+        );
+    Future<void> pumpUntil(Finder finder) async {
+      for (var i = 0; i < 120 && finder.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(finder, findsOneWidget);
+    }
+
+    Future<T> awaitPumped<T>(
+      String stage,
+      Future<T> Function() start,
+    ) async {
+      late T result;
+      Object? operationError;
+      StackTrace? operationStack;
+      var completed = false;
+      // Start and observe the owner operation in the widget's zone. Its
+      // transport tail may have been created by an earlier widget callback.
+      unawaited(
+        Future<T>.sync(start).then<void>(
+          (value) {
+            result = value;
+            completed = true;
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            operationError = error;
+            operationStack = stackTrace;
+            completed = true;
+          },
+        ),
+      );
+      await tester.pump();
+      for (var i = 0; i < 120 && !completed; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      if (!completed) throw TimeoutException('Reviewer retry: $stage');
+      final error = operationError;
+      if (error != null) Error.throwWithStackTrace(error, operationStack!);
+      return result;
+    }
+
+    Future<bool> closeOriginal() => originalClose ??= () async {
+      await runtime.close();
+      originalClosed = true;
+      return true;
+    }();
+
+    try {
+      late DeckPickerDeck deck;
+      late CollectionDeckPickerRepository repository;
+      debugPrint('reviewer retry checkpoint: native fixture start');
+      final initialized = await tester.runAsync(() async {
+        root = await Directory.systemTemp.createTemp('anki-core-review-retry-');
+        // Seed the runtime queues in the real async zone, not widget FakeAsync.
+        runtime = createRuntime(inject: true);
+        originalStarted = true;
+        await runtime.openCore(profile);
+        debugPrint('reviewer retry checkpoint: original Core opened');
+        final services = servicesFor(runtime);
+        final preferences = await services.getPreferences();
+        preferences.reviewing.timeLimitSecs = 0;
+        await services.setPreferences(preferences);
+        final defaults = await services.defaultsForAdding();
+        for (final front in ['Retry fixture alpha', 'Retry fixture beta']) {
+          final note = await services.newNote(defaults.notetypeId);
+          note.fields[0] = front;
+          note.fields[1] = '$front answer';
+          final saved = await services.addNote(
+            notes.AddNoteRequest(note: note, deckId: defaults.deckId),
+          );
+          final id = (await services.cardsOfNote(saved.noteId)).cids.single;
+          questions[id] = front;
+          cardsBefore[id] = await services.getCard(id);
+        }
+        expect(questions, hasLength(2));
+        deck = DeckPickerDeck(
+          id: defaults.deckId.toInt(),
+          exactId: defaults.deckId,
+          name: (await services.getDeck(defaults.deckId)).name,
+        );
+        repository = CollectionDeckPickerRepository(runtime);
+        await repository.selectStudyDeck(deck);
+        return true;
+      });
+      expect(initialized, isTrue);
+      debugPrint('reviewer retry checkpoint: fixture ready');
+      final session = repository.createReviewSession(deck);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ReviewerScreen(controller: session),
+        ),
+      );
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(ReviewerScreen)),
+      )!;
+      final show = find.ancestor(
+        of: find.text(strings.reviewerShowAnswer),
+        matching: find.byType(FilledButton),
+      );
+      await pumpUntil(show);
+      final first = session.current!.schedulingSnapshot;
+      final next = questions.keys.singleWhere((id) => id != first);
+      expect(find.text(questions[first]!), findsOneWidget);
+      await tester.ensureVisible(show);
+      await tester.tap(show);
+      final easy = find.byKey(const ValueKey('review-rating-easy'));
+      await pumpUntil(easy);
+      faultingBackend.failNextAnswerResponseAfterCommit = true;
+      await tester.ensureVisible(easy);
+      await tester.tap(easy);
+
+      final banner = find.ancestor(
+        of: find.text(strings.reviewerActionFailed),
+        matching: find.byType(MaterialBanner),
+      );
+      final retry = find.descendant(
+        of: banner,
+        matching: find.widgetWithText(TextButton, strings.tryAgain),
+      );
+      await pumpUntil(retry);
+      expect(session.current?.schedulingSnapshot, first);
+      expect(session.phase, ReviewSessionPhase.answer);
+      expect(
+        find.textContaining('${questions[first]!} answer', findRichText: true),
+        findsWidgets,
+      );
+      expect(
+        session.error,
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          'injected response loss after answer commit',
+        ),
+      );
+      expect(session.audioError, isNull);
+      expect(faultingBackend.failNextAnswerResponseAfterCommit, isFalse);
+      expect(faultingBackend.answerCalls, 1);
+      debugPrint('reviewer retry checkpoint: lost response rendered');
+      final stored = await awaitPumped<({cards.Card first, cards.Card next})>(
+        'original commit read',
+        () async {
+          originalReadPending = true;
+          try {
+            final services = servicesFor(runtime);
+            return (
+              first: await services.getCard(first),
+              next: await services.getCard(next),
+            );
+          } finally {
+            originalReadPending = false;
+          }
+        },
+      );
+      expect(stored.first.reps, cardsBefore[first]!.reps + 1);
+      expect(stored.next, cardsBefore[next]);
+      await tester.ensureVisible(retry);
+      final visibleRetry = retry.hitTestable();
+      expect(visibleRetry, findsOneWidget);
+      await tester.tap(visibleRetry);
+      await pumpUntil(find.text(questions[next]!));
+      expect(banner, findsNothing);
+      expect(session.current?.schedulingSnapshot, next);
+      expect(session.error, isNull);
+      expect(faultingBackend.answerCalls, 1);
+      debugPrint('reviewer retry checkpoint: retry advanced');
+
+      // The mounted ReviewerScreen owns the session and disposes it on unmount.
+      await tester.pumpWidget(const SizedBox.shrink());
+      debugPrint('reviewer retry checkpoint: original close start');
+      expect(await awaitPumped('original close', closeOriginal), isTrue);
+      debugPrint('reviewer retry checkpoint: original Core closed');
+      final persisted = await tester.runAsync(() async {
+        final reopened = createRuntime(inject: false);
+        freshOwnerMayBeOpen = true;
+        try {
+          await reopened.openCore(profile);
+          final services = servicesFor(reopened);
+          expect(
+            (await services.getCard(first)).reps,
+            cardsBefore[first]!.reps + 1,
+          );
+          expect(await services.getCard(next), cardsBefore[next]);
+        } finally {
+          await reopened.close();
+          freshOwnerMayBeOpen = false;
+        }
+        debugPrint('reviewer retry checkpoint: fresh Core checked and closed');
+        final database = sqlite.sqlite3.open(
+          collectionPath(),
+          mode: sqlite.OpenMode.readOnly,
+        );
+        readOnlyProbeMayBeOpen = true;
+        try {
+          final logs = database.select('SELECT cid, ease FROM revlog');
+          expect(logs, hasLength(1));
+          expect(logs.single['cid'], first.toInt());
+          expect(logs.single['ease'], 4);
+        } finally {
+          database.close();
+          readOnlyProbeMayBeOpen = false;
+        }
+        return true;
+      });
+      expect(persisted, isTrue);
+      debugPrint(
+        'acceptance: Reviewer retry preserved exactly one native rating after reopen',
+      );
+    } finally {
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+        // Do not reissue a pending or failed close, or race an unsettled read.
+        if (originalStarted && originalClose == null && !originalReadPending) {
+          expect(
+            await awaitPumped('original cleanup close', closeOriginal),
+            isTrue,
+          );
+        }
+        await tester.runAsync(() async {
+          if (root != null &&
+              (!originalStarted || originalClosed) &&
+              !freshOwnerMayBeOpen &&
+              !readOnlyProbeMayBeOpen) {
+            await root!.delete(recursive: true);
+          }
+        });
+      } finally {
+        SharedPreferencesAsyncPlatform.instance = previousPreferences;
+      }
+    }
+  }, timeout: const Timeout(Duration(minutes: 1)));
 
   test('native Core Deck Picker RPCs use pinned method indices', () async {
     final root = await Directory.systemTemp.createTemp('anki-core-decks-');

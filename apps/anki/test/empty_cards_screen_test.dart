@@ -11,7 +11,9 @@ import 'package:anki_backend_protocol/anki/card_rendering.pb.dart'
     as card_rendering;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+
 import 'dart:ui' show CheckedState;
+
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -207,15 +209,20 @@ void main() {
     expect(find.byIcon(Icons.delete_outline), findsNothing);
   });
 
-  testWidgets('a stale deletion reloads without repeating the write', (tester) async {
+  testWidgets('a stale deletion reloads without repeating the write', (
+    tester,
+  ) async {
     final provider = _FakeEmptyCardsProvider()..rejectDelete = true;
-    provider.loadResult = Future.value(card_rendering.EmptyCardsReport(
-      notes: [
-        card_rendering.EmptyCardsReport_NoteWithEmptyCards(
-          noteId: Int64(42), cardIds: [Int64(1)],
-        ),
-      ],
-    ));
+    provider.loadResult = Future.value(
+      card_rendering.EmptyCardsReport(
+        notes: [
+          card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+            noteId: Int64(42),
+            cardIds: [Int64(1)],
+          ),
+        ],
+      ),
+    );
     await tester.pumpWidget(_app(provider));
     await tester.tap(find.text('Open Empty Cards'));
     await tester.pumpAndSettle();
@@ -226,6 +233,121 @@ void main() {
     expect(provider.deleteCalls, 1);
     expect(provider.loadCalls, 2);
     expect(find.text('No empty cards were found.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a covered Empty Cards completion leaves the covering route alone',
+    (tester) async {
+      final delete = Completer<int>();
+      final provider = _FakeEmptyCardsProvider(
+        report: card_rendering.EmptyCardsReport(
+          notes: [
+            card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+              noteId: Int64(42),
+              cardIds: [Int64(1)],
+            ),
+          ],
+        ),
+      )..deleteResult = delete.future;
+      final counts = <int>[];
+      await tester.pumpWidget(_app(provider, onResult: counts.add));
+      await tester.tap(find.text('Open Empty Cards'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete empty cards'));
+      // Let the confirmation dialog finish its exit transition without waiting
+      // for the deletion spinner, which runs until delete.complete below.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(provider.deleteCalls, 1);
+      expect(counts, isEmpty);
+
+      final navigator = _navigatorKey.currentState!;
+      unawaited(
+        navigator.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Covering page')),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Covering page').hitTestable(), findsOneWidget);
+
+      delete.complete(1);
+      await tester.pumpAndSettle();
+      expect(find.text('Covering page').hitTestable(), findsOneWidget);
+      expect(counts, isEmpty);
+      expect(provider.deleteCalls, 1);
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('1 empty cards deleted.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open Empty Cards'), findsOneWidget);
+      expect(counts, [1]);
+      expect(provider.deleteCalls, 1);
+    },
+  );
+
+  testWidgets('provider replacement drops a covered completion', (
+    tester,
+  ) async {
+    final delete = Completer<int>();
+    final original = _FakeEmptyCardsProvider(
+      report: card_rendering.EmptyCardsReport(
+        notes: [
+          card_rendering.EmptyCardsReport_NoteWithEmptyCards(
+            noteId: Int64(42),
+            cardIds: [Int64(1)],
+          ),
+        ],
+      ),
+    )..deleteResult = delete.future;
+    final replacement = _FakeEmptyCardsProvider();
+    final provider = ValueNotifier(original);
+    addTearDown(provider.dispose);
+    final counts = <int>[];
+    await tester.pumpWidget(
+      _app(original, onResult: counts.add, provider: provider),
+    );
+    await tester.tap(find.text('Open Empty Cards'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete empty cards'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(original.deleteCalls, 1);
+
+    final navigator = _navigatorKey.currentState!;
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Covering page')),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    provider.value = replacement;
+    await tester.pump();
+    expect(replacement.loadCalls, 1);
+
+    delete.complete(1);
+    await tester.pumpAndSettle();
+    expect(find.text('Covering page').hitTestable(), findsOneWidget);
+    expect(counts, isEmpty);
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('No empty cards were found.'), findsOneWidget);
+    expect(find.text('1 empty cards deleted.'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Done'), findsNothing);
+    expect(replacement.deleteCalls, 0);
+    expect(counts, isEmpty);
   });
 
   testWidgets('reports load failure and retries the Core report', (
@@ -249,9 +371,10 @@ void main() {
 }
 
 Widget _app(
-  _FakeEmptyCardsProvider provider, {
+  _FakeEmptyCardsProvider initialProvider, {
   ValueChanged<int>? onResult,
   ValueChanged<String>? onSearch,
+  ValueNotifier<_FakeEmptyCardsProvider>? provider,
   double textScaleFactor = 1,
 }) => MaterialApp(
   builder: (context, child) => MediaQuery(
@@ -273,8 +396,22 @@ Widget _app(
           final result = await Navigator.of(_navigatorKey.currentContext!)
               .push<int>(
                 MaterialPageRoute<int>(
-                  builder: (_) =>
-                      EmptyCardsScreen(provider: provider, onSearch: onSearch),
+                  builder: (_) {
+                    final notifier = provider;
+                    return notifier == null
+                        ? EmptyCardsScreen(
+                            provider: initialProvider,
+                            onSearch: onSearch,
+                          )
+                        : ValueListenableBuilder<_FakeEmptyCardsProvider>(
+                            valueListenable: notifier,
+                            builder: (context, currentProvider, _) =>
+                                EmptyCardsScreen(
+                                  provider: currentProvider,
+                                  onSearch: onSearch,
+                                ),
+                          );
+                  },
                 ),
               );
           if (result != null) onResult?.call(result);
@@ -296,6 +433,7 @@ final class _FakeEmptyCardsProvider implements EmptyCardsProvider {
   Future<card_rendering.EmptyCardsReport>? loadResult;
   int loadCalls = 0;
   bool rejectDelete = false;
+  Future<int>? deleteResult;
   int deleteCalls = 0;
   bool? preserveNotes;
 
@@ -318,6 +456,6 @@ final class _FakeEmptyCardsProvider implements EmptyCardsProvider {
     deleteCalls++;
     if (rejectDelete) throw StateError('Stale report');
     this.preserveNotes = preserveNotes;
-    return 1;
+    return await (deleteResult ?? Future<int>.value(1));
   }
 }

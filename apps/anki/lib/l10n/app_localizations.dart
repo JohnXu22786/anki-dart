@@ -7867,6 +7867,36 @@ abstract class AppLocalizations {
   /// **'Could not delete empty cards.'**
   String get emptyCardsDeleteFailed;
 
+  /// No description provided for @emptyCardsUndoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletion can no longer be undone.'**
+  String get emptyCardsUndoUnavailable;
+
+  /// No description provided for @emptyCardsUndoApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'The deleted cards were restored.'**
+  String get emptyCardsUndoApplied;
+
+  /// No description provided for @emptyCardsUndoPersistenceUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The cards were restored, but saving the changes could not be confirmed. Do not repeat Undo.'**
+  String get emptyCardsUndoPersistenceUnconfirmed;
+
+  /// No description provided for @emptyCardsCollectionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The active collection changed.'**
+  String get emptyCardsCollectionChanged;
+
+  /// No description provided for @emptyCardsPersistenceUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The cards were deleted, but saving the changes could not be confirmed. Do not repeat the deletion.'**
+  String get emptyCardsPersistenceUnconfirmed;
+
   /// No description provided for @emptyCardsDeletedCount.
   ///
   /// In en, this message translates to:

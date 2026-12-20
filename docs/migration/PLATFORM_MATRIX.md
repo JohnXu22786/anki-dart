@@ -416,7 +416,7 @@
 - [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — Android 先提示确认；Flutter 维护菜单也会确认并绑定所选资料库。[Flutter 双 SQLite 文件测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50431170719/job/155604752706)覆盖取消、关闭、切换配置与选中库检查；未验收 Android 系统对话框路径
 - [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 — Flutter 检查前按同卷容量区分足够、不足及未知；不足或未知可取消或继续。Android 模拟器验证默认维护菜单读取当前临时 Core 库；不覆盖 Android Dart SQLite、其他原生平台读取或实体设备；Web 配额与同卷容量分开
 - [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 — Core 返回本地化问题列表，SQLite 返回各修复类别计数
-- [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — Android删除结果Snackbar直接带undo动作；Flutter结果提示只有计数，未连接撤销操作
+- [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — Android 上游删除结果提示带撤销；Flutter SQLite 的本次删除撤销只在 Linux CI 的应用与存储测试中覆盖。Flutter Core 仍只报告删除数，不提供撤销动作；未验收其他原生平台、真机、Apple 或 Web
 - [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — Android显示持续菜单项；Flutter历史操作通过上下文SnackBar动作暴露，不是持久历史菜单
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — backup_history_screen.dart:420 需要 PortableBackupActions，只有 Web 实现。原生 Core 集合导出见 A17
 - [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — verifiedCandidates 负责保留清理，不是启动恢复

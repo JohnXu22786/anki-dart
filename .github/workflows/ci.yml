@@ -517,12 +517,135 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.13.7
+      - name: Probe formatter before stock package config (temporary only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v13/a20-10-sqlite-stock-format-diagnostics'
+        working-directory: packages/anki_collection_sqlite
+        shell: bash
+        run: |
+          set -euo pipefail
+          dart --version 2>&1 | python3 -c 'import re,sys; assert re.search(r"Dart SDK version: 3\.13\.7(?:$|\s)",sys.stdin.read())'
+          echo SQLITE_FMT_SDK Dart=3.13.7
+          d="$(mktemp -d "$RUNNER_TEMP/a20-sqlite-package-format.XXXXXXXX")"
+          test "$(realpath -e -- "$d")" = "$d"
+          printf 'ANKI_FMT_AUDIT_DIR=%s\n' "$d" >> "$GITHUB_ENV"
+          cat > "$d/check.py" <<'PY'
+          import base64,gzip,hashlib,io,json,re,subprocess,sys
+          from pathlib import Path
+          mode, temp = sys.argv[1:]
+          tmp=Path(temp)
+          repo=Path("../..")
+          expected=json.loads("{\"packages/anki_collection_sqlite/lib/src/collection_sqlite_storage.dart\":\"146d2b87882dd01ac390b2921c92c26d0af32833\",\"packages/anki_collection_sqlite/test/collection_sqlite_storage_test.dart\":\"f3013e4c8aca8abbc47f94d04400e373d09073f0\"}")
+          base="ceb2e8706eb6f60e9b1c8807dea5a4ca7c5811d2"
+          def require(ok,why):
+              if not ok: raise SystemExit(why)
+          def git(*cmd):
+              return subprocess.check_output(["git","-C",str(repo),*cmd])
+          def names(*cmd):
+              return {x.decode() for x in git(*cmd).split(b"\0") if x}
+          def sha(b): return hashlib.sha256(b).hexdigest()
+          def blob(b): return hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()
+          head=git("rev-parse","HEAD").decode().strip()
+          require(git("rev-parse","HEAD^").decode().strip()==base, "Not direct child of the exact reviewed PR head")
+          require(git("rev-parse","HEAD^{tree}").decode().strip()!="9f37d07ac1ef8f01167d2e5c078f18de9a70336d", "Diagnostic workflow missing")
+          require(names("diff-tree","--no-commit-id","-r","--name-only","-z","HEAD")=={".github/workflows/ci.yml"}, "Unexpected diagnostic commit paths")
+          require(not names("diff","--cached","--name-only","-z","HEAD") and
+                  not names("ls-files","--others","--exclude-standard","-z"),"Unexpected staged or untracked path")
+          changed=names("diff","HEAD","--name-only","-z")
+          require(changed <= set(expected), "Unrelated tracked path changed")
+          for name,pre in expected.items():
+              meta=git("ls-tree","HEAD","--",name).decode().strip().split()
+              require(meta==["100644","blob",pre,name],"Unexpected tracked preimage")
+              live=repo/name
+              require(live.is_file() and not live.is_symlink() and live.stat().st_mode & 0o111==0,
+                      "Target mode or type changed")
+          if mode=="cold":
+              require(not changed,"Cold format probe changed the worktree")
+              require(not Path(".dart_tool/package_config.json").exists(),"Cold package config unexpectedly exists")
+              raise SystemExit(0)
+          require(changed==set(expected),"Stock formatter did not produce exactly two known changes")
+          conf=json.loads(Path(".dart_tool/package_config.json").read_bytes())
+          local=[x.get("languageVersion") for x in conf["packages"] if x.get("name")=="anki_collection_sqlite"]
+          require(len(local)==1 and re.fullmatch(r"\d+\.\d+",local[0]),"Missing package language version")
+          g=["-c","color.ui=never","diff","--no-ext-diff","--no-textconv","--no-renames","HEAD"]
+          d=git(*g,"--full-index","--",*sorted(expected))
+          require(0<len(d)<=128*1024 and b"\0" not in d and b"GIT binary patch" not in d,"Raw patch outside bounds")
+          stats=[]
+          for raw in filter(None,git(*g,"--numstat","-z","--",*sorted(expected)).split(b"\0")):
+              a,n,p=raw.decode().split("\t",2)
+              require(a.isdigit() and n.isdigit() and p in expected,"Unexpected binary/regular patch path")
+              body=(repo/p).read_bytes()
+              stem=Path(p).name
+              cold=(tmp/(stem+".cold")).read_bytes()
+              warm=(tmp/(stem+".warm")).read_bytes()
+              require(0<len(cold)<=1024*1024 and body==warm,
+                      "No-write warm formatter output differs from exact live stock output")
+              stats.append({"path":p,"added":int(a),"removed":int(n),"bytes":len(body),"sha256":sha(body),"git_blob":blob(body)})
+              if mode=="freeze":
+                  print("SQLITE_FMT_CONTEXT "+json.dumps({"path":p,"language_version":local[0],
+                         "cold_sha256":sha(cold),"pre_sha256":sha(git("show",f"HEAD:{p}")),"warm_sha256":sha(warm),
+                         "cold_equals_pre":blob(cold)==expected[p],"cold_equals_warm":cold==warm},sort_keys=True))
+          require(len(stats)==2 and {r["path"] for r in stats}==set(expected),"Wrong two-file manifest")
+          meta=json.dumps(stats,sort_keys=True,separators=(",",":")).encode()
+          frozen={"head":head,"patch_sha256":sha(d),"manifest":meta.decode(),"bytes":len(d)}
+          def frozen_write(path,b):
+              with path.open("xb") as f:f.write(b)
+              path.chmod(0o400)
+          def frozen_read(path,limit):
+              require(path.is_file() and not path.is_symlink() and path.stat().st_mode & 0o777==0o400,
+                      "Frozen path not trusted")
+              with path.open("rb") as f: b=f.read(limit+1)
+              require(0<len(b)<=limit,"Frozen path size outside approved cap")
+              return b
+          if mode=="freeze":
+              frozen_write(tmp/"frozen.diff",d)
+              frozen_write(tmp/"frozen.json",json.dumps(frozen,sort_keys=True).encode())
+              print("SQLITE_FMT_FROZEN stock-package-two-paths")
+          elif mode=="emit":
+              raw=frozen_read(tmp/"frozen.diff",128*1024)
+              require(json.loads(frozen_read(tmp/"frozen.json",8192))==frozen and raw==d,
+                      "Stock tests changed frozen patch or tracked outputs")
+              b=io.BytesIO()
+              with gzip.GzipFile(filename="",fileobj=b,mode="wb",compresslevel=9,mtime=0) as gz: gz.write(raw)
+              z=b.getvalue()
+              require(0<len(z)<=32*1024,"Compressed patch outside bounds")
+              c=[base64.b64encode(z[i:i+3072]).decode() for i in range(0,len(z),3072)]
+              wire=sum(map(len,c))
+              require(wire<=44000 and len(meta)<=4096,"Wire/manifest outside bounds")
+              for row in stats: print("SQLITE_FMT_FILE "+json.dumps(row,sort_keys=True,separators=(",",":")))
+              print(f"SQLITE_FMT_GZIP_BEGIN raw={len(raw)} rawsha={sha(raw)} compressed={len(z)} gzsha={sha(z)} wire={wire} chunks={len(c)} files=2 manifestsha={sha(meta)} base={head}")
+              for i,v in enumerate(c,1):print(f"SQLITE_FMT_GZIP_CHUNK {i:03d} {v}")
+              print("SQLITE_FMT_GZIP_END")
+          else:
+              raise SystemExit("Unknown package formatter probe phase")
+          PY
+          python3 "$d/check.py" cold "$d"
+          for src in lib/src/collection_sqlite_storage.dart test/collection_sqlite_storage_test.dart; do
+            dart format --output=show --show=none --summary=none "$src" > "$d/$(basename "$src").cold"
+          done
+          python3 "$d/check.py" cold "$d"
       - name: Resolve SQLite adapter dependencies
         working-directory: packages/anki_collection_sqlite
         run: dart pub get
+      - name: Render and freeze stock package formatter output (temporary only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v13/a20-10-sqlite-stock-format-diagnostics'
+        working-directory: packages/anki_collection_sqlite
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="${ANKI_FMT_AUDIT_DIR:?}"
+          test "$(realpath -e -- "$d")" = "$d"
+          for src in lib/src/collection_sqlite_storage.dart test/collection_sqlite_storage_test.dart; do
+            dart format --output=show --show=none --summary=none "$src" > "$d/$(basename "$src").warm"
+          done
+          dart format lib/src/collection_sqlite_storage.dart test/collection_sqlite_storage_test.dart
+          dart format --output=none --set-exit-if-changed lib/src/collection_sqlite_storage.dart test/collection_sqlite_storage_test.dart
+          python3 "$d/check.py" freeze "$d"
       - name: Check formatting
         working-directory: packages/anki_collection_sqlite
         run: dart format --output=none --set-exit-if-changed lib test tool
@@ -550,6 +673,16 @@ jobs:
       - name: Validate AGPL metadata and Dart SPDX headers
         working-directory: packages/anki_collection_sqlite
         run: python3 tool/check_package.py
+      - name: Export exact two-file output after stock package checks (temporary only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v13/a20-10-sqlite-stock-format-diagnostics'
+        working-directory: packages/anki_collection_sqlite
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="${ANKI_FMT_AUDIT_DIR:?}"
+          test "$(realpath -e -- "$d")" = "$d"
+          echo SQLITE_FMT_STOCK_CHECKS_PASSED
+          python3 "$d/check.py" emit "$d"
 
   anki-search-parser:
     name: AGPL Anki search query parser

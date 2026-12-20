@@ -229,7 +229,7 @@ void main() {
           PendingTextExportStore.instance = previous;
           for (final action in <Future<void> Function()>[
             runtime.close,
-            if (closePending != null) closePending,
+            ?closePending,
             () async { await root.delete(recursive: true); },
           ]) {
             await clean(() async {

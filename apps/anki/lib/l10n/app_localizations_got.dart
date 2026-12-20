@@ -850,6 +850,16 @@ class AppLocalizationsGot extends AppLocalizations {
   String get rename => '𐌽𐌹𐌿𐌾𐌰𐍄𐌰 𐌽𐌰𐌼𐍉 𐌲𐌹𐌱𐌰𐌽';
 
   @override
+  String get cardTemplateNameEmpty => 'Enter a name.';
+
+  @override
+  String get cardTemplateNameExists =>
+      'A card template with this name already exists.';
+
+  @override
+  String get cardTemplateNameSame => 'Enter a different name.';
+
+  @override
   String editProfile(String name) {
     return 'Edit profile $name';
   }
@@ -1229,6 +1239,35 @@ class AppLocalizationsGot extends AppLocalizations {
 
   @override
   String get checkDatabase => 'Check Database';
+
+  @override
+  String get databaseCheckConfirmation =>
+      'Anki will check the collection database and repair problems it finds. This may take a long time.';
+
+  @override
+  String get databaseCheckCapacityReference =>
+      'approximately 150 MB when the database size cannot be read';
+
+  @override
+  String databaseCheckCapacityBytes(String count) {
+    return '$count bytes';
+  }
+
+  @override
+  String databaseCheckCapacityInsufficient(
+    String requiredSpace,
+    String availableBytes,
+  ) {
+    return 'The database check may need $requiredSpace. Only $availableBytes bytes are available on this volume.';
+  }
+
+  @override
+  String databaseCheckCapacityUnknown(String requiredSpace) {
+    return 'The available space on the database volume could not be verified. The database check may need $requiredSpace.';
+  }
+
+  @override
+  String get databaseCheckCapacityContinue => 'Continue anyway';
 
   @override
   String get databaseCheckProgressTitle => 'Checking database';
@@ -2192,6 +2231,17 @@ class AppLocalizationsGot extends AppLocalizations {
   String importComplete(String summary) {
     return 'Import complete: $summary';
   }
+
+  @override
+  String get collectionImportCommittedUnavailable =>
+      'Import finished, but the collection could not reopen. Reopen it without importing again.';
+
+  @override
+  String get collectionImportReopen => 'Reopen collection';
+
+  @override
+  String get collectionImportReopenFailed =>
+      'The imported collection still could not open. You can try reopening it again without importing.';
 
   @override
   String get importFailed =>
@@ -3273,6 +3323,26 @@ class AppLocalizationsGot extends AppLocalizations {
   String deckDeletionResult(int cardsDeleted, String deckName) {
     return 'Cards deleted from $deckName: $cardsDeleted';
   }
+
+  @override
+  String deckDeletionSubdeckCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Includes $count subdecks',
+      one: 'Includes 1 subdeck',
+      zero: 'No subdecks',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deckDeletionRegularWarning =>
+      'Cards in affected regular decks will also be deleted.';
+
+  @override
+  String get deckDeletionFilteredWarning =>
+      'Cards in this filtered deck will return to their original decks.';
 
   @override
   String get deckDeletionUndone => 'Deck deletion undone';

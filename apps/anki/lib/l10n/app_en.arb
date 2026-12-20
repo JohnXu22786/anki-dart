@@ -1058,6 +1058,9 @@
       }
     }
   },
+  "collectionImportCommittedUnavailable": "Import finished, but the collection could not reopen. Reopen it without importing again.",
+  "collectionImportReopen": "Reopen collection",
+  "collectionImportReopenFailed": "The imported collection still could not open. You can try reopening it again without importing.",
   "importFailed": "The file could not be imported. Check the file and try again.",
   "importRetry": "Choose file again",
   "exportReadyTitle": "Export ready",

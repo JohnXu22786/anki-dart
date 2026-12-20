@@ -11,6 +11,7 @@ import 'package:anki_dart/deck_picker.dart'
         DeckPickerExportFormat,
         DeckPickerExportOptions;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data' as apkg_data show Uint8List;
 
@@ -61,8 +62,17 @@ void main() {
   );
 
   testWidgets(
-    'successful media-bearing COLPKG persists after the first Core reopen fails',
+    'committed media-bearing COLPKG reopens after DeckPicker reentry without importing again',
     (tester) => _runValidColpkgJourney(tester, failFirstReopen: true),
+  );
+
+  testWidgets(
+    'switch after a real COLPKG commit never offers to import again',
+    (tester) => _runValidColpkgJourney(
+      tester,
+      failFirstReopen: true,
+      switchBeforeFailedReopen: true,
+    ),
   );
 
   testWidgets('Android capacity reads the active disposable Core database', (
@@ -546,6 +556,7 @@ Widget _colpkgDeckPicker(
   ProfileId profile, {
   ImportFilePicker? picker,
   void Function(Object error)? observeImportError,
+  ValueNotifier<Widget?>? visibleOverride,
 }) {
   final flows = CoreCollectionFlows(runtime);
   final repository = CollectionDeckPickerRepository(
@@ -570,7 +581,13 @@ Widget _colpkgDeckPicker(
     locale: const Locale('en'),
     localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: screen,
+    home: visibleOverride == null
+        ? screen
+        : ValueListenableBuilder<Widget?>(
+            valueListenable: visibleOverride,
+            child: screen,
+            builder: (_, replacement, child) => replacement ?? child!,
+          ),
   );
 }
 
@@ -728,6 +745,11 @@ final class _NativeColpkgRpcProbe {
   CoreBackendException? rejection;
   core_io.ImportCollectionPackageRequest? completedImport;
   Object? undoProbeError;
+  int recoveryLifecycleOpens = 0;
+  Completer<void>? releaseCommittedImport;
+  final releaseFirstUserReopen = Completer<void>();
+  final secondUserReopenOpened = Completer<void>();
+  final releaseSecondUserReopen = Completer<void>();
   collection.OpenCollectionRequest? failedReopen;
 }
 
@@ -755,6 +777,8 @@ final class _ColpkgObservedTransport
       try {
         final result = await run();
         probe.completedImport = importRequest;
+        final commitGate = probe.releaseCommittedImport;
+        if (commitGate != null) await commitGate.future;
         return result;
       } on CoreBackendException catch (error) {
         probe.rejection = error;
@@ -1260,11 +1284,20 @@ Future<Map<String, Object?>> _readColpkgRoundTrip(
 Future<void> _runValidColpkgJourney(
   WidgetTester tester, {
   bool failFirstReopen = false,
+  bool switchBeforeFailedReopen = false,
 }) async {
   final previousPreferences = SharedPreferencesAsyncPlatform.instance;
   SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
   Directory? root;
   CollectionRuntime? targetRuntime;
+  CollectionRuntime? replacementRuntime;
+  final visibleOverride = ValueNotifier<Widget?>(null);
+  final probe = failFirstReopen
+      ? _NativeColpkgRpcProbe(failFirstReopen: true)
+      : null;
+  if (switchBeforeFailedReopen) {
+    probe!.releaseCommittedImport = Completer<void>();
+  }
 
   try {
     final fixtureRoot = (await tester.runAsync(
@@ -1315,9 +1348,6 @@ Future<void> _runValidColpkgJourney(
       }
     });
 
-    final probe = failFirstReopen
-        ? _NativeColpkgRpcProbe(failFirstReopen: true)
-        : null;
     final runtime = _acceptanceRuntime(
       () => target.directory,
       colpkgProbe: probe,
@@ -1332,6 +1362,7 @@ Future<void> _runValidColpkgJourney(
         target.profile,
         picker: picker,
         observeImportError: (error) => importError = error,
+        visibleOverride: visibleOverride,
       ),
     );
     final oldDeck = find.text(target.deckName);
@@ -1362,67 +1393,148 @@ Future<void> _runValidColpkgJourney(
 
     final complete = find.text(strings.importComplete('Collection replaced'));
     final failed = find.text(strings.importFailed);
-    await _pumpUntil(
-      tester,
-      () => complete.evaluate().isNotEmpty || failed.evaluate().isNotEmpty,
-    );
-    if (probe == null) {
-      expect(complete, findsOneWidget);
-      await _pumpUntil(tester, () => newDeck.evaluate().isNotEmpty);
-      expect(oldDeck, findsNothing);
-      expect(failed, findsNothing);
-    } else {
-      expect(probe.calls, 1);
-      expect(probe.rejection, isNull);
-      expect(probe.completedImport, isNotNull);
-      expect(
-        probe.undoProbeError,
-        isNotNull,
-        reason: 'The real closed-collection probe must take the reopen path.',
+    final retry = find.text(strings.importRetry);
+    final committed = find.text(strings.collectionImportCommittedUnavailable);
+    if (switchBeforeFailedReopen) {
+      final staleProbe = probe!;
+      await _pumpUntil(tester, () => staleProbe.completedImport != null);
+      final alternate = _acceptanceRuntime(() => control.directory);
+      replacementRuntime = alternate;
+      await tester.runAsync(() => alternate.openCore(control.profile));
+      late Future<void> switchRequest;
+      await tester.runAsync(() async {
+        // A normal switch invalidates the pending import owner immediately,
+        // then waits behind its still-held real Core result.
+        switchRequest = runtime.switchProfile(control.profile, () async {});
+      });
+      visibleOverride.value = DeckPickerScreen(
+        repository: CollectionDeckPickerRepository(alternate),
+        profileId: control.profile.value,
       );
-      expect(probe.failedReopen, isNotNull);
-      final imported = probe.completedImport!;
-      final reopened = probe.failedReopen!;
-      final targetPath = target.directory.path;
-      expect(
-        path.equals(imported.colPath, path.join(targetPath, 'collection.anki2')),
-        isTrue,
+      await tester.pump();
+      expect(staleProbe.failedReopen, isNull);
+      staleProbe.releaseCommittedImport!.complete();
+      await _pumpUntil(tester, () => importError != null);
+      final switched = await tester.runAsync(() async {
+        await switchRequest;
+        return true;
+      });
+      expect(switched, isTrue);
+      await _pumpUntil(
+        tester,
+        () => find.text(control.deckName).evaluate().isNotEmpty &&
+            find.byType(AlertDialog).evaluate().isEmpty,
       );
-      expect(path.equals(reopened.collectionPath, imported.colPath), isTrue);
-      expect(
-        path.equals(reopened.mediaFolderPath, path.join(targetPath, 'media')),
-        isTrue,
-      );
-      expect(
-        path.equals(reopened.mediaDbPath, path.join(targetPath, 'media.db')),
-        isTrue,
-      );
+      expect(staleProbe.failedReopen, isNotNull);
       expect(
         importError,
-        isA<StateError>().having(
-          (error) => error.message,
-          'message',
-          allOf(
-            contains('was imported, but the collection could not be reopened'),
-            contains(_NativeColpkgRpcProbe.reopenFailure),
-          ),
+        isA<CollectionImportCommittedReopenException>().having(
+          (error) => error.recovery,
+          'reopen action for an invalidated owner',
+          isNull,
         ),
       );
       expect(complete, findsNothing);
-      expect(failed, findsOneWidget);
-      expect(find.text(strings.importRetry), findsOneWidget);
-      expect(runtime.isInitialized, isFalse);
-      var enteredCore = false;
-      await tester.runAsync(() async {
-        await expectLater(
-          runtime.withCoreCollection((_, _) async => enteredCore = true),
-          throwsA(isA<StateError>()),
+      expect(committed, findsNothing);
+      expect(failed, findsNothing);
+      expect(retry, findsNothing);
+      expect(
+        find.byKey(const ValueKey('reopen-imported-collection')),
+        findsNothing,
+      );
+      expect(staleProbe.calls, 1);
+      expect(staleProbe.recoveryLifecycleOpens, 0);
+    } else {
+      await _pumpUntil(
+        tester,
+        () =>
+            complete.evaluate().isNotEmpty ||
+            failed.evaluate().isNotEmpty ||
+            committed.evaluate().isNotEmpty,
+      );
+      if (probe == null) {
+        expect(complete, findsOneWidget);
+        await _pumpUntil(tester, () => newDeck.evaluate().isNotEmpty);
+        expect(oldDeck, findsNothing);
+        expect(failed, findsNothing);
+      } else {
+        expect(probe.calls, 1);
+        expect(probe.rejection, isNull);
+        expect(probe.completedImport, isNotNull);
+        expect(
+          probe.undoProbeError,
+          isNotNull,
+          reason: 'The real closed-collection probe must take the reopen path.',
         );
-        expect(enteredCore, isFalse);
-        final staged = File(imported.backupPath);
-        expect(await staged.exists(), isFalse);
-        expect(await staged.parent.exists(), isFalse);
-      });
+        expect(probe.failedReopen, isNotNull);
+        final imported = probe.completedImport!;
+        final reopened = probe.failedReopen!;
+        final targetPath = target.directory.path;
+        expect(
+          path.equals(imported.colPath, path.join(targetPath, 'collection.anki2')),
+          isTrue,
+        );
+        expect(path.equals(reopened.collectionPath, imported.colPath), isTrue);
+        expect(
+          path.equals(reopened.mediaFolderPath, path.join(targetPath, 'media')),
+          isTrue,
+        );
+        expect(
+          path.equals(reopened.mediaDbPath, path.join(targetPath, 'media.db')),
+          isTrue,
+        );
+        expect(importError, isA<CollectionImportCommittedReopenException>());
+        expect(complete, findsNothing);
+        expect(committed, findsOneWidget);
+        expect(failed, findsNothing);
+        expect(find.text(strings.importRetry), findsNothing);
+        expect(find.byKey(const ValueKey('deck-picker-add')), findsNothing);
+        expect(runtime.isInitialized, isFalse);
+        var enteredCore = false;
+        final unavailableChecked = await tester.runAsync(() async {
+          await expectLater(
+            runtime.withCoreCollection((_, _) async => enteredCore = true),
+            throwsA(isA<StateError>()),
+          );
+          expect(enteredCore, isFalse);
+          final staged = File(imported.backupPath);
+          expect(await staged.exists(), isFalse);
+          expect(await staged.parent.exists(), isFalse);
+          return true;
+        });
+        expect(unavailableChecked, isTrue);
+        final action = find.byKey(const ValueKey('reopen-imported-collection'));
+        expect(action, findsOneWidget);
+        await tester.tap(action);
+        await _pumpUntil(tester, () => probe.recoveryLifecycleOpens == 1);
+        expect(tester.widget<FilledButton>(action).onPressed, isNull);
+        await tester.tap(action);
+        expect(probe.recoveryLifecycleOpens, 1);
+        probe.releaseFirstUserReopen.complete();
+        final stillUnavailable = find.text(strings.collectionImportReopenFailed);
+        await _pumpUntil(tester, () => stillUnavailable.evaluate().isNotEmpty);
+        expect(probe.calls, 1);
+        expect(runtime.isInitialized, isFalse);
+        await tester.tap(action);
+        await _pumpUntil(tester, () => probe.secondUserReopenOpened.isCompleted);
+        visibleOverride.value = const SizedBox.shrink();
+        await tester.pump();
+        expect(find.byType(DeckPickerScreen), findsNothing);
+        visibleOverride.value = null;
+        await tester.pump();
+        expect(action, findsOneWidget);
+        expect(tester.widget<FilledButton>(action).onPressed, isNull);
+        expect(oldDeck, findsNothing);
+        expect(newDeck, findsNothing);
+        probe.releaseSecondUserReopen.complete();
+        await _pumpUntil(tester, () => newDeck.evaluate().isNotEmpty);
+        expect(probe.recoveryLifecycleOpens, 2);
+        expect(probe.calls, 1);
+        expect(oldDeck, findsNothing);
+        expect(committed, findsNothing);
+        expect(runtime.isInitialized, isTrue);
+        expect(action, findsNothing);
+      }
     }
     expect(picker.picks, 1);
     expect(picker.reads, 1);
@@ -1430,9 +1542,15 @@ Future<void> _runValidColpkgJourney(
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
-    await tester.runAsync(runtime.close);
+    final closed = await tester.runAsync(() async {
+      await runtime.close();
+      await replacementRuntime?.close();
+      return true;
+    });
+    expect(closed, isTrue);
     targetRuntime = null;
-    await tester.runAsync(() async {
+    replacementRuntime = null;
+    final persisted = await tester.runAsync(() async {
       final restored = await _readColpkgRoundTrip(
         target,
         source,
@@ -1442,25 +1560,43 @@ Future<void> _runValidColpkgJourney(
       expect(restored, sourceBefore);
       expect(await _readColpkgRoundTrip(source, source, reps: 1), sourceBefore);
       expect(await _readColpkgRoundTrip(control, control, reps: 0), controlBefore);
+      return true;
     });
-    if (probe == null) {
+    expect(persisted, isTrue);
+    expect(tester.takeException(), isNull);
+    if (switchBeforeFailedReopen) {
+      debugPrint(
+        'acceptance: stale committed COLPKG reported without a repeat import',
+      );
+    } else if (probe == null) {
       debugPrint(
         'acceptance: media-bearing COLPKG round trip verified after reopen',
       );
     } else {
       debugPrint(
-        'acceptance: media-bearing COLPKG persisted after injected reopen failure',
+        'acceptance: committed COLPKG reopened without a second import',
       );
     }
   } finally {
+    if (probe != null) {
+      for (final gate in [
+        probe.releaseCommittedImport,
+        probe.releaseFirstUserReopen,
+        probe.releaseSecondUserReopen,
+      ]) {
+        if (gate != null && !gate.isCompleted) gate.complete();
+      }
+    }
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     try {
       await tester.runAsync(() async {
         await targetRuntime?.close();
+        await replacementRuntime?.close();
         await root?.delete(recursive: true);
       });
     } finally {
+      visibleOverride.dispose();
       SharedPreferencesAsyncPlatform.instance = previousPreferences;
     }
   }
@@ -1551,12 +1687,27 @@ CollectionRuntime _acceptanceRuntime(
   },
   openCoreCollectionForProfile: (_, backend, location) async {
     final root = directory().path;
+    final attemptedRecovery = colpkgProbe;
+    if (attemptedRecovery != null &&
+        attemptedRecovery.failedReopen != null) {
+      expect(path.equals(location, path.join(root, 'collection.anki2')), isTrue);
+      attemptedRecovery.recoveryLifecycleOpens++;
+      if (attemptedRecovery.recoveryLifecycleOpens == 1) {
+        await attemptedRecovery.releaseFirstUserReopen.future;
+        throw StateError('acceptance: first user reopen failed');
+      }
+    }
     final media = await Directory('$root/media').create(recursive: true);
     await backend.openCollection(
       collectionPath: location,
       mediaFolderPath: media.path,
       mediaDbPath: '$root/media.db',
     );
+    if (attemptedRecovery != null &&
+        attemptedRecovery.recoveryLifecycleOpens == 2) {
+      attemptedRecovery.secondUserReopenOpened.complete();
+      await attemptedRecovery.releaseSecondUserReopen.future;
+    }
   },
 );
 

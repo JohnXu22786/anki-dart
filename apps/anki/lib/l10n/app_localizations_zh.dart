@@ -2082,6 +2082,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get collectionImportCommittedUnavailable => '导入已完成，但未能重新打开资料库。无需再次导入。';
+
+  @override
+  String get collectionImportReopen => '重新打开资料库';
+
+  @override
+  String get collectionImportReopenFailed => '仍无法打开已导入的资料库。可以再次打开，无需重新导入。';
+
+  @override
   String get importFailed => '导入失败，请检查文件后重试。';
 
   @override

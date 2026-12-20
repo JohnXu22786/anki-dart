@@ -59,6 +59,7 @@ import 'database_check_capacity.dart';
 import 'deck_shortcut_host.dart';
 import 'deck_picker_export_dialog.dart';
 import 'text_export_delivery.dart';
+import 'collection_runtime.dart';
 import 'import_file.dart';
 import 'android_external_launch.dart';
 import 'local_csv_import.dart' show parsePositiveLocalCsvId;
@@ -254,6 +255,17 @@ abstract interface class DeckPickerExportDeckProvider {
 /// platform URI details to the shared UI.
 abstract interface class DeckPickerImportTargetProvider {
   bool Function() captureImportTarget();
+}
+
+abstract interface class DeckPickerCommittedImportRecoveryProvider {
+  CommittedCollectionReopen? committedImportRecoveryFor(String? profileId);
+
+  Stream<CommittedCollectionReopen> get committedImportRecoveryChanges;
+
+  Future<bool> reopenCommittedImport(
+    CommittedCollectionReopen recovery, {
+    required bool Function() stillCurrent,
+  });
 }
 
 abstract interface class DeckPickerImportProvider {
@@ -774,6 +786,7 @@ final class DeckPickerScreen extends StatefulWidget {
     this.onOpenPreferences,
     this.onReviewerRouteChanged,
     this.onDeckDataChanged,
+    this.canReopenCommittedImport,
     this.initialReviewDeckId,
     this.profileId,
     this.addNoteGeneration = 0,
@@ -796,6 +809,7 @@ final class DeckPickerScreen extends StatefulWidget {
   final VoidCallback? onOpenPreferences;
   final ValueChanged<bool>? onReviewerRouteChanged;
   final Future<void> Function()? onDeckDataChanged;
+  final bool Function()? canReopenCommittedImport;
   final int? initialReviewDeckId;
   final String? profileId;
   final int addNoteGeneration;
@@ -815,6 +829,10 @@ final class DeckPickerScreen extends StatefulWidget {
 final class _DeckPickerScreenState extends State<DeckPickerScreen>
     with RestorationMixin {
   late Future<List<DeckPickerDeck>> _load;
+  StreamSubscription<CommittedCollectionReopen>? _committedRecoverySubscription;
+  CommittedCollectionReopen? _observedCommittedRecovery;
+  CommittedCollectionReopen? _deferredCommittedRefresh;
+  int _committedReopenViewGeneration = 0;
   final _filterController = TextEditingController();
   final _searchFocusNode = FocusNode();
   Int64? _selectedExactId;
@@ -851,6 +869,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     super.didChangeDependencies();
     _launchWidgetNoteIfNeeded();
     _launchWidgetDeckOptionsIfNeeded();
+    if (_deferredCommittedRefresh != null) {
+      // Subscribe to changes in this DeckPicker route's current status.
+      ModalRoute.isCurrentOf(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _finishCommittedRefresh();
+      });
+    }
   }
 
   void _launchWidgetNoteIfNeeded() {
@@ -934,12 +959,19 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     _stopFileDrops = listenForFiles(_receive);
     _scheduleShare();
     _selectedExactId = _currentStudyDeckId();
+    _watchCommittedRecovery();
     _load = _requestDecks();
   }
 
   @override
   void didUpdateWidget(covariant DeckPickerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.profileId != widget.profileId ||
+        !identical(oldWidget.repository, widget.repository)) {
+      _committedReopenViewGeneration++;
+      _deferredCommittedRefresh = null;
+      _watchCommittedRecovery();
+    }
     if (oldWidget.incomingShare != widget.incomingShare) _scheduleShare();
     if (oldWidget.profileId != widget.profileId &&
         _reviewerDeckId.value != null) {
@@ -959,7 +991,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
     _launchWidgetNoteIfNeeded();
     _launchWidgetDeckOptionsIfNeeded();
-    if (oldWidget.repository != widget.repository) {
+    if (oldWidget.profileId != widget.profileId ||
+        !identical(oldWidget.repository, widget.repository)) {
       _deckActionGeneration++;
       _loadedDecks = const [];
       _selectionGeneration++;
@@ -983,6 +1016,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   @override
   void dispose() {
+    unawaited(_committedRecoverySubscription?.cancel());
     _stopFileDrops();
     _filterController.dispose();
     _searchFocusNode.dispose();
@@ -1019,6 +1053,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   Future<List<DeckPickerDeck>> _requestDecks() {
     final generation = ++_loadGeneration;
+    if (_currentCommittedRecovery() != null) {
+      return Future.value(const <DeckPickerDeck>[]);
+    }
     final future = Future.sync(widget.repository.loadDecks);
     future.then(
       (decks) {
@@ -1138,6 +1175,97 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     });
     final refresh = widget.onDeckDataChanged;
     if (refresh != null) unawaited(refresh());
+  }
+
+  DeckPickerCommittedImportRecoveryProvider? _committedRecoveryProvider() {
+    final repository = widget.repository;
+    return repository is DeckPickerCommittedImportRecoveryProvider
+        ? repository as DeckPickerCommittedImportRecoveryProvider
+        : null;
+  }
+
+  CommittedCollectionReopen? _currentCommittedRecovery() =>
+      _committedRecoveryProvider()?.committedImportRecoveryFor(widget.profileId);
+
+  void _watchCommittedRecovery() {
+    unawaited(_committedRecoverySubscription?.cancel());
+    final repository = widget.repository;
+    final profile = widget.profileId;
+    final generation = _committedReopenViewGeneration;
+    final provider = _committedRecoveryProvider();
+    _observedCommittedRecovery = provider?.committedImportRecoveryFor(profile);
+    if (provider == null) {
+      _committedRecoverySubscription = null;
+      return;
+    }
+    _committedRecoverySubscription = provider.committedImportRecoveryChanges
+        .listen((change) {
+          if (!mounted ||
+              !identical(repository, widget.repository) ||
+              profile != widget.profileId ||
+              generation != _committedReopenViewGeneration) {
+            return;
+          }
+          final pending = provider.committedImportRecoveryFor(profile);
+          final previous = _observedCommittedRecovery;
+          if (!identical(change, pending) && !identical(change, previous)) {
+            return;
+          }
+          setState(() {
+            _observedCommittedRecovery = pending;
+            if (pending != null && !identical(previous, pending)) {
+              _loadGeneration++;
+              _loadedDecks = const [];
+              _load = Future.value(const <DeckPickerDeck>[]);
+            }
+            if (identical(previous, change) && change.reopenedCurrentOwner) {
+              _deferredCommittedRefresh = change;
+            }
+          });
+          _finishCommittedRefresh();
+        });
+  }
+
+  void _finishCommittedRefresh() {
+    final recovery = _deferredCommittedRefresh;
+    if (recovery == null) return;
+    if (!recovery.reopenedCurrentOwner) {
+      _deferredCommittedRefresh = null;
+      return;
+    }
+    if (ModalRoute.isCurrentOf(context) == false ||
+        !(widget.canReopenCommittedImport?.call() ?? true)) {
+      return;
+    }
+    _deferredCommittedRefresh = null;
+    _loadedDecks = const [];
+    _selectionGeneration++;
+    _selectionTail = Future<void>.value();
+    _selectedExactId = null;
+    _reload();
+  }
+
+  Future<void> _reopenCommittedImport(
+    CommittedCollectionReopen recovery,
+    DeckPickerCommittedImportRecoveryProvider provider,
+  ) async {
+    final owner = widget.profileId;
+    final repository = widget.repository;
+    final generation = _committedReopenViewGeneration;
+    final route = ModalRoute.of(context);
+    bool current() =>
+        mounted &&
+        widget.profileId == owner &&
+        identical(widget.repository, repository) &&
+        generation == _committedReopenViewGeneration &&
+        route?.isCurrent != false &&
+        (widget.canReopenCommittedImport?.call() ?? true);
+    if (!current() || !recovery.isPending || recovery.isOpening) return;
+    try {
+      await provider.reopenCommittedImport(recovery, stillCurrent: current);
+    } on Object {
+      // The runtime publishes a retryable failure only to the current owner.
+    }
   }
 
   Future<void> _checkDatabase() async {
@@ -1444,6 +1572,49 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
+    final repository = widget.repository;
+    if (repository is DeckPickerCommittedImportRecoveryProvider) {
+      final provider = repository as DeckPickerCommittedImportRecoveryProvider;
+      final recovery = provider.committedImportRecoveryFor(widget.profileId);
+      if (recovery != null) {
+        final busy = recovery.isOpening;
+        return Scaffold(
+          appBar: AppBar(
+            leading: widget.onClose == null
+                ? null
+                : BackButton(onPressed: widget.onClose),
+            title: Text(s.importDeck),
+          ),
+          body: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    recovery.hasReopenFailure
+                        ? s.collectionImportReopenFailed
+                        : s.collectionImportCommittedUnavailable,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  if (busy) const LinearProgressIndicator(),
+                  FilledButton(
+                    key: const ValueKey('reopen-imported-collection'),
+                    onPressed: busy
+                        ? null
+                        : () => unawaited(
+                            _reopenCommittedImport(recovery, provider),
+                          ),
+                    child: Text(s.collectionImportReopen),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+    }
     if (_reviewerDeckId.value != null) {
       final session = _reviewerSession;
       final reviewerDeck = session == null
@@ -4598,7 +4769,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   // text. On hosts without an OS share receiver (including iOS and Web),
   // the picker and paste action remain available without background reads.
   Future<void> _importDeck() async {
-    if (_receiving) return;
+    if (_receiving || _currentCommittedRecovery() != null) return;
     _receiving = true;
     try {
       await _importSource();
@@ -4620,6 +4791,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   Future<void> _receive([DropDoneDetails? drop, IncomingShare? incoming]) async {
     if (_receiving ||
+        _currentCommittedRecovery() != null ||
         _reviewerDeckId.value != null ||
         ModalRoute.isCurrentOf(context) == false) {
       return;
@@ -4741,14 +4913,21 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final strings = AppLocalizations.of(context)!;
     final repository = widget.repository;
     final profileId = widget.profileId;
+    final importRoute = ModalRoute.of(context);
+    final viewGeneration = _committedReopenViewGeneration;
+    bool sameViewOwner() =>
+        mounted &&
+        identical(widget.repository, repository) &&
+        widget.profileId == profileId &&
+        viewGeneration == _committedReopenViewGeneration &&
+        (widget.canReopenCommittedImport?.call() ?? true);
+    bool currentViewOwner() =>
+        sameViewOwner() && importRoute?.isCurrent != false;
     final isOriginalCollection = repository is DeckPickerImportTargetProvider
         ? (repository as DeckPickerImportTargetProvider).captureImportTarget()
         : null;
     bool isOriginalTarget() =>
-        mounted &&
-        identical(widget.repository, repository) &&
-        widget.profileId == profileId &&
-        (isOriginalCollection?.call() ?? true);
+        currentViewOwner() && (isOriginalCollection?.call() ?? true);
     if (repository is! DeckPickerImportProvider) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(strings.importUnavailable)));
@@ -4847,7 +5026,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       if (!mounted) return;
       if (!isOriginalTarget()) return;
       final progressValue = ValueNotifier<ImportProgress?>(null);
-      final progress = showDialog<void>(
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final progressRoute = DialogRoute<void>(
         context: context,
         barrierDismissible: false,
         builder: (context) => PopScope(
@@ -4870,6 +5050,16 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           ),
         ),
       );
+      final progress = navigator.push(progressRoute);
+      // Local APKG consent runs over this exact progress route, not the
+      // uncovered DeckPicker. Any other covering route still blocks consent.
+      bool originalProgressTarget() =>
+          sameViewOwner() &&
+          importRoute?.isActive != false &&
+          navigator.mounted &&
+          identical(progressRoute.navigator, navigator) &&
+          progressRoute.isCurrent &&
+          (isOriginalCollection?.call() ?? true);
       try {
         void onProgress(ImportProgress value) {
           progressValue.value = value;
@@ -4895,8 +5085,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         size: file.size,
                         byteStream: file.openRead(),
                         confirmScheduling: (cards, reviews, duplicates) async {
-                          if (!isOriginalTarget()) return false;
-                          final approved = await showDialog<bool>(
+                          if (!mounted || !originalProgressTarget()) {
+                            return false;
+                          }
+                          final schedulingRoute = DialogRoute<bool>(
                             context: context,
                             builder: (_) => ApkgScheduleDialog(
                               cards: cards,
@@ -4904,26 +5096,40 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               duplicates: duplicates,
                             ),
                           );
-                          return isOriginalTarget() && approved == true;
+                          final approved = await navigator.push(schedulingRoute);
+                          await schedulingRoute.completed;
+                          return approved == true && originalProgressTarget();
                         },
                       )
                     : file,
                 onProgress: onProgress,
               );
-        if (!mounted) return;
-        Navigator.of(context).pop();
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
         await progress;
         if (!mounted) return;
+        if (!currentViewOwner()) return;
         if (summary == null) return;
         _reload();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(strings.importComplete(summary))),
         );
+      } on CollectionImportCommittedReopenException {
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
+        await progress;
+        // Even an invalidated action ticket is a committed import: never
+        // fall through to the generic picker Retry.
+        return;
       } on CollectionImportCommittedFlushException {
-        if (!mounted) return;
-        Navigator.of(context).pop();
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
         await progress;
         if (!mounted) return;
+        if (!currentViewOwner()) return;
         _reload();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -4935,32 +5141,41 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           ),
         );
       } on ImportDeckOverrideConflict catch (error) {
-        if (!mounted) return;
-        Navigator.of(context).pop();
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
         await progress;
         if (!mounted) return;
+        if (!currentViewOwner()) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(strings.importDeckConflict(error.row, error.deck)),
           ),
         );
       } on CsvDestinationError catch (error) {
-        if (!mounted) return;
-        Navigator.of(context).pop();
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
         await progress;
         if (!mounted) return;
+        if (!currentViewOwner()) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(strings.csvDestinationError(error.row))),
         );
       } on ApkgImportCancelled {
-        if (!mounted) return;
-        Navigator.of(context).pop();
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
         await progress;
+        if (!mounted) return;
+        if (!currentViewOwner()) return;
       } on CollectionApkgImportRejectedException catch (error) {
-        if (!mounted) return;
-        Navigator.of(context).pop();
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
         await progress;
         if (!mounted) return;
+        if (!currentViewOwner()) return;
         final reason = error.message.toLowerCase();
         final message = switch (reason) {
           _ when reason.startsWith('apkg conflict:') => error.message,
@@ -5000,17 +5215,21 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
       } on CollectionApkgImportRollbackException catch (error) {
-        if (!mounted) return;
-        Navigator.of(context).pop();
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
         await progress;
         if (!mounted) return;
+        if (!currentViewOwner()) return;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(error.message)));
       } on Object {
-        if (!mounted) return;
-        Navigator.of(context).pop();
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
         await progress;
         if (!mounted) return;
+        if (!currentViewOwner()) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(strings.importFailed),
@@ -5021,10 +5240,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           ),
         );
       } finally {
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
         progressValue.dispose();
       }
     } on Object {
       if (!mounted) return;
+      if (!currentViewOwner()) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(strings.importFailed),

@@ -3906,6 +3906,27 @@ abstract class AppLocalizations {
   /// **'Import complete: {summary}'**
   String importComplete(String summary);
 
+  /// No description provided for @collectionImportCommittedUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Import finished, but the collection could not reopen. Reopen it without importing again.'**
+  String get collectionImportCommittedUnavailable =>
+      'Import finished, but the collection could not reopen. Reopen it without importing again.';
+
+  /// No description provided for @collectionImportReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen collection'**
+  String get collectionImportReopen =>
+      'Reopen collection';
+
+  /// No description provided for @collectionImportReopenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The imported collection still could not open. You can try reopening it again without importing.'**
+  String get collectionImportReopenFailed =>
+      'The imported collection still could not open. You can try reopening it again without importing.';
+
   /// No description provided for @importFailed.
   ///
   /// In en, this message translates to:

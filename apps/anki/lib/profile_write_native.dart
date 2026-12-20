@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 const _profileBusyTimeoutMs = 3000;
+const _profileBeginSql = 'BEGIN IMMEDIATE';
 const _profileSchemaSql =
     'CREATE TABLE IF NOT EXISTS profiles (id INTEGER PRIMARY KEY, data TEXT)';
 
@@ -21,6 +22,8 @@ Future<String?> nativeProfileRecord(
   Future<String?> Function() legacy,
   String? Function(String?)? change, {
   String? databasePath,
+  // A synchronous observer used to coordinate real competing test isolates.
+  void Function()? onBeginBusyForTesting,
 }) async {
   final location =
       databasePath ??
@@ -73,7 +76,40 @@ Future<String?> nativeProfileRecord(
     if (current != null && change == null) return current;
     // Do not hold a database lock across any asynchronous operation.
     final seed = current == null ? await legacy() : null;
-    db.execute('BEGIN IMMEDIATE');
+    // Handle only acquisition, before a transaction or the change callback.
+    // Disable SQLite's busy wait for this statement so the monotonic deadline
+    // governs acquisition without blocking the isolate between attempts.
+    db.execute('PRAGMA busy_timeout=0');
+    final beginClock = Stopwatch()..start();
+    var reportedBusy = false;
+    while (true) {
+      try {
+        db.execute(_profileBeginSql);
+        break;
+      } on SqliteException catch (error) {
+        if (error.resultCode != 5 ||
+            error.extendedResultCode != 5 ||
+            error.causingStatement != _profileBeginSql) {
+          rethrow;
+        }
+        const budget = Duration(milliseconds: _profileBusyTimeoutMs);
+        if (!reportedBusy) {
+          reportedBusy = true;
+          onBeginBusyForTesting?.call();
+        }
+        final remaining = budget - beginClock.elapsed;
+        if (remaining <= Duration.zero) rethrow;
+        const retryPause = Duration(milliseconds: 25);
+        await Future<void>.delayed(
+          remaining < retryPause ? remaining : retryPause,
+        );
+        if (beginClock.elapsed >= budget) rethrow;
+      }
+    }
+    // Restore only after acquisition. On failure the outer close disposes
+    // the private connection, without replacing the acquisition error with
+    // a timeout-restoration error.
+    db.execute('PRAGMA busy_timeout=$_profileBusyTimeoutMs');
     final stored = read();
     final before = stored ?? seed;
     final after = change == null ? before : change(before);

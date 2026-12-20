@@ -1435,21 +1435,23 @@ void main() {
       expect(faultingBackend.failNextAnswerResponseAfterCommit, isFalse);
       expect(faultingBackend.answerCalls, 1);
       debugPrint('reviewer retry checkpoint: lost response rendered');
-      final committed = await awaitPumped('original commit read', () async {
-        originalReadPending = true;
-        try {
-          final services = servicesFor(runtime);
-          expect(
-            (await services.getCard(first)).reps,
-            cardsBefore[first]!.reps + 1,
-          );
-          expect(await services.getCard(next), cardsBefore[next]);
-          return true;
-        } finally {
-          originalReadPending = false;
-        }
-      });
-      expect(committed, isTrue);
+      final stored = await awaitPumped<({cards.Card first, cards.Card next})>(
+        'original commit read',
+        () async {
+          originalReadPending = true;
+          try {
+            final services = servicesFor(runtime);
+            return (
+              first: await services.getCard(first),
+              next: await services.getCard(next),
+            );
+          } finally {
+            originalReadPending = false;
+          }
+        },
+      );
+      expect(stored.first.reps, cardsBefore[first]!.reps + 1);
+      expect(stored.next, cardsBefore[next]);
       await tester.ensureVisible(retry);
       final visibleRetry = retry.hitTestable();
       expect(visibleRetry, findsOneWidget);

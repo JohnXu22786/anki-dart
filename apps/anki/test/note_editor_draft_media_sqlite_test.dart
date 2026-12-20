@@ -30,6 +30,7 @@ void main() {
   late Map<ProfileId, _FaultMedia> stores;
   late Database writer;
   var failNextFlush = false;
+  var closedAfterWidget = false;
 
   final profileA = ProfileId.defaultId;
   final profileB = ProfileId('draft_media_control');
@@ -37,6 +38,7 @@ void main() {
   const bytes = [1, 4, 9];
   const fields = ['question', 'answer <img src="draft &amp; proof.png">'];
   String aFile() => path.join(dir.path, 'A.anki2');
+  String bFile() => path.join(dir.path, 'B.anki2');
 
   Future<void> open(ProfileId profile) async {
     await runtime.openOrCreate(
@@ -70,9 +72,14 @@ void main() {
   Matcher mediaError(NoteEditorDraftMediaError reason) =>
       isA<NoteEditorDraftMediaException>().having((error) => error.reason, 'reason', reason);
 
-  Future<({int notes, int cards, List<String> values})> onDisk() async {
+  Future<({int notes, int cards, List<String> values})> onDisk([
+    ProfileId? profile,
+  ]) async {
     await runtime.close();
-    final readOnly = sqlite3.open(aFile(), mode: OpenMode.readOnly);
+    final readOnly = sqlite3.open(
+      profile == profileB ? bFile() : aFile(),
+      mode: OpenMode.readOnly,
+    );
     try {
       return (
         notes: readOnly.select('SELECT count(*) FROM notes').single.columnAt(0) as int,
@@ -87,6 +94,7 @@ void main() {
 
   setUp(() async {
     failNextFlush = false;
+    closedAfterWidget = false;
     dir = Directory.systemTemp.createTempSync('draft-media-proof-');
     stores = {
       profileA: _FaultMedia(Directory(path.join(dir.path, 'A-media'))..createSync()),
@@ -94,7 +102,7 @@ void main() {
     };
     runtime = CollectionRuntime(
       locationForProfile: (id) async =>
-          id == profileA ? aFile() : path.join(dir.path, 'B.anki2'),
+          id == profileA ? aFile() : bFile(),
       createDriverForProfile: (id) async => CollectionSqliteDriver(
         openDatabase: (location) => writer = sqlite3.open(location),
         mediaStorage: stores[id]!,
@@ -117,7 +125,11 @@ void main() {
         continuation.complete();
       }
     }
-    await runtime.close();
+    if (!closedAfterWidget) {
+      // Never leave a ten-minute fake-clock teardown behind an assertion.
+      // Delete the fixture only after the async owner has actually closed.
+      await Zone.root.run(() => runtime.close().timeout(const Duration(seconds: 8)));
+    }
     await dir.delete(recursive: true);
   });
 
@@ -304,8 +316,14 @@ void main() {
     await open(profileA);
     expect(runtime.storage, isNot(same(media.owner)));
     final late = PickedNoteImage(name: filename, bytes: bytes);
-    await expectLater(controller.suggestNoteEditorDraftImage(media, late), throwsStateError);
-    await expectLater(save(draft, media), throwsStateError);
+    await expectLater(
+      Future<String>.sync(() => controller.suggestNoteEditorDraftImage(media, late)),
+      throwsStateError,
+    );
+    await expectLater(
+      Future<int>.sync(() => save(draft, media)),
+      throwsStateError,
+    );
     expect(await stores[profileA]!.list(), isEmpty);
     expect(await stores[profileB]!.list(), isEmpty);
     expect((await onDisk()).notes, 0);
@@ -358,6 +376,58 @@ void main() {
     expect((await onDisk()).notes, 0);
   });
 
+  Future<T> realStep<T>(
+    WidgetTester tester,
+    String phase,
+    Future<T> Function() action,
+  ) async {
+    final done = await tester.runAsync(() async => (
+      value: await action().timeout(const Duration(seconds: 5)),
+    ));
+    expect(done, isNotNull, reason: '$phase finished outside the fake clock');
+    return done!.value;
+  }
+
+  Future<void> reach(
+    WidgetTester tester,
+    String phase,
+    bool Function() ready,
+  ) async {
+    for (var frame = 0; frame < 125; frame++) {
+      if (ready()) return;
+      await tester.pump(const Duration(milliseconds: 24));
+      expect(await realStep(tester, phase, () async {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        return true;
+      }), isTrue);
+    }
+    final text = tester.widgetList<Text>(find.byType(Text))
+        .map((item) => item.data)
+        .whereType<String>().take(24).join(' | ');
+    fail('Editor did not reach $phase. Visible labels: $text');
+  }
+
+  Finder field(int index) => find.byKey(Key('note-field-$index'));
+  TextField? fieldWidget(WidgetTester tester, int index) =>
+      field(index).evaluate().length == 1 ? tester.widget<TextField>(field(index)) : null;
+
+  Future<void> tapReady(WidgetTester tester, Finder finder, String phase) async {
+    await reach(tester, '$phase built', () => finder.evaluate().length == 1);
+    await tester.ensureVisible(finder);
+    final hit = finder.hitTestable();
+    await reach(tester, '$phase is actionable', () {
+      if (hit.evaluate().length != 1) return false;
+      final widget = tester.widget(hit);
+      return switch (widget) {
+        final IconButton button => button.onPressed != null,
+        final ButtonStyleButton button => button.onPressed != null,
+        _ => true,
+      };
+    });
+    await tester.tap(hit);
+    await tester.pump();
+  }
+
   Future<void> mountEditor(
     WidgetTester tester,
     NoteEditorImagePicker picker, {
@@ -386,117 +456,189 @@ void main() {
         )),
       ),
     );
-    await tester.tap(find.text('Open editor fixture'));
-    await tester.pumpAndSettle();
+    await tapReady(tester, find.text('Open editor fixture'), 'open fixture editor');
+    await reach(tester, 'loaded Front and Back', () =>
+        fieldWidget(tester, 0)?.enabled == true &&
+        fieldWidget(tester, 1)?.enabled == true);
   }
 
-  Future<void> clickKey(WidgetTester tester, String key) async {
-    final finder = find.byKey(Key(key));
-    await tester.ensureVisible(finder);
-    await tester.tap(finder);
-    await tester.pumpAndSettle();
+  Future<void> enterField(WidgetTester tester, int index, String value) async {
+    await reach(tester, 'field $index enabled', () => fieldWidget(tester, index)?.enabled == true);
+    await tester.ensureVisible(field(index));
+    await tester.enterText(field(index), value);
+    await tester.pump();
+    final text = fieldWidget(tester, index)!.controller!;
+    expect(text.text, value);
+    expect(text.selection, TextSelection.collapsed(offset: value.length));
   }
+
+  Future<void> startPicker(WidgetTester tester, _DelayedPicker picker) async {
+    await tapReady(tester, find.byKey(const Key('note-editor-insert-image-1')), 'Back image action');
+    await reach(tester, 'one pending chooser', () =>
+        picker.calls == 1 && fieldWidget(tester, 1)?.enabled == false);
+    expect(picker.calls, 1);
+  }
+
+  Future<void> finishPicker(
+    WidgetTester tester,
+    _DelayedPicker picker,
+    String expectedBack,
+  ) async {
+    picker.result.complete(PickedNoteImage(name: filename, bytes: bytes));
+    await reach(tester, 'chooser completed into Back', () {
+      final back = fieldWidget(tester, 1);
+      return back?.enabled == true && back?.controller?.text == expectedBack;
+    });
+    expect(fieldWidget(tester, 1)!.controller!.text, expectedBack);
+  }
+
+  Future<void> closeWidgetFixture(WidgetTester tester, _DelayedPicker picker) async {
+    if (!picker.result.isCompleted) picker.result.complete(null);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(await realStep(tester, 'close widget collection', () async {
+      await runtime.close();
+      return true;
+    }), isTrue);
+    closedAfterWidget = true;
+  }
+
+  const saveKey = Key('note-editor-save');
+  const markup = '<img src="draft &amp; proof.png">';
 
   testWidgets('committed media generation changed offers inspection and cannot resave', (tester) async {
     final store = stores[profileA]!;
     final picker = _DelayedPicker();
-    await mountEditor(tester, picker);
-    await tester.enterText(find.byKey(const Key('note-field-0')), fields[0]);
-    await clickKey(tester, 'note-editor-insert-image-1');
-    picker.result.complete(PickedNoteImage(name: filename, bytes: bytes));
-    await tester.pumpAndSettle();
-    expect(store.file(filename).existsSync(), isFalse);
+    final strings = AppLocalizationsEn();
+    const back = 'pending save back ';
+    try {
+      await mountEditor(tester, picker);
+      await enterField(tester, 0, fields[0]);
+      await enterField(tester, 1, back);
+      await startPicker(tester, picker);
+      await finishPicker(tester, picker, back + markup);
+      expect(store.file(filename).existsSync(), isFalse);
+      expect(store.publishWrites, 0);
 
-    failNextFlush = true;
-    await clickKey(tester, 'note-editor-save');
-    expect(find.textContaining('its save is still pending'), findsOneWidget);
-    expect(store.publishWrites, 1);
-    store.externalWrite(filename, bytes);
-    await clickKey(tester, 'note-editor-save');
-    final saveButton = find.byKey(const Key('note-editor-save'));
-    expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
-    expect(find.textContaining('inspect the saved note and its image'), findsOneWidget);
-    expect(store.publishWrites, 1);
-    final cancel = find.widgetWithText(TextButton, 'Cancel');
-    await tester.ensureVisible(cancel);
-    await tester.tap(cancel);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('inspect the saved note and its image'), findsWidgets);
-    await tester.tap(find.text('Leave anyway'));
-    await tester.pumpAndSettle();
-    expect(find.text('Open editor fixture'), findsOneWidget);
-    final persisted = await tester.runAsync(onDisk);
-    expect(persisted?.notes, 1);
-    expect(persisted?.cards, 1);
+      failNextFlush = true;
+      await tapReady(tester, find.byKey(saveKey), 'first Save');
+      final pending = find.text(strings.noteEditorPendingRecoveryMessage);
+      await reach(tester, 'post-commit failure and pending notice', () =>
+          pending.evaluate().length == 1 && !failNextFlush && store.publishWrites == 1);
+      expect(pending, findsOneWidget);
+      expect(failNextFlush, isFalse);
+      expect(store.file(filename).readAsBytesSync(), bytes);
+      store.externalWrite(filename, bytes);
+
+      await tapReady(tester, find.byKey(saveKey), 'recovery Save');
+      final changed = find.text(strings.noteEditorDraftImageCommittedChanged);
+      await reach(tester, 'changed generation notice and disabled retry', () {
+        final save = find.byKey(saveKey);
+        return changed.evaluate().length == 1 && save.evaluate().length == 1 &&
+            tester.widget<FilledButton>(save).onPressed == null;
+      });
+      expect(changed, findsOneWidget);
+      expect(store.publishWrites, 1);
+      await tapReady(tester, find.widgetWithText(TextButton, strings.noteEditorCancel), 'cancel committed draft');
+      await reach(tester, 'honest leave warning', () =>
+          find.descendant(of: find.byType(AlertDialog), matching: changed).evaluate().length == 1);
+      await tapReady(tester, find.text(strings.noteEditorLeaveAnyway), 'Leave anyway');
+      await reach(tester, 'returned to fixture after leave', () =>
+          find.text('Open editor fixture').hitTestable().evaluate().length == 1 &&
+          field(0).evaluate().isEmpty);
+
+      final persisted = await realStep(tester, 'closed SQLite persistence', onDisk);
+      expect(persisted.notes, 1);
+      expect(persisted.cards, 1);
+      expect(persisted.values, [[fields[0], back + markup].join('\u001f')]);
+      expect(store.file(filename).readAsBytesSync(), bytes);
+    } finally {
+      await closeWidgetFixture(tester, picker);
+    }
   });
 
   testWidgets('existing note can convert to Image Occlusion after removing draft markup', (tester) async {
-    final storage = runtime.storage!;
-    final allIds = await tester.runAsync(storage.getAllNotetypeIds);
-    final types = await tester.runAsync(() => storage.getNotetypesByIds(allIds!));
-    final imageOcclusion = types!.singleWhere((type) => type.isImageOcclusion);
-    final draft = (await tester.runAsync(controller.loadNewNote))!;
-    await tester.runAsync(() => controller.saveNewNote(
-      draft: draft,
-      fields: const ['original front', 'original back'],
-      tags: const [],
-    ));
-    final noteId = draft.note!.id;
     final picker = _DelayedPicker();
-    await mountEditor(tester, picker, noteId: noteId);
-    await clickKey(tester, 'note-editor-insert-image-1');
-    picker.result.complete(PickedNoteImage(name: filename, bytes: bytes));
-    await tester.pumpAndSettle();
-    final back = find.byKey(const Key('note-field-1'));
-    expect(tester.widget<TextField>(back).controller!.text, contains('<img '));
-    expect(stores[profileA]!.file(filename).existsSync(), isFalse);
-    await tester.enterText(back, 'original back without draft markup');
+    try {
+      final storage = runtime.storage!;
+      final imageOcclusion = await realStep(tester, 'load target IO type', () async {
+        final types = await storage.getNotetypesByIds(await storage.getAllNotetypeIds());
+        return types.singleWhere((type) => type.isImageOcclusion);
+      });
+      final draft = await realStep(tester, 'original draft', controller.loadNewNote);
+      expect(await realStep(tester, 'seed one existing note', () => controller.saveNewNote(
+        draft: draft,
+        fields: const ['original front', 'original back'],
+        tags: const [],
+      )), 1);
+      final noteId = draft.note!.id;
+      expect(noteId, isNot(Int64.ZERO));
+      await mountEditor(tester, picker, noteId: noteId);
+      expect(fieldWidget(tester, 1)!.controller!.text, 'original back');
+      await enterField(tester, 1, 'original back');
+      await startPicker(tester, picker);
+      await finishPicker(tester, picker, 'original back' + markup);
+      expect(stores[profileA]!.file(filename).existsSync(), isFalse);
+      await enterField(tester, 1, 'original back without draft markup');
 
-    final chooser = find.byType(DropdownButtonFormField<Int64>);
-    await tester.ensureVisible(chooser);
-    await tester.tap(chooser);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(imageOcclusion.name).last);
-    await tester.pumpAndSettle();
-    final checkbox = find.byType(Checkbox);
-    if (checkbox.evaluate().isNotEmpty) {
-      await tester.ensureVisible(checkbox);
-      await tester.tap(checkbox);
-      await tester.pumpAndSettle();
+      await tapReady(tester, find.byType(DropdownButtonFormField<Int64>), 'notetype dropdown');
+      final choice = find.text(imageOcclusion.name).last;
+      await tapReady(tester, choice, 'Image Occlusion notetype');
+      await reach(tester, 'conversion dialog', () => find.byType(AlertDialog).evaluate().length == 1);
+      final checkbox = find.byType(Checkbox);
+      if (checkbox.evaluate().isNotEmpty) {
+        await tapReady(tester, checkbox, 'acknowledge conversion changes');
+      }
+      await tapReady(tester, find.text('Confirm'), 'convert existing note');
+      await reach(tester, 'converted editor fields', () {
+        final first = fieldWidget(tester, 0);
+        return find.byType(AlertDialog).evaluate().isEmpty &&
+            first?.enabled == true &&
+            first?.decoration?.labelText == imageOcclusion.fields.first.name;
+      });
+      final converted = await realStep(tester, 'read converted live note', () => controller.loadNote(noteId));
+      expect(converted.isImageOcclusion, isTrue);
+
+      await enterField(tester, 0, 'edited after conversion');
+      await tapReady(tester, find.byKey(saveKey), 'Save after IO conversion');
+      await reach(tester, 'return after real existing note save', () =>
+          find.text('Open editor fixture').hitTestable().evaluate().length == 1 &&
+          field(0).evaluate().isEmpty);
+      expect(stores[profileA]!.file(filename).existsSync(), isFalse);
+      final persisted = await realStep(tester, 'read physical converted note', onDisk);
+      expect(persisted.notes, 1);
+      expect(persisted.values.single, contains('edited after conversion'));
+    } finally {
+      await closeWidgetFixture(tester, picker);
     }
-    await tester.tap(find.text('Confirm'));
-    await tester.pumpAndSettle();
-    final converted = await tester.runAsync(() => controller.loadNote(noteId));
-    expect(converted?.isImageOcclusion, isTrue);
-
-    final first = find.byKey(const Key('note-field-0'));
-    await tester.enterText(first, 'edited after conversion');
-    await clickKey(tester, 'note-editor-save');
-    expect(find.text('Open editor fixture'), findsOneWidget);
-    expect(stores[profileA]!.file(filename).existsSync(), isFalse);
-    final persisted = await tester.runAsync(onDisk);
-    expect(persisted?.notes, 1);
-    expect(persisted?.values.single, contains('edited after conversion'));
   });
 
   testWidgets('mounted editor ignores a delayed chooser after A to B to A', (tester) async {
     final picker = _DelayedPicker();
-    await mountEditor(tester, picker);
-    final field = find.byKey(const Key('note-field-1'));
-    await tester.enterText(field, 'original editor text');
-    await clickKey(tester, 'note-editor-insert-image-1');
-    expect(picker.calls, 1);
-    await tester.runAsync(() async {
-      await runtime.switchProfile(profileB, () async {});
-      await open(profileB);
-      await runtime.switchProfile(profileA, () async {});
-      await open(profileA);
-    });
-    picker.result.complete(PickedNoteImage(name: filename, bytes: bytes));
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(field).controller!.text, 'original editor text');
-    expect(stores[profileA]!.file(filename).existsSync(), isFalse);
-    expect(stores[profileB]!.file(filename).existsSync(), isFalse);
+    try {
+      await mountEditor(tester, picker);
+      await enterField(tester, 1, 'original editor text');
+      await startPicker(tester, picker);
+      expect(await realStep(tester, 'switch A to B to A with chooser pending', () async {
+        await runtime.switchProfile(profileB, () async {});
+        await open(profileB);
+        await runtime.switchProfile(profileA, () async {});
+        await open(profileA);
+        return true;
+      }), isTrue);
+      await finishPicker(tester, picker, 'original editor text');
+      for (final profile in [profileA, profileB]) {
+        final store = stores[profile]!;
+        expect(await realStep(tester, 'scoped media untouched', store.list), isEmpty);
+        expect(store.publishWrites, 0);
+      }
+      final a = await realStep(tester, 'read closed profile A', () => onDisk(profileA));
+      final b = await realStep(tester, 'read closed profile B', () => onDisk(profileB));
+      expect([a.notes, a.cards, a.values], [0, 0, <String>[]]);
+      expect([b.notes, b.cards, b.values], [0, 0, <String>[]]);
+    } finally {
+      await closeWidgetFixture(tester, picker);
+    }
   });
 
   test('real media check cannot move a published image before the note references it', () async {

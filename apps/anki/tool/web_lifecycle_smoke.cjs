@@ -887,14 +887,65 @@ async function verifyDraftImageMedia(page) {
   await page.getByRole('heading', { name: 'Edit note' }).waitFor();
   const thirdMarkup = '<img src="draft &amp; proof_2.png">';
   await insert(savedPng, thirdMarkup);
+  const exactParentBack = 'Saved attachment ' + secondMarkup + thirdMarkup;
+
+  async function requireDuplicateRoute(title, hiddenTitle, expectedBack) {
+    const heading = name => page.getByRole('heading', { name, exact: true });
+    try {
+      await page.bringToFront();
+      await heading(title).waitFor({ state: 'visible' });
+      await heading(hiddenTitle).waitFor({ state: 'hidden' });
+      await page.getByRole('button', { name: 'Save', exact: true, disabled: false }).waitFor();
+      for (const [label, value] of [['Front', 'Saved media card'], ['Back', expectedBack]]) {
+        const field = page.getByRole('textbox', { name: label, exact: true, disabled: false });
+        await field.click();
+        const focused = field.and(page.locator(':focus'));
+        await focused.waitFor();
+        // The semantic focus change can precede the Flutter editing host's
+        // first bound value. Allow the field to settle, then prove its exact
+        // live value rather than reading before the nested route attaches it.
+        await focused.evaluate(() => new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await page.waitForFunction(expected => document.activeElement?.value === expected, value);
+        assert.equal(await focused.evaluate(element => element.value), value);
+      }
+      await heading(title).waitFor({ state: 'visible' });
+      await heading(hiddenTitle).waitFor({ state: 'hidden' });
+    } catch (error) {
+      const snapshot = await page.evaluate(() => {
+        const clip = value => (value ?? '').trim().slice(0, 220);
+        const describe = node => ({
+          role: node.getAttribute('role') ?? node.tagName,
+          name: clip(node.getAttribute('aria-label') ?? node.textContent),
+          value: clip(typeof node.value === 'string' ? node.value : ''),
+          disabled: node.getAttribute('aria-disabled') ?? node.disabled ?? null,
+        });
+        return {
+          active: document.activeElement ? describe(document.activeElement) : null,
+          controls: Array.from(document.querySelectorAll(
+            'flt-semantics-host :is(h1,h2,h3,[role="heading"],[role="textbox"],' +
+            '[role="button"],[role="dialog"],[aria-live]), ' +
+            'flt-text-editing-host textarea, flt-text-editing-host input:not([type="file"])',
+          )).slice(0, 32).map(describe),
+        };
+      }).catch(() => null);
+      console.error('A19-15 duplicate route diagnostics', JSON.stringify({
+        title, hiddenTitle, expectedBack, snapshot,
+      }));
+      throw error;
+    }
+  }
+
+  await requireDuplicateRoute('Edit note', 'Add note', exactParentBack);
   await button('Change selected text').click();
   await page.getByRole('menuitem', { name: 'Duplicate as new note' }).click();
-  await page.getByRole('heading', { name: 'Add note' }).waitFor();
-  assert.ok((await read('Back')).includes(thirdMarkup), 'copy did not retain draft markup');
+  await requireDuplicateRoute('Add note', 'Edit note', exactParentBack);
   assert.deepEqual(await media(), expected, 'copy opened a published draft');
+  // Prove the newly focused Child Back is an independent controller, not a
+  // leftover parent textarea with the same copied value.
+  await type('Back', exactParentBack + ' unsaved child-only text');
   await button('Cancel').last().click();
-  await page.getByRole('heading', { name: 'Edit note' }).waitFor();
-  assert.ok((await read('Back')).includes(thirdMarkup));
+  await requireDuplicateRoute('Edit note', 'Add note', exactParentBack);
   await button('Save').click();
   await page.getByRole('heading', { name: 'Edit note' }).waitFor({ state: 'hidden' });
   const afterCopy = {

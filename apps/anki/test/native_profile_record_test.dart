@@ -28,7 +28,13 @@ typedef _Outcome = ({
 });
 
 Future<void> _profileWorker(
-  ({String path, String? edit, SendPort ready, SendPort result}) request,
+  ({
+    String path,
+    String? edit,
+    SendPort ready,
+    SendPort result,
+    SendPort? legacyWaiting,
+  }) request,
 ) async {
   final start = ReceivePort();
   request.ready.send(start.sendPort);
@@ -46,6 +52,14 @@ Future<void> _profileWorker(
     value = await nativeProfileRecord(
       () async {
         legacyCalls++;
+        final observer = request.legacyWaiting;
+        if (observer != null) {
+          // This is after schema setup and the initial read, before BEGIN.
+          final release = ReceivePort();
+          observer.send(release.sendPort);
+          await release.first;
+          clock.reset();
+        }
         return 'seed';
       },
       edit == null ? null : (current) {
@@ -76,15 +90,22 @@ Future<void> _profileWorker(
 
 Future<({SendPort start, Future<_Outcome> outcome})> _worker(
   String path,
-  String? edit,
-) async {
+  String? edit, {
+  SendPort? legacyWaiting,
+}) async {
   final ready = ReceivePort();
   final result = ReceivePort();
   addTearDown(ready.close);
   addTearDown(result.close);
   final isolate = await Isolate.spawn(
     _profileWorker,
-    (path: path, edit: edit, ready: ready.sendPort, result: result.sendPort),
+    (
+      path: path,
+      edit: edit,
+      ready: ready.sendPort,
+      result: result.sendPort,
+      legacyWaiting: legacyWaiting,
+    ),
   );
   addTearDown(() => isolate.kill(priority: Isolate.immediate));
   return (
@@ -219,6 +240,61 @@ void main() {
         } finally {
           db.close();
         }
+      }
+    });
+  }
+
+  for (final keepLocked in [true, false]) {
+    test('profile BEGIN after legacy await keepLocked=$keepLocked', () async {
+      final path = await _freshPath();
+      final holder = sqlite3.open(path);
+      final legacyWaiting = ReceivePort();
+      final waiting = legacyWaiting.first;
+      late final _Outcome outcome;
+      try {
+        // Schema only: the worker's real legacy await is before BEGIN,
+        // but after schema setup and the initial read.
+        _createSchema(holder, seed: false);
+        final worker = await _worker(
+          path,
+          'worker',
+          legacyWaiting: legacyWaiting.sendPort,
+        );
+        worker.start.send(null);
+        final release = await waiting.timeout(_timeout) as SendPort;
+        holder.execute('BEGIN IMMEDIATE');
+        holder.execute("INSERT INTO profiles(id, data) VALUES (1, 'winner')");
+        if (!keepLocked) {
+          // Positive control: release before BEGIN, not during acquisition.
+          holder.execute('COMMIT');
+        }
+        release.send(null);
+        outcome = await worker.outcome.timeout(_timeout);
+        if (keepLocked) {
+          // Keep the lock until the worker actually returns.
+          holder.execute('COMMIT');
+        }
+      } finally {
+        legacyWaiting.close();
+        holder.close();
+      }
+
+      _record('real profile BEGIN keepLocked=$keepLocked', outcome);
+      expect(outcome.legacyCalls, 1);
+      expect(outcome.elapsedMicros, lessThan(_timeout.inMicroseconds));
+      if (keepLocked) {
+        expect(outcome.primary, 5);
+        expect(outcome.extended, 5);
+        expect(outcome.statement, 'BEGIN IMMEDIATE');
+        expect(outcome.changeCalls, 0);
+        expect(outcome.value, isNull);
+        _expectRows(path, 'winner');
+      } else {
+        expect(outcome.primary, isNull);
+        expect(outcome.failure, isNull);
+        expect(outcome.changeCalls, 1);
+        expect(outcome.value, 'winner|worker');
+        _expectRows(path, 'winner|worker');
       }
     });
   }

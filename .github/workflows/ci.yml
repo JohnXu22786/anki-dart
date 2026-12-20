@@ -91,6 +91,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.9
@@ -151,9 +152,223 @@ jobs:
           }
 
           check_paths "${format_paths[@]}"
-          (cd apps/anki && flutter gen-l10n)
+          baseline=2699a47b510abd6d430f80edc2617e01b2892041
+          git merge-base --is-ancestor "$baseline" HEAD
+          tmp_dir="$(mktemp -d)"
+          control="$tmp_dir/control"
+          guard="$tmp_dir/a20-renderer-guard.py"
+          state="$tmp_dir/state.json"
+          cleanup() {
+            git worktree remove --force "$control" || true
+            rm -f -- "$guard" "$state"
+            rmdir -- "$tmp_dir"
+          }
+          trap cleanup EXIT
+          git worktree add --detach "$control" "$baseline"
+          cat > "$guard" <<'PY'
+          import base64
+          import gzip
+          import hashlib
+          import io
+          import json
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+          
+          mode, baseline, control, statefile, *fmt = sys.argv[1:]
+          control = Path(control)
+          statefile = Path(statefile)
+          l10n = Path("apps/anki/lib/l10n")
+          en = (l10n / "app_en.arb").as_posix()
+          gen_pattern = re.compile(r"app_localizations(?:_[a-z0-9_]+)?\.dart")
+          keys = {
+              "emptyCardsUndoUnavailable": "This deletion can no longer be undone.",
+              "emptyCardsUndoApplied": "The deleted cards were restored.",
+              "emptyCardsUndoPersistenceUnconfirmed": "The cards were restored, but saving the changes could not be confirmed. Do not repeat Undo.",
+              "emptyCardsCollectionChanged": "The active collection changed.",
+              "emptyCardsPersistenceUnconfirmed": "The cards were deleted, but saving the changes could not be confirmed. Do not repeat the deletion.",
+          }
+          
+          def require(condition, failure):
+              if not condition:
+                  raise SystemExit(failure)
+          
+          def run(*args):
+              return subprocess.check_output(args)
+          
+          def tree_names(ref, root):
+              b = run("git", "ls-tree", "-r", "--name-only", "-z", ref, root)
+              return {part.decode("utf-8") for part in b.split(b"\0") if part}
+          
+          def files_under(base):
+              return {
+                  p.relative_to(base).as_posix()
+                  for p in (base / l10n).rglob("*") if p.is_file()
+              }
+          
+          def generated(paths):
+              return {p for p in paths if gen_pattern.fullmatch(Path(p).name)}
+          
+          def sha(data):
+              return hashlib.sha256(data).hexdigest()
+          
+          def unique_object(pairs):
+              result = {}
+              for key, value in pairs:
+                  require(key not in result, "Duplicate localization JSON key")
+                  result[key] = value
+              return result
+          
+          def check_paths_at(base, all_l10n):
+              require(files_under(base) == all_l10n, "Renderer input/output file-set drift")
+          
+          def read_all(base, paths):
+              return {p: (base / p).read_bytes() for p in sorted(paths)}
+          
+          def hashes(base, paths):
+              return {p: sha((base / p).read_bytes()) for p in sorted(paths)}
+          
+          def summarize_drift(kind, p, a, b):
+              # Limited metadata, never source contents or absolute runner paths.
+              import difflib
+              old = a.decode("utf-8").splitlines()
+              new = b.decode("utf-8").splitlines()
+              counts = [0, 0, 0]
+              for tag, i, j, k, m in difflib.SequenceMatcher(None, old, new).get_opcodes():
+                  if tag != "equal":
+                      counts[0] += 1
+                      counts[1] += j-i
+                      counts[2] += m-k
+              print("A20_10_DRIFT " + json.dumps({
+                  "kind": kind, "path": p, "old_bytes": len(a), "new_bytes": len(b),
+                  "old_sha256": sha(a), "new_sha256": sha(b), "opcodes": counts[0],
+                  "lines_removed": counts[1], "lines_added": counts[2],
+              }, sort_keys=True))
+          
+          def expected_only(path, before, after):
+              s = after.decode("utf-8")
+              is_abstract = Path(path).name == "app_localizations.dart"
+              english = Path(path).name == "app_localizations_en.dart"
+              for key, value in keys.items():
+                  k = re.escape(key)
+                  v = re.escape(value)
+                  if is_abstract:
+                      pattern = (
+                          r"(?m)^\n  /// No description provided for @" + k + r"\.\n"
+                          r"  ///\n  /// In en, this message translates to:\n"
+                          r"  /// \*\*'" + v + r"'\*\*\n"
+                          r"  String get " + k + r";\n"
+                      )
+                  else:
+                      pattern = (
+                          r"(?m)^\n  @override\n  String get " + k +
+                          r" =>(?: |\n      )'" + v + r"';\n"
+                      )
+                  s, removed = re.subn(pattern, "", s)
+                  if (is_abstract and removed != 1) or (english and removed == 0):
+                      return False
+                  # A locale may inherit the fallback instead of materializing an override.
+              return s.encode("utf-8") == before
+          
+          all_l10n = tree_names(baseline, l10n.as_posix())
+          gen = generated(all_l10n)
+          require(1 <= len(gen) <= 120, "Unexpected generated path count")
+          require(all_l10n == tree_names("HEAD", l10n.as_posix()), "Tracked localization path set changed")
+          check_paths_at(control, all_l10n)
+          check_paths_at(Path("."), all_l10n)
+          inputs = all_l10n - gen
+          before_input = read_all(control, inputs)
+          after_input = read_all(Path("."), inputs)
+          require(set(inputs) and {p for p in inputs if before_input[p] != after_input[p]} == {en},
+                  "Localization renderer input changed beyond reviewed English ARB")
+          for key, data in before_input.items():
+              require(data == run("git", "show", f"{baseline}:{key}"), "Control renderer input drift from pinned Git")
+          pre = json.loads(before_input[en], object_pairs_hook=unique_object)
+          post = json.loads(after_input[en], object_pairs_hook=unique_object)
+          require(not pre.keys() & keys.keys() and post == {**pre, **keys}, "English ARB is not exactly five additive keys")
+          for name in ("l10n.yaml", "pubspec.yaml", "pubspec.lock"):
+              p = Path("apps/anki") / name
+              require((control / p).read_bytes() == p.read_bytes() ==
+                      run("git", "show", f"{baseline}:{p.as_posix()}"),
+                      "Localization configuration or dependency lock drift")
+          allow = sorted(set(fmt) | gen)
+          frozen_paths = sorted(set(allow) | inputs | {"apps/anki/l10n.yaml", "apps/anki/pubspec.yaml", "apps/anki/pubspec.lock"})
+          
+          if mode == "audit":
+              versioned = {p: run("git", "show", f"{baseline}:{p}") for p in sorted(gen)}
+              control_out = read_all(control, gen)
+              drift = [p for p in sorted(gen) if control_out[p] != versioned[p]]
+              if drift:
+                  for p in drift:
+                      summarize_drift("baseline-generator-vs-committed", p, versioned[p], control_out[p])
+                  raise SystemExit("Clean baseline generation drift; no transfer")
+              candidate = read_all(Path("."), gen)
+              bad = [p for p in sorted(gen) if not expected_only(p, control_out[p], candidate[p])]
+              if bad:
+                  for p in bad:
+                      summarize_drift("candidate-not-additive", p, control_out[p], candidate[p])
+                  raise SystemExit("Candidate renderer drift beyond reviewed getters; no transfer")
+              statefile.write_text(json.dumps(hashes(Path("."), frozen_paths), sort_keys=True))
+              print("A20_10_RENDERER_MATCH additive-getters-only")
+          elif mode == "export":
+              require(json.loads(statefile.read_text()) == hashes(Path("."), frozen_paths),
+                      "Audited/formatted source or generated output mutated during tests")
+              git = ["git", "-c", "color.ui=never", "diff", "--no-ext-diff",
+                     "--no-textconv", "--no-renames", "HEAD"]
+              stats = run(*git, "--numstat", "-z", "--", *allow)
+              metadata = []
+              for record in filter(None, stats.split(b"\0")):
+                  added, deleted, name = record.decode("utf-8").split("\t", 2)
+                  require(added.isdecimal() and deleted.isdecimal(), "Binary output prohibited")
+                  require(name in allow, "Output path outside reviewed list")
+                  data = Path(name).read_bytes()
+                  metadata.append({"path": name, "added": int(added), "removed": int(deleted),
+                                   "bytes": len(data), "sha256": sha(data),
+                                   "git_blob": run("git", "hash-object", "--", name).decode().strip()})
+              require(0 < len(metadata) <= 128 and len({e["path"] for e in metadata}) == len(metadata),
+                      "Invalid output manifest")
+              patch = run(*git, "--full-index", "--", *allow)
+              require(0 < len(patch) <= 512 * 1024, "Raw patch outside strict bounds")
+              as_gzip = io.BytesIO()
+              with gzip.GzipFile(filename="", fileobj=as_gzip, mode="wb", compresslevel=9, mtime=0) as zipped:
+                  zipped.write(patch)
+              compressed = as_gzip.getvalue()
+              require(0 < len(compressed) <= 128 * 1024, "Compressed patch outside strict bounds")
+              chunks = [base64.b64encode(compressed[i:i+3072]).decode("ascii")
+                        for i in range(0, len(compressed), 3072)]
+              wire_bytes = sum(map(len, chunks))
+              require(wire_bytes <= 175000, "Base64 wire payload outside strict bounds")
+              manifest = json.dumps(metadata, sort_keys=True, separators=(",", ":"))
+              require(len(manifest.encode("utf-8")) <= 32768, "Manifest outside strict bounds")
+              for row in metadata:
+                  print("A20_10_FILE " + json.dumps(row, sort_keys=True, separators=(",", ":")))
+              print(f"A20_10_GZIP_BEGIN raw={len(patch)} rawsha={sha(patch)} "
+                    f"compressed={len(compressed)} gzsha={sha(compressed)} "
+                    f"wire={wire_bytes} chunks={len(chunks)} files={len(metadata)} "
+                    f"manifestsha={sha(manifest.encode('utf-8'))} base={run('git','rev-parse','HEAD').decode().strip()}")
+              for i, chunk in enumerate(chunks, 1):
+                  print(f"A20_10_GZIP_CHUNK {i:03d} {chunk}")
+              print("A20_10_GZIP_END")
+          else:
+              raise SystemExit("Unsupported audit mode")
+          PY
+          verify_twice() {
+            local workspace="$1" generated_before generated_after
+            # Fingerprint all tracked/untracked renderer file names and contents within l10n.
+            local digest_script='import hashlib,pathlib; r=pathlib.Path("apps/anki/lib/l10n"); h=hashlib.sha256(); [h.update(p.relative_to(r).as_posix().encode()+b"\0"+hashlib.sha256(p.read_bytes()).digest()) for p in sorted(r.rglob("*")) if p.is_file()]; print(h.hexdigest())'
+            (cd "$workspace/apps/anki" && flutter gen-l10n)
+            generated_before="$(cd "$workspace" && python3 -c "$digest_script")"
+            (cd "$workspace/apps/anki" && flutter gen-l10n)
+            generated_after="$(cd "$workspace" && python3 -c "$digest_script")"
+            test "$generated_before" = "$generated_after"
+          }
+          (cd "$control/apps/anki" && flutter pub get)
+          verify_twice "$control"
+          verify_twice "$PWD"
           dart format "${format_paths[@]}"
           check_paths "${format_paths[@]}"
+          python3 "$guard" audit "$baseline" "$control" "$state" "${format_paths[@]}"
           git diff --check HEAD
           (cd packages/anki_collection_sqlite && dart pub get && \
             dart test -r expanded test/collection_sqlite_storage_test.dart)
@@ -163,31 +378,7 @@ jobs:
           echo A20_10_APP_TESTS_PASSED
           check_paths "${format_paths[@]}"
           git diff --check HEAD
-          # At this point both test targets and the final path guard passed.
-          # A strict raw byte cap precedes all reversible public output.
-          python3 - "${format_paths[@]}" apps/anki/lib/l10n <<'PY'
-          import base64
-          import hashlib
-          import subprocess
-          import sys
-
-          paths = sys.argv[1:]
-          git = ["git", "-c", "color.ui=never", "diff", "--no-ext-diff",
-                 "--no-textconv", "--no-renames", "HEAD"]
-          stats = subprocess.check_output([*git, "--numstat", "-z", "--", *paths])
-          if any(record.startswith(b"-\t-\t") for record in stats.split(b"\0")):
-              raise SystemExit("Binary patch output is prohibited")
-          patch = subprocess.check_output([*git, "--full-index", "--", *paths])
-          limit = 128 * 1024
-          if not patch or len(patch) > limit:
-              raise SystemExit(f"Unexpected patch size: {len(patch)} bytes (limit: {limit})")
-          chunk_size = 3072
-          chunks = [patch[i:i+chunk_size] for i in range(0, len(patch), chunk_size)]
-          print(f"A20_10_PATCH_BEGIN bytes={len(patch)} sha256={hashlib.sha256(patch).hexdigest()} chunks={len(chunks)}")
-          for index, chunk in enumerate(chunks, start=1):
-              print(f"A20_10_PATCH_CHUNK {index:03d} {base64.b64encode(chunk).decode('ascii')}")
-          print("A20_10_PATCH_END")
-          PY
+          python3 "$guard" export "$baseline" "$control" "$state" "${format_paths[@]}"
       - name: Test and build the pinned native Core bridge
         working-directory: apps/anki
         run: |

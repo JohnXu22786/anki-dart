@@ -57,6 +57,7 @@ import 'package:anki_dart/anki_dart.dart'
         validateReviewAheadDays,
         validatePreviewNewCardsDays;
 import 'package:anki_dart/anki_dart.dart' show AnswerAction, QuestionAction;
+import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:anki_dart/deck_picker.dart'
     show DeckPickerExportDeckRequest, DeckPickerExportFormat;
 import 'package:fixnum/fixnum.dart';
@@ -213,7 +214,7 @@ final class CollectionDeckPickerRepository
         DeckPickerDatabaseCheckTargetProvider,
         DeckPickerDatabaseCheckCapacityTargetProvider,
         StatisticsMediaProvider,
-        EmptyCardsProvider {
+        EmptyCardsReceiptProvider {
   @override
   bool get isCoreStatisticsAvailable => collections.coreOwnsCollection;
 
@@ -317,9 +318,37 @@ final class CollectionDeckPickerRepository
     return result;
   }
 
+  final _emptyCardsTargets = Expando<({
+    CollectionSqliteStorage storage,
+    ProfileId profile,
+    Object lifecycle,
+    card_rendering.EmptyCardsReport snapshot,
+  })>();
+
   @override
-  Future<card_rendering.EmptyCardsReport> loadEmptyCards() {
-    if (!collections.coreOwnsCollection) return _localEmptyCards(_storage);
+  Future<card_rendering.EmptyCardsReport> loadEmptyCards() async {
+    if (!collections.coreOwnsCollection) {
+      final storage = _storage;
+      final profile = collections.openProfileId;
+      if (profile == null) throw StateError('No active collection');
+      final lifecycle = collections.pendingCollectionLifecycle;
+      return collections.withCapturedSqliteCollection(profile, storage, (_) async {
+        if (!identical(collections.pendingCollectionLifecycle, lifecycle)) {
+          throw StateError('Collection changed');
+        }
+        final report = await _localEmptyCards(storage);
+        if (!identical(collections.pendingCollectionLifecycle, lifecycle)) {
+          throw StateError('Collection changed');
+        }
+        _emptyCardsTargets[report] = (
+          storage: storage,
+          profile: profile,
+          lifecycle: lifecycle,
+          snapshot: card_rendering.EmptyCardsReport.fromBuffer(report.writeToBuffer()),
+        );
+        return report;
+      });
+    }
     return collections.withCoreCollection((backend, _) {
       final services = CoreCollectionServices(
         (serviceId, methodId, request) =>
@@ -333,33 +362,104 @@ final class CollectionDeckPickerRepository
   Future<int> deleteEmptyCards(
     card_rendering.EmptyCardsReport report, {
     required bool preserveNotes,
+  }) async => (await deleteEmptyCardsWithReceipt(
+    report, preserveNotes: preserveNotes,
+  )).count;
+
+  @override
+  Future<EmptyCardsDeletionResult> deleteEmptyCardsWithReceipt(
+    card_rendering.EmptyCardsReport report, {
+    required bool preserveNotes,
   }) async {
     if (!collections.coreOwnsCollection) {
-      final storage = _storage;
-      var count = 0;
-      await storage.runUndoableCollectionOperation(
-        label: 'Delete Cards',
-        operation: CollectionUndoOperation.deleteCards,
-        apply: () async {
+      final target = _emptyCardsTargets[report];
+      if (target == null || !_sameEmptyCardsPreview(target.snapshot, report)) {
+        throw StateError('Empty-card report changed; reload before deleting.');
+      }
+      final storage = target.storage;
+      bool currentOwner() => identical(collections.storage, storage) &&
+          collections.openProfileId == target.profile &&
+          identical(collections.pendingCollectionLifecycle, target.lifecycle);
+      return collections.withCapturedSqliteCollection(target.profile, storage, (_) async {
+        Future<card_rendering.EmptyCardsReport> validate() async {
+          if (!currentOwner()) throw StateError('Collection changed');
           final current = await _localEmptyCards(storage);
-          if (!_sameEmptyCardsPreview(report, current)) {
+          if (!currentOwner() || !_sameEmptyCardsPreview(target.snapshot, current)) {
             throw StateError('Empty-card report changed; reload before deleting.');
           }
-          for (final note in current.notes) {
-            final keep = preserveNotes && note.willDeleteNote;
-            for (final id in note.cardIds.skip(keep ? 1 : 0)) {
-              await storage.removeCard(id);
-              storage.addDeletionGrave(id, note: false);
-              count++;
+          return current;
+        }
+        final preview = await validate();
+        if (preview.notes.every((note) =>
+            note.cardIds.length <= (preserveNotes && note.willDeleteNote ? 1 : 0))) {
+          return EmptyCardsDeletionResult(count: 0, isCurrent: currentOwner);
+        }
+
+        var count = 0;
+        var persistenceUnconfirmed = false;
+        CollectionUndoReceipt? receipt;
+        await storage.runUndoableCollectionOperation(
+          label: 'Delete Cards',
+          operation: CollectionUndoOperation.deleteCards,
+          onReceipt: (value) => receipt = value,
+          onPersistenceUnconfirmed: () => persistenceUnconfirmed = true,
+          verifyBeforeCommit: () {
+            if (!currentOwner()) throw StateError('Collection changed');
+          },
+          apply: () async {
+            final current = await validate();
+            if (!currentOwner()) throw StateError('Collection changed');
+            if (!storage.canCaptureEmptyCardDeletionGraves) {
+              throw StateError('Collection schema cannot safely undo card deletion');
             }
-            if (!keep && note.willDeleteNote) {
-              await storage.removeNote(note.noteId);
-              storage.addDeletionGrave(note.noteId, note: true);
+            for (final note in current.notes) {
+              final keep = preserveNotes && note.willDeleteNote;
+              for (final id in note.cardIds.skip(keep ? 1 : 0)) {
+                await storage.removeCard(id);
+                storage.addDeletionGrave(id, note: false);
+                count++;
+              }
+              if (!keep && note.willDeleteNote) {
+                await storage.removeNote(note.noteId);
+                storage.addDeletionGrave(note.noteId, note: true);
+              }
             }
-          }
-        },
-      );
-      return count;
+          },
+        );
+        final committed = receipt;
+        if (committed == null) {
+          return EmptyCardsDeletionResult(
+            count: count,
+            isCurrent: currentOwner,
+            persistenceUnconfirmed: persistenceUnconfirmed,
+          );
+        }
+        return EmptyCardsDeletionResult(
+          count: count,
+          isCurrent: currentOwner,
+          canUndo: () => currentOwner() && storage.ownsUndoReceipt(committed),
+          undo: (routeIsCurrent) async {
+            bool valid() => routeIsCurrent() && currentOwner();
+            if (!valid()) return EmptyCardsUndoOutcome.unavailable;
+            return collections.withCapturedSqliteCollection(
+              target.profile,
+              storage,
+              (_) async {
+                var persistenceUnconfirmed = false;
+                final applied = await storage.undoCollectionReceipt(
+                  committed,
+                  ownerIsCurrent: valid,
+                  onPersistenceUnconfirmed: () => persistenceUnconfirmed = true,
+                );
+                if (!applied) return EmptyCardsUndoOutcome.unavailable;
+                return persistenceUnconfirmed
+                    ? EmptyCardsUndoOutcome.persistenceUnconfirmed
+                    : EmptyCardsUndoOutcome.applied;
+              },
+            );
+          },
+        );
+      });
     }
     final changes = await collections.withCoreCollection((backend, _) async {
       final services = CoreCollectionServices(
@@ -382,7 +482,7 @@ final class CollectionDeckPickerRepository
       if (cardIds.isEmpty) return collection_proto.OpChangesWithCount();
       return services.removeCards(cards.RemoveCardsRequest(cardIds: cardIds));
     }, exclusive: true);
-    return changes.count;
+    return EmptyCardsDeletionResult(count: changes.count);
   }
 
   CollectionDeckPickerRepository(

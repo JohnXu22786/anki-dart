@@ -89,6 +89,8 @@ jobs:
       CARGO_TARGET_DIR: ${{ github.workspace }}/apps/anki/rust/anki_core_bridge/target
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.9
@@ -103,6 +105,89 @@ jobs:
       - name: Resolve Flutter app dependencies
         working-directory: apps/anki
         run: flutter pub get
+      - name: A20-10 temporary candidate generation and targeted tests (diagnostics only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v13/a20-10-sqlite-diagnostics'
+        shell: bash
+        run: |
+          set -euo pipefail
+          format_paths=(
+            apps/anki/lib/collection_runtime.dart
+            apps/anki/lib/deck_picker_repository.dart
+            apps/anki/lib/deck_picker_screen.dart
+            apps/anki/lib/empty_cards_screen.dart
+            apps/anki/test/empty_cards_screen_test.dart
+            apps/anki/test/empty_cards_undo_sqlite_test.dart
+            packages/anki_collection_sqlite/lib/src/collection_sqlite_storage.dart
+            packages/anki_collection_sqlite/test/collection_sqlite_storage_test.dart
+          )
+          flutter --version --machine | python3 -c 'import json,re,sys; x=json.load(sys.stdin); assert x["frameworkVersion"] == "3.47.9" and re.match(r"^3\.13\.7(?:$|\s)", x["dartSdkVersion"]), "Unexpected bundled Flutter/Dart versions"'
+          dart --version 2>&1 | python3 -c 'import re,sys; assert re.search(r"Dart SDK version: 3\.13\.7(?:$|\s)", sys.stdin.read()), "Formatter and tests are not running on Dart SDK 3.13.7"'
+          echo 'A20_10_SDK Flutter=3.47.9 Dart=3.13.7'
+
+          # Check an untouched repository against the committed diagnostic input;
+          # stock app pub get may already have generated the tracked locale files.
+          check_paths() {
+            python3 - "$@" <<'PY'
+          import re
+          import subprocess
+          import sys
+
+          def git_paths(*args):
+              return set(subprocess.check_output(["git", *args]).decode("utf-8").split("\0")) - {""}
+
+          handwritten = set(sys.argv[1:])
+          generated = {
+              path for path in git_paths("ls-tree", "-r", "--name-only", "-z", "HEAD", "apps/anki/lib/l10n")
+              if re.fullmatch(r"apps/anki/lib/l10n/app_localizations(?:_[a-z0-9_]+)?\.dart", path)
+          }
+          changed = git_paths("diff", "HEAD", "--name-only", "-z")
+          untracked = git_paths("ls-files", "--others", "--exclude-standard", "-z")
+          unexpected = (changed - handwritten - generated) | untracked
+          if unexpected:
+              raise SystemExit(f"Unexpected generated/formatted paths: {sorted(unexpected)!r}")
+          if not generated:
+              raise SystemExit("Tracked localization allowlist is empty")
+          PY
+          }
+
+          check_paths "${format_paths[@]}"
+          (cd apps/anki && flutter gen-l10n)
+          dart format "${format_paths[@]}"
+          check_paths "${format_paths[@]}"
+          git diff --check HEAD
+          (cd packages/anki_collection_sqlite && dart pub get && \
+            dart test -r expanded test/collection_sqlite_storage_test.dart)
+          echo A20_10_STORAGE_TESTS_PASSED
+          (cd apps/anki && flutter test -r expanded \
+            test/empty_cards_screen_test.dart test/empty_cards_undo_sqlite_test.dart)
+          echo A20_10_APP_TESTS_PASSED
+          check_paths "${format_paths[@]}"
+          git diff --check HEAD
+          # At this point both test targets and the final path guard passed.
+          # A strict raw byte cap precedes all reversible public output.
+          python3 - "${format_paths[@]}" apps/anki/lib/l10n <<'PY'
+          import base64
+          import hashlib
+          import subprocess
+          import sys
+
+          paths = sys.argv[1:]
+          git = ["git", "-c", "color.ui=never", "diff", "--no-ext-diff",
+                 "--no-textconv", "--no-renames", "HEAD"]
+          stats = subprocess.check_output([*git, "--numstat", "-z", "--", *paths])
+          if any(record.startswith(b"-\t-\t") for record in stats.split(b"\0")):
+              raise SystemExit("Binary patch output is prohibited")
+          patch = subprocess.check_output([*git, "--full-index", "--", *paths])
+          limit = 128 * 1024
+          if not patch or len(patch) > limit:
+              raise SystemExit(f"Unexpected patch size: {len(patch)} bytes (limit: {limit})")
+          chunk_size = 3072
+          chunks = [patch[i:i+chunk_size] for i in range(0, len(patch), chunk_size)]
+          print(f"A20_10_PATCH_BEGIN bytes={len(patch)} sha256={hashlib.sha256(patch).hexdigest()} chunks={len(chunks)}")
+          for index, chunk in enumerate(chunks, start=1):
+              print(f"A20_10_PATCH_CHUNK {index:03d} {base64.b64encode(chunk).decode('ascii')}")
+          print("A20_10_PATCH_END")
+          PY
       - name: Test and build the pinned native Core bridge
         working-directory: apps/anki
         run: |

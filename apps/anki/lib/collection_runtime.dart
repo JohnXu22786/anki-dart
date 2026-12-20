@@ -161,6 +161,10 @@ final class CollectionRuntime {
   /// The open SQLite adapter, for collection repositories and services.
   CollectionSqliteStorage? get storage => _storage;
 
+  /// Invalidated synchronously when common collection lifecycle changes are
+  /// requested. A captured operation must also check storage identity.
+  Object get pendingCollectionLifecycle => _collectionLifecycle;
+
   /// Explains why SQLite-backed app repositories cannot use the collection.
   String get sqliteStorageUnavailableMessage => coreOwnsCollection
       ? 'Anki Core owns this collection; this SQLite-backed service is not connected to Core yet.'

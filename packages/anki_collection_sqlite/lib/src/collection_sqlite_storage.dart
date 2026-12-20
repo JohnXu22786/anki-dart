@@ -6110,6 +6110,9 @@ GROUP BY deck_id
     Future<void> Function()? undo,
     Future<void> Function()? redo,
     void Function(int generation)? onCommitted,
+    void Function(CollectionUndoReceipt receipt)? onReceipt,
+    void Function()? verifyBeforeCommit,
+    void Function()? onPersistenceUnconfirmed,
   }) async {
     final operationDone = await _acquireCollectionUndoOperation();
     _collectionUndoStepCounter++;
@@ -6128,6 +6131,7 @@ GROUP BY deck_id
           }
           await apply();
           changeset = session?.changeset();
+          verifyBeforeCommit?.call();
           _executeCached('commit');
           return true;
         }, zoneValues: {_collectionUndoOperationZoneKey: this});
@@ -6168,11 +6172,11 @@ GROUP BY deck_id
         return true;
       }
       if (!hasChangeset && !hasCallbacks && extraChanges.isEmpty) return true;
+      _CollectionUndoStep? committedStep;
       if (externalMutationGeneration ==
           _collectionUndoExternalMutationGeneration) {
         _collectionRedoSteps.clear();
-        _collectionUndoSteps.add(
-          _CollectionUndoStep(
+        committedStep = _CollectionUndoStep(
             label: operation == CollectionUndoOperation.custom
                 ? label
                 : operation?.name ?? _operationKeyFromLegacyLabel(label),
@@ -6190,14 +6194,34 @@ GROUP BY deck_id
                 ]),
               ),
             ],
-          ),
         );
+        _collectionUndoSteps.add(committedStep);
         if (_collectionUndoSteps.length > 30) _collectionUndoSteps.removeAt(0);
       }
       _collectionUndoGeneration++;
       _collectionUndoLastEntryGeneration = _collectionUndoGeneration;
-      onCommitted?.call(_collectionUndoGeneration);
-      await _flush();
+      final generation = _collectionUndoGeneration;
+      onCommitted?.call(generation);
+      try {
+        await _flush();
+      } on Object {
+        if (onPersistenceUnconfirmed == null) rethrow;
+        // SQL has committed, but persistence beyond this connection was not
+        // confirmed. Do not rerun deletion or advertise an Undo receipt.
+        onPersistenceUnconfirmed();
+        return true;
+      }
+      if (committedStep != null && onReceipt != null) {
+        final receipt = CollectionUndoReceipt._(committedStep, generation);
+        if (committedStep.actions.length == 1 && ownsUndoReceipt(receipt)) {
+          final action = committedStep.actions.single;
+          if (action.undo == null &&
+              action.redo == null &&
+              action.undoChangeset != null) {
+            onReceipt(receipt);
+          }
+        }
+      }
       return true;
     } finally {
       if (identical(_collectionUndoOperationDone, operationDone)) {
@@ -6497,6 +6521,70 @@ GROUP BY deck_id
     }
   }
 
+  bool ownsUndoReceipt(CollectionUndoReceipt receipt) =>
+      receipt._generation == _collectionUndoGeneration &&
+      _collectionUndoSteps.isNotEmpty &&
+      identical(receipt._step, _collectionUndoSteps.last);
+
+  bool get canCaptureEmptyCardDeletionGraves {
+    final keys = _database.select('PRAGMA table_info(graves)').where(
+      (column) => (column['pk'] as int) > 0,
+    ).map((column) => column['name']).toSet();
+    return keys.length == 2 && keys.contains('oid') && keys.contains('type');
+  }
+
+  /// Consumes exactly this step. Only the automatic single-action changeset
+  /// is replayed, synchronously, after all asynchronous locking.
+  Future<bool> undoCollectionReceipt(
+    CollectionUndoReceipt receipt, {
+    required bool Function() ownerIsCurrent,
+    void Function()? onPersistenceUnconfirmed,
+  }) async {
+    final operationDone = await _acquireCollectionUndoOperation();
+    try {
+      await beginExclusive();
+      try {
+        final applied = runZoned(() {
+          if (!ownerIsCurrent() || !ownsUndoReceipt(receipt)) {
+            _executeCached('rollback');
+            return false;
+          }
+          final step = receipt._step;
+          final action = step.actions.single;
+          final inverse = action.undoChangeset;
+          if (action.undo != null || action.redo != null || inverse == null) {
+            _executeCached('rollback');
+            return false;
+          }
+          inverse.applyTo(_database);
+          _executeCached('commit');
+          _collectionUndoSteps.removeLast();
+          step.counter = ++_collectionUndoStepCounter;
+          _collectionRedoSteps.add(step);
+          _collectionUndoGeneration++;
+          return true;
+        }, zoneValues: {_collectionUndoOperationZoneKey: this});
+        if (!applied) return false;
+      } catch (error, stackTrace) {
+        try {
+          _executeCached('rollback');
+        } catch (_) {}
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+      // SQL is committed and the exact receipt consumed. A failed flush is
+      // not a rollback and must not invite another undo attempt.
+      try {
+        await _flushAfterCommittedUndoRedo(surfaceFailure: true);
+      } on Object {
+        if (onPersistenceUnconfirmed == null) rethrow;
+        onPersistenceUnconfirmed();
+      }
+      return true;
+    } finally {
+      _releaseCollectionUndoOperation(operationDone);
+    }
+  }
+
   Future<void> undoLastCollectionOperation() async {
     final operationDone = await _acquireCollectionUndoOperation();
     try {
@@ -6611,7 +6699,9 @@ GROUP BY deck_id
     );
   }
 
-  Future<void> _flushAfterCommittedUndoRedo() async {
+  Future<void> _flushAfterCommittedUndoRedo({
+    bool surfaceFailure = false,
+  }) async {
     try {
       await _flush();
     } on Object {
@@ -6620,6 +6710,7 @@ GROUP BY deck_id
       try {
         await flushPendingWrites();
       } on Object {
+        if (surfaceFailure) rethrow;
         // As with deck removal, a persistent driver failure must not make a
         // committed collection operation look like it was rolled back.
       }
@@ -13992,6 +14083,14 @@ Int64 _ignoreRevlogsBefore(DeckConfig config) {
     throw FormatException('Error parsing date: $value');
   }
   return Int64(utcMidnight.millisecondsSinceEpoch);
+}
+
+/// A process-local capability for an exact, newly appended history entry.
+final class CollectionUndoReceipt {
+  const CollectionUndoReceipt._(this._step, this._generation);
+
+  final _CollectionUndoStep _step;
+  final int _generation;
 }
 
 final class _CollectionUndoStep {

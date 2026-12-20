@@ -21,12 +21,45 @@ abstract interface class EmptyCardsProvider {
   });
 }
 
-/// Core-backed empty-card report and explicit delete confirmation.
+/// Optional capability used by the owner of the deck-picker route.
+abstract interface class EmptyCardsReceiptProvider implements EmptyCardsProvider {
+  Future<EmptyCardsDeletionResult> deleteEmptyCardsWithReceipt(
+    EmptyCardsReport report, {
+    required bool preserveNotes,
+  });
+}
+
+enum EmptyCardsUndoOutcome { applied, unavailable, persistenceUnconfirmed }
+
+final class EmptyCardsDeletionResult {
+  const EmptyCardsDeletionResult({
+    required this.count,
+    this.persistenceUnconfirmed = false,
+    this.isCurrent,
+    this.canUndo,
+    this.undo,
+  });
+
+  final int count;
+  final bool persistenceUnconfirmed;
+  final bool Function()? isCurrent;
+  final bool Function()? canUndo;
+  final Future<EmptyCardsUndoOutcome> Function(bool Function() routeIsCurrent)?
+      undo;
+}
+
+/// Empty-card report and explicit delete confirmation.
 final class EmptyCardsScreen extends StatefulWidget {
-  const EmptyCardsScreen({required this.provider, this.onSearch, super.key});
+  const EmptyCardsScreen({
+    required this.provider,
+    this.onSearch,
+    this.onDeletionResult,
+    super.key,
+  });
 
   final EmptyCardsProvider provider;
   final ValueChanged<String>? onSearch;
+  final ValueChanged<EmptyCardsDeletionResult>? onDeletionResult;
 
   @override
   State<EmptyCardsScreen> createState() => _EmptyCardsScreenState();
@@ -36,6 +69,12 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
   late Future<EmptyCardsReport> _report;
   bool _preserveNotes = false;
   bool _deleting = false;
+  ({
+    EmptyCardsDeletionResult result,
+    ValueChanged<EmptyCardsDeletionResult>? callback,
+    ModalRoute<dynamic> route,
+    EmptyCardsProvider provider,
+  })? _completedDeletion;
 
   @override
   void initState() {
@@ -43,11 +82,31 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
     _report = widget.provider.loadEmptyCards();
   }
 
+  @override
+  void didUpdateWidget(EmptyCardsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.provider, widget.provider)) {
+      _deleting = false;
+      _completedDeletion = null;
+      _report = widget.provider.loadEmptyCards();
+    }
+  }
+
   void _retry() => setState(() {
     _report = widget.provider.loadEmptyCards();
   });
 
   Future<void> _delete(EmptyCardsReport report, int cardCount) async {
+    final route = ModalRoute.of(context);
+    final provider = widget.provider;
+    final onDeletionResult = widget.onDeletionResult;
+    if (route == null || !route.isCurrent || _deleting) return;
+    bool sameActiveRoute() =>
+        mounted &&
+        identical(widget.provider, provider) &&
+        identical(ModalRoute.of(context), route) &&
+        route.isActive;
+    final preserveNotes = _preserveNotes;
     final strings = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -62,13 +121,13 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
             const SizedBox(height: 12),
             Semantics(
               key: const Key('confirm-preserve-notes'),
-              checked: _preserveNotes,
+              checked: preserveNotes,
               label: strings.emptyCardsPreserveNotes,
               excludeSemantics: true,
               child: Row(
                 children: [
                   Icon(
-                    _preserveNotes
+                    preserveNotes
                         ? Icons.check_box
                         : Icons.check_box_outline_blank,
                   ),
@@ -91,32 +150,112 @@ final class _EmptyCardsScreenState extends State<EmptyCardsScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
-    setState(() {
-      _deleting = true;
-    });
+    if (confirmed != true ||
+        !sameActiveRoute() ||
+        !route.isCurrent ||
+        _deleting) return;
+    setState(() => _deleting = true);
+
+    final EmptyCardsDeletionResult result;
     try {
-      final count = await widget.provider.deleteEmptyCards(
-        report,
-        preserveNotes: _preserveNotes,
-      );
-      if (!mounted) return;
-      Navigator.of(context).pop(count);
+      result = provider is EmptyCardsReceiptProvider && onDeletionResult != null
+          ? await provider.deleteEmptyCardsWithReceipt(
+              report,
+              preserveNotes: preserveNotes,
+            )
+          : EmptyCardsDeletionResult(
+              count: await provider.deleteEmptyCards(
+                report,
+                preserveNotes: preserveNotes,
+              ),
+            );
     } on Object {
-      if (!mounted) return;
+      if (!sameActiveRoute()) return;
       setState(() {
         _deleting = false;
-        _report = widget.provider.loadEmptyCards();
+        _report = provider.loadEmptyCards();
       });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(strings.emptyCardsDeleteFailed)));
+      if (route.isCurrent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.emptyCardsDeleteFailed)),
+        );
+      }
+      return;
     }
+
+    if (!sameActiveRoute()) return;
+    setState(() {
+      _deleting = false;
+      _completedDeletion = (
+        result: result,
+        callback: onDeletionResult,
+        route: route,
+        provider: provider,
+      );
+    });
+    // If another page or a dialog covered this one during deletion, leave it
+    // alone. When users return, they can close this result from the same route.
+    _finishDeletion(result, route, provider, onDeletionResult);
+  }
+
+  void _finishDeletion(
+    EmptyCardsDeletionResult result,
+    ModalRoute<dynamic> route,
+    EmptyCardsProvider provider,
+    ValueChanged<EmptyCardsDeletionResult>? onDeletionResult,
+  ) {
+    bool canPop() =>
+        mounted &&
+        identical(widget.provider, provider) &&
+        identical(ModalRoute.of(context), route) &&
+        route.isCurrent;
+    if (!canPop()) return;
+    final navigator = route.navigator;
+    if (navigator == null) return;
+    if (!(result.isCurrent?.call() ?? true)) {
+      navigator.pop<int>();
+      return;
+    }
+
+    onDeletionResult?.call(result);
+    if (canPop()) navigator.pop<int>(result.count);
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
+    final completed = _completedDeletion;
+    if (completed != null) {
+      final result = completed.result;
+      final route = completed.route;
+      final provider = completed.provider;
+      final current = result.isCurrent?.call() ?? true;
+      return Scaffold(
+        appBar: AppBar(title: Text(strings.emptyCardsTitle)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(!current
+                    ? strings.emptyCardsCollectionChanged
+                    : result.persistenceUnconfirmed
+                    ? strings.emptyCardsPersistenceUnconfirmed
+                    : strings.emptyCardsDeletedCount(result.count)),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => _finishDeletion(
+                    result, route, provider, completed.callback,
+                  ),
+                  child: Text(strings.done),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(strings.emptyCardsTitle)),
       body: FutureBuilder<EmptyCardsReport>(

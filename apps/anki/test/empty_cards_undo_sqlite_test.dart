@@ -369,28 +369,37 @@ void main() {
     writer.execute('INSERT INTO revlog VALUES (1000,?,-1,3,9,4,2500,100,1)',
         [card.toInt()]);
     initial.addDeletionGrave(Int64(99883), note: true);
+    final before = _snapshot(writer);
+    expect(before['graves'], [[99883, 1, -1]]);
+
+    // Corrupt only this disposable fixture. Use its existing app connection
+    // so SQLite can reparse the schema with all Core functions/collations.
+    writer.execute("""
+      BEGIN IMMEDIATE;
+      ALTER TABLE graves RENAME TO fixture_old_graves;
+      CREATE TABLE graves (oid INTEGER NOT NULL, type INTEGER NOT NULL,
+                           usn INTEGER NOT NULL);
+      INSERT INTO graves (oid,type,usn)
+        SELECT oid,type,usn FROM fixture_old_graves;
+      DROP TABLE fixture_old_graves;
+      CREATE INDEX idx_graves_pending ON graves (usn);
+      COMMIT;
+    """);
     await runtime.close();
 
-    // A structurally valid standalone SQLite file claiming v18, but without
-    // the declared key the journal requires. Never change a real collection.
-    final malformed = sqlite3.open(path);
+    final physical = sqlite3.open(path, mode: OpenMode.readOnly);
     try {
-      malformed.execute("""
-        BEGIN IMMEDIATE;
-        ALTER TABLE graves RENAME TO fixture_old_graves;
-        CREATE TABLE graves (oid INTEGER NOT NULL, type INTEGER NOT NULL,
-                             usn INTEGER NOT NULL);
-        INSERT INTO graves (oid,type,usn)
-          SELECT oid,type,usn FROM fixture_old_graves;
-        DROP TABLE fixture_old_graves;
-        CREATE INDEX idx_graves_pending ON graves (usn);
-        COMMIT;
-      """);
-      expect(malformed.select('SELECT ver FROM col').single['ver'], 18);
+      expect(physical.select('SELECT ver FROM col').single['ver'], 18);
+      expect(
+        physical.select('PRAGMA table_info(graves)').where(
+          (column) => (column['pk'] as int) != 0,
+        ),
+        isEmpty,
+      );
+      expect(_snapshot(physical), before);
     } finally {
-      malformed.close();
+      physical.close();
     }
-    final before = _readPhysical(path);
     await open();
     final repository = CollectionDeckPickerRepository(runtime);
     expect(runtime.storage!.canCaptureEmptyCardDeletionGraves, isFalse);

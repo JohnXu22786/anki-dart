@@ -28,7 +28,14 @@ typedef _Outcome = ({
 });
 
 Future<void> _profileWorker(
-  ({String path, String? edit, SendPort ready, SendPort result}) request,
+  ({
+    String path,
+    String? edit,
+    SendPort ready,
+    SendPort result,
+    SendPort? legacyWaiting,
+    SendPort? beginBusy,
+  }) request,
 ) async {
   final start = ReceivePort();
   request.ready.send(start.sendPort);
@@ -46,6 +53,14 @@ Future<void> _profileWorker(
     value = await nativeProfileRecord(
       () async {
         legacyCalls++;
+        final observer = request.legacyWaiting;
+        if (observer != null) {
+          // This is after schema setup and the initial read, before BEGIN.
+          final release = ReceivePort();
+          observer.send(release.sendPort);
+          await release.first;
+          clock.reset();
+        }
         return 'seed';
       },
       edit == null ? null : (current) {
@@ -53,6 +68,9 @@ Future<void> _profileWorker(
         return '${current!}|$edit';
       },
       databasePath: request.path,
+      onBeginBusyForTesting: request.beginBusy == null
+          ? null
+          : () => request.beginBusy!.send(null),
     );
   } on SqliteException catch (error) {
     primary = error.resultCode;
@@ -76,15 +94,24 @@ Future<void> _profileWorker(
 
 Future<({SendPort start, Future<_Outcome> outcome})> _worker(
   String path,
-  String? edit,
-) async {
+  String? edit, {
+  SendPort? legacyWaiting,
+  SendPort? beginBusy,
+}) async {
   final ready = ReceivePort();
   final result = ReceivePort();
   addTearDown(ready.close);
   addTearDown(result.close);
   final isolate = await Isolate.spawn(
     _profileWorker,
-    (path: path, edit: edit, ready: ready.sendPort, result: result.sendPort),
+    (
+      path: path,
+      edit: edit,
+      ready: ready.sendPort,
+      result: result.sendPort,
+      legacyWaiting: legacyWaiting,
+      beginBusy: beginBusy,
+    ),
   );
   addTearDown(() => isolate.kill(priority: Isolate.immediate));
   return (
@@ -141,14 +168,19 @@ void main() {
       databasePath: path,
     );
     expect(result, anyOf('legacyab', 'legacyba'));
+    var failedChanges = 0;
     await expectLater(
       nativeProfileRecord(
         unexpected,
-        (_) => throw StateError('interrupted'),
+        (_) {
+          failedChanges++;
+          throw StateError('interrupted');
+        },
         databasePath: path,
       ),
       throwsStateError,
     );
+    expect(failedChanges, 1);
     expect(
       await nativeProfileRecord(unexpected, null, databasePath: path),
       result,
@@ -219,6 +251,72 @@ void main() {
         } finally {
           db.close();
         }
+      }
+    });
+  }
+
+  for (final releaseAt in ['exhaust', 'after-busy', 'before-begin']) {
+    test('profile BEGIN after legacy await releaseAt=$releaseAt', () async {
+      final path = await _freshPath();
+      final holder = sqlite3.open(path);
+      final legacyWaiting = ReceivePort();
+      final beginBusy = ReceivePort();
+      late final _Outcome outcome;
+      try {
+        // Schema only: the worker's real legacy await is before BEGIN,
+        // but after schema setup and the initial read.
+        _createSchema(holder, seed: false);
+        final worker = await _worker(
+          path,
+          'worker',
+          legacyWaiting: legacyWaiting.sendPort,
+          beginBusy: beginBusy.sendPort,
+        );
+        worker.start.send(null);
+        final release =
+            await legacyWaiting.first.timeout(_timeout) as SendPort;
+        holder.execute('BEGIN IMMEDIATE');
+        holder.execute("INSERT INTO profiles(id, data) VALUES (1, 'winner')");
+        if (releaseAt == 'before-begin') {
+          holder.execute('COMMIT');
+        }
+        release.send(null);
+        if (releaseAt != 'before-begin') {
+          // The worker signals only after the real BEGIN reports plain BUSY.
+          // Thus no timer or guessed scheduling orders the release.
+          await beginBusy.first.timeout(_timeout);
+        }
+        if (releaseAt == 'after-busy') {
+          holder.execute('COMMIT');
+        }
+        outcome = await worker.outcome.timeout(_timeout);
+        if (releaseAt == 'exhaust') {
+          // Keep the lock until the worker returns with its exhausted retry.
+          holder.execute('COMMIT');
+        }
+      } finally {
+        beginBusy.close();
+        legacyWaiting.close();
+        holder.close();
+      }
+
+      _record('real profile BEGIN releaseAt=$releaseAt', outcome);
+      expect(outcome.legacyCalls, 1);
+      expect(outcome.elapsedMicros, lessThan(_timeout.inMicroseconds));
+      if (releaseAt == 'exhaust') {
+        expect(outcome.elapsedMicros, greaterThanOrEqualTo(3000000));
+        expect(outcome.primary, 5);
+        expect(outcome.extended, 5);
+        expect(outcome.statement, 'BEGIN IMMEDIATE');
+        expect(outcome.changeCalls, 0);
+        expect(outcome.value, isNull);
+        _expectRows(path, 'winner');
+      } else {
+        expect(outcome.primary, isNull);
+        expect(outcome.failure, isNull);
+        expect(outcome.changeCalls, 1);
+        expect(outcome.value, 'winner|worker');
+        _expectRows(path, 'winner|worker');
       }
     });
   }

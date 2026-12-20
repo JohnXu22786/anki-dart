@@ -869,6 +869,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     super.didChangeDependencies();
     _launchWidgetNoteIfNeeded();
     _launchWidgetDeckOptionsIfNeeded();
+    if (_deferredCommittedRefresh != null) {
+      // Subscribe to changes in this DeckPicker route's current status.
+      ModalRoute.isCurrentOf(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _finishCommittedRefresh();
+      });
+    }
   }
 
   void _launchWidgetNoteIfNeeded() {
@@ -954,18 +961,6 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     _selectedExactId = _currentStudyDeckId();
     _watchCommittedRecovery();
     _load = _requestDecks();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_deferredCommittedRefresh != null) {
-      // Subscribe to changes in this DeckPicker route's current status.
-      ModalRoute.isCurrentOf(context);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _finishCommittedRefresh();
-      });
-    }
   }
 
   @override
@@ -4920,13 +4915,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final profileId = widget.profileId;
     final importRoute = ModalRoute.of(context);
     final viewGeneration = _committedReopenViewGeneration;
-    bool currentViewOwner() =>
+    bool sameViewOwner() =>
         mounted &&
         identical(widget.repository, repository) &&
         widget.profileId == profileId &&
         viewGeneration == _committedReopenViewGeneration &&
-        importRoute?.isCurrent != false &&
         (widget.canReopenCommittedImport?.call() ?? true);
+    bool currentViewOwner() =>
+        sameViewOwner() && importRoute?.isCurrent != false;
     final isOriginalCollection = repository is DeckPickerImportTargetProvider
         ? (repository as DeckPickerImportTargetProvider).captureImportTarget()
         : null;
@@ -5055,6 +5051,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         ),
       );
       final progress = navigator.push(progressRoute);
+      // Local APKG consent runs over this exact progress route, not the
+      // uncovered DeckPicker. Any other covering route still blocks consent.
+      bool originalProgressTarget() =>
+          sameViewOwner() &&
+          importRoute?.isActive != false &&
+          navigator.mounted &&
+          identical(progressRoute.navigator, navigator) &&
+          progressRoute.isCurrent &&
+          (isOriginalCollection?.call() ?? true);
       try {
         void onProgress(ImportProgress value) {
           progressValue.value = value;
@@ -5080,8 +5085,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         size: file.size,
                         byteStream: file.openRead(),
                         confirmScheduling: (cards, reviews, duplicates) async {
-                          if (!isOriginalTarget()) return false;
-                          final approved = await showDialog<bool>(
+                          if (!mounted || !originalProgressTarget()) {
+                            return false;
+                          }
+                          final schedulingRoute = DialogRoute<bool>(
                             context: context,
                             builder: (_) => ApkgScheduleDialog(
                               cards: cards,
@@ -5089,7 +5096,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                               duplicates: duplicates,
                             ),
                           );
-                          return isOriginalTarget() && approved == true;
+                          final approved = await navigator.push(schedulingRoute);
+                          await schedulingRoute.completed;
+                          return approved == true && originalProgressTarget();
                         },
                       )
                     : file,

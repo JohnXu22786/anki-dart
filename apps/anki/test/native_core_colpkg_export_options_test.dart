@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -39,9 +40,8 @@ void main() {
     for (final withMedia in [false, true]) {
       final mode = legacy ? 'legacy' : 'current';
       testWidgets('COLPKG Deck Picker $mode withMedia=$withMedia', (tester) async {
-        final root = (await tester.runAsync(
-          () => Directory.systemTemp.createTemp('colpkg-ui-'),
-        ))!;
+        final root = Directory.systemTemp.createTempSync('colpkg-ui-');
+        _checkpoint('fixture directory created');
         final source = _Fixture(root, 'source');
         final control = _Fixture(root, 'control');
         final destination = _Fixture(root, 'destination');
@@ -54,25 +54,54 @@ void main() {
         );
         final previous = PendingTextExportStore.instance;
         Future<void> Function()? closePending;
+        CollectionRuntime? restoreRuntime;
         var testFailed = false;
+        var exportOutstanding = false;
+        final unconfirmedNative = <String>{};
+        Future<T> nativeStage<T extends Object>(
+          String stage,
+          Future<T> Function() action,
+        ) async {
+          unconfirmedNative.add(stage);
+          final result = await _real(tester, stage, action);
+          // An error or timeout proves neither completion nor disposal of the
+          // underlying work. Record confirmation only on successful return.
+          unconfirmedNative.remove(stage);
+          return result;
+        }
+
         try {
-          final pending = (await tester.runAsync(
-            () => databaseFactoryMemory.openDatabase(root.path),
-          ))!;
-          closePending = pending.close;
+          // Sembast memory store belongs to the normal widget zone, matching
+          // the existing Deck Picker pending-export tests. It performs no IO.
+          final factory = newDatabaseFactoryMemory();
           PendingTextExportStore.instance = PendingTextExportStore(
-            openDatabase: () async => pending,
+            openDatabase: () async {
+              final pending = await factory.openDatabase(root.path);
+              closePending = pending.close;
+              _checkpoint('pending memory store opened');
+              return pending;
+            },
           );
-          final fixture = await tester.runAsync(() async {
+          await nativeStage('seed source', () async {
             await _seed(source, graded: true);
-            await _seed(control, graded: false);
-            final original = await _read(source, source, mediaPresent: true);
-            final untouched = await _read(control, control, mediaPresent: true);
-            await runtime.openCore(source.profile);
-            return (original: original, untouched: untouched);
+            return true;
           });
-          expect(fixture, isNotNull);
-          final original = fixture!.original;
+          await nativeStage('seed control', () async {
+            await _seed(control, graded: false);
+            return true;
+          });
+          final original = await nativeStage(
+            'reopen seed source',
+            () => _read(source, source, mediaPresent: true),
+          );
+          final untouched = await nativeStage(
+            'reopen seed control',
+            () => _read(control, control, mediaPresent: true),
+          );
+          await nativeStage('open active source', () async {
+            await runtime.openCore(source.profile);
+            return true;
+          });
           expect(original['preset'], ['source preset', 17]);
           final history = original['revlog']! as List<Map<String, Object?>>;
           expect(history.single['ease'], 3);
@@ -93,33 +122,37 @@ void main() {
               exportDelivery: app.exportDelivery,
             ),
           ));
-          await _wait(tester, () => find.text(source.deckName).evaluate().isNotEmpty);
+          await _wait(
+            tester,
+            'active deck visible',
+            () => find.text(source.deckName).evaluate().isNotEmpty,
+          );
           final strings = AppLocalizations.of(
             tester.element(find.byType(DeckPickerScreen)),
           )!;
           final options = find.byType(DeckPickerExportDialog);
           Future<void> showOptions() async {
             await tester.tap(find.byTooltip(strings.deckActions(source.deckName)));
-            await tester.pumpAndSettle();
+            await _settle(tester);
             final entry = find.text(strings.exportDeck).hitTestable();
             if (entry.evaluate().isEmpty) {
               await tester.drag(find.byType(ListView).last, const Offset(0, -500));
-              await tester.pumpAndSettle();
+              await _settle(tester);
             }
             await tester.tap(entry);
-            await tester.pumpAndSettle();
+            await _settle(tester);
             expect(options, findsOneWidget);
             await tester.tap(find.byKey(const ValueKey('export-format')));
-            await tester.pumpAndSettle();
+            await _settle(tester);
             await tester.tap(find.text(strings.exportCollection).last);
-            await tester.pumpAndSettle();
+            await _settle(tester);
             expect(find.byKey(const ValueKey('export-deck')), findsNothing);
             Future<void> setOption(String key, bool value) async {
               final field = find.byKey(ValueKey(key));
               await tester.ensureVisible(field);
               if (tester.widget<CheckboxListTile>(field).value != value) {
                 await tester.tap(field);
-                await tester.pumpAndSettle();
+                await _settle(tester);
               }
               expect(tester.widget<CheckboxListTile>(field).value, value);
             }
@@ -133,41 +166,51 @@ void main() {
             of: options,
             matching: find.widgetWithText(TextButton, strings.deckPickerCancel),
           ));
-          await tester.pumpAndSettle();
+          await _settle(tester);
           expect(options, findsNothing);
           expect(find.byType(TextExportReadyDialog), findsNothing);
           expect(requests, isEmpty);
           expect(delivery.attempts, 0);
           expect(delivery.output.existsSync(), isFalse);
+          _checkpoint('cancelled without request or artifact');
 
           await showOptions();
           final submit = find.descendant(
             of: options,
             matching: find.widgetWithText(FilledButton, strings.export),
           );
-          await tester.runAsync(() => tester.tap(submit));
+          // Keep widget gestures in the widget zone. Allow actual Core/file
+          // IO to progress between frames rather than awaiting a gesture in
+          // runAsync (that gesture can depend on the test microtask queue).
+          exportOutstanding = true;
+          _checkpoint('submit real export');
+          await tester.tap(submit);
           final ready = find.byType(TextExportReadyDialog);
-          await _wait(tester, () => ready.evaluate().isNotEmpty);
+          await _wait(tester, 'export ready UI', () => ready.evaluate().isNotEmpty);
           expect(options, findsNothing);
           expect(requests, hasLength(1));
           expect(requests.single.legacy, legacy);
           expect(requests.single.includeMedia, withMedia);
+          expect(runtime.isInitialized, isTrue);
+          // Ready is produced only after generation and Core reopen finish.
+          exportOutstanding = false;
           expect(delivery.output.existsSync(), isFalse);
           final save = find.descendant(
             of: ready,
             matching: find.widgetWithText(FilledButton, strings.exportSave),
           );
-          await tester.runAsync(() => tester.tap(save));
+          _checkpoint('tap Save');
+          await tester.tap(save);
           if (failFirstSave) {
-            await _wait(tester, () => find.byKey(
+            await _wait(tester, 'delivery error visible', () => find.byKey(
               const ValueKey('export-delivery-error'),
             ).evaluate().isNotEmpty);
             expect(ready, findsOneWidget);
             expect(delivery.output.existsSync(), isFalse);
             expect(requests, hasLength(1));
-            await tester.runAsync(() => tester.tap(save));
+            await tester.tap(save);
           }
-          await _wait(tester, () => ready.evaluate().isEmpty);
+          await _wait(tester, 'Save dismissed ready dialog', () => ready.evaluate().isEmpty);
           expect(delivery.attempts, failFirstSave ? 2 : 1);
           expect(requests, hasLength(1));
           final bytes = delivery.output.readAsBytesSync();
@@ -175,7 +218,7 @@ void main() {
           expect(runtime.openProfileId, source.profile);
 
           await tester.pumpWidget(const SizedBox.shrink());
-          final verified = await tester.runAsync(() async {
+          await nativeStage('edit and close live source', () async {
             // Prove this same runtime can actually edit after Core reopens.
             final services = CoreCollectionServices(runtime.runCoreServiceMethod);
             final noteId = Int64(original['noteId']! as int);
@@ -188,8 +231,12 @@ void main() {
             await services.updateNote(note);
             await runtime.flushPendingWrites();
             await runtime.close();
+            return true;
+          });
 
-            final target = destination.runtime();
+          final target = destination.runtime();
+          restoreRuntime = target;
+          await nativeStage('restore actual package into fresh target', () async {
             try {
               await target.openCore(destination.profile);
               final mediaDir = Directory(path.join(destination.directory.path, 'media'));
@@ -201,17 +248,25 @@ void main() {
             } finally {
               await target.close();
             }
-            expect(await _read(destination, source, mediaPresent: withMedia), original);
-            expect(await _read(source, source, mediaPresent: true), original);
-            expect(
-              await _read(control, control, mediaPresent: true),
-              fixture.untouched,
-            );
             return true;
           });
-          expect(verified, isTrue);
+          restoreRuntime = null;
+          final restored = await nativeStage(
+            'reopen target and verify SQLite plus referenced media',
+            () => _read(destination, source, mediaPresent: withMedia),
+          );
+          expect(restored, original);
+          final reopenedSource = await nativeStage(
+            'reopen and verify original source',
+            () => _read(source, source, mediaPresent: true),
+          );
+          expect(reopenedSource, original);
+          final reopenedControl = await nativeStage(
+            'reopen and verify untouched control',
+            () => _read(control, control, mediaPresent: true),
+          );
+          expect(reopenedControl, untouched);
           expect(tester.takeException(), isNull);
-          debugPrint('acceptance: COLPKG Deck Picker $mode withMedia=$withMedia');
         } on Object {
           testFailed = true;
           rethrow;
@@ -225,32 +280,60 @@ void main() {
             }
           }
 
-          await clean(() => tester.pumpWidget(const SizedBox.shrink()));
+          var routeDisposed = false;
+          await clean(() async {
+            await tester.pumpWidget(const SizedBox.shrink());
+            expect(
+              find.byType(DeckPickerScreen, skipOffstage: false),
+              findsNothing,
+              reason: 'Deck Picker must be disposed before native cleanup',
+            );
+            routeDisposed = true;
+          });
           PendingTextExportStore.instance = previous;
-          for (final action in <Future<void> Function()>[
-            runtime.close,
-            ?closePending,
-            () async { await root.delete(recursive: true); },
-          ]) {
+          await clean(() => _disposeMemory(tester, closePending));
+
+          // Future.timeout only completes the wrapper, not the native work.
+          // Never race a possible live Core connection or file operation with
+          // cleanup, even if a failed test will not use this fixture again.
+          if (routeDisposed && !exportOutstanding && unconfirmedNative.isEmpty) {
+            final activeRestore = restoreRuntime;
             await clean(() async {
-              final done = await tester.runAsync(() async {
-                await action();
+              await nativeStage('close source fixture', () async {
+                await runtime.close();
                 return true;
               });
-              if (done != true) {
-                throw tester.takeException() ?? StateError('Cleanup did not complete');
-              }
             });
+            if (activeRestore != null && unconfirmedNative.isEmpty) {
+              await clean(() async {
+                await nativeStage('close restore fixture', () async {
+                  await activeRestore.close();
+                  return true;
+                });
+              });
+            }
+            if (unconfirmedNative.isEmpty) {
+              await clean(() async {
+                await _real(tester, 'delete fixture tree', () async {
+                  await root.delete(recursive: true);
+                  return true;
+                });
+              });
+            }
+          }
+          if (!routeDisposed || exportOutstanding || unconfirmedNative.isNotEmpty) {
+            _checkpoint('retained temporary fixture: native completion not confirmed');
           }
           if (failures.isNotEmpty) {
             if (!testFailed) {
               Error.throwWithStackTrace(failures.first.error, failures.first.stack);
             }
             for (final failure in failures) {
-              debugPrint('Additional COLPKG cleanup failure: ${failure.error}');
+              debugPrint('Additional COLPKG cleanup failure: ${failure.error.runtimeType}');
             }
           }
         }
+        debugPrint('acceptance: COLPKG Deck Picker $mode withMedia=$withMedia');
       });
     }
   }
@@ -327,6 +410,7 @@ Future<void> _seed(_Fixture fixture, {required bool graded}) async {
   final services = CoreCollectionServices(runtime.runCoreServiceMethod);
   try {
     await runtime.openCore(fixture.profile);
+    _checkpoint('${fixture.name} seed Core opened');
     final repository = CollectionDeckPickerRepository(runtime);
     await repository.createDeck(fixture.deckName);
     final deck = (await repository.loadDecks()).singleWhere(
@@ -347,6 +431,7 @@ Future<void> _seed(_Fixture fixture, {required bool graded}) async {
     )).noteId;
     final cardId = (await services.cardsOfNote(noteId)).cids.single;
     if (graded) {
+      _checkpoint('${fixture.name} seed real scheduler request');
       final states = scheduler.SchedulingStates.fromBuffer(
         await runtime.coreBackend!.runServiceMethod(
           CoreCollectionServices.backendSchedulerServiceId,
@@ -385,6 +470,7 @@ Future<void> _seed(_Fixture fixture, {required bool graded}) async {
       limits: state.currentDeck.limits,
     ));
     await runtime.flushPendingWrites();
+    _checkpoint('${fixture.name} seed flushed');
   } finally {
     await runtime.close();
   }
@@ -447,14 +533,75 @@ Future<Map<String, Object?>> _read(
   }
 }
 
-Future<void> _wait(WidgetTester tester, bool Function() ready) async {
-  for (var i = 0; i < 160 && !ready(); i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+void _checkpoint(String stage) => debugPrint('COLPKG UI: $stage');
+
+Future<T> _real<T extends Object>(
+  WidgetTester tester, String stage, Future<T> Function() action,
+) async {
+  _checkpoint('$stage starting');
+  // Apply the deadline inside runAsync so the binding releases its pending
+  // real-zone slot when the stage times out, instead of abandoning its Future.
+  final result = await tester.runAsync(
+    () => Future<T>.sync(action).timeout(
+      const Duration(seconds: 25),
+      onTimeout: () => throw StateError('COLPKG real-time deadline: $stage'),
+    ),
+  );
+  if (result == null) {
+    throw tester.takeException() ?? StateError('COLPKG stage did not finish: $stage');
+  }
+  if (result is bool) {
+    expect(result, isTrue, reason: 'COLPKG stage returned incomplete: $stage');
+  }
+  _checkpoint('$stage complete');
+  return result;
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pumpAndSettle(
+    const Duration(milliseconds: 50),
+    EnginePhase.sendSemanticsUpdate,
+    const Duration(seconds: 8),
+  );
+}
+
+Future<void> _wait(
+  WidgetTester tester, String stage, bool Function() ready,
+) async {
+  _checkpoint('$stage waiting');
+  for (var i = 0; i < 300 && !ready(); i++) {
+    // Do not open any other runAsync slot until this real pause completed.
+    final paused = await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return true;
+    });
+    if (paused != true) {
+      throw tester.takeException() ?? StateError('COLPKG pump pause failed: $stage');
+    }
     await tester.pump(const Duration(milliseconds: 50));
   }
-  expect(ready(), isTrue, reason: 'COLPKG UI did not settle');
+  expect(ready(), isTrue, reason: 'COLPKG UI did not settle: $stage');
+  _checkpoint('$stage complete');
+}
+
+Future<void> _disposeMemory(
+  WidgetTester tester, Future<void> Function()? close,
+) async {
+  if (close == null) return;
+  var done = false;
+  Object? error;
+  StackTrace? stack;
+  // Queue the pure-memory store close in the same widget zone that opened it.
+  // Pump to a bounded completion rather than awaiting an unbounded zone future.
+  unawaited(Future<void>.sync(close).then<void>((_) {
+    done = true;
+  }, onError: (Object caught, StackTrace caughtStack) {
+    error = caught;
+    stack = caughtStack;
+    done = true;
+  }));
+  await _wait(tester, 'close pending memory store', () => done);
+  if (error != null) Error.throwWithStackTrace(error!, stack!);
 }
 
 /// Core writes a stored protobuf meta member, a real schema-specific payload
@@ -514,6 +661,7 @@ final class _Observer implements CoreBackendTransport, CoreBackendTransportWithS
     if (service == CoreServiceMethod.backendImportExportService &&
         method == CoreServiceMethod.exportCollectionPackage) {
       calls.add(archive.ExportCollectionPackageRequest.fromBuffer(request));
+      _checkpoint('real export RPC forwarded');
     }
   }
 

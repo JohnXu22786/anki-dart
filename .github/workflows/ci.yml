@@ -89,6 +89,9 @@ jobs:
       CARGO_TARGET_DIR: ${{ github.workspace }}/apps/anki/rust/anki_core_bridge/target
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.9
@@ -103,6 +106,357 @@ jobs:
       - name: Resolve Flutter app dependencies
         working-directory: apps/anki
         run: flutter pub get
+      - name: Audit clean-baseline generated localization (temporary only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v13/l10n-baseline-sync-plural-diagnostics'
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter --version --machine | python3 -c 'import json,re,sys; x=json.load(sys.stdin); assert x["frameworkVersion"] == "3.47.9" and re.match(r"^3\.13\.7(?:$|\s)",x["dartSdkVersion"])'
+          dart --version 2>&1 | python3 -c 'import re,sys; assert re.search(r"Dart SDK version: 3\.13\.7(?:$|\s)",sys.stdin.read())'
+          echo 'L10N_SYNC_SDK Flutter=3.47.9 Dart=3.13.7'
+          guard="$RUNNER_TEMP/l10n-baseline-sync-guard.py"
+          state="$RUNNER_TEMP/l10n-baseline-sync-state.json"
+          baseline=2699a47b510abd6d430f80edc2617e01b2892041
+          cat > "$guard" <<'PY'
+          import base64, collections, gzip, hashlib, io, json, re, subprocess, sys
+          from pathlib import Path
+          
+          MODE, BASE, STATE = sys.argv[1:]
+          STATE = Path(STATE)
+          M = json.loads("{\"cardTemplateNameEmpty\":{\"commit\":\"85adb75092f4edd405178dcbf83ddfa4e87fc6c2\",\"pr\":579,\"en\":\"Enter a name.\",\"enMetadata\":{\"description\":\"Validation shown when renaming a card template to an empty name.\"},\"zh\":null,\"zhMetadata\":null},\"cardTemplateNameExists\":{\"commit\":\"85adb75092f4edd405178dcbf83ddfa4e87fc6c2\",\"pr\":579,\"en\":\"A card template with this name already exists.\",\"enMetadata\":{\"description\":\"Validation shown when a renamed card template conflicts with another template.\"},\"zh\":null,\"zhMetadata\":null},\"cardTemplateNameSame\":{\"commit\":\"85adb75092f4edd405178dcbf83ddfa4e87fc6c2\",\"pr\":579,\"en\":\"Enter a different name.\",\"enMetadata\":{\"description\":\"Validation shown when a card template is renamed to its current name.\"},\"zh\":null,\"zhMetadata\":null},\"databaseCheckConfirmation\":{\"commit\":\"fd075ffa2a5eeebacf2829c0bd5e7b73439d358e\",\"pr\":581,\"en\":\"Anki will check the collection database and repair problems it finds. This may take a long time.\",\"enMetadata\":null,\"zh\":null,\"zhMetadata\":null},\"databaseCheckCapacityReference\":{\"commit\":\"6a332d946904f99a702e7a8ae4932145272269fe\",\"pr\":591,\"en\":\"approximately 150 MB when the database size cannot be read\",\"enMetadata\":null,\"zh\":null,\"zhMetadata\":null},\"databaseCheckCapacityBytes\":{\"commit\":\"6a332d946904f99a702e7a8ae4932145272269fe\",\"pr\":591,\"en\":\"{count} bytes\",\"enMetadata\":{\"placeholders\":{\"count\":{\"type\":\"String\"}}},\"zh\":null,\"zhMetadata\":null},\"databaseCheckCapacityInsufficient\":{\"commit\":\"6a332d946904f99a702e7a8ae4932145272269fe\",\"pr\":591,\"en\":\"The database check may need {requiredSpace}. Only {availableBytes} bytes are available on this volume.\",\"enMetadata\":{\"placeholders\":{\"requiredSpace\":{\"type\":\"String\"},\"availableBytes\":{\"type\":\"String\"}}},\"zh\":null,\"zhMetadata\":null},\"databaseCheckCapacityUnknown\":{\"commit\":\"6a332d946904f99a702e7a8ae4932145272269fe\",\"pr\":591,\"en\":\"The available space on the database volume could not be verified. The database check may need {requiredSpace}.\",\"enMetadata\":{\"placeholders\":{\"requiredSpace\":{\"type\":\"String\"}}},\"zh\":null,\"zhMetadata\":null},\"databaseCheckCapacityContinue\":{\"commit\":\"6a332d946904f99a702e7a8ae4932145272269fe\",\"pr\":591,\"en\":\"Continue anyway\",\"enMetadata\":null,\"zh\":null,\"zhMetadata\":null},\"deckDeletionSubdeckCount\":{\"commit\":\"0e94e1c18339081d522214dba2cae28316538397\",\"pr\":588,\"en\":\"{count, plural, =0{No subdecks} =1{Includes 1 subdeck} other{Includes {count} subdecks}}\",\"enMetadata\":{\"placeholders\":{\"count\":{\"type\":\"int\"}}},\"zh\":null,\"zhMetadata\":null},\"deckDeletionRegularWarning\":{\"commit\":\"0e94e1c18339081d522214dba2cae28316538397\",\"pr\":588,\"en\":\"Cards in affected regular decks will also be deleted.\",\"enMetadata\":null,\"zh\":null,\"zhMetadata\":null},\"deckDeletionFilteredWarning\":{\"commit\":\"0e94e1c18339081d522214dba2cae28316538397\",\"pr\":588,\"en\":\"Cards in this filtered deck will return to their original decks.\",\"enMetadata\":null,\"zh\":null,\"zhMetadata\":null},\"collectionImportCommittedUnavailable\":{\"commit\":\"ee5045f41aa2a788357b6dfad485c42372804b4e\",\"pr\":598,\"en\":\"Import finished, but the collection could not reopen. Reopen it without importing again.\",\"enMetadata\":null,\"zh\":\"导入已完成，但未能重新打开资料库。无需再次导入。\",\"zhMetadata\":null},\"collectionImportReopen\":{\"commit\":\"ee5045f41aa2a788357b6dfad485c42372804b4e\",\"pr\":598,\"en\":\"Reopen collection\",\"enMetadata\":null,\"zh\":\"重新打开资料库\",\"zhMetadata\":null},\"collectionImportReopenFailed\":{\"commit\":\"ee5045f41aa2a788357b6dfad485c42372804b4e\",\"pr\":598,\"en\":\"The imported collection still could not open. You can try reopening it again without importing.\",\"enMetadata\":null,\"zh\":\"仍无法打开已导入的资料库。可以再次打开，无需重新导入。\",\"zhMetadata\":null}}")
+          L10N = "apps/anki/lib/l10n"
+          EN, ZH = f"{L10N}/app_en.arb", f"{L10N}/app_zh.arb"
+          ABS = f"{L10N}/app_localizations.dart"
+          RX = re.compile(r"app_localizations(?:_[a-z0-9_]+)?\.dart")
+          IMPORT = {k for k, v in M.items() if v["pr"] == 598}
+          KEY = re.compile(r"^  String (?:get )?(" + "|".join(M) + r")\b")
+          CLASS = re.compile(r"^(?:abstract )?class (AppLocalizations\w*)\b(?: extends (AppLocalizations\w*))?")
+          LEX = re.compile(r"'(?:\\.|[^'\\])*'|[A-Za-z_$][A-Za-z0-9_$]*|\d+|=>|[^\s]")
+          GIT = ["git", "-c", "color.ui=never"]
+          def need(cond, msg):
+              if not cond: raise SystemExit(msg)
+          def run(*a): return subprocess.check_output(a)
+          def git(*a): return run(*GIT, *a)
+          def names(data): return {x.decode() for x in data.split(b"\0") if x}
+          def sha(data): return hashlib.sha256(data).hexdigest()
+          def unique(pairs):
+              obj = {}
+              for k, v in pairs:
+                  need(k not in obj, "Duplicate JSON key in localization input")
+                  obj[k] = v
+              return obj
+          def at(path): return git("show", f"{BASE}:{path}")
+          def paths():
+              return {str(p) for p in Path(L10N).rglob("*") if p.is_file()}
+          def changed(): return names(git("diff", "HEAD", "--name-only", "-z"))
+          tracked = names(git("ls-tree", "-r", "--name-only", "-z", BASE, L10N))
+          gen = {p for p in tracked if RX.fullmatch(Path(p).name)}
+          inputs = tracked-gen | {"apps/anki/l10n.yaml", "apps/anki/pubspec.yaml", "apps/anki/pubspec.lock"}
+          need(len(gen) == 80 and len(tracked-gen) == 87, "Tracked renderer file set drift")
+          head = git("rev-parse", "HEAD").decode().strip()
+          need(git("rev-parse", "HEAD^").decode().strip() == BASE, "Not direct child of reviewed clean baseline")
+          need(names(git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "HEAD")) == {".github/workflows/ci.yml"},
+               "Diagnostic commit carries source changes")
+          def live_guard():
+              need(paths() == tracked and changed() <= gen and
+                   not names(git("ls-files", "--others", "--exclude-standard", "-z")),
+                   "Renderer produced out-of-scope tracked/untracked paths")
+              for p in inputs:
+                  need(Path(p).read_bytes() == at(p), "Renderer input differs from reviewed baseline")
+              for p in gen:
+                  need(not Path(p).is_symlink() and Path(p).is_file(), "Generated path type changed")
+              for p in sorted(tracked):
+                  if not p.endswith(".arb"): continue
+                  arb = json.loads(Path(p).read_bytes(), object_pairs_hook=unique)
+                  expected_lang = "en" if p == EN else "zh" if p == ZH else None
+                  for k, expected in M.items():
+                      val = expected.get(expected_lang)
+                      md = expected.get(f"{expected_lang}Metadata")
+                      if val is None:
+                          need(k not in arb and "@"+k not in arb, "Unexpected locale-specific source entry")
+                      else:
+                          need(arb.get(k) == val and arb.get("@"+k) == md, "Locale source or metadata differs")
+          def segments(text):
+              lines = text.splitlines(keepends=True)
+              seen, classes, remove = {}, {}, set()
+              owner = None
+              for i, line in enumerate(lines):
+                  c = CLASS.match(line)
+                  if c:
+                      owner, parent = c.groups()
+                      need(owner not in classes, "Duplicate generated class")
+                      classes[owner] = parent
+                  found = KEY.match(line)
+                  if not found: continue
+                  key = found[1]
+                  need(owner and (owner, key) not in seen, "Duplicate/out-of-class audited method")
+                  start = i
+                  while start and (lines[start-1].startswith("  ///") or lines[start-1] == "  @override\n"):
+                      start -= 1
+                  need(start > 0 and lines[start-1] == "\n", f"No approved wrapping delimiter {key}")
+                  end = i
+                  while end < len(lines) and not lines[end].rstrip().endswith((";", " {")):
+                      end += 1
+                      need(end < len(lines) and (lines[end].startswith("    ") or lines[end].startswith("  )")),
+                           "Unexpected generated method signature/body")
+                  if end < len(lines) and lines[end].rstrip().endswith(" {"):
+                      end += 1
+                      while end < len(lines) and lines[end] != "  }\n":
+                          need(not re.match(r"^  (?:String |@override|///)", lines[end]), "Unclosed localized method")
+                          end += 1
+                  need(end < len(lines), "Unclosed localized declaration")
+                  span = set(range(start-1, end+1))
+                  need(not remove & span, "Overlapping audited fragments")
+                  remove.update(span)
+                  seen[(owner,key)] = ("".join(lines[start:i]), "".join(lines[i:end+1]), lines[i:end+1])
+              return "".join(x for i,x in enumerate(lines) if i not in remove), classes, seen
+          def sig_token(key):
+              meta = M[key]["enMetadata"] or {}
+              vals = meta.get("placeholders", None)
+              return (f"String {key}(" + ", ".join(f"{s['type']} {n}" for n,s in vals.items()) + ")") if vals else f"String get {key}"
+          def tokens(x): return LEX.findall(x)
+          def positional_tokens(key, body):
+              actual = tokens(body)
+              expected = tokens(sig_token(key))
+              if actual[:len(expected)] == expected:
+                  return actual
+              # Only a single formatter-created terminal comma is syntax-equivalent.
+              # Ordered types and names must match the reviewed positional signature.
+              if expected[-1] == ")" and actual[:len(expected)+1] == expected[:-1] + [",", ")"]:
+                  return expected + actual[len(expected)+1:]
+              return None
+          
+          def abstract_api_matches(key, body):
+              return positional_tokens(key, body) == tokens(sig_token(key)+";")
+          
+          def describe_api(key, body):
+              # Report signatures only, never Dart body, literals, other APIs or file excerpts.
+              placeholders = (M[key]["enMetadata"] or {}).get("placeholders", {})
+              allowed = {"String", "int", "Object", "num", "bool", "double", "dynamic", "get", "required",
+                         "(", ")", ",", "{", "}", "[", "]", "?", ";", key, *placeholders}
+              captured, opens = [], 0
+              for item in tokens(body)[:32]:
+                  if item in {"=>", ";"} or (item == "{" and opens == 0):
+                      break
+                  captured.append(item if item in allowed else "<redacted>")
+                  if item == "(": opens += 1
+                  elif item == ")": opens -= 1
+                  if item == ")" and opens == 0: break
+              print("L10N_SYNC_API_REJECT "+json.dumps(
+                    {"key":key,"declaration":captured,"expected":tokens(sig_token(key)),
+                     "kind":"named" if "{" in captured else "optional-positional" if "[" in captured
+                     else "positional" if "(" in captured else "getter-or-unparsed"},sort_keys=True))
+          
+          def checked_grammar():
+              key = "databaseCheckCapacityInsufficient"
+              plain = "String "+key+"(String requiredSpace, String availableBytes);"
+              wrapped = "String "+key+"(\n    String requiredSpace,\n    String availableBytes,\n  );"
+              need(abstract_api_matches(key,plain) and abstract_api_matches(key,wrapped), "Positional positive fixture")
+              bad = ["String "+key+"(String availableBytes, String requiredSpace,);",
+                     "String "+key+"(String requiredSpace, int availableBytes,);",
+                     "String "+key+"({required String requiredSpace, required String availableBytes,});",
+                     "String "+key+"(String requiredSpace, [String availableBytes]);",
+                     "String "+key+"(String requiredSpace, String availableBytes,,);",
+                     "String "+key+"(String requiredSpace, String availableBytes,) => 'unexpected';"]
+              need(not any(abstract_api_matches(key,f) for f in bad), "Positional negative fixture")
+              ok_body = wrapped.removesuffix(";")+" { return 'The database check may need $requiredSpace. Only $availableBytes bytes are available on this volume.'; }"
+              verify_implementation(key,ok_body,"en")
+              def from_segment(body):
+                  fragment = ("class AppLocalizationsEn extends AppLocalizations {\n\n"
+                              "  @override\n"+body+"}\n")
+                  return segments(fragment)[2][("AppLocalizationsEn","deckDeletionSubdeckCount")][1]
+              plural = from_segment(
+                  "  String deckDeletionSubdeckCount(int count,) {\n"
+                  "    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName,\n"
+                  "      other: 'Includes $count subdecks', one: 'Includes 1 subdeck', zero: 'No subdecks',\n"
+                  "    );\n"
+                  "    return '$_temp0';\n"
+                  "  }\n")
+              need(plural.startswith("  String"), "Plural fixture must exercise generated indentation")
+              verify_implementation("deckDeletionSubdeckCount",plural,"en")
+              for k, b in [(key,ok_body.replace("$requiredSpace","$availableBytes"))] + [
+                      ("deckDeletionSubdeckCount", from_segment(plural.replace(old,new))) for old,new in [
+                          ("one:","zero:"), ("int count","String count"), ("localeName","otherLocale"),
+                          ("'$_temp0'","'$_temp1'"), ("'Includes 1 subdeck'","'Includes 2 subdecks'")]]:
+                  try:
+                      verify_implementation(k,b,"en",emit_rejection=False)
+                  except SystemExit:
+                      continue
+                  raise SystemExit("Interpolation/plural negative fixture was incorrectly accepted")
+          def dartstr(x): return "'" + x.replace("\\","\\\\").replace("'","\\'") + "'"
+          def message(k, lang):
+              return M[k].get(lang) or M[k]["en"]
+          def describe_plural_rejection(body):
+              # Only the one reviewed plural key is inspected. No file path, arbitrary
+              # tokens, code fragment or literal body is written to the public log.
+              safe = {"String","int","deckDeletionSubdeckCount","count","intl","Intl","pluralLogic",
+                      "locale","localeName","other","zero","one","return","(",")","{","}","=",":",",",";", "."}
+              shape = []
+              for token in tokens(body)[:96]:
+                  if token in safe:
+                      shape.append(token)
+                  elif re.fullmatch(r"_temp[0-9]{1,2}",token):
+                      shape.append("<generated-temp>")
+                  elif token.startswith("'"):
+                      content = token[1:-1].encode("utf-8")
+                      shape.append({"literal_bytes":len(content),"sha256":sha(content)})
+                  else:
+                      shape.append("<redacted>")
+              print("L10N_SYNC_PLURAL_REJECT "+json.dumps(
+                    {"key":"deckDeletionSubdeckCount","shape":shape,
+                     "token_count":len(tokens(body))},sort_keys=True))
+          
+          def verify_implementation(key, body, lang, *, emit_rejection=True):
+              sig = sig_token(key)
+              if key == "deckDeletionSubdeckCount":
+                  # The approved ICU message is validated from pinned ARB separately.
+                  # segments() returns the generated two-space member indentation.
+                  # Only outside whitespace is normalized, never a signature or branch.
+                  t = body.strip()
+                  m = re.fullmatch(r"String deckDeletionSubdeckCount\(\s*int count\s*,?\s*\)\s*\{\s*String (_temp\d+) = intl\.Intl\.pluralLogic\(\s*count,\s*locale: localeName,\s*([\s\S]*?)\s*\);\s*return '\$\1';\s*\}\s*", t)
+                  if m is None:
+                      if emit_rejection:
+                          describe_plural_rejection(body)
+                      raise SystemExit("Unexpected ICU plural renderer")
+                  clauses = re.findall(r"(zero|one|other):\s*'([^']*)'\s*,", m[2])
+                  valid = len(clauses) == 3 and dict(clauses) == {
+                       "zero":"No subdecks", "one":"Includes 1 subdeck",
+                       "other":"Includes $count subdecks"} and not re.sub(
+                           r"(?:zero|one|other):\s*'[^']*'\s*,", "", m[2]).strip()
+                  if not valid:
+                      if emit_rejection:
+                          describe_plural_rejection(body)
+                      raise SystemExit("Plural branches differ")
+              elif (M[key]["enMetadata"] or {}).get("placeholders"):
+                  rendered = re.sub(r"\{(\w+)\}", r"$\1", message(key,lang))
+                  body = re.sub(r"\$\{(\w+)\}",r"$\1",body)
+                  if positional_tokens(key,body) != tokens(sig+" { return "+dartstr(rendered)+"; }"):
+                      if emit_rejection:
+                          describe_api(key,body)
+                      raise SystemExit(f"Interpolation signature or value differs: {key}")
+              else:
+                  need(tokens(body) == tokens(sig+" => "+dartstr(message(key,lang))+";"), f"Getter value differs: {key}")
+          def readout():
+              live_guard()
+              return {p:sha(Path(p).read_bytes()) for p in sorted(tracked|inputs)}
+          def analyze():
+              classes, explicit, removed_lines = {}, {}, []
+              for p in sorted(gen):
+                  old = at(p).decode()
+                  new = Path(p).read_bytes().decode("utf-8")
+                  old_rest, old_classes, before = segments(old)
+                  new_rest, new_classes, after = segments(new)
+                  need(old_rest == new_rest and old_classes == new_classes,
+                       f"Unreviewed getter/header/license/locale/parent/token drift: {p}")
+                  need(not (classes.keys() & new_classes.keys()), "Duplicate locale class across files")
+                  classes.update(new_classes)
+                  need(before.keys() <= after.keys(), "Previously implemented approved key disappeared")
+                  for (owner,k), (docs, body, raw_lines) in after.items():
+                      sig = sig_token(k)
+                      explicit[(owner,k)] = True
+                      if owner == "AppLocalizations":
+                          if p != ABS or not abstract_api_matches(k,body):
+                              describe_api(k,body)
+                              raise SystemExit(f"Abstract API mismatch: {k}")
+                          message_doc = (M[k]["enMetadata"] or {}).get("description") or f"No description provided for @{k}."
+                          expected_docs = [message_doc, "", "In en, this message translates to:", "**'"+M[k]["en"]+"'**"]
+                          actual_docs = [line.removeprefix("  ///").removeprefix(" ") for line in docs.splitlines()]
+                          need(actual_docs == expected_docs, f"Generated documentation mismatch: {k}")
+                          if (owner,k) in before:
+                              bd, bb, bl = before[(owner,k)]
+                              need(k in IMPORT and bd == docs and len(bl) == 2, "Unexpected concrete declaration removed")
+                              verify_implementation(k, bb, "en")
+                              removed_lines.extend((p,x.rstrip("\n")) for x in bl)
+                      else:
+                          need(docs == "  @override\n", "Unexpected localized method annotations")
+                          verify_implementation(k, body, "zh" if owner.startswith("AppLocalizationsZh") else "en")
+                          if (owner,k) in before:
+                              need(k in IMPORT and owner == "AppLocalizationsZh" and before[(owner,k)][:2] == (docs,body),
+                                   "Existing locale implementation changed")
+              need(len(removed_lines)==6, "Expected six exact old #598 body lines")
+              for key in M:
+                  need(("AppLocalizations",key) in explicit and ("AppLocalizationsEn",key) in explicit,
+                       f"Missing abstract or English implementation {key}")
+              for owner in classes:
+                  if owner == "AppLocalizations": continue
+                  for k in M:
+                      parent, visited = owner, set()
+                      while parent not in (None,"AppLocalizations") and (parent,k) not in explicit:
+                          need(parent not in visited, "Cyclic locale inheritance")
+                          visited.add(parent)
+                          parent = classes.get(parent)
+                      need(parent not in (None,"AppLocalizations"), f"Missing effective localized method {owner}/{k}")
+                      if k in IMPORT and owner.startswith("AppLocalizationsZh"):
+                          need(parent.startswith("AppLocalizationsZh"), "Explicit Chinese source lost")
+              actual_removed, path = [], None
+              raw = git("diff","--unified=0","--no-ext-diff","--no-textconv","--no-renames","HEAD","--",*sorted(gen)).decode()
+              for line in raw.splitlines():
+                  if line.startswith("--- a/"): path = line[6:]
+                  elif line.startswith("-") and not line.startswith("--- "): actual_removed.append((path,line[1:]))
+              need(collections.Counter(actual_removed)==collections.Counter(removed_lines), "Non-approved raw line removals")
+              for path,line in removed_lines:
+                  # Exact source already public, publish only content hashes, never bodies.
+                  print("L10N_SYNC_APPROVED_REMOVAL "+json.dumps({"path":path,"sha256":sha(line.encode())},sort_keys=True))
+              print("L10N_SYNC_RENDERER_MATCH fifteen-keys-only")
+          
+          if MODE == "hash":
+              print(sha(json.dumps(readout(),sort_keys=True).encode()))
+          elif MODE == "metadata":
+              import difflib
+              for p in sorted(changed()):
+                  need(p in gen,"Unexpected metadata path")
+                  a,b = at(p), Path(p).read_bytes()
+                  count = [x for x in difflib.SequenceMatcher(None,a.decode().splitlines(),b.decode().splitlines()).get_opcodes() if x[0] != "equal"]
+                  print("L10N_SYNC_DRIFT "+json.dumps({"path":p,"oldbytes":len(a),"newbytes":len(b),"oldsha":sha(a),"newsha":sha(b),"hunks":len(count),"added":sum(x[4]-x[3] for x in count),"removed":sum(x[2]-x[1] for x in count)},sort_keys=True))
+          elif MODE == "audit":
+              checked_grammar()
+              snapshot = readout()
+              analyze()
+              STATE.write_text(json.dumps(snapshot,sort_keys=True))
+          elif MODE == "export":
+              need(json.loads(STATE.read_text()) == readout(), "Audited generated tree changed during stock tests")
+              g = ["git","-c","color.ui=never","diff","--no-ext-diff","--no-textconv","--no-renames","HEAD"]
+              rawstats = run(*g,"--numstat","-z","--",*sorted(gen))
+              rows = []
+              for entry in filter(None,rawstats.split(b"\0")):
+                  a,d,name = entry.decode().split("\t",2)
+                  need(a.isdecimal() and d.isdecimal() and name in gen,"Invalid output scope or binary")
+                  data=Path(name).read_bytes()
+                  rows.append({"path":name,"added":int(a),"removed":int(d),"bytes":len(data),"sha256":sha(data),"git_blob":git("hash-object","--",name).decode().strip()})
+              need(len(rows)==80 and len({r["path"] for r in rows})==80, "Wrong generated manifest set")
+              raw=run(*g,"--full-index","--",*sorted(gen))
+              need(0<len(raw)<=512*1024,"Raw patch size exceeds limit")
+              buf=io.BytesIO()
+              with gzip.GzipFile(filename="",fileobj=buf,mode="wb",compresslevel=9,mtime=0) as z:
+                  z.write(raw)
+              zipped=buf.getvalue()
+              need(0<len(zipped)<=128*1024,"Gzip patch size exceeds limit")
+              chunks=[base64.b64encode(zipped[i:i+3072]).decode() for i in range(0,len(zipped),3072)]
+              wire=sum(map(len,chunks))
+              need(wire<=175000,"Wire size exceeds limit")
+              manifest=json.dumps(rows,sort_keys=True,separators=(",",":")).encode()
+              need(len(manifest)<=32768,"Manifest size exceeds limit")
+              for r in rows: print("L10N_SYNC_FILE "+json.dumps(r,sort_keys=True,separators=(",",":")))
+              print(f"L10N_SYNC_GZIP_BEGIN raw={len(raw)} rawsha={sha(raw)} compressed={len(zipped)} gzsha={sha(zipped)} wire={wire} chunks={len(chunks)} files={len(rows)} manifestsha={sha(manifest)} base={head}")
+              for i,c in enumerate(chunks,1): print(f"L10N_SYNC_GZIP_CHUNK {i:03d} {c}")
+              print("L10N_SYNC_GZIP_END")
+          else:
+              raise SystemExit("Unknown renderer audit mode")
+          PY
+          (cd apps/anki && flutter gen-l10n)
+          first="$(python3 "$guard" hash "$baseline" "$state")"
+          (cd apps/anki && flutter gen-l10n)
+          second="$(python3 "$guard" hash "$baseline" "$state")"
+          if [ "$first" != "$second" ]; then
+            python3 "$guard" metadata "$baseline" "$state"
+            echo 'Generator is not byte-idempotent; no export' >&2
+            exit 1
+          fi
+          if ! python3 "$guard" audit "$baseline" "$state"; then
+            python3 "$guard" metadata "$baseline" "$state"
+            exit 1
+          fi
+          git diff --check HEAD
       - name: Test and build the pinned native Core bridge
         working-directory: apps/anki
         run: |
@@ -116,6 +470,50 @@ jobs:
         env:
           ANKI_CORE_BRIDGE_LIBRARY: ${{ github.workspace }}/apps/anki/rust/anki_core_bridge/target/release/libanki_core_bridge.so
         run: flutter test
+      - name: Export audited localization baseline after stock checks (temporary only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v13/l10n-baseline-sync-plural-diagnostics'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo L10N_SYNC_STOCK_ANALYZE_PASSED
+          echo L10N_SYNC_STOCK_APP_TESTS_PASSED
+          runtime_test="$RUNNER_TEMP/l10n_baseline_runtime_test.dart"
+          trap 'rm -f -- "$runtime_test"' EXIT
+          cat > "$runtime_test" <<'DART'
+          import 'package:anki_app/l10n/app_localizations.dart';
+          import 'package:anki_app/l10n/app_localizations_en.dart';
+          import 'package:anki_app/l10n/app_localizations_zh.dart';
+          import 'package:flutter/widgets.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          
+          void main() {
+            test('reviewed generated plural, positional values, and locale fallback', () async {
+              final en = await AppLocalizations.delegate.load(const Locale('en'));
+              final zh = await AppLocalizations.delegate.load(const Locale('zh'));
+              final inheritedZh =
+                  await AppLocalizations.delegate.load(const Locale('zh', 'CN'));
+              expect(en.runtimeType, AppLocalizationsEn);
+              expect(zh.runtimeType, AppLocalizationsZh);
+              expect(inheritedZh.runtimeType, AppLocalizationsZhCn);
+              for (final locale in [en, zh, inheritedZh]) {
+                expect(locale.deckDeletionSubdeckCount(0), 'No subdecks');
+                expect(locale.deckDeletionSubdeckCount(1), 'Includes 1 subdeck');
+                expect(locale.deckDeletionSubdeckCount(2), 'Includes 2 subdecks');
+                expect(
+                  locale.databaseCheckCapacityInsufficient('NEED_271', 'AVAILABLE_826'),
+                  'The database check may need NEED_271. Only AVAILABLE_826 bytes are available on this volume.',
+                );
+              }
+              expect(en.collectionImportReopen, 'Reopen collection');
+              expect(zh.collectionImportReopen, '重新打开资料库');
+              expect(inheritedZh.collectionImportReopen, zh.collectionImportReopen);
+            });
+          }
+          DART
+          (cd apps/anki && flutter test --no-pub "$runtime_test")
+          echo L10N_SYNC_RUNTIME_LOCALE_PASSED
+          git diff --check HEAD
+          python3 "$RUNNER_TEMP/l10n-baseline-sync-guard.py" export 2699a47b510abd6d430f80edc2617e01b2892041 "$RUNNER_TEMP/l10n-baseline-sync-state.json"
 
   flutter-web:
     name: Flutter web build

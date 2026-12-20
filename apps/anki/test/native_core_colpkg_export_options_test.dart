@@ -46,7 +46,7 @@ void main() {
         final control = _Fixture(root, 'control');
         final destination = _Fixture(root, 'destination');
         final requests = <archive.ExportCollectionPackageRequest>[];
-        final runtime = source.runtime(requests);
+        final runtime = source.runtime(calls: requests);
         final failFirstSave = !legacy && withMedia;
         final delivery = _Delivery(
           File(path.join(root.path, 'output.colpkg')),
@@ -234,20 +234,39 @@ void main() {
             return true;
           });
 
-          final target = destination.runtime();
-          restoreRuntime = target;
-          await nativeStage('restore actual package into fresh target', () async {
-            try {
-              await target.openCore(destination.profile);
-              final mediaDir = Directory(path.join(destination.directory.path, 'media'));
-              expect(await mediaDir.list().toList(), isEmpty);
-              await CoreCollectionFlows(target).importFile(
-                ImportFile.fromBytes(name: 'collection.colpkg', bytes: bytes),
-              );
-              expect(target.isInitialized, isTrue);
-            } finally {
-              await target.close();
-            }
+          final target = await nativeStage('construct and open fresh target', () async {
+            // CollectionRuntime initializes its lifecycle Future queue at
+            // construction. Create it in the real zone that does the first
+            // open rather than depending on a widget-zone Future to run.
+            final runtime = destination.runtime(observeRestore: true);
+            restoreRuntime = runtime;
+            await runtime.openCore(destination.profile);
+            expect(runtime.openProfileId, destination.profile);
+            return runtime;
+          });
+          await nativeStage('verify fresh target media is empty', () async {
+            final mediaDir = Directory(
+              path.join(destination.directory.path, 'media'),
+            );
+            expect(await mediaDir.list().toList(), isEmpty);
+            return true;
+          });
+          final progress = <int>[];
+          final result = await nativeStage('restore actual package into fresh target', () {
+            return CoreCollectionFlows(target).importFile(
+              ImportFile.fromBytes(name: 'collection.colpkg', bytes: bytes),
+              onProgress: (event) {
+                progress.add(event.completed);
+                _checkpoint('target import progress ${event.completed}');
+              },
+            );
+          });
+          expect(result, 'Collection replaced');
+          expect(progress, [0, 1]);
+          expect(target.isInitialized, isTrue);
+          expect(target.openProfileId, destination.profile);
+          await nativeStage('close imported target', () async {
+            await target.close();
             return true;
           });
           restoreRuntime = null;
@@ -383,15 +402,20 @@ final class _Fixture {
     '<svg xmlns="http://www.w3.org/2000/svg"><text>$name</text></svg>',
   );
 
-  CollectionRuntime runtime([List<archive.ExportCollectionPackageRequest>? calls]) =>
-      CollectionRuntime(
+  CollectionRuntime runtime({
+    List<archive.ExportCollectionPackageRequest>? calls,
+    bool observeRestore = false,
+  }) => CollectionRuntime(
         locationForProfile: (_) async => path.join(directory.path, 'collection.anki2'),
         coreOwnsCollection: true,
         createCoreBackend: (_) async {
+          if (observeRestore) _checkpoint('target Core transport bootstrap invoked');
           final native = await NativeCoreBackendTransport.open(
             initRequest: BackendInit().writeToBuffer(),
           );
-          return calls == null ? native : _Observer(native, calls);
+          if (observeRestore) _checkpoint('target Core transport bootstrap returned');
+          if (!observeRestore && calls == null) return native;
+          return _Observer(native, calls, observeRestore: observeRestore);
         },
         openCoreCollectionForProfile: (_, backend, location) async {
           final media = await Directory(path.join(directory.path, 'media'))
@@ -651,37 +675,100 @@ void _expectArchive(Uint8List bytes, {
   });
 }
 
-/// Passive observation for cancellation and RPC flags; no mocked Core result.
-final class _Observer implements CoreBackendTransport, CoreBackendTransportWithStartAck {
-  _Observer(this.native, this.calls);
+/// Passive observation only; every recorded call still executes in real Core.
+final class _Observer
+    implements CoreBackendTransport, CoreBackendTransportWithStartAck {
+  _Observer(this.native, this.calls, {required this.observeRestore});
+
   final NativeCoreBackendTransport native;
-  final List<archive.ExportCollectionPackageRequest> calls;
+  final List<archive.ExportCollectionPackageRequest>? calls;
+  final bool observeRestore;
 
   void _record(int service, int method, Uint8List request) {
     if (service == CoreServiceMethod.backendImportExportService &&
         method == CoreServiceMethod.exportCollectionPackage) {
-      calls.add(archive.ExportCollectionPackageRequest.fromBuffer(request));
+      calls?.add(archive.ExportCollectionPackageRequest.fromBuffer(request));
       _checkpoint('real export RPC forwarded');
     }
   }
 
+  String? _restoreStep(int service, int method) {
+    if (!observeRestore) return null;
+    if (service == CoreServiceMethod.backendImportExportService &&
+        method == CoreServiceMethod.importCollectionPackage) {
+      return 'target ImportCollectionPackage RPC';
+    }
+    if (service == CoreServiceMethod.backendCollectionService) {
+      return switch (method) {
+        CoreServiceMethod.backendCollectionClose => 'target Close RPC',
+        CoreServiceMethod.backendCollectionGetUndoStatus =>
+          'target GetUndoStatus RPC',
+        CoreServiceMethod.backendCollectionOpen => 'target Open RPC',
+        _ => null,
+      };
+    }
+    return null;
+  }
+
+  Future<T> _trace<T>(String? step, Future<T> Function() run) {
+    if (step == null) return run();
+    return _traceNative(step, run);
+  }
+
+  Future<T> _traceNative<T>(String step, Future<T> Function() run) async {
+    _checkpoint('$step invoked');
+    try {
+      final result = await run();
+      _checkpoint('$step returned');
+      return result;
+    } on Object catch (error) {
+      // The post-import undo status error can be expected before Core reopen.
+      // Do not log paths, request bytes, or response bytes.
+      _checkpoint('$step raised ${error.runtimeType}');
+      rethrow;
+    }
+  }
+
   @override
-  Future<Uint8List> runServiceMethod(int service, int method, Uint8List request, {
+  Future<Uint8List> runServiceMethod(
+    int service,
+    int method,
+    Uint8List request, {
     bool allowConcurrent = false,
   }) {
     _record(service, method, request);
-    return native.runServiceMethod(
-      service, method, request, allowConcurrent: allowConcurrent,
+    return _trace(
+      _restoreStep(service, method),
+      () => native.runServiceMethod(
+        service, method, request, allowConcurrent: allowConcurrent,
+      ),
     );
   }
 
   @override
-  Future<Uint8List> runServiceMethodWithStartAck(int service, int method, Uint8List request, {
-    required void Function() onStarted, bool allowConcurrent = false,
+  Future<Uint8List> runServiceMethodWithStartAck(
+    int service,
+    int method,
+    Uint8List request, {
+    required void Function() onStarted,
+    bool allowConcurrent = false,
   }) {
     _record(service, method, request);
-    return native.runServiceMethodWithStartAck(
-      service, method, request, onStarted: onStarted, allowConcurrent: allowConcurrent,
+    final step = _restoreStep(service, method);
+    return _trace(
+      step,
+      () => native.runServiceMethodWithStartAck(
+        service,
+        method,
+        request,
+        onStarted: step == null
+            ? onStarted
+            : () {
+                _checkpoint('$step native start acknowledged');
+                onStarted();
+              },
+        allowConcurrent: allowConcurrent,
+      ),
     );
   }
 
@@ -693,13 +780,24 @@ final class _Observer implements CoreBackendTransport, CoreBackendTransportWithS
     required String collectionPath,
     required String mediaFolderPath,
     required String mediaDbPath,
-  }) => native.openCollection(
-    collectionPath: collectionPath, mediaFolderPath: mediaFolderPath, mediaDbPath: mediaDbPath,
+  }) => _trace(
+    observeRestore ? 'target lifecycle open collection' : null,
+    () => native.openCollection(
+      collectionPath: collectionPath,
+      mediaFolderPath: mediaFolderPath,
+      mediaDbPath: mediaDbPath,
+    ),
   );
 
   @override
-  Future<void> closeCollection() => native.closeCollection();
+  Future<void> closeCollection() => _trace(
+    observeRestore ? 'target lifecycle close collection' : null,
+    native.closeCollection,
+  );
 
   @override
-  Future<void> close() => native.close();
+  Future<void> close() => _trace(
+    observeRestore ? 'target lifecycle dispose Core transport' : null,
+    native.close,
+  );
 }

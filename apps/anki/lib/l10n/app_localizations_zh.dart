@@ -820,6 +820,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rename => 'Rename';
 
   @override
+  String get cardTemplateNameEmpty => 'Enter a name.';
+
+  @override
+  String get cardTemplateNameExists =>
+      'A card template with this name already exists.';
+
+  @override
+  String get cardTemplateNameSame => 'Enter a different name.';
+
+  @override
   String editProfile(String name) {
     return 'Edit profile $name';
   }
@@ -1185,6 +1195,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get checkDatabase => '检查数据库';
+
+  @override
+  String get databaseCheckConfirmation =>
+      'Anki will check the collection database and repair problems it finds. This may take a long time.';
+
+  @override
+  String get databaseCheckCapacityReference =>
+      'approximately 150 MB when the database size cannot be read';
+
+  @override
+  String databaseCheckCapacityBytes(String count) {
+    return '$count bytes';
+  }
+
+  @override
+  String databaseCheckCapacityInsufficient(
+    String requiredSpace,
+    String availableBytes,
+  ) {
+    return 'The database check may need $requiredSpace. Only $availableBytes bytes are available on this volume.';
+  }
+
+  @override
+  String databaseCheckCapacityUnknown(String requiredSpace) {
+    return 'The available space on the database volume could not be verified. The database check may need $requiredSpace.';
+  }
+
+  @override
+  String get databaseCheckCapacityContinue => 'Continue anyway';
 
   @override
   String get databaseCheckProgressTitle => '检查数据库';
@@ -3155,6 +3194,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String deckDeletionResult(int cardsDeleted, String deckName) {
     return 'Cards deleted from $deckName: $cardsDeleted';
   }
+
+  @override
+  String deckDeletionSubdeckCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Includes $count subdecks',
+      one: 'Includes 1 subdeck',
+      zero: 'No subdecks',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deckDeletionRegularWarning =>
+      'Cards in affected regular decks will also be deleted.';
+
+  @override
+  String get deckDeletionFilteredWarning =>
+      'Cards in this filtered deck will return to their original decks.';
 
   @override
   String get deckDeletionUndone => 'Deck deletion undone';

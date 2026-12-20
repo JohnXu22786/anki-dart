@@ -1779,6 +1779,24 @@ abstract class AppLocalizations {
   /// **'Rename'**
   String get rename;
 
+  /// Validation shown when renaming a card template to an empty name.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get cardTemplateNameEmpty;
+
+  /// Validation shown when a renamed card template conflicts with another template.
+  ///
+  /// In en, this message translates to:
+  /// **'A card template with this name already exists.'**
+  String get cardTemplateNameExists;
+
+  /// Validation shown when a card template is renamed to its current name.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a different name.'**
+  String get cardTemplateNameSame;
+
   /// No description provided for @editProfile.
   ///
   /// In en, this message translates to:
@@ -2393,6 +2411,45 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check Database'**
   String get checkDatabase;
+
+  /// No description provided for @databaseCheckConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Anki will check the collection database and repair problems it finds. This may take a long time.'**
+  String get databaseCheckConfirmation;
+
+  /// No description provided for @databaseCheckCapacityReference.
+  ///
+  /// In en, this message translates to:
+  /// **'approximately 150 MB when the database size cannot be read'**
+  String get databaseCheckCapacityReference;
+
+  /// No description provided for @databaseCheckCapacityBytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} bytes'**
+  String databaseCheckCapacityBytes(String count);
+
+  /// No description provided for @databaseCheckCapacityInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'The database check may need {requiredSpace}. Only {availableBytes} bytes are available on this volume.'**
+  String databaseCheckCapacityInsufficient(
+    String requiredSpace,
+    String availableBytes,
+  );
+
+  /// No description provided for @databaseCheckCapacityUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The available space on the database volume could not be verified. The database check may need {requiredSpace}.'**
+  String databaseCheckCapacityUnknown(String requiredSpace);
+
+  /// No description provided for @databaseCheckCapacityContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue anyway'**
+  String get databaseCheckCapacityContinue;
 
   /// No description provided for @databaseCheckProgressTitle.
   ///
@@ -3910,22 +3967,19 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Import finished, but the collection could not reopen. Reopen it without importing again.'**
-  String get collectionImportCommittedUnavailable =>
-      'Import finished, but the collection could not reopen. Reopen it without importing again.';
+  String get collectionImportCommittedUnavailable;
 
   /// No description provided for @collectionImportReopen.
   ///
   /// In en, this message translates to:
   /// **'Reopen collection'**
-  String get collectionImportReopen =>
-      'Reopen collection';
+  String get collectionImportReopen;
 
   /// No description provided for @collectionImportReopenFailed.
   ///
   /// In en, this message translates to:
   /// **'The imported collection still could not open. You can try reopening it again without importing.'**
-  String get collectionImportReopenFailed =>
-      'The imported collection still could not open. You can try reopening it again without importing.';
+  String get collectionImportReopenFailed;
 
   /// No description provided for @importFailed.
   ///
@@ -5780,6 +5834,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cards deleted from {deckName}: {cardsDeleted}'**
   String deckDeletionResult(int cardsDeleted, String deckName);
+
+  /// No description provided for @deckDeletionSubdeckCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No subdecks} =1{Includes 1 subdeck} other{Includes {count} subdecks}}'**
+  String deckDeletionSubdeckCount(int count);
+
+  /// No description provided for @deckDeletionRegularWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards in affected regular decks will also be deleted.'**
+  String get deckDeletionRegularWarning;
+
+  /// No description provided for @deckDeletionFilteredWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards in this filtered deck will return to their original decks.'**
+  String get deckDeletionFilteredWarning;
 
   /// No description provided for @deckDeletionUndone.
   ///

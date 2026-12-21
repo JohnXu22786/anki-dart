@@ -146,6 +146,8 @@ async function flutterContext(browser) {
     assertCollectionDatabase(databases);
     await page.getByRole('button', { name: 'Open decks' }).click();
     await exerciseStudyJourney(page);
+    await exerciseMixedCsvNoteTypes(browser);
+    await page.bringToFront();
     await createDeck(page, 'Before snapshot');
     await page.getByRole('button', { name: 'Preferences' }).click();
     await page.getByText('Browser-local collection snapshots').waitFor();
@@ -577,6 +579,220 @@ async function exerciseStudyJourney(page) {
   // targeting the menu so Enter cannot open the Browser note editor.
   await button(/^Journey New: 1 Learning: 1 Due: 0/).waitFor();
 }
+async function exerciseMixedCsvNoteTypes(browser) {
+  const context = await flutterContext(browser);
+  const assert = require('node:assert/strict');
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { DatabaseSync } = require('node:sqlite');
+  const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-mixed-csv-'));
+  const controlName = 'CSV control';
+  const targetName = 'Default';
+  async function openPage(first, wanted) {
+    const p = await context.newPage();
+    await p.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForFlutterReady(p);
+    await p.locator('flt-semantics-placeholder').press('Enter');
+    const button = (name) => p.getByRole('button', { name, exact: true });
+    if (first) {
+      await p.getByText('Welcome to Anki').waitFor();
+      await button('Set up Anki').click();
+    }
+    if (first) {
+      await p.getByText('Active profile: Default').waitFor();
+      await button('Profiles').click();
+      await p.getByRole('button', { name: /Add profile/ }).click();
+      await p.getByLabel('Profile name').fill(controlName);
+      await button('Add').click();
+      await button('Close').click();
+    }
+    const active = p.getByText('Active profile: ' + wanted, { exact: true });
+    // The preference may select the newly added control or retain the old one.
+    await p.getByText(/^Active profile: /).waitFor();
+    if (!(await active.isVisible())) {
+      await button('Profiles').click();
+      await p.getByRole('button', { name: wanted }).first().click();
+      await button('Close').click();
+    }
+    await active.waitFor();
+    await button('Open decks').click();
+    return p;
+  }
+
+  async function inspect(p, label) {
+    await p.getByRole('button', { name: 'Preferences' }).click();
+    await p.getByRole('button', { name: /Browser-local collection snapshots/ }).press('Enter');
+    await p.bringToFront();
+    const exportButton = p.getByRole('button', {
+      name: 'Download with media', exact: true, disabled: false,
+    });
+    await exportButton.waitFor();
+    const [download] = await Promise.all([
+      p.waitForEvent('download'), exportButton.press('Enter'),
+    ]);
+    const bytes = await fs.readFile(await download.path());
+    const offset = 48 + bytes.readUInt32BE(8);
+    const manifest = JSON.parse(bytes.subarray(48, offset));
+    const filename = path.join(dir, label + '.anki2');
+    await fs.writeFile(filename, bytes.subarray(offset, offset + manifest.database.length), { flag: 'wx' });
+    const db = new DatabaseSync(filename, { readOnly: true });
+    try {
+      const rows = (sql) => {
+        const statement = db.prepare(sql);
+        statement.setReadBigInts(true);
+        return statement.all();
+      };
+      return {
+        types: rows('SELECT id,name,(SELECT COUNT(*) FROM fields WHERE ntid=notetypes.id) AS width FROM notetypes ORDER BY id'),
+        notes: rows('SELECT * FROM notes ORDER BY id'),
+        cards: rows('SELECT * FROM cards ORDER BY id'),
+        revlog: rows('SELECT * FROM revlog ORDER BY id'),
+        decks: rows('SELECT * FROM decks ORDER BY id'),
+        graves: rows('SELECT * FROM graves ORDER BY oid, type'),
+        fields: rows('SELECT * FROM fields ORDER BY ntid, ord'),
+        templates: rows('SELECT * FROM templates ORDER BY ntid, ord'),
+        notetypeRows: rows('SELECT * FROM notetypes ORDER BY id'),
+        mediaDigest: require('node:crypto').createHash('sha256')
+          .update(bytes.subarray(offset + manifest.database.length)).digest('hex'),
+      };
+    } finally {
+      db.close();
+    }
+  }
+
+  const button = (p, name) => p.getByRole('button', { name, exact: true });
+  async function assertUnique(locator, label) {
+    await locator.waitFor();
+    assert.equal(await locator.count(), 1, label);
+  }
+  async function seedActualRating(p, deck, marker) {
+    await createDeck(p, deck);
+    await p.getByRole('button', { name: new RegExp('^More actions for ' + deck) }).press('Enter');
+    await button(p, 'Add card').press('Enter');
+    async function typeField(name, value) {
+      const input = p.getByRole('textbox', { name, exact: true });
+      await input.click();
+      const focused = input.and(p.locator(':focus'));
+      await focused.waitFor();
+      await p.keyboard.insertText(value);
+      await p.waitForFunction(expected => document.activeElement.value === expected, value);
+    }
+    await typeField('Front', marker);
+    await typeField('Back', marker + ' answer');
+    await button(p, 'Save').click();
+    await p.getByText('Added note. Cards created: 1', { exact: true }).waitFor();
+    await p.getByRole('button', { name: 'Save', exact: true, disabled: false }).waitFor();
+    await button(p, 'Cancel').last().click();
+    await p.getByRole('button', { name: new RegExp('^' + deck + ' New: 1') }).waitFor();
+    const study = p.getByRole('button', { name: new RegExp('^Study ' + deck) });
+    await assertUnique(study, 'Study action for ' + deck);
+    await study.press('Enter');
+    await p.getByText(marker, { exact: true }).waitFor();
+    await button(p, 'Show answer').click();
+    await p.getByText(marker + ' ' + marker + ' answer', { exact: true }).waitFor();
+    await button(p, 'Good').click();
+    await button(p, 'Good').waitFor({ state: 'hidden' });
+    await button(p, 'Back').press('Enter');
+    await p.getByRole('button', { name: new RegExp('^' + deck + ' New: 0') }).waitFor();
+  }
+
+  async function previewCsv(p, name, lines) {
+    await p.bringToFront();
+    await p.getByRole('button', { name: /^Add/ }).first().press('Enter');
+    const [chooser] = await Promise.all([
+      p.waitForEvent('filechooser'), button(p, 'Import').click(),
+    ]);
+    await chooser.setFiles({
+      name, mimeType: 'text/csv', buffer: Buffer.from([...lines, ''].join('\n')),
+    });
+    const preview = p.getByRole('alertdialog').filter({ hasText: 'Import CSV' });
+    await preview.waitFor();
+    return preview;
+  }
+
+  try {
+    const control = await openPage(true, controlName);
+    await seedActualRating(control, 'Control evidence', 'Control rated fixture');
+    const controlBefore = await inspect(control, 'control-before');
+    assert.equal(controlBefore.notes.length, 1);
+    assert.equal(controlBefore.cards.length, 1);
+    assert.equal(controlBefore.revlog.length, 1);
+    assert.equal(controlBefore.revlog[0].ease, 3n);
+    await control.close();
+
+    const invalidPage = await openPage(false, targetName);
+    await seedActualRating(invalidPage, 'Target evidence', 'Target rated fixture');
+    const baseline = await inspect(invalidPage, 'before');
+    assert.equal(baseline.notes.length, 1);
+    assert.equal(baseline.cards.length, 1);
+    assert.equal(baseline.revlog.length, 1);
+    assert.equal(baseline.revlog[0].ease, 3n);
+    assert.notDeepEqual(baseline.notes, controlBefore.notes);
+    await backToDeckPicker(invalidPage);
+    const bad = await previewCsv(invalidPage, 'bad-last-row.csv', [
+      '#separator:comma',
+      '#notetype column:2',
+      'Target rated fixture,Basic,MUST NOT REPLACE',
+      '"Prefix note two\ncontinued",Basic,Answer',
+      'Prefix note three,Basic,Answer',
+      'Broken logical row,__test_missing_note_type_8D93__,Answer',
+    ]);
+    await bad.getByText(/Check the deck, note type and field mapping for CSV row 4/).waitFor();
+    await bad.getByRole('button', { name: 'Import', exact: true, disabled: true }).waitFor();
+    await bad.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await invalidPage.close();
+
+    const controlAfterBad = await openPage(false, controlName);
+    assert.deepEqual(await inspect(controlAfterBad, 'control-after-bad'), controlBefore);
+    await controlAfterBad.close();
+
+    const p = await openPage(false, targetName);
+    assert.deepEqual(await inspect(p, 'target-after-bad'), baseline);
+    const basic = baseline.types.find((type) => type.name === 'Basic');
+    const wide = baseline.types.find((type) => type.name === 'Basic (optional reversed card)');
+    assert.equal(basic?.width, 2n, 'Missing two-field production stock type');
+    assert.equal(wide?.width, 3n, 'Missing three-field production stock type');
+    await backToDeckPicker(p);
+    const preview = await previewCsv(p, 'mixed-note-types.csv', [
+      '#separator:comma',
+      '#notetype column:2',
+      'Same front,Basic,Short back,',
+      'Same front,' + wide.id.toString() + ',Wide back,yes',
+    ]);
+    await preview.getByText(/Same front/).first().waitFor();
+    const submit = preview.getByRole('button', { name: 'Import', exact: true, disabled: false });
+    await submit.click();
+    await p.getByText(/2 new, 0 updated/).waitFor();
+    const committed = await inspect(p, 'committed');
+    assert.deepEqual(committed.revlog, baseline.revlog);
+    for (const note of baseline.notes) assert.deepEqual(committed.notes.find((n) => n.id === note.id), note);
+    for (const card of baseline.cards) assert.deepEqual(committed.cards.find((c) => c.id === card.id), card);
+    const added = committed.notes.filter((note) => !baseline.notes.some((n) => n.id === note.id));
+    assert.equal(added.length, 2);
+    const short = added.find((note) => note.mid === basic.id);
+    const long = added.find((note) => note.mid === wide.id);
+    assert.deepEqual(short?.flds.split('\x1f'), ['Same front', 'Short back']);
+    assert.deepEqual(long?.flds.split('\x1f'), ['Same front', 'Wide back', 'yes']);
+    const shortCards = committed.cards.filter((card) => card.nid === short.id);
+    const longCards = committed.cards.filter((card) => card.nid === long.id);
+    assert.equal(shortCards.length, 1);
+    assert.equal(longCards.length, 2);
+    assert.ok([...shortCards, ...longCards].every((card) => card.reps === 0n && card.queue === 0n));
+    await p.close(); // Release the real profile lock before reopening the same origin.
+    const reopenedPage = await openPage(false, targetName);
+    const reopened = await inspect(reopenedPage, 'reopened');
+    assert.deepEqual(reopened, committed);
+    await reopenedPage.close();
+    const controlAfterGood = await openPage(false, controlName);
+    assert.deepEqual(await inspect(controlAfterGood, 'control-after-good'), controlBefore);
+    await controlAfterGood.close();
+    console.log('Mixed CSV stock types persisted with exact field mapping across close/reopen');
+  } finally {
+    await context.close();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
 async function verifyPortableBackup(page, browser) {
   // Seed a binary attachment in the active, disposable Web Work profile.
   await page.evaluate(async () => {

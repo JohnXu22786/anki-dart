@@ -12,6 +12,57 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('CSV numeric type ID wins over an independently named type', () {
+    final index = LocalCsvNotetypeIndex({
+      '7': (Int64(8), 2),
+      'ID seven': (Int64(7), 3),
+      '42': (Int64(50), 4),
+      '+0042': (Int64(60), 5),
+      'ID forty-two': (Int64(42), 6),
+    });
+    expect(index.resolve('7'), (Int64(7), 3));
+    expect(index.resolve('+0042'), (Int64(42), 6));
+  });
+
+  test('CSV numeric fallback uses canonical name only if the ID is absent', () {
+    final index = LocalCsvNotetypeIndex({
+      '42': (Int64(50), 4),
+      '+0042': (Int64(60), 5),
+      '0': (Int64(61), 2),
+    });
+    expect(index.resolve('+0042'), (Int64(50), 4));
+    expect(index.resolve('-000'), (Int64(61), 2));
+    expect(
+      LocalCsvNotetypeIndex({'+0042': (Int64(60), 5)}).resolve('+0042'),
+      isNull,
+    );
+  });
+
+  test('CSV resolves adjacent Web int64s and exact signed boundaries', () {
+    final lower = Int64.parseInt('-9223372036854775808');
+    final upper = Int64.parseInt('9223372036854775807');
+    final left = Int64.parseInt('9007199254740992');
+    final right = Int64.parseInt('9007199254740993');
+    final index = LocalCsvNotetypeIndex({
+      'small large ID': (left, 2),
+      'large ID': (right, 3),
+      'lower limit': (lower, 4),
+      'upper limit': (upper, 5),
+      '9223372036854775808': (Int64(80), 6),
+      '-9223372036854775809': (Int64(81), 7),
+      'Zulu': (Int64(82), 8),
+    });
+    expect(index.resolve('9007199254740992'), (left, 2));
+    expect(index.resolve('9007199254740993'), (right, 3));
+    expect(index.resolve('-9223372036854775808'), (lower, 4));
+    expect(index.resolve('+9223372036854775807'), (upper, 5));
+    expect(index.resolve('9223372036854775808'), (Int64(80), 6));
+    expect(index.resolve('-9223372036854775809'), (Int64(81), 7));
+    expect(index.resolve('9223372036854775809'), isNull);
+    expect(index.resolve('0x52'), isNull);
+    expect(index.resolve(' Zulu '), (Int64(82), 8));
+  });
+
   test('TXT uses tabs unless its header specifies another separator', () {
     expect(
       localCsvDelimiterForFile('notes.TXT', const {}),

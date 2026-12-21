@@ -195,7 +195,7 @@ void main() {
               <apkg_data.Uint8List>[
                 apkg_data.Uint8List.fromList(utf8.encode(key)),
                 apkg_data.Uint8List.fromList(
-                  utf8.encode(db.path + '.not-the-active-collection'),
+                  utf8.encode('${db.path}.not-the-active-collection'),
                 ),
               ],
             ),
@@ -242,7 +242,7 @@ void main() {
 
           // The redirected directory really holds the original database.
           // A missing file at the target would not test directory no-follow.
-          final siblingDirectory = Directory(directory.path + '-target');
+          final siblingDirectory = Directory('${directory.path}-target');
           await directory.rename(siblingDirectory.path);
           await Link(directory.path).create(siblingDirectory.path);
           final target = File(
@@ -256,7 +256,7 @@ void main() {
         }
       } finally {
         await runtime.close();
-        final siblingDirectory = Directory(directory.path + '-target');
+        final siblingDirectory = Directory('${directory.path}-target');
         if (Platform.isLinux) {
           final fixtureLink = Link(directory.path);
           if (await fixtureLink.exists()) await fixtureLink.delete();

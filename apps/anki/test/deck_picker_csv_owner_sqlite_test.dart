@@ -15,6 +15,9 @@ import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+// The raw verification connection must use the same comparison as storage.
+// ignore: implementation_imports
+import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -111,6 +114,7 @@ void main() {
       Map<String, List<List<Object?>>> snapshot(ProfileId profile) {
         final reopened = sqlite3.open(path(profile), mode: OpenMode.readOnly);
         try {
+          registerUnicaseCollation(reopened);
           return {
             for (final clause in [
               'notes ORDER BY id',

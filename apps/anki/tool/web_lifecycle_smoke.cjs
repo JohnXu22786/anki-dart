@@ -588,8 +588,11 @@ async function exerciseMixedCsvNoteTypes(browser) {
   const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-mixed-csv-'));
   const controlName = 'CSV control';
   const targetName = 'Default';
+  let diagnosticPage;
   async function openPage(first, wanted) {
     const p = await context.newPage();
+    diagnosticPage = p;
+    await p.bringToFront();
     await p.goto(baseUrl, { waitUntil: 'networkidle' });
     await waitForFlutterReady(p);
     await p.locator('flt-semantics-placeholder').press('Enter');
@@ -666,6 +669,7 @@ async function exerciseMixedCsvNoteTypes(browser) {
     assert.equal(await locator.count(), 1, label);
   }
   async function seedActualRating(p, deck, marker) {
+    await p.bringToFront();
     await createDeck(p, deck);
     await p.getByRole('button', { name: new RegExp('^More actions for ' + deck) }).press('Enter');
     await button(p, 'Add card').press('Enter');
@@ -674,14 +678,23 @@ async function exerciseMixedCsvNoteTypes(browser) {
       await input.click();
       const focused = input.and(p.locator(':focus'));
       await focused.waitFor();
+      await focused.evaluate(element => new Promise(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          element.select();
+          resolve();
+        }));
+      }));
       await p.keyboard.insertText(value);
       await p.waitForFunction(expected => document.activeElement.value === expected, value);
     }
     await typeField('Front', marker);
     await typeField('Back', marker + ' answer');
-    await button(p, 'Save').click();
-    await p.getByText('Added note. Cards created: 1', { exact: true }).waitFor();
-    await p.getByRole('button', { name: 'Save', exact: true, disabled: false }).waitFor();
+    const save = p.getByRole('button', { name: 'Save', exact: true, disabled: false });
+    await save.waitFor();
+    await save.click();
+    // Match the stock Add journey: wait for the editor to become usable,
+    // then prove the new card from the deck count and subsequent real review.
+    await save.waitFor();
     await button(p, 'Cancel').last().click();
     await p.getByRole('button', { name: new RegExp('^' + deck + ' New: 1') }).waitFor();
     const study = p.getByRole('button', { name: new RegExp('^Study ' + deck) });
@@ -787,6 +800,16 @@ async function exerciseMixedCsvNoteTypes(browser) {
     assert.deepEqual(await inspect(controlAfterGood, 'control-after-good'), controlBefore);
     await controlAfterGood.close();
     console.log('Mixed CSV stock types persisted with exact field mapping across close/reopen');
+  } catch (error) {
+    if (diagnosticPage && !diagnosticPage.isClosed()) {
+      try {
+        const labels = await diagnosticPage.locator('flt-semantics').allTextContents();
+        console.error('Mixed CSV fixture active page', diagnosticPage.url(), labels.slice(0, 220));
+      } catch (diagnosticError) {
+        console.error('Mixed CSV fixture diagnostics unavailable', String(diagnosticError));
+      }
+    }
+    throw error;
   } finally {
     await context.close();
     await fs.rm(dir, { recursive: true, force: true });

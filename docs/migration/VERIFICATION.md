@@ -448,7 +448,7 @@
 - [A24-13](areas/A24.md) 屏幕异步响应过期或页面销毁后不覆盖新状态 — deck_picker_screen_test.dart:3529 选择结果乱序、reviewer_screen_test.dart:2879 过期计时器，仍需覆盖页面销毁时返回
 - [A24-14](areas/A24.md) 大字体/窄屏下复习、浏览和牌组管理仍可操作 — reviewer_screen_test.dart:1728、card_browser_screen_test.dart:27、266、card_browser_preview_screen_test.dart:64、deck_picker_screen_test.dart:3289、3630、card_template_editor_screen_test.dart:263 覆盖部分大字和窄屏布局，未运行
 - [A24-15](areas/A24.md) 牌组、浏览和模板编辑控件具备可访问语义和操作名称 — card_browser_screen_test.dart:1257 行选择语义、deck_picker_screen_test.dart:3233 RTL 旋转后键盘操作、card_template_editor_screen_test.dart:300 键盘返回，需平台读屏实测
-- [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — card_browser_screen_test.dart:172 刷新期间长按旧行，未证明多次查询逆序返回时显示正确
+- [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — [`4818a28b` Flutter 应用测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50808786326/job/156801248833) 中六条 `card_browser_screen_test.dart` 用例通过：迟到的历史恢复不能覆盖新提交查询、同一界面换控制器后的新选区或已确认换牌组；过期错误不掩盖新查询失败，当前错误仍可见；编辑历史时仅把实际换行平铺为空格，并保留字面反斜杠。测试使用受控控制器，没有验证真实 Core、SQLite 或 Web 的并发和持久化。
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — 可定位错误保存及捕获路径；未核验日志过滤和遥测隐私策略
 
 ## MISSING（16）

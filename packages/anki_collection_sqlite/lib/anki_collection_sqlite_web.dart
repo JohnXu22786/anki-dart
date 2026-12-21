@@ -27,9 +27,7 @@ Future<void> deleteWebCollectionGeneration(String databaseName) =>
 /// A new database's upgrade transaction is aborted before it can commit. Only
 /// the resulting AbortError from that deliberate abort means the database was
 /// absent; permission, blocked, and other IndexedDB failures are rethrown.
-Future<web.IDBDatabase?> openExistingWebIndexedDbDatabase(
-  String databaseName,
-) {
+Future<web.IDBDatabase?> openExistingWebIndexedDbDatabase(String databaseName) {
   final request = web.window.indexedDB.open(databaseName);
   final completer = Completer<web.IDBDatabase?>();
   var deliberatelyAbortedNewDatabase = false;
@@ -339,7 +337,8 @@ Future<CollectionSqliteDriver> experimentalWebCollectionSqliteDriver({
   assert(mediaStorage == null || openMediaAfterExistingCheck == null);
   assert(
     requiredExistingLocation != null ||
-        (openMediaAfterExistingCheck == null && onExistingDatabaseOpened == null),
+        (openMediaAfterExistingCheck == null &&
+            onExistingDatabaseOpened == null),
   );
   final sqlite = await WasmSqlite3.loadFromUrlString(sqliteWasmUrl);
   final fileSystem = await IndexedDbFileSystem.open(

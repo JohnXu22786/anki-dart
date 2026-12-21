@@ -411,7 +411,7 @@
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — `local_csv_import_test.dart`；未覆盖UTF-8 BOM及非UTF-8矩阵
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — statistics_media_repository_test.dart:32 静态字段与动态保护
 - [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — 提交 `9329b19` 的[运行日志](https://github.com/JohnXu22786/anki-dart/actions/runs/50195906122/job/154804751897)：真实 SQLite 笔记在预览后加入动态脚本，媒体版本不变；移动和清空均被拒绝，两次尝试后临时文件字节未改，取消引用后可移入垃圾箱并恢复。仅覆盖本地扫描及生产前置检查，垃圾箱为临时目录测试适配器；未覆盖实际 UI、Native Core 或 Web IndexedDB。
-- [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — collection_runtime_platform_native_test.dart:15–114 读取、符号链接及 FIFO 拒绝
+- [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — [`67f96313` Linux Flutter 应用测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50809232631/job/156802757893) 验证 worker 在 ready 前或传出一块后退出会结束等待并报错，VM 错误详情不会外泄；用真实临时文件验证缺失返回空、第一块后取消、多块读取、符号链接及 FIFO 防护。退出夹具不是实际内核故障，未覆盖 Windows 或通过实际 Core 卡片媒体入口的呈现。
 - [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — [Chromium、Firefox、WebKit](https://github.com/JohnXu22786/anki-dart/actions/runs/50808782569/job/156801236840) 用真实编辑器和文件选择器，验证选图后未公开、取消/保存后重载的字段与 IndexedDB 媒体字节、同名批次不覆盖、取消复制草稿不影响父编辑器、NFC 文件名和共享引用。[同一独立提交的常规 Flutter CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50808782569/job/156801237000) 分析无问题，1,368 项通过、2 项跳过；A19 的 15 项均通过，资料库切换、写入失应答和安全重试等由临时 SQLite 适配器覆盖，不代表原生 Core 端到端验证。这是独立分支证据，正式 PR 仍需重跑。
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — 本任务未运行备份测试；源码和本地化说明限定便携备份及导入包大小，但未验证真实文件内容/恢复
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 仅核查服务分流，未改文件

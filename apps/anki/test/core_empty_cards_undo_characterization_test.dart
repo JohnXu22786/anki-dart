@@ -10,7 +10,8 @@ import 'dart:typed_data';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/core_collection_services.dart';
-import 'package:anki_backend_protocol/anki/backend.pb.dart' show BackendInit;
+import 'package:anki_backend_protocol/anki/backend.pb.dart'
+    show BackendError, BackendInit;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' show RemoveCardsRequest;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' show UInt32;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' show AddNoteRequest;
@@ -75,25 +76,77 @@ void main() {
     addTearDown(fixture.dispose);
 
     await _withCore(fixture.subjectPath, (services, dispatch) async {
-      await fixture.expectPreview(services);
-      expect(await _remove(services, [fixture.orphanCard]), 1);
-      final first = await services.getUndoStatus();
-      expect(first.undo, isNotEmpty);
-      expect(await _remove(services, [fixture.emptySibling]), 1);
-      final second = await services.getUndoStatus();
-      expect(second.lastStep, isNot(first.lastStep));
-      expect(second.undo, first.undo);
+      var stage = 'PREVIEW';
+      try {
+        debugPrintSynchronously('A20_10_NATIVE_ALIAS_STAGE $stage');
+        await fixture.expectPreview(services);
 
-      // BackendCollectionService.MergeUndoEntries; this is an isolated
-      // characterization of Core, never a user-visible Undo receipt.
-      await dispatch(
-        1, 11, UInt32(val: first.lastStep).writeToBuffer(),
-      );
-      final merged = await services.getUndoStatus();
-      expect(merged.lastStep, first.lastStep);
-      expect(merged.undo, first.undo);
-      expect((await services.getEmptyCards()).notes, isEmpty);
-      await services.undoCollection();
+        stage = 'REMOVE_A';
+        debugPrintSynchronously('A20_10_NATIVE_ALIAS_STAGE $stage');
+        expect(await _remove(services, [fixture.orphanCard]), 1);
+
+        stage = 'STATUS_A';
+        debugPrintSynchronously('A20_10_NATIVE_ALIAS_STAGE $stage');
+        final first = await services.getUndoStatus();
+        expect(first.undo, isNotEmpty);
+
+        stage = 'REMOVE_B';
+        debugPrintSynchronously('A20_10_NATIVE_ALIAS_STAGE $stage');
+        expect(await _remove(services, [fixture.emptySibling]), 1);
+
+        stage = 'STATUS_B';
+        debugPrintSynchronously('A20_10_NATIVE_ALIAS_STAGE $stage');
+        final second = await services.getUndoStatus();
+        expect(second.lastStep, isNot(first.lastStep));
+        expect(second.undo, first.undo);
+
+        // BackendCollectionService.MergeUndoEntries; this is an isolated
+        // characterization of Core, never a user-visible Undo receipt.
+        stage = 'MERGE_BACKEND_3_11';
+        debugPrintSynchronously('A20_10_NATIVE_ALIAS_STAGE $stage');
+        await dispatch(
+          CoreCollectionServices.backendCollectionServiceId,
+          11,
+          UInt32(val: first.lastStep).writeToBuffer(),
+        );
+
+        stage = 'STATUS_AFTER_MERGE';
+        debugPrintSynchronously('A20_10_NATIVE_ALIAS_STAGE $stage');
+        final merged = await services.getUndoStatus();
+        expect(merged.lastStep, first.lastStep);
+        expect(merged.undo, first.undo);
+
+        stage = 'PREVIEW_AFTER_MERGE';
+        debugPrintSynchronously('A20_10_NATIVE_ALIAS_STAGE $stage');
+        expect((await services.getEmptyCards()).notes, isEmpty);
+
+        stage = 'UNDO';
+        debugPrintSynchronously('A20_10_NATIVE_ALIAS_STAGE $stage');
+        await services.undoCollection();
+      } on CoreBackendException catch (error) {
+        var descriptorKind = 'unparsed';
+        var targetUndoOpNotFound = false;
+        if (error.bytes.length <= 4096) {
+          try {
+            final descriptor = BackendError.fromBuffer(error.bytes);
+            descriptorKind = descriptor.hasKind()
+                ? descriptor.kind.name
+                : 'absent';
+            targetUndoOpNotFound =
+                descriptor.message.contains('target undo op not found');
+          } on Object {
+            descriptorKind = 'invalid-or-non-protobuf';
+          }
+        } else {
+          descriptorKind = 'oversize';
+        }
+        debugPrintSynchronously(
+          'A20_10_NATIVE_ALIAS_ERROR stage=$stage '
+          'status=${error.status} bytes=${error.bytes.length} '
+          'kind=$descriptorKind targetUndoOpNotFound=$targetUndoOpNotFound',
+        );
+        rethrow;
+      }
     });
     expect(_readClosed(fixture.subjectPath), fixture.before);
     expect(_readClosed(fixture.controlPath), fixture.before);

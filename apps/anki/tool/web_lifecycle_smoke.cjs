@@ -640,21 +640,33 @@ async function exerciseMixedCsvNoteTypes(browser) {
     await fs.writeFile(filename, bytes.subarray(offset, offset + manifest.database.length), { flag: 'wx' });
     const db = new DatabaseSync(filename, { readOnly: true });
     try {
-      const rows = (sql) => {
-        const statement = db.prepare(sql);
+      // Read exact portable SQLite rows without using Anki's custom indexes.
+      // BigInt keys preserve the order without Number coercion or row writes.
+      const scan = (table, ...keys) => {
+        const statement = db.prepare('SELECT * FROM ' + table + ' NOT INDEXED');
         statement.setReadBigInts(true);
-        return statement.all();
+        return statement.all().sort((left, right) => {
+          for (const key of keys) {
+            if (left[key] < right[key]) return -1;
+            if (left[key] > right[key]) return 1;
+          }
+          return 0;
+        });
       };
+      const notetypeRows = scan('notetypes', 'id');
+      const fields = scan('fields', 'ntid', 'ord');
+      const widths = new Map();
+      for (const { ntid } of fields) widths.set(ntid, (widths.get(ntid) ?? 0n) + 1n);
       return {
-        types: rows('SELECT id,name,(SELECT COUNT(*) FROM fields WHERE ntid=notetypes.id) AS width FROM notetypes ORDER BY id'),
-        notes: rows('SELECT * FROM notes ORDER BY id'),
-        cards: rows('SELECT * FROM cards ORDER BY id'),
-        revlog: rows('SELECT * FROM revlog ORDER BY id'),
-        decks: rows('SELECT * FROM decks ORDER BY id'),
-        graves: rows('SELECT * FROM graves ORDER BY oid, type'),
-        fields: rows('SELECT * FROM fields ORDER BY ntid, ord'),
-        templates: rows('SELECT * FROM templates ORDER BY ntid, ord'),
-        notetypeRows: rows('SELECT * FROM notetypes ORDER BY id'),
+        types: notetypeRows.map(({ id, name }) => ({ id, name, width: widths.get(id) ?? 0n })),
+        notes: scan('notes', 'id'),
+        cards: scan('cards', 'id'),
+        revlog: scan('revlog', 'id'),
+        decks: scan('decks', 'id'),
+        graves: scan('graves', 'oid', 'type'),
+        fields,
+        templates: scan('templates', 'ntid', 'ord'),
+        notetypeRows,
         mediaDigest: require('node:crypto').createHash('sha256')
           .update(bytes.subarray(offset + manifest.database.length)).digest('hex'),
       };

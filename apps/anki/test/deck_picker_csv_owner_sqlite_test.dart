@@ -187,10 +187,41 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       expect(tester.element(find.byType(DeckPickerScreen)), same(deckPicker));
       expect(find.text('Import CSV'), findsOneWidget);
-      await tester.tap(submit);
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
+      final previewRoute = ModalRoute.of(
+        tester.element(find.text('Import CSV')),
+      )!;
+      final progressLabel = find.text(
+        strings.importInProgress, skipOffstage: false,
+      );
+      final progressRoute = ModalRoute.of(tester.element(progressLabel))!;
+      expect(progressRoute, isNot(same(previewRoute)));
+      expect(progressRoute.isActive, isTrue);
+      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+
+      var previewFinished = false;
+      var progressFinished = false;
+      await tester.runAsync(() async {
+        final previewDone = previewRoute.completed.then((_) {
+          previewFinished = true;
+        });
+        final progressDone = progressRoute.completed.then((_) {
+          progressFinished = true;
+        });
+        await tester.tap(submit);
+        final elapsed = Stopwatch()..start();
+        while ((!previewFinished || !progressFinished) &&
+            elapsed.elapsed < const Duration(seconds: 5)) {
+          await tester.pump(const Duration(milliseconds: 16));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(previewFinished, isTrue, reason: 'CSV preview did not finish');
+        expect(progressFinished, isTrue, reason: 'CSV import did not finish');
+        await previewDone;
+        await progressDone;
+      });
       expect(find.text('Import CSV'), findsNothing);
+      expect(progressLabel, findsNothing);
+      expect(find.byKey(const ValueKey('deck-picker-add')), findsOneWidget);
       expect(runtime.openProfileId, second);
 
       await tester.runAsync(() async {

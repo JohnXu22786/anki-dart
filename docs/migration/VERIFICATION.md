@@ -422,7 +422,7 @@
   - [隔离 Linux 原生 Core 接口测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50707057366/job/156468852560)，诊断提交 `1e16d221853c758fbac66fe66bc4da15ad6efb2a`，固定 Core `e64c6b1`：`apps/anki/test/core_empty_cards_undo_characterization_test.dart` 四个用例在关闭并物理重开资料库后通过。`A20_10_NATIVE_EMPTY_CARDS_REMOVE_UNDO_CLOSED` 对照临时资料库的实际删除，立即调用通用撤销后核对笔记、卡片、复习记录和删除标记；`A20_10_NATIVE_EMPTY_CARDS_ALIAS_UNDO_CLOSED` 验证两次删除在真实合并撤销记录后与第一次的标签、步号相同，但一次通用撤销会恢复两次删除；`A20_10_NATIVE_EMPTY_CARDS_RAW_ROLLBACK_CLOSED` 验证外层数据库事务内删除可见，回滚后数据恢复且未调用撤销；`A20_10_NATIVE_EMPTY_CARDS_NOOP_CLOSED` 验证零删除不改持久化记录，但步号变化而标签不变。仅为临时资料库上的原生接口证据，不是用户界面、其他平台或正式提交同 SHA 的验收；生产 Core 仍只报告删除数。
 - [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作；`collection_undo_status_test.dart`覆盖状态
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — `portable_backup_test.dart`覆盖格式逻辑；不验证浏览器下载交付或原生分享
-- [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — `web_backup_lifecycle_test.dart`；没有浏览器级损坏数据库或升级迁移实测
+- [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — [Web CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50827407465/job/156865523483) 在 Chromium、Firefox、WebKit 验证权威指针或旧指针指向缺失活动代时的处理、重试、无误创建、有效旧指针打开，并核对卡片、复习记录、媒体及对照配置；尚未验证已存在但损坏的活动代恢复、外部并发清除、其他平台的恢复或全部升级路径
 - [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — [Web CI（3ad75e6）](https://github.com/JohnXu22786/anki-dart/actions/runs/50194158992/job/154798768889)：Chromium、Firefox、WebKit 通过真实文件恢复入口触发 IndexedDB 发布事务中止。失败提示后和页面刷新后，活动集合/媒体指针、全部卡片行、非空复习记录及媒体字节摘要均与失败前一致。
 - [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — shared_preferences_screen_test.dart:257、276 当前备份分支及本地化搜索
 - [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — shared_preferences_screen_test.dart:41、114 范围及持久化，未运行

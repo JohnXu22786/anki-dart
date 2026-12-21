@@ -78,10 +78,12 @@ void main() {
         final repository = CollectionDeckPickerRepository(runtime);
 
         Future<void> open(ProfileId profile) async {
+          await runtime.switchProfile(profile, () async {});
           await runtime.openOrCreate(
             profile,
             callbacks: (storage) => appCollectionOpenCallbacks(storage, strings),
           );
+          expect(runtime.openProfileId, profile);
         }
 
         var nonce = 0;

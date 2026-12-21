@@ -232,17 +232,42 @@ jobs:
           git diff --check HEAD
           python3 - "${allowed[@]}" apps/anki/lib/l10n <<'PY'
           import base64, hashlib, subprocess, sys
+          
           git = ["git", "-c", "color.ui=never", "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "HEAD"]
-          stats = subprocess.check_output([*git, "--numstat", "-z", "--", *sys.argv[1:]])
+          allowed_paths = sys.argv[1:]
+          stats = subprocess.check_output([*git, "--numstat", "-z", "--", *allowed_paths])
           if any(record.startswith(b"-\t-\t") for record in stats.split(b"\0")):
               raise SystemExit("Binary output prohibited")
-          data = subprocess.check_output([*git, "--full-index", "--", *sys.argv[1:]])
-          if not 1 <= len(data) <= 128 * 1024:
-              raise SystemExit(f"Patch outside 1..131072-byte scope: {len(data)}")
-          chunks = [data[i:i+3072] for i in range(0, len(data), 3072)]
-          print(f"A19_15_PATCH_BEGIN bytes={len(data)} sha256={hashlib.sha256(data).hexdigest()} chunks={len(chunks)}")
-          for i, c in enumerate(chunks, 1):
-              print(f"A19_15_PATCH_CHUNK {i:03d} {base64.b64encode(c).decode('ascii')}")
+          paths = [item.decode("utf-8") for item in subprocess.check_output(
+              [*git, "--name-only", "-z", "--", *allowed_paths]
+          ).split(b"\0") if item]
+          if not paths or len(paths) != len(set(paths)):
+              raise SystemExit("Formatter patch paths are empty or repeated")
+          raw_cap, aggregate_cap, max_shards = 128 * 1024, 256 * 1024, 3
+          full = subprocess.check_output([*git, "--full-index", "--", *allowed_paths])
+          if not 1 <= len(full) <= aggregate_cap:
+              raise SystemExit(f"Patch outside aggregate 1..{aggregate_cap}-byte scope: {len(full)}")
+          shards = []
+          pending = bytearray()
+          for path in paths:
+              part = subprocess.check_output([*git, "--full-index", "--", path])
+              if not 1 <= len(part) <= raw_cap or not part.startswith(b"diff --git "):
+                  raise SystemExit("Single-file patch outside the shard scope: " + path)
+              if len(pending) + len(part) > raw_cap:
+                  shards.append(bytes(pending))
+                  pending = bytearray()
+              pending.extend(part)
+          if pending:
+              shards.append(bytes(pending))
+          if not 1 <= len(shards) <= max_shards or b"".join(shards) != full:
+              raise SystemExit("Formatter shard grouping is not a bounded partition of the exact patch")
+          print(f"A19_15_PATCH_BEGIN bytes={len(full)} sha256={hashlib.sha256(full).hexdigest()} shards={len(shards)}")
+          for j, shard in enumerate(shards, 1):
+              chunks = [shard[i:i+3072] for i in range(0, len(shard), 3072)]
+              print(f"A19_15_PATCH_SHARD_BEGIN {j:02d} bytes={len(shard)} sha256={hashlib.sha256(shard).hexdigest()} chunks={len(chunks)}")
+              for i, chunk in enumerate(chunks, 1):
+                  print(f"A19_15_PATCH_CHUNK {i:03d} {base64.b64encode(chunk).decode('ascii')}")
+              print(f"A19_15_PATCH_SHARD_END {j:02d}")
           print("A19_15_PATCH_END")
           PY
       - name: Analyze Flutter app

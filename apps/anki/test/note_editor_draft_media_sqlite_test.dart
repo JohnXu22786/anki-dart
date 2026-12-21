@@ -411,36 +411,45 @@ void main() {
   TextField? fieldWidget(WidgetTester tester, int index) =>
       field(index).evaluate().length == 1 ? tester.widget<TextField>(field(index)) : null;
 
+  Finder editorForm() => find.descendant(
+    of: find.byType(NoteEditorScreen),
+    matching: find.byType(ListView),
+  );
+
+  Future<void> revealEditorControl(
+    WidgetTester tester,
+    Finder finder,
+    String phase,
+  ) async {
+    if (finder.evaluate().isNotEmpty) return;
+    // The form's ListView lazily builds the bottom Save/Cancel Wrap.
+    // Target its own outer Scrollable, not an editable field or dialog.
+    final form = editorForm();
+    expect(form, findsOneWidget, reason: '$phase editor form');
+    final scrollable = find.descendant(
+      of: form,
+      matching: find.byElementPredicate(
+        (element) => element.widget is Scrollable &&
+            element.findAncestorWidgetOfExactType<EditableText>() == null,
+      ),
+    );
+    expect(scrollable, findsOneWidget, reason: '$phase outer editor scroll');
+    await tester.scrollUntilVisible(
+      finder,
+      220,
+      scrollable: scrollable,
+      maxScrolls: 14,
+      duration: const Duration(milliseconds: 60),
+    );
+  }
+
   Future<void> tapReady(
     WidgetTester tester,
     Finder finder,
     String phase, {
     bool revealInEditorForm = false,
   }) async {
-    if (revealInEditorForm && finder.evaluate().isEmpty) {
-      // The form's ListView lazily builds the bottom Save/Cancel Wrap.
-      // Target its own outer Scrollable, not an editable field or dialog.
-      final form = find.descendant(
-        of: find.byType(NoteEditorScreen),
-        matching: find.byType(ListView),
-      );
-      expect(form, findsOneWidget, reason: '$phase editor form');
-      final scrollable = find.descendant(
-        of: form,
-        matching: find.byElementPredicate(
-          (element) => element.widget is Scrollable &&
-              element.findAncestorWidgetOfExactType<EditableText>() == null,
-        ),
-      );
-      expect(scrollable, findsOneWidget, reason: '$phase outer editor scroll');
-      await tester.scrollUntilVisible(
-        finder,
-        220,
-        scrollable: scrollable,
-        maxScrolls: 14,
-        duration: const Duration(milliseconds: 60),
-      );
-    }
+    if (revealInEditorForm) await revealEditorControl(tester, finder, phase);
     await reach(tester, '$phase built', () => finder.evaluate().length == 1);
     await tester.ensureVisible(finder);
     final hit = finder.hitTestable();
@@ -565,12 +574,22 @@ void main() {
         tester, find.byKey(saveKey), 'recovery Save', revealInEditorForm: true,
       );
       final changed = find.text(strings.noteEditorDraftImageCommittedChanged);
-      await reach(tester, 'changed generation notice and disabled retry', () {
-        final save = find.byKey(saveKey);
-        return changed.evaluate().length == 1 && save.evaluate().length == 1 &&
-            tester.widget<FilledButton>(save).onPressed == null;
-      });
+      await reach(tester, 'changed generation notice', () =>
+          changed.evaluate().length == 1);
       expect(changed, findsOneWidget);
+
+      // The longer notice can move Save out of the lazily built footer.
+      // Reveal it without tapping or waiting for it to become actionable.
+      final disabledSave = find.byKey(saveKey);
+      await revealEditorControl(tester, disabledSave, 'disabled recovery Save');
+      await reach(tester, 'disabled recovery Save built', () =>
+          disabledSave.evaluate().length == 1);
+      await tester.ensureVisible(disabledSave);
+      await tester.pump();
+      expect(disabledSave, findsOneWidget);
+      expect(tester.getRect(editorForm()).contains(tester.getCenter(disabledSave)), isTrue,
+          reason: 'the disabled Save is visible inside the editor viewport');
+      expect(tester.widget<FilledButton>(disabledSave).onPressed, isNull);
       expect(store.publishWrites, 1);
       await tapReady(
         tester,

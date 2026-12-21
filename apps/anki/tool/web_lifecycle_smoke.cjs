@@ -1161,6 +1161,12 @@ async function verifyDraftImageMedia(page) {
     }, { name: beforeActor.active, collision, actorBytes });
   }
   let persistedRaceMedia = afterCopy;
+  // Flutter also mirrors this message into its separate announcement host.
+  const conflictNotice = page.locator('flt-semantics-host').getByText(
+    'An image name is no longer available. Remove its image markup and insert the image again before saving.',
+    { exact: true },
+  );
+  const activeSave = page.getByRole('button', { name: 'Save', exact: true, disabled: false });
   async function rejectCollision({ note, collision, extra, collisionFirst, recover }) {
     const conflictMarkup = '<img src="' + collision + '">';
     const freeMarkup = '<img src="' + extra + '">';
@@ -1183,21 +1189,36 @@ async function verifyDraftImageMedia(page) {
     };
     assert.deepEqual(await media(), persistedRaceMedia,
       'isolated fixture changed more than its race file');
-    await button('Save').click();
-    await page.getByText('An image name is no longer available.', { exact: false }).waitFor();
+    // Prove the active Add belongs to this exact case, and that the notice
+    // was not already rendered before the Save which should cause it.
+    await requireEditorFields('active draft before collision Save', note, expectedDraft, {
+      title: 'Add note',
+    });
+    await activeSave.waitFor({ state: 'visible', timeout: phaseTimeout });
+    assert.equal(await conflictNotice.isVisible(), false, 'stale collision notice before Save');
+    await activeSave.click({ timeout: phaseTimeout });
+    await conflictNotice.waitFor({ state: 'visible', timeout: phaseTimeout });
     assert.equal(await read('Back'), expectedDraft,
       'conflict changed the user draft');
     assert.deepEqual(await media(), persistedRaceMedia,
       'batch conflict overwrote a file or partially published a free name');
     if (!recover) {
       await button('Cancel').last().click();
-      await button(/^Draft media proof New: 4(?:\s|$)/).waitFor();
+      await editorHeading('Add note').waitFor({ state: 'hidden', timeout: phaseTimeout });
+      await conflictNotice.waitFor({ state: 'hidden', timeout: phaseTimeout });
+      await page.getByRole('button', {
+        name: /^Draft media proof New: 4(?:\s|$)/, exact: true, disabled: false,
+      }).waitFor({ state: 'visible', timeout: phaseTimeout });
+      await page.getByRole('button', {
+        name: /^More actions for Draft media proof/, exact: true, disabled: false,
+      }).waitFor({ state: 'visible', timeout: phaseTimeout });
       return;
     }
     // Resolve the conflict in the actual editor by retaining only the other
     // image reference; do not delete or adopt the fixture's media by name.
     await type('Back', 'Recovered attachment ' + freeMarkup);
     await save();
+    await conflictNotice.waitFor({ state: 'hidden', timeout: phaseTimeout });
     persistedRaceMedia = {
       ...persistedRaceMedia,
       [key]: { ...persistedRaceMedia[key], [extra]: Array.from(savedPng) },

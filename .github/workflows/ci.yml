@@ -524,8 +524,31 @@ jobs:
         working-directory: packages/anki_collection_sqlite
         run: dart pub get
       - name: Check formatting
+        id: a21_stock_format
         working-directory: packages/anki_collection_sqlite
         run: dart format --output=none --set-exit-if-changed lib test tool
+      - name: Capture exact A21 single-file formatter delta
+        if: ${{ failure() && steps.a21_stock_format.outcome == 'failure' }}
+        working-directory: packages/anki_collection_sqlite
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=lib/anki_collection_sqlite_web.dart
+          work="$(mktemp -d)"
+          cp -- "$file" "$work/preimage"
+          trap 'cp -- "$work/preimage" "$file"; rm -rf -- "$work"' EXIT
+          dart --version
+          git hash-object "$file"
+          dart format --output=write "$file"
+          git hash-object "$file"
+          git diff --no-ext-diff -- "$file" > "$work/formatter.patch"
+          size="$(wc -c < "$work/formatter.patch")"
+          test "$size" -gt 0
+          test "$size" -le 24576
+          printf 'A21_FORMAT_BYTES=%s\n' "$size"
+          sha256sum "$work/formatter.patch"
+          base64 -w0 "$work/formatter.patch" | fold -w 2000 |
+            awk '{printf "A21_FORMAT_CHUNK_%03d=%s\n", NR, $0}'
       - name: Analyze SQLite adapter
         working-directory: packages/anki_collection_sqlite
         run: dart analyze lib test tool

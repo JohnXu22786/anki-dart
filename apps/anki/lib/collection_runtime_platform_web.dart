@@ -280,7 +280,7 @@ Future<({String database, bool fromLegacy})?> _preflightOrdinarySelectedCollecti
   }
   if (selected == null) {
     selected = web.window.localStorage.getItem(
-      'anki.collection.active.' + collectionProfileKey(profileId),
+      'anki.collection.active.${collectionProfileKey(profileId)}',
     );
     selectedFromLegacy = selected != null;
   }

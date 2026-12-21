@@ -30,7 +30,7 @@ import 'package:anki_backend_protocol/anki/tags.pb.dart'
 import 'package:fixnum/fixnum.dart';
 import 'package:html/parser.dart' show parseFragment;
 import 'package:anki_backend_models/anki_backend_models.dart'
-    show RevlogEntry, RevlogReviewKind;
+    show Note, RevlogEntry, RevlogReviewKind, fieldIsEmpty;
 
 import 'collection_runtime.dart';
 
@@ -151,6 +151,117 @@ String expandMediaFields(String template, Map<String, String> fields) {
     }
   }
   return out.toString();
+}
+
+
+final _mediaSection = RegExp(r'\{\{\s*([#^/])\s*([A-Za-z][A-Za-z0-9 _-]*)\s*\}\}');
+final _mediaField = RegExp(r'\{\{\s*([A-Za-z][A-Za-z0-9 _-]*)\s*\}\}');
+final _sectionImage = RegExp(r'<img[ \t]+src="([^"<>\r\n]+)"[ \t]*>', caseSensitive: false);
+final _sectionSound = RegExp(r'\[sound:([^\[\]\r\n]+)\]');
+final _sectionText = RegExp(r'[^<>{}\[\]]+');
+final _mediaSectionMarker = RegExp(r'\{\{\s*[#^/]');
+final _mediaBasename = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
+final _safeConditionalText = RegExp(r'^[A-Za-z0-9 _.-]*$');
+const _reservedMediaFields = {
+  'frontside', 'tags', 'type', 'deck', 'subdeck', 'card', 'cardid', 'cardflag',
+};
+
+/// Reports complete image/sound atoms inside fully proven active ordinary
+/// sections. Never evaluate HTML, helpers, filters or script. Even inactive
+/// branches must parse successfully before any new references are returned.
+String expandConditionalMediaFields(
+  String format,
+  Map<String, String> fields,
+) {
+  if (!_fieldMedia.hasMatch(format) || !_mediaSectionMarker.hasMatch(format)) {
+    return '';
+  }
+  if (format.length > 65536) return '';
+  bool ordinary(String name) =>
+      !_reservedMediaFields.contains(name.toLowerCase()) &&
+      !RegExp(r'^c[0-9]+$', caseSensitive: false).hasMatch(name) &&
+      fields.containsKey(name);
+
+  final sections = <({String name, bool active})>[];
+  final result = <String>{};
+  for (var cursor = 0; cursor < format.length;) {
+    final section = _mediaSection.matchAsPrefix(format, cursor);
+    if (section != null) {
+      final name = section[2]!.trim();
+      if (!ordinary(name)) return '';
+      final marker = section[1];
+      if (marker == '/') {
+        if (sections.isEmpty || sections.removeLast().name != name) return '';
+      } else {
+        if (sections.length >= 32) return '';
+        final nonempty = !fieldIsEmpty(fields[name]!);
+        sections.add((
+          name: name,
+          active: (sections.isEmpty || sections.last.active) &&
+              (marker == '#' ? nonempty : !nonempty),
+        ));
+      }
+      cursor = section.end;
+      continue;
+    }
+    final image = _sectionImage.matchAsPrefix(format, cursor);
+    final atom = image ?? _sectionSound.matchAsPrefix(format, cursor);
+    if (atom != null) {
+      var understood = true;
+      var substituted = false;
+      final basename = atom[1]!.replaceAllMapped(_mediaField, (match) {
+        final name = match[1]!.trim();
+        if (!ordinary(name)) {
+          understood = false;
+          return '';
+        }
+        substituted = true;
+        final value = fields[name]!;
+        if (!_mediaBasename.hasMatch(value) || value.contains('..')) {
+          understood = false;
+        }
+        return value;
+      });
+      // An empty/complex field in a known inactive branch cannot contribute,
+      // but the reference grammar (including field identity) stays strict.
+      final rendered = sections.isEmpty || sections.last.active;
+      final skeleton = atom[1]!.replaceAllMapped(_mediaField, (match) {
+        if (!ordinary(match[1]!.trim())) return '{unknown}';
+        return 'x';
+      });
+      if (!_mediaBasename.hasMatch(skeleton) || skeleton.contains('..')) {
+        return '';
+      }
+      // Unsafe emitted values can open a comment or change markup context
+      // for later atoms. Withhold the whole format, not just this atom.
+      if (rendered &&
+          (!understood ||
+              !_mediaBasename.hasMatch(basename) ||
+              basename.contains('..'))) {
+        return '';
+      }
+      if (rendered && sections.isNotEmpty && substituted) {
+        result.add(image == null ? '[sound:$basename]' : '<img src="$basename">');
+      }
+      cursor = atom.end;
+      continue;
+    }
+    final plainField = _mediaField.matchAsPrefix(format, cursor);
+    if (plainField != null) {
+      final name = plainField[1]!.trim();
+      if (!ordinary(name)) return '';
+      if ((sections.isEmpty || sections.last.active) &&
+          !_safeConditionalText.hasMatch(fields[name]!)) {
+        return '';
+      }
+      cursor = plainField.end;
+      continue;
+    }
+    final plainText = _sectionText.matchAsPrefix(format, cursor);
+    if (plainText == null) return '';
+    cursor = plainText.end;
+  }
+  return sections.isEmpty ? result.join('\n') : '';
 }
 
 /// Builds the read-only local report from raw note fields and the collection's
@@ -611,6 +722,7 @@ final class CollectionStatisticsMediaProvider
           ].any(_fieldMedia.hasMatch))) type.id.value: type,
       };
       final expanded = <Int64, Set<String>>{};
+      final candidates = <Int64, Note>{};
       final originalSchema = storage.editorSchema;
       if (dynamicTypes.isNotEmpty) {
         for (final id in fields.keys) {
@@ -618,6 +730,19 @@ final class CollectionStatisticsMediaProvider
           if (note == null) throw StateError('Media sources changed');
           final type = dynamicTypes[note.notetypeId];
           if (type == null) continue;
+          if (!type.isCloze &&
+              !type.isImageOcclusion &&
+              type.fields.length == note.fields.length &&
+              type.fields.map((field) => field.name).toSet().length ==
+                  type.fields.length &&
+              type.templates.any((template) => [
+                template.config.qFormat,
+                template.config.aFormat,
+                template.config.qFormatBrowser,
+                template.config.aFormatBrowser,
+              ].any(_mediaSectionMarker.hasMatch))) {
+            candidates[id] = note;
+          }
           final values = {
             for (var i=0; i<type.fields.length && i<note.fields.length; i++)
               type.fields[i].name: note.fields[i],
@@ -632,6 +757,37 @@ final class CollectionStatisticsMediaProvider
                 (expanded[id] ??= <String>{}).add(extra);
               }
             }
+          }
+        }
+      }
+      final conditionalDisplay = <String>{};
+      final cardsByNote = await storage.cardsOfNotes(candidates.keys);
+      for (final entry in cardsByNote.entries) {
+        final note = candidates[entry.key]!;
+        final type = dynamicTypes[note.notetypeId]!;
+        final seen = <int>{};
+        final ambiguous = <int>{};
+        for (final card in entry.value) {
+          if (!seen.add(card.templateIdx)) ambiguous.add(card.templateIdx);
+        }
+        final values = {
+          for (var index = 0; index < type.fields.length; index++)
+            type.fields[index].name: note.fields[index],
+        };
+        for (final ordinal in seen.difference(ambiguous)) {
+          final matches = type.templates
+              .where((template) => template.ord == ordinal)
+              .toList();
+          if (matches.length != 1) continue;
+          final template = matches.single.config;
+          for (final format in [
+            template.qFormat,
+            template.aFormat,
+            template.qFormatBrowser,
+            template.aFormatBrowser,
+          ]) {
+            final extra = expandConditionalMediaFields(format, values);
+            if (extra.isNotEmpty) conditionalDisplay.add(extra);
           }
         }
       }
@@ -658,7 +814,9 @@ final class CollectionStatisticsMediaProvider
       }
 
       return localMediaCheckResponse(
-        fields.values.followedBy(expanded.values.expand((values) => values)),
+        fields.values
+            .followedBy(expanded.values.expand((values) => values))
+            .followedBy(conditionalDisplay),
         media,
         trashNames: names,
         restoreLocal: trash == null

@@ -412,7 +412,7 @@
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — statistics_media_repository_test.dart:32 静态字段与动态保护
 - [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — 提交 `9329b19` 的[运行日志](https://github.com/JohnXu22786/anki-dart/actions/runs/50195906122/job/154804751897)：真实 SQLite 笔记在预览后加入动态脚本，媒体版本不变；移动和清空均被拒绝，两次尝试后临时文件字节未改，取消引用后可移入垃圾箱并恢复。仅覆盖本地扫描及生产前置检查，垃圾箱为临时目录测试适配器；未覆盖实际 UI、Native Core 或 Web IndexedDB。
 - [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — collection_runtime_platform_native_test.dart:15–114 读取、符号链接及 FIFO 拒绝
-- [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — `note_editor_media_markup_test.dart`存在未执行；暂存路径测试需定位
+- [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — [Chromium、Firefox、WebKit](https://github.com/JohnXu22786/anki-dart/actions/runs/50712076063/job/156484615810) 在真实编辑器使用文件选择器，验证选图未公开、取消/保存及重载后精确的字段和 IndexedDB 媒体字节、同名批次不覆盖、复制草稿取消不影响父编辑器、NFC 文件名和共享引用。[Flutter/临时 SQLite 专项作业](https://github.com/JohnXu22786/anki-dart/actions/runs/50712076063/job/156484615879)的 15 项具名专项及选定回归通过，覆盖资料库切换、写入失应答和安全重试等故障；这是测试适配器证据，不是原生 Core 端到端结果。该诊断的常规分析失败，完整 Flutter 测试未运行；不计正式分支全量验证。
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — 本任务未运行备份测试；源码和本地化说明限定便携备份及导入包大小，但未验证真实文件内容/恢复
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 仅核查服务分流，未改文件
 - [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — [Flutter 双 SQLite 文件测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50431170719/job/155604752706)：真实菜单确认后重开，选中库 `nextPos` 从 101 校准为 0，另一库保持 202；取消、关闭与切换配置不校准，双库笔记、卡片及复习记录不变。[独立 Core 记录后端测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50260593452/job/155017996507)仅验证租约与调用边界

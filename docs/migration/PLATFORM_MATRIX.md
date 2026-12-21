@@ -410,7 +410,7 @@
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — Dart本地扫描会尝试静态替换模板字段，但条件模板依赖卡片上下文，未能解析时保持不确定
 - [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — Flutter非Core路径静态扫描HTML/字段/CSS并报告不确定项；无法执行卡片脚本或动态HTML；本地临时目录防误删已有运行证据，非 Core/Web 验证
 - [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — collection_runtime_platform_web.dart:345–356 明确拒绝 Core 文件读取和暂存，不代表本地媒体不可用
-- [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — 暂存文件生命周期和已上传集合媒体的回收不同
+- [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — 实现与浏览器实测限当前可写的 Web 非 Core（SQLite/WASM + IndexedDB）普通图片路径。Android、iOS、Windows、macOS、Linux 的生产 Core 路径以及遮挡图未改动；临时 SQLite 测试适配器不证明原生生产覆盖。
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — AnkiDroid自动备份委托Core；Dart另有包含媒体的便携备份/导出与浏览器存储约束，不能把no-media历史备份视作包含媒体
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 本地扫描未见同等重命名和批量引用修正
 - [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — Android 先提示确认；Flutter 维护菜单也会确认并绑定所选资料库。[Flutter 双 SQLite 文件测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50431170719/job/155604752706)覆盖取消、关闭、切换配置与选中库检查；未验收 Android 系统对话框路径

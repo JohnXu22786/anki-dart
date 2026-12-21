@@ -33,6 +33,34 @@ abstract interface class CollectionMediaImportStorage {
   Future<void> removeFilesIfOwned(Iterable<String> names, String token);
 }
 
+/// Outcome of a batch of ordinary note-editor media publication.
+enum CollectionEditorMediaPublication { published, nameTaken, changed }
+
+/// A confirmed publication returns the media generation committed with it.
+/// A collision or changed expected generation is a confirmed no-write result.
+typedef CollectionEditorMediaPublicationResult = ({
+  CollectionEditorMediaPublication outcome,
+  String? version,
+});
+
+/// A publication attempt was rejected before any writer transaction began.
+final class CollectionEditorMediaPublicationNotStarted implements Exception {
+  const CollectionEditorMediaPublicationNotStarted(this.cause);
+
+  final Object cause;
+}
+
+/// Optional atomic no-overwrite publishing for ordinary editor images.
+///
+/// This is not part of the note's SQLite transaction. A thrown error may
+/// leave the outcome unknown, so the editor must not resend or delete files.
+abstract interface class CollectionEditorMediaPublishStorage {
+  Future<CollectionEditorMediaPublicationResult> publishEditorMediaIfAbsent(
+    Map<String, List<int>> files, {
+    String? expectedVersion,
+  });
+}
+
 /// Rejects invalid names at the shared API boundary before platform access.
 String validateAnkiMediaFilename(String filename) {
   if (filename.isEmpty ||

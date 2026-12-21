@@ -596,6 +596,91 @@ void main() {
     },
   );
 
+  test('CSV refuses an approved catalog after a same-width field change', () async {
+    final storage = await _openLatestCollection(path);
+    var random = BigInt.one;
+    final deck = await storage.getOrCreateNormalDeckUndoable('CSV review');
+    Future<Map<NotetypeId, List<int>>> catalog() async => {
+      for (final type in await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      ))
+        type.id: type.toProto().writeToBuffer(),
+    };
+    try {
+      await storage.addInitialStockNoteTypes(
+        names: _InitialText().stockNotetypeNames,
+        randomU64: () => random += BigInt.one,
+        now: DateTime.now(),
+      );
+      final mid = await storage.queryInt(
+        "SELECT id FROM notetypes WHERE name='Basic'",
+      );
+      final before = await catalog();
+      await storage.executeBatch(
+        "UPDATE fields SET name='Prompt' WHERE ntid=$mid AND ord=0",
+      );
+      Note row() => Note(
+        notetypeId: Int64(mid),
+        guid: 'fresh-csv',
+        fields: ['question', 'answer'],
+      );
+      await expectLater(
+        storage.importNotesAtomically(
+          [row()],
+          deckId: deck.id,
+          expectedCsvNotetypes: before,
+        ),
+        throwsFormatException,
+      );
+      for (final table in ['notes', 'cards', 'revlog']) {
+        expect(await storage.queryInt('SELECT COUNT(*) FROM $table'), 0);
+      }
+      // The approval resolved "42" by canonical name because ID 42 did
+      // not exist. A new ID with that number must invalidate that receipt.
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notetypes WHERE id=42'), 0);
+      await storage.executeBatch(
+        "UPDATE notetypes SET name='42' WHERE id=$mid",
+      );
+      final beforeCollision = await catalog();
+      await storage.executeBatch("""
+INSERT INTO notetypes(id,name,mtime_secs,usn,config)
+  SELECT 42,'New type 42',mtime_secs,usn,config FROM notetypes WHERE id=$mid;
+INSERT INTO fields(ntid,ord,name,config)
+  SELECT 42,ord,name,config FROM fields WHERE ntid=$mid;
+INSERT INTO templates(ntid,ord,name,mtime_secs,usn,config)
+  SELECT 42,ord,name,mtime_secs,usn,config FROM templates WHERE ntid=$mid;
+""");
+      await expectLater(
+        storage.importNotesAtomically(
+          [row()],
+          deckId: deck.id,
+          expectedCsvNotetypes: beforeCollision,
+        ),
+        throwsFormatException,
+      );
+      for (final table in ['notes', 'cards', 'revlog']) {
+        expect(await storage.queryInt('SELECT COUNT(*) FROM $table'), 0);
+      }
+
+      final refreshed = await storage.importNotesAtomically(
+        [row()],
+        deckId: deck.id,
+        expectedCsvNotetypes: await catalog(),
+      );
+      expect(refreshed.added, 1);
+    } finally {
+      await storage.close();
+    }
+    final reopened = await _openLatestCollection(path);
+    try {
+      expect(await reopened.queryInt('SELECT COUNT(*) FROM notes'), 1);
+      expect(await reopened.queryInt('SELECT COUNT(*) FROM cards'), 1);
+      expect(await reopened.queryInt('SELECT COUNT(*) FROM revlog'), 0);
+    } finally {
+      await reopened.close();
+    }
+  });
+
   test('collection package keeps all media and full profile data', () async {
     final db = await _openLatestCollection(
       path,

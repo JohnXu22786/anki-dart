@@ -523,6 +523,49 @@ jobs:
       - name: Resolve SQLite adapter dependencies
         working-directory: packages/anki_collection_sqlite
         run: dart pub get
+      # Temporary A18-09 diagnostic only. Remove this step from any formal PR.
+      - name: Capture exact A18 SQLite formatter output (diagnostic)
+        working-directory: packages/anki_collection_sqlite
+        run: |
+          set -euo pipefail
+          dart format lib/src/local_csv_import.dart lib/src/collection_sqlite_storage.dart test/collection_sqlite_storage_test.dart
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          import subprocess
+          from pathlib import Path
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], cwd=root)
+
+          root = Path(subprocess.check_output(
+              ["git", "rev-parse", "--show-toplevel"], text=True
+          ).strip())
+          allow = (
+              "packages/anki_collection_sqlite/lib/src/local_csv_import.dart",
+              "packages/anki_collection_sqlite/lib/src/collection_sqlite_storage.dart",
+              "packages/anki_collection_sqlite/test/collection_sqlite_storage_test.dart",
+          )
+          changed = {path.decode("utf-8") for path in
+                     git("diff", "--name-only", "-z", "HEAD").split(b"\0") if path}
+          if not changed.issubset(allow):
+              raise SystemExit(f"Formatter touched paths outside the allowlist: {sorted(changed - set(allow))}")
+          git("diff", "--check", "HEAD", "--", *allow)
+          payload = git("diff", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "HEAD", "--", *allow)
+          if len(payload) > 48_000:
+              raise SystemExit("Formatter delta exceeds 48,000 bytes; stop and inspect without truncation")
+          print("A18_FORMAT_CHECKOUT", git("rev-parse", "HEAD").decode("ascii").strip())
+          for name in allow:
+              content = (root / name).read_bytes()
+              print("A18_FORMAT_FILE", name, len(content),
+                    git("hash-object", "--", name).decode("ascii").strip(),
+                    hashlib.sha256(content).hexdigest())
+          encoded = base64.b64encode(payload).decode("ascii")
+          chunks = [encoded[i:i + 2048] for i in range(0, len(encoded), 2048)]
+          print("A18_FORMAT_PATCH", len(payload), hashlib.sha256(payload).hexdigest(), len(chunks))
+          for index, chunk in enumerate(chunks, 1):
+              print(f"A18_FORMAT_B64 {index:03d}/{len(chunks):03d} {chunk}")
+          PY
       - name: Check formatting
         working-directory: packages/anki_collection_sqlite
         run: dart format --output=none --set-exit-if-changed lib test tool

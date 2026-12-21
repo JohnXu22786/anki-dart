@@ -3167,6 +3167,7 @@ INSERT OR REPLACE INTO cards (
     required Int64 deckId,
     List<Int64>? rowDeckIds,
     Set<int>? mappedFieldIndexes,
+    Map<NotetypeId, List<int>>? expectedCsvNotetypes,
     bool updateTags = true,
     Set<String>? guidValuesToMatch,
     protoImport.CsvMetadata_DupeResolution dupeResolution =
@@ -3178,6 +3179,7 @@ INSERT OR REPLACE INTO cards (
     deckId: deckId,
     rowDeckIds: rowDeckIds,
     mappedFieldIndexes: mappedFieldIndexes,
+    expectedCsvNotetypes: expectedCsvNotetypes,
     updateTags: updateTags,
     guidValuesToMatch: guidValuesToMatch,
     dupeResolution: dupeResolution,
@@ -3189,6 +3191,7 @@ INSERT OR REPLACE INTO cards (
     required Int64 deckId,
     List<Int64>? rowDeckIds,
     Set<int>? mappedFieldIndexes,
+    Map<NotetypeId, List<int>>? expectedCsvNotetypes,
     bool updateTags = true,
     Set<String>? guidValuesToMatch,
     protoImport.CsvMetadata_DupeResolution dupeResolution =
@@ -3201,6 +3204,14 @@ INSERT OR REPLACE INTO cards (
       throw ArgumentError.value(notes.length, 'notes', 'exceeds import limit');
     }
     if (notes.isEmpty) return const CollectionCsvImportResult();
+    // Capture the approved catalog before waiting for the write lock. The
+    // entire catalog is needed: a new numeric ID can supersede a name.
+    final expected = expectedCsvNotetypes == null
+        ? null
+        : {
+            for (final entry in expectedCsvNotetypes.entries)
+              entry.key: List<int>.unmodifiable(entry.value),
+          };
     return _withExternalCollectionMutation(() async {
       if (_closing || _connectionClosed || _closed) {
         throw StateError('collection storage is closing');
@@ -3235,6 +3246,24 @@ INSERT OR REPLACE INTO cards (
         var updated = 0;
         var preserved = 0;
         try {
+          if (expected != null) {
+            final ids = await getAllNotetypeIds();
+            final current = await getNotetypesByIds(ids);
+            if (current.length != expected.length ||
+                current.length != ids.length ||
+                current.any((type) {
+                  final before = expected[type.id];
+                  return before == null ||
+                      !_sameBytes(before, type.toProto().writeToBuffer());
+                }) ||
+                notes.any((note) {
+                  return !expected.containsKey(NotetypeId(note.notetypeId));
+                })) {
+              throw const FormatException(
+                'CSV note types changed. Reopen import and check the preview.',
+              );
+            }
+          }
           final guidMatches =
               dupeResolution !=
                       protoImport.CsvMetadata_DupeResolution.DUPLICATE &&

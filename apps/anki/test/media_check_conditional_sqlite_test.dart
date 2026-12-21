@@ -49,8 +49,7 @@ void main() {
       for (final table in ['notes', 'cards', 'revlog', 'templates'])
         table: [
           for (final row in database.select(
-            'SELECT * FROM $table ORDER BY ' +
-                (table == 'templates' ? 'ntid, ord' : 'id'),
+            "SELECT * FROM $table ORDER BY ${table == 'templates' ? 'ntid, ord' : 'id'}",
           ))
             row.values.toList(),
         ],
@@ -100,7 +99,9 @@ void main() {
         note.prepareForUpdate(type, normalizeText: false);
         await storage.addNote(note);
         final cardId = await storage.addCard(models.Card.newCard(
-          noteId: note.id, templateIdx: type.templates[0].ord,
+          noteId: note.id,
+          templateIdx: type.templates[0].ord ??
+              (throw StateError('Missing template ordinal')),
           deckId: Int64.ONE, due: 30 + index,
         ));
         // Synthetic known Good history; no review UI is exercised.

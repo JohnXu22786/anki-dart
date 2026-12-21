@@ -87,15 +87,15 @@ void main() {
     const later = '{{#Back}}<img src="cover-{{Front}}.png">{{/Back}}';
     const opener = '{{#Back}}<img src="{{Wrapper}}">{{/Back}}';
     final unsafe = {'Front': 'bird', 'Back': 'yes', 'Wrapper': '<!--'};
-    expect(expandConditionalMediaFields('{{Wrapper}}' + later, unsafe), isEmpty);
+    expect(expandConditionalMediaFields('{{Wrapper}}$later', unsafe), isEmpty);
     expect(expandConditionalMediaFields(opener + later, {
       ...unsafe, 'Wrapper': '"><!--',
     }), isEmpty);
-    expect(expandConditionalMediaFields('{{Wrapper}}' + later, {
+    expect(expandConditionalMediaFields('{{Wrapper}}$later', {
       ...unsafe, 'Wrapper': 'plain text',
     }), '<img src="cover-bird.png">');
     expect(expandConditionalMediaFields(
-      '{{^Back}}{{Wrapper}}{{/Back}}' + later, unsafe,
+      '{{^Back}}{{Wrapper}}{{/Back}}$later', unsafe,
     ), '<img src="cover-bird.png">');
   });
 

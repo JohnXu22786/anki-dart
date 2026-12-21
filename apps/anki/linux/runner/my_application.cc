@@ -1,11 +1,207 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <linux/stat.h>
+#include <stdint.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
 
 #include "flutter/generated_plugin_registrant.h"
+
+static constexpr char kCollectionCapacityChannel[] =
+    "net.anki/collection_capacity";
+static constexpr char kCollectionCapacityMethod[] =
+    "readActiveProfileCapacity";
+
+static gchar* copy_utf8_bytes(FlValue* value, gsize maximum_length) {
+  if (value == nullptr || fl_value_get_type(value) != FL_VALUE_TYPE_UINT8_LIST) {
+    return nullptr;
+  }
+  const gsize length = fl_value_get_length(value);
+  if (length == 0 || length > maximum_length) return nullptr;
+  const uint8_t* bytes = fl_value_get_uint8_list(value);
+  if (bytes == nullptr || memchr(bytes, '\0', length) != nullptr ||
+      !g_utf8_validate(reinterpret_cast<const gchar*>(bytes), length, nullptr)) {
+    return nullptr;
+  }
+  return g_strndup(reinterpret_cast<const gchar*>(bytes), length);
+}
+
+static gboolean is_profile_key(const gchar* key) {
+  if (key == nullptr || key[0] == '\0') return FALSE;
+  for (const gchar* cursor = key; *cursor != '\0'; cursor++) {
+    if (!(g_ascii_isalnum(*cursor) || *cursor == '_' || *cursor == '-')) {
+      return FALSE;
+    }
+  }
+  return TRUE;
+}
+
+static gchar* current_support_root() {
+  const gchar* data_home = g_get_user_data_dir();
+  gchar* current = g_build_filename(data_home, APPLICATION_ID, nullptr);
+  // Match path_provider_linux's compatibility rule: use the application-ID
+  // directory when present; otherwise use its existing executable-name root.
+  if (g_file_test(current, G_FILE_TEST_IS_DIR)) return current;
+  g_free(current);
+
+  gchar executable[PATH_MAX];
+  const ssize_t count =
+      readlink("/proc/self/exe", executable, sizeof(executable) - 1);
+  if (count <= 0 ||
+      static_cast<size_t>(count) >= sizeof(executable) - 1) {
+    return nullptr;
+  }
+  executable[count] = '\0';
+  gchar* name = g_path_get_basename(executable);
+  gchar* extension = strrchr(name, '.');
+  if (extension != nullptr) *extension = '\0';
+  if (name[0] == '\0') {
+    g_free(name);
+    return nullptr;
+  }
+  current = g_build_filename(data_home, name, nullptr);
+  g_free(name);
+  if (!g_file_test(current, G_FILE_TEST_IS_DIR)) {
+    g_free(current);
+    return nullptr;
+  }
+  return current;
+}
+
+static FlValue* read_active_profile_capacity(FlValue* arguments) {
+  if (arguments == nullptr || fl_value_get_type(arguments) != FL_VALUE_TYPE_LIST ||
+      fl_value_get_length(arguments) != 2) {
+    return fl_value_new_null();
+  }
+  g_autofree gchar* key =
+      copy_utf8_bytes(fl_value_get_list_value(arguments, 0), 256);
+  g_autofree gchar* captured_path =
+      copy_utf8_bytes(fl_value_get_list_value(arguments, 1), PATH_MAX - 1);
+  if (!is_profile_key(key) || captured_path == nullptr) {
+    return fl_value_new_null();
+  }
+
+  g_autofree gchar* support_root = current_support_root();
+  if (support_root == nullptr) return fl_value_new_null();
+  g_autofree gchar* expected_path =
+      g_build_filename(support_root, "collections", key, "collection.anki2",
+                       nullptr);
+  if (!g_path_is_absolute(captured_path) ||
+      g_strcmp0(expected_path, captured_path) != 0) {
+    return fl_value_new_null();
+  }
+
+  // This is a read-only snapshot of the app's captured collection path; the
+  // Core bridge does not expose its open database descriptor. External actors
+  // replacing app data outside the runtime lease are not synchronized here.
+  // Open the profile hierarchy from the app's support root, rejecting
+  // redirected collections/profile directories and the database leaf.
+  int root_fd =
+      open(support_root, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
+  if (root_fd < 0) return fl_value_new_null();
+  int collections_fd =
+      openat(root_fd, "collections",
+             O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
+  close(root_fd);
+  if (collections_fd < 0) return fl_value_new_null();
+  int profile_fd =
+      openat(collections_fd, key,
+             O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
+  close(collections_fd);
+  if (profile_fd < 0) return fl_value_new_null();
+
+  // SQLite's POSIX advisory locks belong to the process: even closing a
+  // separate read-only handle to the live DB inode can release Core's locks.
+  // Do not open the collection file. Query its no-follow metadata relative
+  // to the pinned profile directory, then sample the directory's filesystem
+  // only with positive proof that the file is on the exact same mount.
+  int64_t collection_bytes = 0;
+  int64_t available_bytes = 0;
+#if defined(SYS_statx) && defined(STATX_MNT_ID) && \
+    defined(AT_EMPTY_PATH) && defined(AT_NO_AUTOMOUNT)
+  constexpr unsigned kFileMask =
+      STATX_TYPE | STATX_INO | STATX_SIZE | STATX_MNT_ID;
+  struct statx before {};
+  struct statx parent {};
+  struct statx after {};
+  struct statvfs volume {};
+  const bool stable =
+      syscall(SYS_statx, profile_fd, "collection.anki2",
+              AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT, kFileMask, &before) == 0 &&
+      (before.stx_mask & kFileMask) == kFileMask &&
+      S_ISREG(before.stx_mode) &&
+      syscall(SYS_statx, profile_fd, "", AT_EMPTY_PATH | AT_NO_AUTOMOUNT,
+              STATX_MNT_ID, &parent) == 0 &&
+      (parent.stx_mask & STATX_MNT_ID) != 0 &&
+      parent.stx_mnt_id == before.stx_mnt_id &&
+      parent.stx_dev_major == before.stx_dev_major &&
+      parent.stx_dev_minor == before.stx_dev_minor &&
+      fstatvfs(profile_fd, &volume) == 0 &&
+      syscall(SYS_statx, profile_fd, "collection.anki2",
+              AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT, kFileMask, &after) == 0 &&
+      (after.stx_mask & kFileMask) == kFileMask &&
+      S_ISREG(after.stx_mode) &&
+      after.stx_mnt_id == before.stx_mnt_id &&
+      after.stx_dev_major == before.stx_dev_major &&
+      after.stx_dev_minor == before.stx_dev_minor &&
+      after.stx_ino == before.stx_ino && after.stx_size == before.stx_size;
+  close(profile_fd);
+  const uintmax_t block_size = static_cast<uintmax_t>(volume.f_frsize);
+  const uintmax_t available_blocks = static_cast<uintmax_t>(volume.f_bavail);
+  if (!stable || block_size == 0 ||
+      available_blocks > static_cast<uintmax_t>(G_MAXINT64) / block_size ||
+      before.stx_size > static_cast<uintmax_t>(G_MAXINT64)) {
+    return fl_value_new_null();
+  }
+  available_bytes = static_cast<int64_t>(available_blocks * block_size);
+  collection_bytes = static_cast<int64_t>(before.stx_size);
+#else
+  close(profile_fd);
+  return fl_value_new_null();
+#endif
+
+  FlValue* result = fl_value_new_map();
+  fl_value_set_string_take(result, "collectionBytes",
+                           fl_value_new_int(collection_bytes));
+  fl_value_set_string_take(result, "availableBytes",
+                           fl_value_new_int(available_bytes));
+  return result;
+}
+
+static void collection_capacity_method_call_cb(FlMethodChannel*,
+                                               FlMethodCall* method_call,
+                                               gpointer) {
+  if (g_strcmp0(fl_method_call_get_name(method_call),
+                kCollectionCapacityMethod) != 0) {
+    fl_method_call_respond_not_implemented(method_call, nullptr);
+    return;
+  }
+  g_autoptr(FlValue) result =
+      read_active_profile_capacity(fl_method_call_get_args(method_call));
+  fl_method_call_respond_success(method_call, result, nullptr);
+}
+
+static void register_collection_capacity_channel(FlView* view) {
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  FlMethodChannel* channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      kCollectionCapacityChannel, FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      channel, collection_capacity_method_call_cb, nullptr, nullptr);
+  // The view is the messenger owner; keep the channel alive for its lifetime.
+  g_object_set_data_full(G_OBJECT(view), "anki-collection-capacity-channel",
+                         channel, g_object_unref);
+}
+
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -74,6 +270,7 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  register_collection_capacity_channel(view);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

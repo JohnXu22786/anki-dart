@@ -12,6 +12,7 @@ import 'package:anki_dart/deck_picker.dart'
         DeckPickerExportOptions;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data' as apkg_data show Uint8List;
 
@@ -44,6 +45,57 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+// The Flutter Linux integration test and runner share one native process.
+// Hold a real SQLite rollback-journal lock and inspect from another process,
+// never from a second descriptor in this app. python3 is a Linux CI test
+// dependency only, not used by the app or by non-Linux journeys.
+Future<void> _expectLinuxCapacityPreservesSqliteLock(
+  File file,
+  Future<Map<String, int>?> Function() measure,
+) async {
+  Future<String> observer() async {
+    const script = '''
+import pathlib
+import sqlite3
+import sys
+
+uri = pathlib.Path(sys.argv[1]).as_uri() + '?mode=ro'
+try:
+    with sqlite3.connect(uri, uri=True, timeout=0) as db:
+        db.execute('SELECT count(*) FROM sqlite_schema').fetchone()
+    print('readable')
+except sqlite3.OperationalError as error:
+    if getattr(error, 'sqlite_errorcode', None) not in (5, 6):
+        raise
+    print('blocked')
+''';
+    final result = await Process.run(
+      'python3',
+      ['-c', script, file.path],
+    ).timeout(const Duration(seconds: 10));
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+    return result.stdout.toString().trim();
+  }
+
+  final connection = sqlite3.open(file.path);
+  try {
+    final mode = connection.select('PRAGMA journal_mode = DELETE');
+    expect(mode.single.columnAt(0), 'delete');
+    connection.execute('BEGIN EXCLUSIVE');
+    try {
+      expect(await observer(), 'blocked');
+      final capacity = await measure();
+      expect(capacity?['collectionBytes'], await file.length());
+      expect(await observer(), 'blocked');
+    } finally {
+      connection.execute('ROLLBACK');
+    }
+    expect(await observer(), 'readable');
+  } finally {
+    connection.close();
+  }
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -75,10 +127,10 @@ void main() {
     ),
   );
 
-  testWidgets('Android capacity reads the active disposable Core database', (
+  testWidgets('Android/Linux capacity reads the active disposable Core database', (
     tester,
   ) async {
-    if (!Platform.isAndroid) return;
+    if (!Platform.isAndroid && !Platform.isLinux) return;
     await tester.runAsync(() async {
       final profile = ProfileId(
         'capacity-acceptance-${DateTime.now().microsecondsSinceEpoch}',
@@ -92,22 +144,81 @@ void main() {
       const channel = MethodChannel('net.anki/collection_capacity');
 
       Future<Map<String, int>?> readRawKey(String key) =>
-          channel.invokeMapMethod<String, int>('readActiveProfileCapacity', key);
+          channel.invokeMapMethod<String, int>(
+            'readActiveProfileCapacity',
+            Platform.isLinux
+                ? <apkg_data.Uint8List>[
+                    apkg_data.Uint8List.fromList(utf8.encode(key)),
+                    apkg_data.Uint8List.fromList(
+                      utf8.encode(
+                        path.join(
+                          support.path,
+                          'collections',
+                          key,
+                          'collection.anki2',
+                        ),
+                      ),
+                    ),
+                  ]
+                : key,
+          );
 
       try {
         expect(await readAndroidCollectionVolumeCapacity(runtime), isNull);
         expect(await readRawKey('../$key'), isNull);
+        if (Platform.isLinux) {
+          final malformedKey = apkg_data.Uint8List.fromList(
+            utf8.encode('$key\u0000suffix'),
+          );
+          final validPath = apkg_data.Uint8List.fromList(
+            utf8.encode(db.path),
+          );
+          expect(
+            await channel.invokeMapMethod<String, int>(
+              'readActiveProfileCapacity',
+              <apkg_data.Uint8List>[malformedKey, validPath],
+            ),
+            isNull,
+          );
+        }
         expect(await readRawKey(key), isNull);
         await runtime.openCore(profile);
-        final before = await db.readAsBytes();
-        expect(before, isNotEmpty);
+        // Linux Core shares the process; opening and closing a second
+        // collection descriptor to inspect bytes could release SQLite locks.
+        final androidBytes = Platform.isAndroid ? await db.readAsBytes() : null;
+        final beforeSize = await db.length();
+        expect(beforeSize, greaterThan(0));
+        if (Platform.isLinux) {
+          expect(
+            await channel.invokeMapMethod<String, int>(
+              'readActiveProfileCapacity',
+              <apkg_data.Uint8List>[
+                apkg_data.Uint8List.fromList(utf8.encode(key)),
+                apkg_data.Uint8List.fromList(
+                  utf8.encode(db.path + '.not-the-active-collection'),
+                ),
+              ],
+            ),
+            isNull,
+          );
+        }
         final measurement = await readAndroidCollectionVolumeCapacity(runtime);
         expect(measurement, isNotNull);
-        expect(measurement!.collectionBytes, before.length);
-        expect(measurement.availableBytes, greaterThan(0));
-        expect(await db.readAsBytes(), before);
+        expect(measurement!.collectionBytes, beforeSize);
+        expect(
+          measurement.availableBytes,
+          Platform.isLinux ? greaterThanOrEqualTo(0) : greaterThan(0),
+        );
+        if (androidBytes != null) {
+          expect(await db.readAsBytes(), androidBytes);
+        } else {
+          expect(await db.length(), beforeSize);
+        }
         await runtime.close();
         expect(await readAndroidCollectionVolumeCapacity(runtime), isNull);
+        if (Platform.isLinux) {
+          await _expectLinuxCapacityPreservesSqliteLock(db, () => readRawKey(key));
+        }
 
         // A directory or a symlink at the canonical collection filename isn't
         // a database file for which we can report trusted capacity.
@@ -119,17 +230,49 @@ void main() {
         await Link(db.path).create(sibling.path);
         expect(await readRawKey(key), isNull);
         expect(await sibling.readAsBytes(), isNotEmpty);
+        if (Platform.isLinux) {
+          await Link(db.path).delete();
+          await sibling.rename(db.path);
+          await runtime.openCore(profile);
+          final reopened = await readAndroidCollectionVolumeCapacity(runtime);
+          expect(reopened?.collectionBytes, await db.length());
+          await runtime.close();
+          final saved = await db.readAsBytes();
+          expect(saved, isNotEmpty);
+
+          // The redirected directory really holds the original database.
+          // A missing file at the target would not test directory no-follow.
+          final siblingDirectory = Directory(directory.path + '-target');
+          await directory.rename(siblingDirectory.path);
+          await Link(directory.path).create(siblingDirectory.path);
+          final target = File(
+            path.join(siblingDirectory.path, 'collection.anki2'),
+          );
+          expect(await target.readAsBytes(), saved);
+          expect(await readRawKey(key), isNull);
+          expect(await target.readAsBytes(), saved);
+          await Link(directory.path).delete();
+          await siblingDirectory.rename(directory.path);
+        }
       } finally {
         await runtime.close();
+        final siblingDirectory = Directory(directory.path + '-target');
+        if (Platform.isLinux) {
+          final fixtureLink = Link(directory.path);
+          if (await fixtureLink.exists()) await fixtureLink.delete();
+          if (await siblingDirectory.exists()) {
+            await siblingDirectory.delete(recursive: true);
+          }
+        }
         if (await directory.exists()) await directory.delete(recursive: true);
       }
     });
   });
 
-  testWidgets('Android maintenance menu probes the active Core database', (
+  testWidgets('Android/Linux maintenance menu probes the active Core database', (
     tester,
   ) async {
-    if (!Platform.isAndroid) return;
+    if (!Platform.isAndroid && !Platform.isLinux) return;
     final profile = ProfileId(
       'capacity-menu-acceptance-${DateTime.now().microsecondsSinceEpoch}',
     );

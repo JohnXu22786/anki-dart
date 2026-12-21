@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -14,11 +16,14 @@ import 'collection_runtime.dart';
 
 const _channel = MethodChannel('net.anki/collection_capacity');
 
-/// Measures the app-owned Android database held by [runtime]'s current Core
-/// lease. A missing or stale collection leaves its capacity unknown.
+/// Measures the app-owned Android/Linux database held by [runtime]'s current
+/// Core lease. A missing or stale collection leaves its capacity unknown.
 Future<({int collectionBytes, int availableBytes})?>
 readAndroidCollectionVolumeCapacity(CollectionRuntime runtime) async {
-  if (!Platform.isAndroid || !runtime.coreOwnsCollection) return null;
+  if ((!Platform.isAndroid && !Platform.isLinux) ||
+      !runtime.coreOwnsCollection) {
+    return null;
+  }
   final profile = runtime.openProfileId;
   final owner = runtime.coreBackend;
   if (profile == null || owner == null) return null;
@@ -38,9 +43,15 @@ readAndroidCollectionVolumeCapacity(CollectionRuntime runtime) async {
       if (collectionPath != expected || runtime.openProfileId != profile) {
         return null;
       }
+      final arguments = Platform.isLinux
+          ? <Uint8List>[
+              Uint8List.fromList(utf8.encode(key)),
+              Uint8List.fromList(utf8.encode(collectionPath)),
+            ]
+          : key;
       final result = await _channel.invokeMethod<Object?>(
         'readActiveProfileCapacity',
-        key,
+        arguments,
       );
       if (!identical(runtime.coreBackend, owner) ||
           runtime.openProfileId != profile) {

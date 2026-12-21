@@ -584,7 +584,42 @@ async function exerciseMixedCsvNoteTypes(browser) {
   const assert = require('node:assert/strict');
   const fs = require('node:fs/promises');
   const path = require('node:path');
-  const { DatabaseSync } = require('node:sqlite');
+  const { execFileSync } = require('node:child_process');
+  // Read only the test's exported disposable copy. Register the schema's
+  // collation in Python's SQLite (node:sqlite cannot register it). A full
+  // table scan must not compare names or depend on a substitute comparator.
+  const readPhysicalRows = `
+import base64
+import json
+from pathlib import Path
+import sqlite3
+import sys
+
+db = sqlite3.connect(Path(sys.argv[1]).resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+def forbidden_comparison(left, right):
+    raise AssertionError("raw snapshot unexpectedly compared unicase text")
+def serialize(value):
+    if isinstance(value, int):
+        return {"int64": str(value)}
+    if isinstance(value, bytes):
+        return {"blob": base64.b64encode(value).decode("ascii")}
+    return value
+try:
+    db.execute("PRAGMA query_only = ON")
+    db.create_collation("unicase", forbidden_comparison)
+    db.row_factory = sqlite3.Row
+    tables = ("notes", "cards", "revlog", "decks", "graves", "notetypes", "fields", "templates")
+    result = {
+        table: [
+            {name: serialize(row[name]) for name in row.keys()}
+            for row in db.execute("SELECT * FROM " + table + " NOT INDEXED")
+        ]
+        for table in tables
+    }
+    print(json.dumps(result, allow_nan=False))
+finally:
+    db.close()
+`;
   const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-mixed-csv-'));
   const controlName = 'CSV control';
   const targetName = 'Default';
@@ -638,41 +673,40 @@ async function exerciseMixedCsvNoteTypes(browser) {
     const manifest = JSON.parse(bytes.subarray(48, offset));
     const filename = path.join(dir, label + '.anki2');
     await fs.writeFile(filename, bytes.subarray(offset, offset + manifest.database.length), { flag: 'wx' });
-    const db = new DatabaseSync(filename, { readOnly: true });
-    try {
-      // Read exact portable SQLite rows without using Anki's custom indexes.
-      // BigInt keys preserve the order without Number coercion or row writes.
-      const scan = (table, ...keys) => {
-        const statement = db.prepare('SELECT * FROM ' + table + ' NOT INDEXED');
-        statement.setReadBigInts(true);
-        return statement.all().sort((left, right) => {
-          for (const key of keys) {
-            if (left[key] < right[key]) return -1;
-            if (left[key] > right[key]) return 1;
-          }
-          return 0;
-        });
-      };
-      const notetypeRows = scan('notetypes', 'id');
-      const fields = scan('fields', 'ntid', 'ord');
-      const widths = new Map();
-      for (const { ntid } of fields) widths.set(ntid, (widths.get(ntid) ?? 0n) + 1n);
-      return {
-        types: notetypeRows.map(({ id, name }) => ({ id, name, width: widths.get(id) ?? 0n })),
-        notes: scan('notes', 'id'),
-        cards: scan('cards', 'id'),
-        revlog: scan('revlog', 'id'),
-        decks: scan('decks', 'id'),
-        graves: scan('graves', 'oid', 'type'),
-        fields,
-        templates: scan('templates', 'ntid', 'ord'),
-        notetypeRows,
-        mediaDigest: require('node:crypto').createHash('sha256')
-          .update(bytes.subarray(offset + manifest.database.length)).digest('hex'),
-      };
-    } finally {
-      db.close();
-    }
+    const output = execFileSync('python3', ['-c', readPhysicalRows, filename], {
+      encoding: 'utf8', timeout: 10000, maxBuffer: 16 * 1024 * 1024,
+    });
+    const tables = JSON.parse(output, (_, value) => {
+      if (value && typeof value === 'object') {
+        if (Object.hasOwn(value, 'int64')) return BigInt(value.int64);
+        if (Object.hasOwn(value, 'blob')) return Buffer.from(value.blob, 'base64');
+      }
+      return value;
+    });
+    const scan = (table, ...keys) => tables[table].sort((left, right) => {
+      for (const key of keys) {
+        if (left[key] < right[key]) return -1;
+        if (left[key] > right[key]) return 1;
+      }
+      return 0;
+    });
+    const notetypeRows = scan('notetypes', 'id');
+    const fields = scan('fields', 'ntid', 'ord');
+    const widths = new Map();
+    for (const { ntid } of fields) widths.set(ntid, (widths.get(ntid) ?? 0n) + 1n);
+    return {
+      types: notetypeRows.map(({ id, name }) => ({ id, name, width: widths.get(id) ?? 0n })),
+      notes: scan('notes', 'id'),
+      cards: scan('cards', 'id'),
+      revlog: scan('revlog', 'id'),
+      decks: scan('decks', 'id'),
+      graves: scan('graves', 'oid', 'type'),
+      fields,
+      templates: scan('templates', 'ntid', 'ord'),
+      notetypeRows,
+      mediaDigest: require('node:crypto').createHash('sha256')
+        .update(bytes.subarray(offset + manifest.database.length)).digest('hex'),
+    };
   }
 
   const button = (p, name) => p.getByRole('button', { name, exact: true });

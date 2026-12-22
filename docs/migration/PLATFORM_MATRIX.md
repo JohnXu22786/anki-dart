@@ -405,12 +405,12 @@
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — 牌组页仅 Core 支持整库操作。Linux CI 的 Flutter 部件测试连接真实原生 Core，覆盖四种导出→恢复组合；替换了最终保存交付，未操作系统文件选择器，未验收其他原生平台同组合。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-14](areas/A17.md) 文件导出交付和取消 — Android文件访问框架、桌面保存对话框与Web下载行为不同；宿主文件访问失败可能发生在Core导出之后
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — 本地路径支持deck列及按行目的地；Core处理规则独立
-- [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — 本地实现依所选全局类型字段映射，异构行支持范围有限
+- [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 本地拒绝非 UTF-8，Core 需独立测试
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — Dart本地扫描会尝试静态替换模板字段，但条件模板依赖卡片上下文，未能解析时保持不确定
 - [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — Flutter非Core路径静态扫描HTML/字段/CSS并报告不确定项；无法执行卡片脚本或动态HTML；本地临时目录防误删已有运行证据，非 Core/Web 验证
-- [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — collection_runtime_platform_web.dart:345–356 明确拒绝 Core 文件读取和暂存，不代表本地媒体不可用
-- [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — 暂存文件生命周期和已上传集合媒体的回收不同
+- [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — Linux Flutter 已实测本地媒体读取层；Windows 与其他宿主未覆盖。Web 不支持 Core 文件读取和暂存，不代表本地媒体不可用。
+- [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — 实现与浏览器实测限当前可写的 Web 非 Core（SQLite/WASM + IndexedDB）普通图片路径。Android、iOS、Windows、macOS、Linux 的生产 Core 路径以及遮挡图未改动；临时 SQLite 测试适配器不证明原生生产覆盖。
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — AnkiDroid自动备份委托Core；Dart另有包含媒体的便携备份/导出与浏览器存储约束，不能把no-media历史备份视作包含媒体
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 本地扫描未见同等重命名和批量引用修正
 - [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — Android 先提示确认；Flutter 维护菜单也会确认并绑定所选资料库。[Flutter 双 SQLite 文件测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50431170719/job/155604752706)覆盖取消、关闭、切换配置与选中库检查；未验收 Android 系统对话框路径
@@ -419,7 +419,7 @@
 - [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — Android 上游删除结果提示带撤销；Flutter SQLite 的本次删除撤销只在 Linux CI 的应用与存储测试中覆盖。Flutter Core 仍只报告删除数，不提供撤销动作；Linux CI 上仅测试固定版本的原生 Core 接口，并非界面验收。未验收其他原生平台、真机、Apple 或 Web
 - [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — Android显示持续菜单项；Flutter历史操作通过上下文SnackBar动作暴露，不是持久历史菜单
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — backup_history_screen.dart:420 需要 PortableBackupActions，只有 Web 实现。原生 Core 集合导出见 A17
-- [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — verifiedCandidates 负责保留清理，不是启动恢复
+- [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — 普通 Web 启动遇到已缺失的明确活动代时显示恢复提示和重试，不回退至空默认库；恢复试用路径不变；尚未验证已存在但损坏的活动代恢复、外部并发清除、其他平台的恢复或全部升级路径
 - [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — Web 已验证 IndexedDB 发布中止后的页面刷新；原生后端跨故障原子性尚未验证
 - [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — Flutter 只呈现已实现的分组；原生 PreferenceFragment 的其余分组不能据此视为已迁移
 - [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — preferences_accessibility.xml:8–29 卡片、图片、按钮分别为 10–300、50–300、10–200，reviewer_display_preferences.dart:18–21 仅支持 50–200、50–200、80–160

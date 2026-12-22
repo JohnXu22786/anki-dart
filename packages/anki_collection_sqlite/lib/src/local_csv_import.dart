@@ -173,14 +173,48 @@ final class CsvDestinationError extends FormatException {
   final int row;
 }
 
+/// Indexes per-record CSV type lookups without passing IDs through JS Number.
+final class LocalCsvNotetypeIndex {
+  LocalCsvNotetypeIndex(Map<String, (Int64, int)> types)
+    : _byName = Map.unmodifiable(types),
+      _byId = {for (final target in types.values) target.$1.toString(): target};
+
+  final Map<String, (Int64, int)> _byName;
+  final Map<String, (Int64, int)> _byId;
+
+  static final _decimal = RegExp(r'^[+-]?[0-9]+$');
+  static final _minI64 = BigInt.parse('-9223372036854775808');
+  static final _maxI64 = BigInt.parse('9223372036854775807');
+  static final _optionalSign = RegExp(r'^[+-]');
+  static final _leadingZeroes = RegExp(r'^0+');
+
+  (Int64, int)? resolve(String value) {
+    // Local CSV has always trimmed destination cells; Core does not trim them.
+    final name = value.trim();
+    if (name.isEmpty) return null;
+    if (!_decimal.hasMatch(name)) return _byName[name];
+    final digits = name
+        .replaceFirst(_optionalSign, '')
+        .replaceFirst(_leadingZeroes, '');
+    if (digits.length > 19) return _byName[name];
+    final decimal = digits.isEmpty ? '0' : digits;
+    final encoded = name.startsWith('-') ? '-$decimal' : decimal;
+    final number = BigInt.parse(encoded, radix: 10);
+    if (number < _minI64 || number > _maxI64) return _byName[name];
+    final canonical = number.toString();
+    return _byId[canonical] ?? _byName[canonical];
+  }
+}
+
 /// Resolve all destinations before starting a single collection transaction.
 /// The approved mapping must cover the widest type in the batch.
 (List<Note>, List<Int64>) localCsvBatch(
   LocalCsvDocument document,
   import_proto.CsvMetadata metadata,
   Map<String, Int64> decks,
-  Map<String, (Int64, int)> types,
-) {
+  Map<String, (Int64, int)> types, {
+  LocalCsvNotetypeIndex? typeIndex,
+}) {
   final deck = document.directiveColumn('deck');
   final type = document.directiveColumn('notetype');
   final reserved = {if (deck != null) deck, if (type != null) type};
@@ -203,6 +237,7 @@ final class CsvDestinationError extends FormatException {
     metadata,
   );
   final ids = <Int64>[];
+  final resolvedTypes = typeIndex ?? LocalCsvNotetypeIndex(types);
   for (final (i, row) in document.rows.indexed) {
     String value(int column) =>
         column <= row.length ? row[column - 1].trim() : '';
@@ -214,7 +249,7 @@ final class CsvDestinationError extends FormatException {
       );
     ids.add(id);
     if (type != null) {
-      final target = types[value(type)];
+      final target = resolvedTypes.resolve(value(type));
       if (target == null)
         throw CsvDestinationError(
           i + 1,

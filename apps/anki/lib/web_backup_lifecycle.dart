@@ -58,6 +58,10 @@ Future<bool> restorePreviousWebCollectionGeneration({
   return true;
 }
 
+final class WebSelectedCollectionUnavailable implements Exception {
+  const WebSelectedCollectionUnavailable();
+}
+
 enum WebProfileLockSupportIssue { insecureOrigin, locksUnavailable }
 
 WebProfileLockSupportIssue? webProfileLockSupportIssue({

@@ -413,6 +413,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   CardBrowserSnapshot? _snapshot;
   _BrowserLoadState _loadState = _BrowserLoadState.loading;
   int _requestGeneration = 0;
+  int _searchHistoryIntent = 0;
   double _resultsScrollOffset = 0;
   bool? _lastWideLayout;
   bool? _lastShortResultsLayout;
@@ -459,6 +460,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     if (oldWidget.controller != widget.controller ||
         oldWidget.launchDeckId != widget.launchDeckId ||
         oldWidget.launchOption != widget.launchOption) {
+      _searchHistoryIntent++;
       _searchController.clear();
       _searchHistory = const [];
       _searchFilters = const BrowserSearchFilters();
@@ -572,6 +574,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     // Browsers may report the IME's composition confirmation as a submit.
     // Keep the query editable until composition has ended.
     if (!value.composing.isCollapsed) return;
+    _searchHistoryIntent++;
     _searchFocusNode.unfocus();
     _browserFocusNode.requestFocus();
     unawaited(_search(value.text));
@@ -670,37 +673,53 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   }) async {
     final historyController = widget.controller;
     if (historyController is! CardBrowserSearchHistoryController) return;
-    await _runAction(() async {
-      final request =
-          await (historyController as CardBrowserSearchHistoryController)
-              .restoreSearchHistoryEntry(entry);
-      if (!mounted || historyController != widget.controller) return;
-      final restoredDeck = request.filters.decks.firstOrNull;
-      if (historyController is CardBrowserDeckSelectionController) {
-        final deckController =
-            historyController as CardBrowserDeckSelectionController;
-        final selectedDeckId = await deckController.loadSelectedBrowserDeck();
-        final selectedDeckName = await deckController
-            .loadSelectedBrowserDeckName();
-        setState(() {
-          _selectedBrowserDeckId = selectedDeckId;
-          _selectedBrowserDeckName = selectedDeckName;
-          _searchFilters = request.filters;
-        });
-      } else {
-        setState(() {
-          _selectedBrowserDeckId = restoredDeck == null
-              ? null
-              : Int64.parseInt(restoredDeck.id.toString());
-          _selectedBrowserDeckName = restoredDeck?.name;
-          _searchFilters = request.filters;
-        });
-      }
-      _searchController.text = request.query.replaceAll('\n', ' ');
-      _searchFocusNode.unfocus();
-      if (submit) _browserFocusNode.requestFocus();
-      if (submit) await _searchRequest(request);
-    });
+    final intent = ++_searchHistoryIntent;
+    final requestGeneration = _requestGeneration;
+    bool isCurrentIntent() =>
+        mounted &&
+        identical(historyController, widget.controller) &&
+        intent == _searchHistoryIntent &&
+        requestGeneration == _requestGeneration;
+
+    await _runAction(
+      () async {
+        final request =
+            await (historyController as CardBrowserSearchHistoryController)
+                .restoreSearchHistoryEntry(entry);
+        if (!isCurrentIntent()) return;
+        final restoredDeck = request.filters.decks.firstOrNull;
+        if (historyController is CardBrowserDeckSelectionController) {
+          final deckController =
+              historyController as CardBrowserDeckSelectionController;
+          final selectedDeckId = await deckController.loadSelectedBrowserDeck();
+          if (!isCurrentIntent()) return;
+          final selectedDeckName =
+              await deckController.loadSelectedBrowserDeckName();
+          if (!isCurrentIntent()) return;
+          setState(() {
+            _selectedBrowserDeckId = selectedDeckId;
+            _selectedBrowserDeckName = selectedDeckName;
+            _searchFilters = request.filters;
+          });
+        } else {
+          setState(() {
+            _selectedBrowserDeckId = restoredDeck == null
+                ? null
+                : Int64.parseInt(restoredDeck.id.toString());
+            _selectedBrowserDeckName = restoredDeck?.name;
+            _searchFilters = request.filters;
+          });
+        }
+        if (!isCurrentIntent()) return;
+        _searchController.text = request.query.replaceAll('\n', ' ');
+        _searchFocusNode.unfocus();
+        if (submit) _browserFocusNode.requestFocus();
+        if (submit && isCurrentIntent()) {
+          await _searchRequest(request);
+        }
+      },
+      isCurrent: isCurrentIntent,
+    );
   }
 
   Future<void> _editSearchFilters() async {
@@ -1074,7 +1093,12 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         ],
       ),
     );
-    if (!mounted || result == null) return;
+    if (!mounted ||
+        !identical(controller, widget.controller) ||
+        result == null) {
+      return;
+    }
+    _searchHistoryIntent++;
     final deckId = result == Int64.ZERO ? null : result;
     await _runAction(() async {
       final snapshot = await (controller as CardBrowserDeckSelectionController)
@@ -2313,13 +2337,16 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     }
   }
 
-  Future<void> _runAction(Future<void> Function() action) async {
+  Future<void> _runAction(
+    Future<void> Function() action, {
+    bool Function()? isCurrent,
+  }) async {
     try {
       await action();
     } catch (error) {
-      _showActionError(error);
+      if (isCurrent?.call() ?? true) _showActionError(error);
     } finally {
-      _refreshNoteUpdateUndoStatus();
+      if (isCurrent?.call() ?? true) _refreshNoteUpdateUndoStatus();
     }
   }
 

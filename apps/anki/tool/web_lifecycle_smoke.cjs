@@ -145,7 +145,12 @@ async function flutterContext(browser) {
     const databases = await page.evaluate(() => indexedDB.databases());
     assertCollectionDatabase(databases);
     await page.getByRole('button', { name: 'Open decks' }).click();
+    await exerciseDraftImageJourney(browser);
+    // The isolated feature context may have taken browser focus, especially on WebKit.
+    await page.bringToFront();
     await exerciseStudyJourney(page);
+    await exerciseMixedCsvNoteTypes(browser);
+    await page.bringToFront();
     await createDeck(page, 'Before snapshot');
     await page.getByRole('button', { name: 'Preferences' }).click();
     await page.getByText('Browser-local collection snapshots').waitFor();
@@ -180,12 +185,20 @@ async function flutterContext(browser) {
         localStorage.getItem(key)?.startsWith('anki.collection.restore.')),
       { timeout: 60000 },
     );
-    await page.evaluate(() => {
-      for (const key of Object.keys(localStorage)) {
-        if (key.startsWith('anki.collection.active.')) {
-          localStorage.removeItem(key);
-        }
+    const restoredWorkSelection = await page.evaluate(() => {
+      const prefix = 'anki.collection.active.';
+      const keys = Object.keys(localStorage).filter(key => key.startsWith(prefix));
+      const restored = keys.filter(key =>
+        localStorage.getItem(key)?.startsWith('anki.collection.restore.'));
+      if (restored.length !== 1) {
+        throw new Error('Expected exactly one fresh restored-profile selector');
       }
+      const result = {
+        profileKey: restored[0].slice(prefix.length),
+        generation: localStorage.getItem(restored[0]),
+      };
+      for (const key of keys) localStorage.removeItem(key);
+      return result;
     });
     await page.waitForFunction(() => {
       const button = [...document.querySelectorAll('[role="button"]')].find(
@@ -240,57 +253,15 @@ async function flutterContext(browser) {
     await page.getByText('Collection could not be opened').waitFor({
       timeout: 60000,
     });
+    await page.getByText(
+      'The collection is closed. Reload when browser storage is available to reopen it.',
+    ).waitFor({ state: 'hidden' });
     await page.evaluate(() => sessionStorage.removeItem('block-indexeddb'));
     await page.reload({ waitUntil: 'networkidle' });
     await waitForFlutterReady(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
     await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
-    const backupDatabase = await page.evaluate(async () => {
-      for (const { name } of await indexedDB.databases()) {
-        if (!name.startsWith('anki.collection.backups.')) continue;
-        const database = await new Promise((resolve, reject) => {
-          const request = indexedDB.open(name, 2);
-          request.onerror = () => reject(request.error);
-          request.onsuccess = () => resolve(request.result);
-        });
-        const activeName = await new Promise((resolve, reject) => {
-          const transaction = database.transaction('metadata', 'readonly');
-          const request = transaction.objectStore('metadata').get(
-            'active-generation',
-          );
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-        database.close();
-        if (activeName?.startsWith('anki.collection.restore.')) return name;
-      }
-      return undefined;
-    });
-    if (!backupDatabase) throw new Error('missing backup metadata database');
-    await page.evaluate(async (databaseName) => {
-      const database = await new Promise((resolve, reject) => {
-        const request = indexedDB.open(databaseName, 2);
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => resolve(request.result);
-      });
-      await new Promise((resolve, reject) => {
-        const transaction = database.transaction('metadata', 'readwrite');
-        transaction.objectStore('metadata').put(
-          'anki.collection.restore.missing-generation',
-          'active-generation',
-        );
-        transaction.oncomplete = resolve;
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-      });
-      database.close();
-    }, backupDatabase);
-    await page.reload({ waitUntil: 'networkidle' });
-    await waitForFlutterReady(page);
-    await page.locator('flt-semantics-placeholder').press('Enter');
-    await page.getByText('Collection could not be opened').waitFor({
-      timeout: 60000,
-    });
+    await exerciseMissingSelectedCollection(page, restoredWorkSelection);
     console.log(JSON.stringify({
       persistedGradeAndCsvImport: true,
       editedNoteExportVerified: true,
@@ -577,6 +548,1313 @@ async function exerciseStudyJourney(page) {
   // targeting the menu so Enter cannot open the Browser note editor.
   await button(/^Journey New: 1 Learning: 1 Due: 0/).waitFor();
 }
+// Real chooser → editor → persisted profile-local IndexedDB media.
+async function exerciseDraftImageJourney(browser) {
+  // Separate storage so this test cannot change the stock backup smoke's
+  // exact single-file manifest and other journey fixtures.
+  const testContext = await flutterContext(browser);
+  let page;
+  try {
+    page = await testContext.newPage();
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    await button('Set up Anki').click();
+    await page.getByText('Active profile: Default').waitFor();
+    await button('Profiles').click();
+    await button(/Add profile/).click();
+    await page.getByLabel('Profile name').fill('Web Work');
+    await button('Add').click();
+    await button(/Web Work/).first().click();
+    await button('Close').click();
+    await page.getByText('Active profile: Web Work').waitFor();
+    await button('Open decks').click();
+    await verifyDraftImageMedia(page);
+  } catch (error) {
+    // This isolated page is still open; the stock outer catch sees the
+    // unrelated main-page route after this context is closed.
+    if (page && !page.isClosed()) {
+      let timer;
+      const describePage = page.evaluate(() => {
+        const clip = value => (value ?? '').trim().slice(0, 240);
+        const describe = node => ({
+          role: node.getAttribute('role') ?? node.tagName,
+          name: clip(node.getAttribute('aria-label') ?? node.textContent),
+          value: typeof node.value === 'string' ? clip(node.value) : null,
+          disabled: node.getAttribute('aria-disabled') ?? node.disabled ?? null,
+        });
+        return {
+          active: document.activeElement ? describe(document.activeElement) : null,
+          controls: Array.from(document.querySelectorAll(
+            'flt-semantics-host :is(h1,h2,h3,[role="heading"],[role="textbox"],' +
+            '[role="button"],[role="dialog"],[aria-live]), ' +
+            'flt-text-editing-host textarea, flt-text-editing-host input:not([type="file"])',
+          )).slice(0, 36).map(describe),
+        };
+      }).catch(() => null);
+      const labels = await Promise.race([
+        describePage,
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), 1500); }),
+      ]).finally(() => clearTimeout(timer));
+      console.error('A19-15 isolated editor diagnostics', JSON.stringify({
+        proof: error.a19EditorProof ?? null,
+        labels,
+      }));
+      if (error.a19EditorProof?.persisted) {
+        try {
+          const physical = await probeDraftImagePersistedRow(page, error.a19EditorProof);
+          console.error('A19-15 read-only persisted fixture diagnostic', JSON.stringify(physical));
+        } catch (probeError) {
+          console.error('A19-15 persisted fixture diagnostic unavailable:', String(
+            probeError?.message ?? probeError,
+          ).slice(0, 280));
+        }
+      }
+    }
+    throw error;
+  } finally {
+    await testContext.close();
+  }
+}
+
+// Failure-only supplementary evidence for the one fixture row. This does
+// not grant a pass: the live editor assertion always keeps its original error.
+async function probeDraftImagePersistedRow(page, {noteFront, expectedBack}) {
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { DatabaseSync } = require('node:sqlite');
+  const { createHash } = require('node:crypto');
+  const deadline = Date.now() + 12000;
+  let timer;
+  const remaining = () => {
+    const budget = deadline - Date.now();
+    if (budget <= 0) throw new Error('Read-only portable evidence reached its deadline');
+    return budget;
+  };
+  const button = name => page.getByRole('button', { name, exact: true, disabled: false });
+  async function read() {
+    // Reuse this isolated page; a new tab would compete for the profile lease.
+    await page.bringToFront();
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: remaining() });
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter', { timeout: remaining() });
+    await page.getByText('Active profile: Web Work', { exact: true })
+      .waitFor({ timeout: remaining() });
+    await button('Open decks').click({ timeout: remaining() });
+    await page.getByRole('button', { name: /Preferences/, disabled: false })
+      .click({ timeout: remaining() });
+    await page.getByRole('button', { name: /Browser-local collection snapshots/, disabled: false })
+      .press('Enter', { timeout: remaining() });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: remaining() }),
+      button('Download with media').press('Enter', { timeout: remaining() }),
+    ]);
+    const archive = await download.path();
+    remaining();
+    if ((await fs.stat(archive)).size > 4 * 1024 * 1024) {
+      throw new Error('Unexpectedly large isolated fixture archive');
+    }
+    const bytes = await fs.readFile(archive);
+    if (bytes.length < 48) throw new Error('Truncated portable fixture archive');
+    const start = 48 + bytes.readUInt32BE(8);
+    if (start > bytes.length) throw new Error('Truncated portable fixture manifest');
+    const manifest = JSON.parse(bytes.subarray(48, start));
+    const end = start + manifest.database.length;
+    if (!Number.isSafeInteger(manifest.database.length) ||
+        manifest.database.length <= 0 || end > bytes.length) {
+      throw new Error('Invalid portable fixture database bounds');
+    }
+    const requestedFiles = new Set(Array.from(
+      expectedBack.matchAll(/<img src="([^"]+)">/g),
+      match => match[1].replaceAll('&amp;', '&'),
+    ));
+    const media = [];
+    let offset = end;
+    for (const entry of manifest.media) {
+      if (!Number.isSafeInteger(entry.length) || entry.length < 0 ||
+          offset + entry.length > bytes.length) throw new Error('Invalid media bounds');
+      if (requestedFiles.has(entry.name)) {
+        media.push({
+          name: entry.name,
+          sha256: createHash('sha256').update(bytes.subarray(offset, offset + entry.length)).digest('hex'),
+        });
+      }
+      offset += entry.length;
+    }
+    remaining();
+    const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-a19-fixture-probe-'));
+    try {
+      const filename = path.join(dir, 'readonly.anki2');
+      await fs.writeFile(filename, bytes.subarray(start, end), { flag: 'wx' });
+      const db = new DatabaseSync(filename, { readOnly: true });
+      try {
+        const matches = db.prepare(
+          'SELECT CAST(id AS TEXT) AS id, flds FROM notes ' +
+          'WHERE substr(flds, 1, instr(flds, char(31)) - 1) = ? LIMIT 2',
+        ).all(noteFront);
+        return {
+          expectedFront: noteFront,
+          namedMedia: media,
+          rows: matches.map(({id, flds}) => {
+            const [front, back] = flds.split('\u001f');
+            return { id, front, back: (back ?? '').slice(0, 300), exactBack: back === expectedBack };
+          }),
+        };
+      } finally {
+        db.close();
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  }
+  try {
+    return await Promise.race([
+      read(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Read-only portable evidence exceeded 12 s')), 12000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function verifyDraftImageMedia(page) {
+  const assert = require('node:assert/strict');
+  const button = name => page.getByRole('button', { name, exact: true });
+  const press = name => button(name).press('Enter');
+  const savedPng = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jgdcAAAAASUVORK5CYII=',
+    'base64',
+  );
+  const selectedPng = Buffer.concat([savedPng, Buffer.from([19, 41])]);
+  const filename = 'draft & proof.png';
+  const distinct = 'draft & proof_1.png';
+  const mediaSnapshot = () => page.evaluate(async () => {
+    // SharedPreferencesAsyncWeb stores the app's encoded String under the
+    // literal key. Resolve the selected profile rather than guessing by DB names.
+    const encoded = window.localStorage.getItem('anki.shared.runtime.v1');
+    if (encoded == null) throw new Error('Profile record is missing');
+    const state = JSON.parse(JSON.parse(encoded));
+    if (state.version !== 1 || !Array.isArray(state.profiles)) {
+      throw new Error('Unexpected profile record');
+    }
+    const selected = state.profiles.find(({ id }) => id === state.activeProfileId);
+    const control = state.profiles.find(({ id }) => id === 'default');
+    if (selected?.name !== 'Web Work' || !control || selected.id === control.id) {
+      throw new Error('Expected active Web Work and unselected Default');
+    }
+    const openExisting = name => new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      // This assertion must not create the supposedly persisted store.
+      request.onupgradeneeded = () => request.transaction.abort();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error('Read probe blocked: ' + name));
+    });
+    const profileKey = id => btoa(String.fromCharCode(...new TextEncoder().encode(id)))
+      .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    const files = {};
+    async function capture(profile) {
+      const key = profileKey(profile.id);
+      const base = 'anki.collection.media.v1.' + key;
+      const metadata = await openExisting('anki.collection.backups.' + key);
+      let current;
+      try {
+        current = await new Promise((resolve, reject) => {
+          const tx = metadata.transaction('metadata', 'readonly');
+          const request = tx.objectStore('metadata').get('active-media');
+          tx.oncomplete = () => resolve(request.result);
+          tx.onabort = () => reject(tx.error ?? new Error('Media pointer read aborted'));
+        });
+      } finally {
+        metadata.close();
+      }
+      const name = current ?? base;
+      if (typeof name !== 'string' || (name !== base && !name.startsWith(base + '.'))) {
+        throw new Error('Invalid active media pointer: ' + String(name));
+      }
+      const db = await openExisting(name);
+      try {
+        const rows = await new Promise((resolve, reject) => {
+          const tx = db.transaction('anki_media_v1', 'readonly');
+          const result = [];
+          const cursor = tx.objectStore('anki_media_v1').openCursor();
+          cursor.onsuccess = () => {
+            const row = cursor.result;
+            if (row == null) return;
+            if (typeof row.key !== 'string') {
+              tx.abort();
+              return;
+            }
+            result.push([row.key, row.value]);
+            row.continue();
+          };
+          tx.oncomplete = () => resolve(result);
+          tx.onabort = () => reject(tx.error ?? new Error('Media snapshot aborted'));
+        });
+        if (rows.some(([key]) => key.startsWith('\u0000apkg-stage:'))) {
+          throw new Error('Unexpected APKG staging keys: ' + name);
+        }
+        files[name] = Object.fromEntries(await Promise.all(rows
+          .filter(([key]) => !key.startsWith('\u0000'))
+          .map(async ([key, value]) => {
+            if (value instanceof Blob) {
+              return [key, Array.from(new Uint8Array(await value.arrayBuffer()))];
+            }
+            if (!(value instanceof Uint8Array)) throw new Error('Unexpected media bytes: ' + key);
+            return [key, Array.from(value)];
+          })));
+      } finally {
+        db.close();
+      }
+      return name;
+    }
+    const active = await capture(selected);
+    const unselected = await capture(control);
+    if (active === unselected) throw new Error('Two profiles resolve to one media store');
+    return { active, unselected, files };
+  });
+  const media = async () => (await mediaSnapshot()).files;
+  const activeField = async name => {
+    const input = page.getByRole('textbox', { name, exact: true });
+    await input.click();
+    const focused = input.and(page.locator(':focus'));
+    await focused.waitFor();
+    return focused;
+  };
+  const type = async (name, value) => {
+    const focused = await activeField(name);
+    await focused.evaluate(element => new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        element.select();
+        resolve();
+      }));
+    }));
+    await page.keyboard.insertText(value);
+    await page.waitForFunction(expected => document.activeElement.value === expected, value);
+  };
+  const read = async name => (await activeField(name)).evaluate(el => el.value);
+  const phaseTimeout = 8000;
+  const editorHeading = name => page.getByRole('heading', { name, exact: true });
+  const browseRow = front => {
+    // These controlled fixture sort fields are distinct and contain no regex
+    // metacharacters. The editor's actual Front is checked again after open.
+    assert.match(front, /^[A-Za-z ]+$/);
+    return page.getByRole('button', {
+      name: new RegExp('^Sort field: ' + front),
+      disabled: false,
+    });
+  };
+  async function requireEditorFields(phase, front, expectedBack, {
+    title = 'Edit note',
+    persisted = false,
+  } = {}) {
+    const other = title === 'Edit note' ? 'Add note' : 'Edit note';
+    const proof = { phase, title, noteFront: front, expectedBack, persisted, samples: {} };
+    try {
+      await page.bringToFront();
+      await editorHeading(title).waitFor({ state: 'visible', timeout: phaseTimeout });
+      await editorHeading(other).waitFor({ state: 'hidden', timeout: phaseTimeout });
+      await page.getByRole('button', { name: 'Save', exact: true, disabled: false })
+        .waitFor({ state: 'visible', timeout: phaseTimeout });
+      for (const [label, value] of [['Front', front], ['Back', expectedBack]]) {
+        const field = page.getByRole('textbox', { name: label, exact: true, disabled: false });
+        const focused = field.and(page.locator(':focus'));
+        await field.waitFor({ state: 'visible', timeout: phaseTimeout });
+        await field.click({ timeout: phaseTimeout });
+        const until = Date.now() + phaseTimeout;
+        let samples = 0;
+        // Flutter can rebind the semantic textbox to a different HTML input.
+        // Read the currently focused *labeled locator* on each poll; never
+        // infer the field from document.activeElement or a previous handle.
+        while (Date.now() < until && samples < 2) {
+          if (await focused.count() === 1) {
+            const observed = await focused.evaluate(element => element.value ?? null,
+              undefined, { timeout: Math.max(1, until - Date.now()) })
+              .catch(() => null);
+            proof.samples[label] = observed;
+            samples = observed === value ? samples + 1 : 0;
+          } else {
+            samples = 0;
+            if (await field.isVisible()) {
+              await field.click({ timeout: Math.max(1, until - Date.now()) });
+            }
+          }
+          if (samples < 2) await page.waitForTimeout(32);
+        }
+        assert.equal(samples, 2, phase + ': ' + label + ' never bound its expected live value');
+        assert.equal(proof.samples[label], value);
+      }
+      await editorHeading(title).waitFor({ state: 'visible', timeout: phaseTimeout });
+      await editorHeading(other).waitFor({ state: 'hidden', timeout: phaseTimeout });
+      return proof.samples;
+    } catch (error) {
+      error.a19EditorProof = proof;
+      throw error;
+    }
+  }
+
+  async function requireBrowserRow(front) {
+    await page.bringToFront();
+    await editorHeading('Edit note').waitFor({ state: 'hidden', timeout: phaseTimeout });
+    await editorHeading('Add note').waitFor({ state: 'hidden', timeout: phaseTimeout });
+    const row = browseRow(front);
+    await row.waitFor({ state: 'visible', timeout: phaseTimeout });
+    return row;
+  }
+
+  async function openFixtureEditor(front, back, phase) {
+    const row = await requireBrowserRow(front);
+    await row.press('Enter', { timeout: phaseTimeout });
+    return requireEditorFields(phase, front, back, { persisted: true });
+  }
+
+  async function cancelFixtureEditor(front) {
+    await button('Cancel').last().click({ timeout: phaseTimeout });
+    return requireBrowserRow(front);
+  }
+
+  const add = async (front, back) => {
+    await press(/^More actions for Draft media proof/);
+    await press('Add card');
+    await type('Front', front);
+    await type('Back', back);
+  };
+  const insert = async (bytes, expected, pickedName = filename) => {
+    const back = page.getByRole('textbox', {
+      name: 'Back', exact: true, disabled: false,
+    });
+    try {
+      await page.bringToFront();
+      const frontBefore = await read('Front');
+      const editable = await activeField('Back');
+      await page.keyboard.press('Control+End');
+      // End alone can stop at a wrapped visual line rather than the field end.
+      await page.waitForFunction(() => {
+        const field = document.activeElement;
+        return typeof field?.value === 'string' &&
+          field.selectionStart === field.value.length &&
+          field.selectionEnd === field.value.length;
+      });
+      const before = await editable.evaluate(field => field.value);
+      assert.ok(!before.includes(expected), 'test must insert previously absent markup');
+
+      // Both accessible suffix buttons have the same name. Identify the one
+      // aligned with Back when Flutter exposes usable bounds. The stock
+      // two-field fixture can otherwise use its known Back button order.
+      const buttons = page.getByRole('button', { name: 'Insert image', exact: true });
+      await buttons.first().waitFor({ state: 'visible' });
+      const count = await buttons.count();
+      const backBounds = await editable.boundingBox();
+      const aligned = [];
+      if (backBounds) {
+        for (let i = 0; i < count; i++) {
+          const rect = await buttons.nth(i).boundingBox();
+          const middle = rect && rect.y + rect.height / 2;
+          if (middle !== null && middle >= backBounds.y &&
+              middle <= backBounds.y + backBounds.height) aligned.push(i);
+        }
+      }
+      assert.ok(aligned.length === 1 || count === 2, 'could not identify Back image button');
+      const target = buttons.nth(aligned.length === 1 ? aligned[0] : 1);
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        target.click(),
+      ]);
+      await chooser.setFiles({ name: pickedName, mimeType: 'image/png', buffer: bytes });
+
+      // The chooser may transiently move focus or rebuild Flutter's suffix
+      // semantics. Completion is an exact change in the real Back input,
+      // not the nth enabled button reappearing in the accessibility tree.
+      await page.bringToFront();
+      await back.click();
+      const focused = back.and(page.locator(':focus'));
+      await focused.waitFor();
+      await page.waitForFunction(
+        value => document.activeElement?.value === value,
+        before + expected,
+      );
+      assert.equal(await focused.evaluate(field => field.value), before + expected);
+      assert.equal(await read('Front'), frontBefore, 'image insertion changed the Front field');
+    } catch (error) {
+      const controls = await page.evaluate(() => {
+        const clip = value => (value ?? '').trim().slice(0, 180);
+        const describe = el => ({
+          role: el.getAttribute('role') ?? el.tagName,
+          label: clip(el.getAttribute('aria-label') ?? el.textContent),
+          value: clip(typeof el.value === 'string' ? el.value : ''),
+          disabled: el.getAttribute('aria-disabled') ?? el.disabled ?? null,
+        });
+        return {
+          active: document.activeElement ? describe(document.activeElement) : null,
+          controls: Array.from(document.querySelectorAll(
+            'flt-semantics-host [role="textbox"], flt-semantics-host [role="button"], ' +
+            'flt-semantics-host [role="dialog"], flt-semantics-host [aria-live], ' +
+            'flt-text-editing-host input:not([type="file"]), flt-text-editing-host textarea',
+          )).slice(0, 25).map(describe),
+        };
+      }).catch(() => null);
+      console.error('A19-15 image insertion diagnostics', JSON.stringify({ pickedName, expected, controls }));
+      throw error;
+    }
+  };
+  const save = async () => {
+    await button('Save').click();
+    // Use a reset field to prove the actual Save finished, not just a button
+    // that was already enabled when the click was sent.
+    await page.getByRole('button', { name: 'Save', exact: true, disabled: false }).waitFor();
+    await activeField('Front');
+    await page.waitForFunction(() => document.activeElement?.value === '');
+    await button('Cancel').last().click();
+    await button(/^Draft media proof New: /).waitFor();
+  };
+  await createDeck(page, 'Draft media proof');
+  const opened = await mediaSnapshot();
+  const original = opened.files;
+  const key = opened.active;
+  assert.ok(Object.hasOwn(original, opened.unselected), 'expected actual Default control media');
+  const firstMarkup = '<img src="draft &amp; proof.png">';
+  const secondMarkup = '<img src="draft &amp; proof_1.png">';
+
+  await add('Seed media card', 'Original attachment ');
+  await insert(savedPng, firstMarkup);
+  assert.deepEqual(await media(), original, 'first select published before save');
+  await save();
+  const seed = await media();
+  assert.deepEqual(seed, {
+    ...original, [key]: { ...original[key], [filename]: Array.from(savedPng) },
+  });
+
+  await add('Shared media card', 'Shared attachment ' + firstMarkup);
+  await save();
+  assert.deepEqual(await media(), seed, 'saving a second reference changed shared media');
+
+  await add('Canceled media card', 'Canceled attachment ');
+  await insert(selectedPng, secondMarkup);
+  assert.deepEqual(await media(), seed, 'same-name selection wrote before cancel');
+  await button('Cancel').last().click();
+  await button(/^Draft media proof New: 2/).waitFor();
+  assert.deepEqual(await media(), seed, 'cancel changed the media database');
+
+  await add('Removed media card', 'Removed attachment ');
+  await insert(selectedPng, secondMarkup);
+  await type('Back', 'Removed attachment, no image');
+  await save();
+  assert.deepEqual(await media(), seed, 'unreferenced draft image was published');
+
+  await add('Saved media card', 'Saved attachment ');
+  await insert(selectedPng, secondMarkup);
+  assert.deepEqual(await media(), seed, 'later select published before save');
+  await save();
+  const expected = { ...seed, [key]: { ...seed[key], [distinct]: Array.from(selectedPng) } };
+  assert.deepEqual(await media(), expected, 'save changed unrelated media or duplicated the image');
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await waitForFlutterReady(page);
+  await page.locator('flt-semantics-placeholder').press('Enter');
+  await page.getByText('Active profile: Web Work').waitFor();
+  await button('Open decks').click();
+  assert.deepEqual(await media(), expected, 'media files/bytes/other profile changed after reload');
+  await button(/^Draft media proof New: 4/).waitFor();
+  await press(/^More actions for Draft media proof/);
+  await press('Browse cards');
+  const savedFront = 'Saved media card';
+  const originalSavedBack = 'Saved attachment ' + secondMarkup;
+  await openFixtureEditor(savedFront, originalSavedBack, 'first open after note reload');
+  const thirdMarkup = '<img src="draft &amp; proof_2.png">';
+  await insert(savedPng, thirdMarkup);
+  assert.deepEqual(await media(), expected, 'edit staged image leaked before cancel');
+  await cancelFixtureEditor(savedFront);
+  await openFixtureEditor(savedFront, originalSavedBack, 'reopen the same row after edit cancel');
+  assert.deepEqual(await media(), expected, 'edit cancellation changed exact persisted media');
+  await cancelFixtureEditor(savedFront);
+  await press('Back');
+  await button(/^Draft media proof New: 4/).waitFor();
+  await press(/^More actions for Draft media proof/);
+  await press('Browse cards');
+  await openFixtureEditor(savedFront, originalSavedBack, 'open saved note for duplicate workflow');
+  await insert(savedPng, thirdMarkup);
+  const exactParentBack = originalSavedBack + thirdMarkup;
+
+  await requireEditorFields('parent before duplicate', savedFront, exactParentBack);
+  await button('Change selected text').click();
+  await page.getByRole('menuitem', { name: 'Duplicate as new note' }).click();
+  await requireEditorFields('independent child after duplicate', savedFront, exactParentBack, {
+    title: 'Add note',
+  });
+  assert.deepEqual(await media(), expected, 'copy opened a published draft');
+  // Prove the newly focused Child Back is an independent controller, not a
+  // leftover parent textarea with the same copied value.
+  await type('Back', exactParentBack + ' unsaved child-only text');
+  await button('Cancel').last().click();
+  await requireEditorFields('parent restored after child cancel', savedFront, exactParentBack);
+  await button('Save').click();
+  await requireBrowserRow(savedFront);
+  const afterCopy = {
+    ...expected,
+    [key]: { ...expected[key], ['draft & proof_2.png']: Array.from(savedPng) },
+  };
+  assert.deepEqual(await media(), afterCopy, 'canceling nested copy released the parent image');
+  await press('Back');
+  await button(/^Draft media proof New: 4/).waitFor();
+  // An isolated fixture writer reserves one name after two actual chooser
+  // selections. Both orderings are observed in the note field rather than
+  // assumed. Nonconflicting-first catches naive sequential partial writes.
+  const actorBytes = Array.from(Buffer.concat([savedPng, Buffer.from([77, 19])]));
+  async function injectExactConflict(collision) {
+    const beforeActor = await mediaSnapshot();
+    assert.equal(beforeActor.active, key);
+    await page.evaluate(async ({ name, collision, actorBytes }) => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.onupgradeneeded = () => request.transaction.abort();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error('Collision fixture store is blocked'));
+      });
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction('anki_media_v1', 'readwrite');
+          const store = tx.objectStore('anki_media_v1');
+          store.add(new Uint8Array(actorBytes), collision);
+          store.put('isolated-a19-15-fixture-' + collision, '\u0000media-version');
+          tx.oncomplete = resolve;
+          tx.onabort = () => reject(tx.error ?? new Error('Collision fixture aborted'));
+        });
+      } finally {
+        db.close();
+      }
+    }, { name: beforeActor.active, collision, actorBytes });
+  }
+  let persistedRaceMedia = afterCopy;
+  // Flutter also mirrors this message into its separate announcement host.
+  const conflictNotice = page.locator('flt-semantics-host').getByText(
+    'An image name is no longer available. Remove its image markup and insert the image again before saving.',
+    { exact: true },
+  );
+  const activeSave = page.getByRole('button', { name: 'Save', exact: true, disabled: false });
+  async function rejectCollision({ note, collision, extra, collisionFirst, recover }) {
+    const conflictMarkup = '<img src="' + collision + '">';
+    const freeMarkup = '<img src="' + extra + '">';
+    await add(note, 'Collision attachment ');
+    const choose = [
+      [savedPng, freeMarkup, extra],
+      [selectedPng, conflictMarkup, collision],
+    ];
+    if (collisionFirst) choose.reverse();
+    for (const selection of choose) await insert(...selection);
+    const expectedDraft = await read('Back');
+    assert.equal(expectedDraft, 'Collision attachment ' + choose[0][1] + choose[1][1],
+      'HTML order differs from the requested publication ordering');
+    assert.deepEqual(await media(), persistedRaceMedia,
+      'a candidate image was published before Save');
+    await injectExactConflict(collision);
+    persistedRaceMedia = {
+      ...persistedRaceMedia,
+      [key]: { ...persistedRaceMedia[key], [collision]: actorBytes },
+    };
+    assert.deepEqual(await media(), persistedRaceMedia,
+      'isolated fixture changed more than its race file');
+    // Prove the active Add belongs to this exact case, and that the notice
+    // was not already rendered before the Save which should cause it.
+    await requireEditorFields('active draft before collision Save', note, expectedDraft, {
+      title: 'Add note',
+    });
+    await activeSave.waitFor({ state: 'visible', timeout: phaseTimeout });
+    assert.equal(await conflictNotice.isVisible(), false, 'stale collision notice before Save');
+    await activeSave.click({ timeout: phaseTimeout });
+    await conflictNotice.waitFor({ state: 'visible', timeout: phaseTimeout });
+    assert.equal(await read('Back'), expectedDraft,
+      'conflict changed the user draft');
+    assert.deepEqual(await media(), persistedRaceMedia,
+      'batch conflict overwrote a file or partially published a free name');
+    if (!recover) {
+      await button('Cancel').last().click();
+      await editorHeading('Add note').waitFor({ state: 'hidden', timeout: phaseTimeout });
+      await conflictNotice.waitFor({ state: 'hidden', timeout: phaseTimeout });
+      await page.getByRole('button', {
+        name: /^Draft media proof New: 4(?:\s|$)/, exact: true, disabled: false,
+      }).waitFor({ state: 'visible', timeout: phaseTimeout });
+      await page.getByRole('button', {
+        name: /^More actions for Draft media proof/, exact: true, disabled: false,
+      }).waitFor({ state: 'visible', timeout: phaseTimeout });
+      return;
+    }
+    // Resolve the conflict in the actual editor by retaining only the other
+    // image reference; do not delete or adopt the fixture's media by name.
+    await type('Back', 'Recovered attachment ' + freeMarkup);
+    await save();
+    await conflictNotice.waitFor({ state: 'hidden', timeout: phaseTimeout });
+    persistedRaceMedia = {
+      ...persistedRaceMedia,
+      [key]: { ...persistedRaceMedia[key], [extra]: Array.from(savedPng) },
+    };
+    assert.deepEqual(await media(), persistedRaceMedia,
+      'legitimate retry did not publish exactly the remaining free image');
+  }
+  await rejectCollision({
+    note: 'Collision editor card', collision: 'race-last.png',
+    extra: 'free-first.png', collisionFirst: false, recover: false,
+  });
+  await rejectCollision({
+    note: 'Recovered collision card', collision: 'race-first.png',
+    extra: 'free-last.png', collisionFirst: true, recover: true,
+  });
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await waitForFlutterReady(page);
+  await page.locator('flt-semantics-placeholder').press('Enter');
+  await page.getByText('Active profile: Web Work').waitFor();
+  await button('Open decks').click();
+  await button(/^Draft media proof New: 5(?:\s|$)/).waitFor();
+  assert.deepEqual(await media(), persistedRaceMedia,
+    'collision or edit changed persistence across reload');
+  await press(/^More actions for Draft media proof/);
+  await press('Browse cards');
+  await button(/^Sort field: Saved media card/).waitFor();
+  assert.equal(await button(/^Sort field: Collision editor card/).count(), 0,
+    'failed collision save created a note');
+  const recoveredFront = 'Recovered collision card';
+  await openFixtureEditor(recoveredFront, 'Recovered attachment <img src="free-last.png">',
+    'resolved draft persisted the exact free reference');
+  await cancelFixtureEditor(recoveredFront);
+  await openFixtureEditor(savedFront, exactParentBack,
+    'persisted edit retained existing and newly saved media references');
+  await cancelFixtureEditor(savedFront);
+  const seedFront = 'Seed media card';
+  await openFixtureEditor(seedFront, 'Original attachment ' + firstMarkup,
+    'unrelated note kept its original shared media reference');
+  await cancelFixtureEditor(seedFront);
+  const sharedFront = 'Shared media card';
+  await openFixtureEditor(sharedFront, 'Shared attachment ' + firstMarkup,
+    'second persisted note kept its shared media reference');
+  await cancelFixtureEditor(sharedFront);
+  await press('Back');
+  console.log('A19-15 exact-name race did not overwrite or partially publish the batch');
+  console.log('A19-15 real draft image chooser, cancel, save and reload preserved exact note and media');
+  console.log('A19-15 canceling a nested copy did not release the parent draft image');
+
+  // Use the actual picker and a canonically decomposed UTF-8 basename.
+  const decomposed = 'Cafe\u0301 preuve.png';
+  const canonical = 'Caf\u00e9 preuve.png';
+  const unicodeMarkup = '<img src="' + canonical + '">';
+  assert.notEqual(decomposed, canonical);
+  assert.equal(decomposed.normalize('NFC'), canonical);
+  await add('Unicode media card', 'Unicode attachment ');
+  await insert(selectedPng, unicodeMarkup, decomposed);
+  assert.equal(await read('Back'), 'Unicode attachment ' + unicodeMarkup);
+  assert.deepEqual(await media(), persistedRaceMedia, 'Unicode selection published before Save');
+  await save();
+  await button(/^Draft media proof New: 6(?:\s|$)/).waitFor();
+  const expectedUnicode = {
+    ...persistedRaceMedia,
+    [key]: { ...persistedRaceMedia[key], [canonical]: Array.from(selectedPng) },
+  };
+  assert.deepEqual(await media(), expectedUnicode, 'Unicode Save did not publish exact NFC name and bytes');
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await waitForFlutterReady(page);
+  await page.locator('flt-semantics-placeholder').press('Enter');
+  await page.getByText('Active profile: Web Work').waitFor();
+  await button('Open decks').click();
+  assert.deepEqual(await media(), expectedUnicode, 'Unicode media or control profile changed on reload');
+  await button(/^Draft media proof New: 6(?:\s|$)/).waitFor();
+  await press(/^More actions for Draft media proof/);
+  await press('Browse cards');
+  const unicodeFront = 'Unicode media card';
+  await openFixtureEditor(unicodeFront, 'Unicode attachment ' + unicodeMarkup,
+    'reloaded Unicode note kept exact NFC reference');
+  await cancelFixtureEditor(unicodeFront);
+  await press('Back');
+  console.log('A19-15 decomposed chooser filename saved and reopened with exact NFC note and media');
+}
+
+
+// Keep this after the ordinary profile/restore journey. It mutates only the
+// disposable test origin's selector while checking real collection data.
+async function exerciseMissingSelectedCollection(page, { profileKey, generation }) {
+  const assert = require('node:assert/strict');
+  const backup = 'anki.collection.backups.' + profileKey;
+  const legacyKey = 'anki.collection.active.' + profileKey;
+  const defaultMedia = 'anki.collection.media.v1.' + profileKey;
+  const controlKey = 'ZGVmYXVsdA'; // collectionProfileKey(ProfileId.default)
+  const controlDatabase = 'anki.collection.sqlite.v1';
+  const missingAuthoritative = 'anki.collection.restore.' + profileKey + '.a21-missing-idb';
+  const missingLegacy = 'anki.collection.restore.' + profileKey + '.a21-missing-legacy';
+  const guidance =
+    'The collection is closed. Reload when browser storage is available to reopen it.';
+  assert.notEqual(profileKey, controlKey);
+  assert.ok(generation.startsWith('anki.collection.restore.' + profileKey + '.'));
+
+  await page.addInitScript((observedNames) => {
+    const open = IDBFactory.prototype.open;
+    window.a21StartupProbeCounts = Object.create(null);
+    IDBFactory.prototype.open = function(name, ...args) {
+      if (observedNames.includes(name)) {
+        const counters = window.a21StartupProbeCounts;
+        counters[name] = (counters[name] ?? 0) + 1;
+      }
+      return open.call(this, name, ...args);
+    };
+  }, [backup, missingAuthoritative, missingLegacy]);
+
+  const browserRead = (action, args = {}) => page.evaluate(async ({
+    action, args, backup, legacyKey,
+  }) => {
+    const requestResult = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const openExisting = name => new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      let abortedNew = false;
+      let blocked = false;
+      request.onupgradeneeded = event => {
+        abortedNew = event.oldVersion === 0;
+        request.transaction.abort();
+      };
+      request.onerror = () => {
+        if (abortedNew && request.error?.name === 'AbortError') resolve(null);
+        else reject(request.error);
+      };
+      request.onsuccess = () => {
+        if (blocked) request.result.close();
+        else resolve(request.result);
+      };
+      request.onblocked = () => {
+        blocked = true;
+        reject(new Error('Fixture database open blocked'));
+      };
+    });
+    async function existing(name, read) {
+      const database = await openExisting(name);
+      if (!database) throw new Error('Fixture database missing: ' + name);
+      try {
+        return await read(database);
+      } finally {
+        database.close();
+      }
+    }
+
+    if (action === 'absent') {
+      const database = await openExisting(args.name);
+      if (!database) return true;
+      database.close();
+      return false;
+    }
+    if (action === 'roster') {
+      if (typeof indexedDB.databases !== 'function') return null;
+      return (await indexedDB.databases()).map(entry => entry.name).sort();
+    }
+    if (action === 'selection') {
+      return existing(backup, async (database) => {
+        const store = database.transaction('metadata', 'readonly').objectStore('metadata');
+        const [count, selected, media] = await Promise.all([
+          requestResult(store.count('active-generation')),
+          requestResult(store.get('active-generation')),
+          requestResult(store.get('active-media')),
+        ]);
+        return {
+          present: count !== 0,
+          selected: selected ?? null,
+          legacy: localStorage.getItem(legacyKey),
+          media: media ?? null,
+        };
+      });
+    }
+    if (action === 'setSelection') {
+      await existing(backup, database => new Promise((resolve, reject) => {
+        const transaction = database.transaction('metadata', 'readwrite');
+        const metadata = transaction.objectStore('metadata');
+        transaction.oncomplete = resolve;
+        transaction.onabort = () => reject(transaction.error);
+        transaction.onerror = () => reject(transaction.error);
+        if (args.present) metadata.put(args.selected, 'active-generation');
+        else metadata.delete('active-generation');
+      }));
+      if (args.legacy === null) localStorage.removeItem(legacyKey);
+      else localStorage.setItem(legacyKey, args.legacy);
+      return;
+    }
+    if (action === 'media') {
+      return existing(args.name, async (database) => {
+        const value = await requestResult(database.transaction('anki_media_v1', 'readonly')
+          .objectStore('anki_media_v1').get('fixture.png'));
+        if (value == null) return null;
+        const buffer = value instanceof Blob ? await value.arrayBuffer() : value;
+        return Array.from(new Uint8Array(buffer));
+      });
+    }
+    if (action !== 'database') throw new Error('Unknown fixture operation');
+    // Read only the pinned sqlite3 3.9.1 IndexedDB VFS format. Never write
+    // collection bytes or play a grade to manufacture readback evidence.
+    return existing(args.name, async (database) => {
+      const files = database.transaction('files', 'readonly').objectStore('files');
+      const filename = 'profiles/' + args.key + '/collection.anki2';
+      const [entries, ids] = await Promise.all([
+        requestResult(files.getAll()),
+        requestResult(files.getAllKeys()),
+      ]);
+      const index = entries.findIndex(entry =>
+        entry.name === filename || entry.name === '/' + filename);
+      if (index < 0) throw new Error('Persisted fixture collection file not found');
+      const size = entries[index].length;
+      if (!Number.isSafeInteger(size) || size < 4096 || size > 8 * 1024 * 1024) {
+        throw new Error('Unexpected fixture database size');
+      }
+      const bytes = new Uint8Array(size);
+      const conversions = [];
+      const blocks = database.transaction('blocks', 'readonly').objectStore('blocks');
+      const range = IDBKeyRange.bound([ids[index], 0], [ids[index], size - 1]);
+      await new Promise((resolve, reject) => {
+        const request = blocks.openCursor(range);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return resolve();
+          const offset = cursor.key[1];
+          const value = cursor.value;
+          const buffer = value instanceof Blob ? value.arrayBuffer() : Promise.resolve(value);
+          conversions.push(buffer.then(raw => {
+            bytes.set(new Uint8Array(raw).subarray(0, size - offset), offset);
+          }));
+          cursor.continue();
+        };
+      });
+      await Promise.all(conversions);
+      return Array.from(bytes);
+    });
+  }, { action, args, backup, legacyKey });
+
+  const before = await browserRead('selection');
+  assert.equal(before.present, true);
+  assert.equal(before.selected, generation);
+  // The healthy legacy mirror is intentionally stale in the authoritative
+  // failure case, so silently falling back cannot pass the UI assertions.
+  const media = before.media ?? defaultMedia;
+  const control = await browserRead('database', { name: controlDatabase, key: controlKey });
+  const selectedBefore = await browserRead('database', { name: generation, key: profileKey });
+  assert.equal(Buffer.from(control).subarray(0, 16).toString(), 'SQLite format 3\0');
+  assert.deepEqual(await browserRead('media', { name: media }), [0, 255, 42]);
+  const originalRoster = await browserRead('roster');
+  const retry = () => page.getByRole('button', { name: 'Try again', exact: true });
+  const waitForMissing = () => page.getByText(guidance).waitFor({ timeout: 60000 });
+
+  async function failAndRetry({ present, selected, legacy, missingName }) {
+    await browserRead('setSelection', { present, selected, legacy });
+    await page.reload({ waitUntil: 'networkidle' });
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    const waitForFailure = async () => {
+      if (missingName) {
+        await waitForMissing();
+      } else {
+        await page.getByText('Collection could not be opened', { exact: true })
+          .waitFor({ timeout: 60000 });
+        await page.getByText(guidance).waitFor({ state: 'hidden' });
+      }
+    };
+    await waitForFailure();
+    async function assertNoChanges() {
+      assert.deepEqual(await browserRead('selection'), { present, selected, legacy, media: before.media });
+      if (missingName) {
+        assert.equal(await browserRead('absent', { name: missingName }), true);
+      }
+      assert.deepEqual(await browserRead('media', { name: media }), [0, 255, 42]);
+      assert.deepEqual(await browserRead('roster'), originalRoster);
+      assert.deepEqual(await browserRead('database', { name: generation, key: profileKey }), selectedBefore);
+      assert.deepEqual(await browserRead('database', { name: controlDatabase, key: controlKey }), control);
+    }
+    await assertNoChanges();
+    const observed = missingName ?? backup;
+    const probes = await page.evaluate(name => window.a21StartupProbeCounts[name] ?? 0, observed);
+    await retry().click();
+    await page.waitForFunction(({ name, previous }) =>
+      (window.a21StartupProbeCounts[name] ?? 0) > previous,
+    { name: observed, previous: probes });
+    await waitForFailure();
+    await assertNoChanges();
+  }
+  await failAndRetry({ present: true, selected: missingAuthoritative, legacy: generation,
+    missingName: missingAuthoritative });
+  await failAndRetry({ present: false, selected: null, legacy: missingLegacy,
+    missingName: missingLegacy });
+  // A stored null is not an absent authoritative key. Even with a healthy
+  // mirror, it is a generic error, and startup must not promote the mirror.
+  await failAndRetry({ present: true, selected: null, legacy: generation });
+
+  // Only the synthetic selector is repaired, on the same error screen.
+  await browserRead('setSelection', { present: false, selected: null, legacy: generation });
+  // In this disposable context, queue a real version change behind the
+  // existing-only probe before the app can start its VFS open. Abort the
+  // upgrade, so the healthy collection is never rewritten. If the probe
+  // waits for a second open while still holding its first handle, neither
+  // the upgrade nor the normal open can settle.
+  await page.evaluate(name => {
+    const open = IDBFactory.prototype.open;
+    window.a21QueueOrder = [];
+    let installed = false;
+    IDBFactory.prototype.open = function(target, ...args) {
+      const request = open.call(this, target, ...args);
+      if (target !== name) return request;
+      if (args.length === 0 && !installed) {
+        installed = true;
+        request.addEventListener('success', () => {
+          window.a21QueueOrder.push('queued-upgrade');
+          const pending = open.call(this, name, 2);
+          pending.onupgradeneeded = () => {
+            window.a21QueueOrder.push('abort-upgrade');
+            pending.transaction.abort();
+          };
+          pending.onerror = () =>
+            window.a21QueueOrder.push('upgrade-' + pending.error?.name);
+          pending.onsuccess = () => {
+            pending.result.close();
+            window.a21QueueOrder.push('unexpected-upgrade-success');
+          };
+        }, { once: true });
+      } else if (args[0] === 1) {
+        window.a21QueueOrder.push('vfs-open');
+      }
+      return request;
+    };
+  }, generation);
+  await retry().click();
+  await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => window.a21QueueOrder.includes('upgrade-AbortError'));
+  const queue = await page.evaluate(() => window.a21QueueOrder);
+  assert.equal(queue.filter(item => item === 'queued-upgrade').length, 1);
+  assert.equal(queue.filter(item => item === 'abort-upgrade').length, 1);
+  assert.ok(queue.indexOf('vfs-open') > queue.indexOf('queued-upgrade'));
+  assert.equal(queue.includes('unexpected-upgrade-success'), false);
+  await page.getByRole('button', { name: 'Open decks' }).click();
+  await page.getByRole('button', { name: /Before snapshot/ }).first().waitFor();
+  assert.deepEqual(await browserRead('selection'), {
+    present: true, selected: generation, legacy: generation, media: before.media,
+  });
+  assert.deepEqual(await browserRead('media', { name: media }), [0, 255, 42]);
+  assert.deepEqual(await browserRead('database', { name: controlDatabase, key: controlKey }), control);
+
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { DatabaseSync } = require('node:sqlite');
+  const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-startup-'));
+  async function readDurableRows(bytes, label) {
+    const filename = path.join(dir, label + '.anki2');
+    await fs.writeFile(filename, Buffer.from(bytes), { flag: 'wx' });
+    const db = new DatabaseSync(filename, { readOnly: true });
+    try {
+      const rows = table => {
+        const query = db.prepare('SELECT * FROM ' + table + ' ORDER BY id');
+        query.setReadBigInts(true);
+        return query.all();
+      };
+      return { notes: rows('notes'), cards: rows('cards'), revlog: rows('revlog') };
+    } finally {
+      db.close();
+    }
+  }
+  try {
+    const beforeRows = await readDurableRows(selectedBefore, 'before');
+    const afterBytes = await browserRead('database', { name: generation, key: profileKey });
+    const afterRows = await readDurableRows(afterBytes, 'after');
+    assert.deepEqual(afterRows, beforeRows);
+    const note = afterRows.notes.find(row => row.flds.includes('Journey question'));
+    assert.ok(note, 'Journey note was not physically reopened');
+    const card = afterRows.cards.find(row => row.nid === note.id);
+    assert.ok(card, 'Journey card identity was not physically reopened');
+    assert.deepEqual(afterRows.revlog.filter(row => row.cid === card.id).map(row => row.ease), [3n]);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
+
+async function exerciseMixedCsvNoteTypes(browser) {
+  const context = await flutterContext(browser);
+  const assert = require('node:assert/strict');
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { execFileSync } = require('node:child_process');
+  // Read only the test's exported disposable copy. Register the schema's
+  // collation in Python's SQLite (node:sqlite cannot register it). A full
+  // table scan must not compare names or depend on a substitute comparator.
+  const readPhysicalRows = `
+import base64
+import json
+from pathlib import Path
+import sqlite3
+import sys
+
+db = sqlite3.connect(Path(sys.argv[1]).resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+def forbidden_comparison(left, right):
+    raise AssertionError("raw snapshot unexpectedly compared unicase text")
+def serialize(value):
+    if isinstance(value, int):
+        return {"int64": str(value)}
+    if isinstance(value, bytes):
+        return {"blob": base64.b64encode(value).decode("ascii")}
+    return value
+try:
+    db.execute("PRAGMA query_only = ON")
+    db.create_collation("unicase", forbidden_comparison)
+    db.row_factory = sqlite3.Row
+    tables = ("notes", "cards", "revlog", "decks", "graves", "notetypes", "fields", "templates")
+    result = {
+        table: [
+            {name: serialize(row[name]) for name in row.keys()}
+            for row in db.execute("SELECT * FROM " + table + " NOT INDEXED")
+        ]
+        for table in tables
+    }
+    print(json.dumps(result, allow_nan=False))
+finally:
+    db.close()
+`;
+  const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-mixed-csv-'));
+  const controlName = 'CSV control';
+  const targetName = 'Default';
+  let diagnosticPage;
+  async function openPage(first, wanted) {
+    const p = await context.newPage();
+    diagnosticPage = p;
+    await p.bringToFront();
+    await p.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForFlutterReady(p);
+    await p.locator('flt-semantics-placeholder').press('Enter');
+    const button = (name) => p.getByRole('button', { name, exact: true });
+    if (first) {
+      await p.getByText('Welcome to Anki').waitFor();
+      await button('Set up Anki').click();
+    }
+    if (first) {
+      await p.getByText('Active profile: Default').waitFor();
+      await button('Profiles').click();
+      await p.getByRole('button', { name: /Add profile/ }).click();
+      await p.getByLabel('Profile name').fill(controlName);
+      await button('Add').click();
+      await button('Close').click();
+    }
+    const active = p.getByText('Active profile: ' + wanted, { exact: true });
+    // The preference may select the newly added control or retain the old one.
+    await p.getByText(/^Active profile: /).waitFor();
+    if (!(await active.isVisible())) {
+      await button('Profiles').click();
+      await p.getByRole('button', { name: wanted }).first().click();
+      await button('Close').click();
+    }
+    await active.waitFor();
+    await button('Open decks').click();
+    return p;
+  }
+
+  async function inspect(p, label) {
+    await p.getByRole('button', { name: 'Preferences' }).click();
+    await p.getByRole('button', { name: /Browser-local collection snapshots/ }).press('Enter');
+    await p.bringToFront();
+    const exportButton = p.getByRole('button', {
+      name: 'Download with media', exact: true, disabled: false,
+    });
+    await exportButton.waitFor();
+    const [download] = await Promise.all([
+      p.waitForEvent('download'), exportButton.press('Enter'),
+    ]);
+    const bytes = await fs.readFile(await download.path());
+    const offset = 48 + bytes.readUInt32BE(8);
+    const manifest = JSON.parse(bytes.subarray(48, offset));
+    const filename = path.join(dir, label + '.anki2');
+    await fs.writeFile(filename, bytes.subarray(offset, offset + manifest.database.length), { flag: 'wx' });
+    const output = execFileSync('python3', ['-c', readPhysicalRows, filename], {
+      encoding: 'utf8', timeout: 10000, maxBuffer: 16 * 1024 * 1024,
+    });
+    const tables = JSON.parse(output, (_, value) => {
+      if (value && typeof value === 'object') {
+        if (Object.hasOwn(value, 'int64')) return BigInt(value.int64);
+        if (Object.hasOwn(value, 'blob')) return Buffer.from(value.blob, 'base64');
+      }
+      return value;
+    });
+    const scan = (table, ...keys) => tables[table].sort((left, right) => {
+      for (const key of keys) {
+        if (left[key] < right[key]) return -1;
+        if (left[key] > right[key]) return 1;
+      }
+      return 0;
+    });
+    const notetypeRows = scan('notetypes', 'id');
+    const fields = scan('fields', 'ntid', 'ord');
+    const widths = new Map();
+    for (const { ntid } of fields) widths.set(ntid, (widths.get(ntid) ?? 0n) + 1n);
+    return {
+      types: notetypeRows.map(({ id, name }) => ({ id, name, width: widths.get(id) ?? 0n })),
+      notes: scan('notes', 'id'),
+      cards: scan('cards', 'id'),
+      revlog: scan('revlog', 'id'),
+      decks: scan('decks', 'id'),
+      graves: scan('graves', 'oid', 'type'),
+      fields,
+      templates: scan('templates', 'ntid', 'ord'),
+      notetypeRows,
+      mediaDigest: require('node:crypto').createHash('sha256')
+        .update(bytes.subarray(offset + manifest.database.length)).digest('hex'),
+    };
+  }
+
+  const button = (p, name) => p.getByRole('button', { name, exact: true });
+  async function assertUnique(locator, label) {
+    await locator.waitFor();
+    assert.equal(await locator.count(), 1, label);
+  }
+  async function seedActualRating(p, deck, marker) {
+    await p.bringToFront();
+    await createDeck(p, deck);
+    await p.getByRole('button', { name: new RegExp('^More actions for ' + deck) }).press('Enter');
+    await button(p, 'Add card').press('Enter');
+    async function typeField(name, value) {
+      const input = p.getByRole('textbox', { name, exact: true });
+      await input.click();
+      const focused = input.and(p.locator(':focus'));
+      await focused.waitFor();
+      await focused.evaluate(element => new Promise(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          element.select();
+          resolve();
+        }));
+      }));
+      await p.keyboard.insertText(value);
+      await p.waitForFunction(expected => document.activeElement.value === expected, value);
+    }
+    await typeField('Front', marker);
+    await typeField('Back', marker + ' answer');
+    const save = p.getByRole('button', { name: 'Save', exact: true, disabled: false });
+    await save.waitFor();
+    await save.click();
+    // Match the stock Add journey: wait for the editor to become usable,
+    // then prove the new card from the deck count and subsequent real review.
+    await save.waitFor();
+    await button(p, 'Cancel').last().click();
+    await p.getByRole('button', { name: new RegExp('^' + deck + ' New: 1') }).waitFor();
+    const study = p.getByRole('button', { name: new RegExp('^Study ' + deck) });
+    await assertUnique(study, 'Study action for ' + deck);
+    await study.press('Enter');
+    await p.getByText(marker, { exact: true }).waitFor();
+    await button(p, 'Show answer').click();
+    await p.getByText(marker + ' ' + marker + ' answer', { exact: true }).waitFor();
+    await button(p, 'Good').click();
+    await button(p, 'Good').waitFor({ state: 'hidden' });
+    await button(p, 'Back').press('Enter');
+    await p.getByRole('button', { name: new RegExp('^' + deck + ' New: 0') }).waitFor();
+  }
+
+  async function previewCsv(p, name, lines) {
+    await p.bringToFront();
+    await p.getByRole('button', { name: /^Add/ }).first().press('Enter');
+    const [chooser] = await Promise.all([
+      p.waitForEvent('filechooser'), button(p, 'Import').click(),
+    ]);
+    await chooser.setFiles({
+      name, mimeType: 'text/csv', buffer: Buffer.from([...lines, ''].join('\n')),
+    });
+    const preview = p.getByRole('alertdialog').filter({ hasText: 'Import CSV' });
+    await preview.waitFor();
+    return preview;
+  }
+
+  try {
+    const control = await openPage(true, controlName);
+    await seedActualRating(control, 'Control evidence', 'Control rated fixture');
+    const controlBefore = await inspect(control, 'control-before');
+    assert.equal(controlBefore.notes.length, 1);
+    assert.equal(controlBefore.cards.length, 1);
+    assert.equal(controlBefore.revlog.length, 1);
+    assert.equal(controlBefore.revlog[0].ease, 3n);
+    await control.close();
+
+    const invalidPage = await openPage(false, targetName);
+    await seedActualRating(invalidPage, 'Target evidence', 'Target rated fixture');
+    const baseline = await inspect(invalidPage, 'before');
+    assert.equal(baseline.notes.length, 1);
+    assert.equal(baseline.cards.length, 1);
+    assert.equal(baseline.revlog.length, 1);
+    assert.equal(baseline.revlog[0].ease, 3n);
+    assert.notDeepEqual(baseline.notes, controlBefore.notes);
+    await backToDeckPicker(invalidPage);
+    const bad = await previewCsv(invalidPage, 'bad-last-row.csv', [
+      '#separator:comma',
+      '#notetype column:2',
+      'Target rated fixture,Basic,MUST NOT REPLACE',
+      '"Prefix note two\ncontinued",Basic,Answer',
+      'Prefix note three,Basic,Answer',
+      'Broken logical row,__test_missing_note_type_8D93__,Answer',
+    ]);
+    await bad.getByText(/Check the deck, note type and field mapping for CSV row 4/).waitFor();
+    await bad.getByRole('button', { name: 'Import', exact: true, disabled: true }).waitFor();
+    await bad.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await invalidPage.close();
+
+    const controlAfterBad = await openPage(false, controlName);
+    assert.deepEqual(await inspect(controlAfterBad, 'control-after-bad'), controlBefore);
+    await controlAfterBad.close();
+
+    const p = await openPage(false, targetName);
+    assert.deepEqual(await inspect(p, 'target-after-bad'), baseline);
+    const basic = baseline.types.find((type) => type.name === 'Basic');
+    const wide = baseline.types.find((type) => type.name === 'Basic (optional reversed card)');
+    assert.equal(basic?.width, 2n, 'Missing two-field production stock type');
+    assert.equal(wide?.width, 3n, 'Missing three-field production stock type');
+    await backToDeckPicker(p);
+    const preview = await previewCsv(p, 'mixed-note-types.csv', [
+      '#separator:comma',
+      '#notetype column:2',
+      'Same front,Basic,Short back,',
+      'Same front,' + wide.id.toString() + ',Wide back,yes',
+    ]);
+    await preview.getByText(/Same front/).first().waitFor();
+    const submit = preview.getByRole('button', { name: 'Import', exact: true, disabled: false });
+    await submit.click();
+    await p.getByText(/2 new, 0 updated/).waitFor();
+    const committed = await inspect(p, 'committed');
+    assert.deepEqual(committed.revlog, baseline.revlog);
+    for (const note of baseline.notes) assert.deepEqual(committed.notes.find((n) => n.id === note.id), note);
+    for (const card of baseline.cards) assert.deepEqual(committed.cards.find((c) => c.id === card.id), card);
+    const added = committed.notes.filter((note) => !baseline.notes.some((n) => n.id === note.id));
+    assert.equal(added.length, 2);
+    const short = added.find((note) => note.mid === basic.id);
+    const long = added.find((note) => note.mid === wide.id);
+    assert.deepEqual(short?.flds.split('\x1f'), ['Same front', 'Short back']);
+    assert.deepEqual(long?.flds.split('\x1f'), ['Same front', 'Wide back', 'yes']);
+    const shortCards = committed.cards.filter((card) => card.nid === short.id);
+    const longCards = committed.cards.filter((card) => card.nid === long.id);
+    assert.equal(shortCards.length, 1);
+    assert.equal(longCards.length, 2);
+    assert.ok([...shortCards, ...longCards].every((card) => card.reps === 0n && card.queue === 0n));
+    await p.close(); // Release the real profile lock before reopening the same origin.
+    const reopenedPage = await openPage(false, targetName);
+    const reopened = await inspect(reopenedPage, 'reopened');
+    assert.deepEqual(reopened, committed);
+    await reopenedPage.close();
+    const controlAfterGood = await openPage(false, controlName);
+    assert.deepEqual(await inspect(controlAfterGood, 'control-after-good'), controlBefore);
+    await controlAfterGood.close();
+    console.log('Mixed CSV stock types persisted with exact field mapping across close/reopen');
+  } catch (error) {
+    if (diagnosticPage && !diagnosticPage.isClosed()) {
+      try {
+        const labels = await diagnosticPage.locator('flt-semantics').allTextContents();
+        console.error('Mixed CSV fixture active page', diagnosticPage.url(), labels.slice(0, 220));
+      } catch (diagnosticError) {
+        console.error('Mixed CSV fixture diagnostics unavailable', String(diagnosticError));
+      }
+    }
+    throw error;
+  } finally {
+    await context.close();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
 async function verifyPortableBackup(page, browser) {
   // Seed a binary attachment in the active, disposable Web Work profile.
   await page.evaluate(async () => {

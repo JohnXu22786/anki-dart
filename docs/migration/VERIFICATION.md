@@ -407,12 +407,12 @@
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — `apps/anki/test/native_core_colpkg_export_options_test.dart` 在 [Linux Flutter CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50691094787/job/156418303746) 用真实牌组页导出、原生 Core RPC 和独立空目标，验证新/旧格式 × 含/不含媒体。检查归档实际格式元数据和成员，关闭并重开目标后核对卡片、笔记、排程、复习记录 ID、预设及引用媒体字节或不存在；源集合仍可编辑后还原，第三库不变。取消不提交导出，保存失败重试不重复导出。CI 验证使用测试保存适配器和 Core 恢复服务，不包含系统保存选择器、恢复 UI 或其他平台同组合。
 - [A17-14](areas/A17.md) 文件导出交付和取消 — text_export_delivery_test.dart、text_export_web_adapter_test.dart 未实机验证
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — `packages/anki_collection_sqlite/test/local_csv_import_test.dart`；不等于多牌组落库集成
-- [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — `local_csv_import_test.dart`仅纯逻辑覆盖
+- [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — [隔离 CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50852275861)：三种浏览器从真实导入页验证两/三字段异构类型和实际重开，非法末行不写入；真实 SQLite 测试验证切换资料库后旧窗口不写入两库。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — `local_csv_import_test.dart`；未覆盖UTF-8 BOM及非UTF-8矩阵
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — statistics_media_repository_test.dart:32 静态字段与动态保护
 - [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — 提交 `9329b19` 的[运行日志](https://github.com/JohnXu22786/anki-dart/actions/runs/50195906122/job/154804751897)：真实 SQLite 笔记在预览后加入动态脚本，媒体版本不变；移动和清空均被拒绝，两次尝试后临时文件字节未改，取消引用后可移入垃圾箱并恢复。仅覆盖本地扫描及生产前置检查，垃圾箱为临时目录测试适配器；未覆盖实际 UI、Native Core 或 Web IndexedDB。
-- [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — collection_runtime_platform_native_test.dart:15–114 读取、符号链接及 FIFO 拒绝
-- [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — `note_editor_media_markup_test.dart`存在未执行；暂存路径测试需定位
+- [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — [`67f96313` Linux Flutter 应用测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50809232631/job/156802757893) 验证 worker 在 ready 前或传出一块后退出会结束等待并报错，VM 错误详情不会外泄；用真实临时文件验证缺失返回空、第一块后取消、多块读取、符号链接及 FIFO 防护。退出夹具不是实际内核故障，未覆盖 Windows 或通过实际 Core 卡片媒体入口的呈现。
+- [A19-15](areas/A19.md) 在编辑器中暂存新媒体并在操作结束清理临时文件 — [Chromium、Firefox、WebKit](https://github.com/JohnXu22786/anki-dart/actions/runs/50808782569/job/156801236840) 用真实编辑器和文件选择器，验证选图后未公开、取消/保存后重载的字段与 IndexedDB 媒体字节、同名批次不覆盖、取消复制草稿不影响父编辑器、NFC 文件名和共享引用。[同一独立提交的常规 Flutter CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50808782569/job/156801237000) 分析无问题，1,368 项通过、2 项跳过；A19 的 15 项均通过，资料库切换、写入失应答和安全重试等由临时 SQLite 适配器覆盖，不代表原生 Core 端到端验证。这是独立分支证据，正式 PR 仍需重跑。
 - [A19-16](areas/A19.md) 创建/恢复媒体备份及导出含媒体集合包 — 本任务未运行备份测试；源码和本地化说明限定便携备份及导入包大小，但未验证真实文件内容/恢复
 - [A19-17](areas/A19.md) 检查时修复非法文件名及引用 — 仅核查服务分流，未改文件
 - [A20-01](areas/A20.md) 从牌组页维护菜单启动数据库检查并确认操作 — [Flutter 双 SQLite 文件测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50431170719/job/155604752706)：真实菜单确认后重开，选中库 `nextPos` 从 101 校准为 0，另一库保持 202；取消、关闭与切换配置不校准，双库笔记、卡片及复习记录不变。[独立 Core 记录后端测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50260593452/job/155017996507)仅验证租约与调用边界
@@ -422,7 +422,7 @@
   - [隔离 Linux 原生 Core 接口测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50707057366/job/156468852560)，诊断提交 `1e16d221853c758fbac66fe66bc4da15ad6efb2a`，固定 Core `e64c6b1`：`apps/anki/test/core_empty_cards_undo_characterization_test.dart` 四个用例在关闭并物理重开资料库后通过。`A20_10_NATIVE_EMPTY_CARDS_REMOVE_UNDO_CLOSED` 对照临时资料库的实际删除，立即调用通用撤销后核对笔记、卡片、复习记录和删除标记；`A20_10_NATIVE_EMPTY_CARDS_ALIAS_UNDO_CLOSED` 验证两次删除在真实合并撤销记录后与第一次的标签、步号相同，但一次通用撤销会恢复两次删除；`A20_10_NATIVE_EMPTY_CARDS_RAW_ROLLBACK_CLOSED` 验证外层数据库事务内删除可见，回滚后数据恢复且未调用撤销；`A20_10_NATIVE_EMPTY_CARDS_NOOP_CLOSED` 验证零删除不改持久化记录，但步号变化而标签不变。仅为临时资料库上的原生接口证据，不是用户界面、其他平台或正式提交同 SHA 的验收；生产 Core 仍只报告删除数。
 - [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — `apps/anki/test/deck_picker_screen_test.dart`覆盖历史动作；`collection_undo_status_test.dart`覆盖状态
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — `portable_backup_test.dart`覆盖格式逻辑；不验证浏览器下载交付或原生分享
-- [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — `web_backup_lifecycle_test.dart`；没有浏览器级损坏数据库或升级迁移实测
+- [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — [Web CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50827407465/job/156865523483) 在 Chromium、Firefox、WebKit 验证权威指针或旧指针指向缺失活动代时的处理、重试、无误创建、有效旧指针打开，并核对卡片、复习记录、媒体及对照配置；尚未验证已存在但损坏的活动代恢复、外部并发清除、其他平台的恢复或全部升级路径
 - [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — [Web CI（3ad75e6）](https://github.com/JohnXu22786/anki-dart/actions/runs/50194158992/job/154798768889)：Chromium、Firefox、WebKit 通过真实文件恢复入口触发 IndexedDB 发布事务中止。失败提示后和页面刷新后，活动集合/媒体指针、全部卡片行、非空复习记录及媒体字节摘要均与失败前一致。
 - [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — shared_preferences_screen_test.dart:257、276 当前备份分支及本地化搜索
 - [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — shared_preferences_screen_test.dart:41、114 范围及持久化，未运行
@@ -448,7 +448,7 @@
 - [A24-13](areas/A24.md) 屏幕异步响应过期或页面销毁后不覆盖新状态 — deck_picker_screen_test.dart:3529 选择结果乱序、reviewer_screen_test.dart:2879 过期计时器，仍需覆盖页面销毁时返回
 - [A24-14](areas/A24.md) 大字体/窄屏下复习、浏览和牌组管理仍可操作 — reviewer_screen_test.dart:1728、card_browser_screen_test.dart:27、266、card_browser_preview_screen_test.dart:64、deck_picker_screen_test.dart:3289、3630、card_template_editor_screen_test.dart:263 覆盖部分大字和窄屏布局，未运行
 - [A24-15](areas/A24.md) 牌组、浏览和模板编辑控件具备可访问语义和操作名称 — card_browser_screen_test.dart:1257 行选择语义、deck_picker_screen_test.dart:3233 RTL 旋转后键盘操作、card_template_editor_screen_test.dart:300 键盘返回，需平台读屏实测
-- [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — card_browser_screen_test.dart:172 刷新期间长按旧行，未证明多次查询逆序返回时显示正确
+- [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — [`4818a28b` Flutter 应用测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50808786326/job/156801248833) 中六条 `card_browser_screen_test.dart` 用例通过：迟到的历史恢复不能覆盖新提交查询、同一界面换控制器后的新选区或已确认换牌组；过期错误不掩盖新查询失败，当前错误仍可见；编辑历史时仅把实际换行平铺为空格，并保留字面反斜杠。测试使用受控控制器，没有验证真实 Core、SQLite 或 Web 的并发和持久化。
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — 可定位错误保存及捕获路径；未核验日志过滤和遥测隐私策略
 
 ## MISSING（16）

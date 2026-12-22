@@ -98,7 +98,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A18-06](areas/A18.md) 通过文件指令映射 deck、notetype、tags、guid 等特殊列 · IMPLEMENTED · 逐项对照锁定Core支持指令；实际导入验证各指令列
 - [ ] [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 · PARTIAL · 验证现存、缺失、无效牌组行及准确行号提示
 - [ ] [A18-08](areas/A18.md) 指定导入目标牌组与默认笔记类型 · IMPLEMENTED · 实际选择不同目标牌组和类型后检查新增笔记归属
-- [ ] [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 · PARTIAL · 用两种字段数不同的类型验证或在UI阻止并明确说明不支持
+- [ ] [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 · PARTIAL · Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [ ] [A18-10](areas/A18.md) 对重复笔记按更新、保留或复制策略处理 · IMPLEMENTED · 对GUID匹配、无GUID及三策略逐个做实际数据库验证
 - [ ] [A18-11](areas/A18.md) 保留HTML或将字段按纯文本导入 · IMPLEMENTED · 导入带标签内容，核对源字段、预览及卡片渲染
 - [ ] [A18-12](areas/A18.md) 取消预览或提交导入，显示进度、完成和失败结果 · IMPLEMENTED · 集成验证取消无写入、失败回滚、进度和失败后可重试

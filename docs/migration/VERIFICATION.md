@@ -407,7 +407,7 @@
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — `apps/anki/test/native_core_colpkg_export_options_test.dart` 在 [Linux Flutter CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50691094787/job/156418303746) 用真实牌组页导出、原生 Core RPC 和独立空目标，验证新/旧格式 × 含/不含媒体。检查归档实际格式元数据和成员，关闭并重开目标后核对卡片、笔记、排程、复习记录 ID、预设及引用媒体字节或不存在；源集合仍可编辑后还原，第三库不变。取消不提交导出，保存失败重试不重复导出。CI 验证使用测试保存适配器和 Core 恢复服务，不包含系统保存选择器、恢复 UI 或其他平台同组合。
 - [A17-14](areas/A17.md) 文件导出交付和取消 — text_export_delivery_test.dart、text_export_web_adapter_test.dart 未实机验证
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — `packages/anki_collection_sqlite/test/local_csv_import_test.dart`；不等于多牌组落库集成
-- [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — `local_csv_import_test.dart`仅纯逻辑覆盖
+- [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — [隔离 CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50852275861)：三种浏览器从真实导入页验证两/三字段异构类型和实际重开，非法末行不写入；真实 SQLite 测试验证切换资料库后旧窗口不写入两库。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — `local_csv_import_test.dart`；未覆盖UTF-8 BOM及非UTF-8矩阵
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — statistics_media_repository_test.dart:32 静态字段与动态保护
 - [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — 提交 `9329b19` 的[运行日志](https://github.com/JohnXu22786/anki-dart/actions/runs/50195906122/job/154804751897)：真实 SQLite 笔记在预览后加入动态脚本，媒体版本不变；移动和清空均被拒绝，两次尝试后临时文件字节未改，取消引用后可移入垃圾箱并恢复。仅覆盖本地扫描及生产前置检查，垃圾箱为临时目录测试适配器；未覆盖实际 UI、Native Core 或 Web IndexedDB。

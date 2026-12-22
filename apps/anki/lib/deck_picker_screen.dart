@@ -303,6 +303,30 @@ abstract interface class DeckPickerCsvImportProvider {
   });
 }
 
+/// App-only CSV diagnostic; keeps generated Core metadata unchanged.
+typedef DeckPickerCsvPreview = ({
+  import_proto.CsvMetadata metadata,
+  CsvDestinationError? rowIssue,
+});
+
+typedef DeckPickerLocalCsvConfigure =
+    Future<import_proto.CsvMetadata?> Function(
+      DeckPickerCsvPreview initial, {
+      required Future<DeckPickerCsvPreview> Function(
+        import_proto.CsvMetadata_Delimiter delimiter,
+      )
+      refreshPreview,
+    });
+
+abstract interface class DeckPickerLocalCsvImportProvider {
+  bool get usesLocalCsv;
+  Future<String?> importLocalCsvWithPreview(
+    ImportFile file, {
+    required DeckPickerLocalCsvConfigure configure,
+    void Function(ImportProgress progress)? onProgress,
+  });
+}
+
 /// Account and collection sync operations available from the Deck Picker.
 /// Implementations keep authentication tokens in memory only.
 abstract interface class DeckPickerSyncAccountProvider {
@@ -5147,16 +5171,29 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           progressValue.value = value;
         }
 
+        Future<String?> importCsv(ImportFile selected) {
+          if (importer is DeckPickerLocalCsvImportProvider) {
+            final local = importer as DeckPickerLocalCsvImportProvider;
+            if (local.usesLocalCsv) {
+              return local.importLocalCsvWithPreview(
+                selected,
+                configure: _showCsvImportPreview,
+                onProgress: onProgress,
+              );
+            }
+          }
+          if (importer is DeckPickerCsvImportProvider) {
+            return (importer as DeckPickerCsvImportProvider).importCsv(
+              selected,
+              configure: _configureCsvImport,
+              onProgress: onProgress,
+            );
+          }
+          throw UnsupportedError('CSV import is unavailable on this collection host.');
+        }
+
         final summary = file.isDelimitedText
-            ? importer is DeckPickerCsvImportProvider
-                  ? await (importer as DeckPickerCsvImportProvider).importCsv(
-                      file,
-                      configure: _configureCsvImport,
-                      onProgress: onProgress,
-                    )
-                  : throw UnsupportedError(
-                      'CSV import is unavailable on this collection host.',
-                    )
+            ? await importCsv(file)
             : await importer.importFile(
                 file.name.toLowerCase().endsWith('.apkg') &&
                         repository
@@ -5352,9 +5389,24 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       import_proto.CsvMetadata_Delimiter delimiter,
     )
     refreshPreview,
+  }) => _showCsvImportPreview(
+    (metadata: source, rowIssue: null),
+    refreshPreview: (delimiter) async => (
+      metadata: await refreshPreview(delimiter),
+      rowIssue: null,
+    ),
+  );
+
+  Future<import_proto.CsvMetadata?> _showCsvImportPreview(
+    DeckPickerCsvPreview source, {
+    required Future<DeckPickerCsvPreview> Function(
+      import_proto.CsvMetadata_Delimiter delimiter,
+    )
+    refreshPreview,
   }) async {
     final labels = AppLocalizations.of(context)!;
-    var metadata = source.deepCopy();
+    var metadata = source.metadata.deepCopy();
+    var rowIssue = source.rowIssue;
     final deckId = TextEditingController(
       text: metadata.hasDeckId() ? metadata.deckId.toString() : '',
     );
@@ -5458,8 +5510,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                             setDialogState(() {
                               final duplicateResolution =
                                   metadata.dupeResolution;
-                              refreshed.dupeResolution = duplicateResolution;
-                              metadata = refreshed;
+                              refreshed.metadata.dupeResolution = duplicateResolution;
+                              metadata = refreshed.metadata;
+                              rowIssue = refreshed.rowIssue;
                               previewFailure = null;
                               previewInProgress = false;
                               fieldColumns.text = metadata.hasGlobalNotetype()
@@ -5483,7 +5536,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         }());
                       },
                     ),
-                    if (previewFailure case final failure?) ...[
+                    if ((previewFailure ??
+                        (rowIssue == null ? null : '${labels.csvTypeColumn}: ${labels.csvDestinationError(rowIssue!.row)}'))
+                        case final failure?) ...[
                       const SizedBox(height: 8),
                       Text(
                         failure,
@@ -5553,7 +5608,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 child: Text(labels.deckPickerCancel),
               ),
               FilledButton(
-                onPressed: previewInProgress || previewFailure != null
+                onPressed: previewInProgress || previewFailure != null || rowIssue != null
                     ? null
                     : () {
                         final selectedDeck =

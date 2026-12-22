@@ -6,6 +6,7 @@
 import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'backup_policy.dart';
 
@@ -89,45 +90,121 @@ Future<CollectionRuntime> createPlatformCollectionRuntime() async {
 Future<Stream<List<int>>?> readCoreMedia(
   String collectionLocation,
   String filename,
+) async => _readCoreMedia(collectionLocation, filename, _readCoreMediaWorker);
+
+@visibleForTesting
+Future<Stream<List<int>>?> readCoreMediaWithWorkerForTesting(
+  String collectionLocation,
+  String filename,
+  FutureOr<void> Function(List<dynamic>) workerEntryPoint,
+) => _readCoreMedia(collectionLocation, filename, workerEntryPoint);
+
+Future<Stream<List<int>>?> _readCoreMedia(
+  String collectionLocation,
+  String filename,
+  FutureOr<void> Function(List<dynamic>) workerEntryPoint,
 ) async {
   if (!_isSafeCoreMediaBasename(filename)) return null;
   final messages = ReceivePort();
   final exits = ReceivePort();
   final iterator = StreamIterator<dynamic>(messages);
-  late final Isolate worker;
+  Isolate? worker;
   try {
-    worker = await Isolate.spawn<List<dynamic>>(_readCoreMediaWorker, [
-      messages.sendPort,
-      collectionLocation,
-      filename,
-    ], onExit: exits.sendPort);
+    final spawnedWorker = await Isolate.spawn<List<dynamic>>(
+      workerEntryPoint,
+      [messages.sendPort, collectionLocation, filename],
+      onExit: exits.sendPort,
+      onError: messages.sendPort,
+      paused: true,
+      errorsAreFatal: true,
+    );
+    worker = spawnedWorker;
+    spawnedWorker.addOnExitListener(messages.sendPort);
+    spawnedWorker.resume(spawnedWorker.pauseCapability!);
+
     if (!await iterator.moveNext()) {
-      messages.close();
-      exits.close();
-      return null;
+      throw FileSystemException('Core media reader stopped unexpectedly');
     }
-    final ready = iterator.current as List<dynamic>;
-    if (ready.first != 'ready') {
+    final ready = _decodeCoreMediaMessage(iterator.current);
+    if (ready.type == 'missing') {
       await iterator.cancel();
       messages.close();
-      exits.close();
-      if (ready.first == 'error') {
-        throw FileSystemException(ready[1] as String);
-      }
+      await _waitForCoreMediaWorkerCleanup(exits, spawnedWorker);
       return null;
+    }
+    if (ready.type == 'error') {
+      throw FileSystemException('Unable to read Core media file');
+    }
+    if (ready.type != 'ready' || ready.controlPort == null) {
+      throw FileSystemException('Core media reader stopped unexpectedly');
     }
     return _streamCoreMediaWorker(
       iterator,
       messages,
-      ready[1] as SendPort,
-      worker,
+      ready.controlPort!,
+      spawnedWorker,
       exits,
     );
   } catch (_) {
     await iterator.cancel();
     messages.close();
-    exits.close();
+    if (worker != null) {
+      await _waitForCoreMediaWorkerCleanup(exits, worker);
+    } else {
+      exits.close();
+    }
     rethrow;
+  }
+}
+
+class _CoreMediaWorkerMessage {
+  const _CoreMediaWorkerMessage({
+    required this.type,
+    this.controlPort,
+    this.bytes,
+  });
+
+  final String type;
+  final SendPort? controlPort;
+  final TransferableTypedData? bytes;
+}
+
+_CoreMediaWorkerMessage _decodeCoreMediaMessage(dynamic message) {
+  if (message is Map && message['type'] is String) {
+    final type = message['type'] as String;
+    switch (type) {
+      case 'ready':
+        final control = message['control'];
+        if (control is SendPort) {
+          return _CoreMediaWorkerMessage(type: type, controlPort: control);
+        }
+        break;
+      case 'missing':
+      case 'done':
+        return _CoreMediaWorkerMessage(type: type);
+      case 'chunk':
+        final bytes = message['bytes'];
+        if (bytes is TransferableTypedData) {
+          return _CoreMediaWorkerMessage(type: type, bytes: bytes);
+        }
+        break;
+      case 'error':
+        return _CoreMediaWorkerMessage(type: type);
+    }
+  }
+  return const _CoreMediaWorkerMessage(type: 'unexpected');
+}
+
+Future<void> _waitForCoreMediaWorkerCleanup(
+  ReceivePort exits,
+  Isolate worker,
+) async {
+  try {
+    await exits.first.timeout(const Duration(seconds: 3));
+  } on TimeoutException {
+    worker.kill(priority: Isolate.immediate);
+  } finally {
+    exits.close();
   }
 }
 
@@ -141,33 +218,29 @@ Stream<List<int>> _streamCoreMediaWorker(
   try {
     controlPort.send('continue');
     while (await messages.moveNext()) {
-      final message = messages.current as List<dynamic>;
-      switch (message.first) {
+      if (messages.current == null) {
+        throw FileSystemException('Core media reader stopped unexpectedly');
+      }
+      final message = _decodeCoreMediaMessage(messages.current);
+      switch (message.type) {
         case 'chunk':
-          final data = (message[1] as TransferableTypedData)
-              .materialize()
-              .asUint8List();
+          final data = message.bytes!.materialize().asUint8List();
           yield data;
           controlPort.send('continue');
         case 'done':
           return;
         case 'error':
-          throw FileSystemException(message[1] as String);
+          throw FileSystemException('Unable to read Core media file');
         default:
           throw FileSystemException('Core media reader stopped unexpectedly');
       }
     }
+    throw FileSystemException('Core media reader stopped unexpectedly');
   } finally {
     controlPort.send('cancel');
     await messages.cancel();
     messagePort.close();
-    try {
-      await exitPort.first.timeout(const Duration(seconds: 3));
-    } on TimeoutException {
-      worker.kill(priority: Isolate.immediate);
-    } finally {
-      exitPort.close();
-    }
+    await _waitForCoreMediaWorkerCleanup(exitPort, worker);
   }
 }
 
@@ -183,17 +256,17 @@ Future<void> _readCoreMediaWorker(List<dynamic> message) async {
         ? _openCoreMediaWindowsNoFollow(collectionLocation, filename) ?? -1
         : _openCoreMediaRelativeNoFollow(collectionLocation, filename) ?? -1;
     if (handle < 0) {
-      reply.send(['missing']);
+      reply.send({'type': 'missing'});
       return;
     }
-    reply.send(['ready', commands.sendPort]);
+    reply.send({'type': 'ready', 'control': commands.sendPort});
     if (Platform.isWindows) {
       await _streamWindowsHandle(handle, filename, reply, commandIterator);
     } else {
       await _streamPosixHandle(handle, filename, reply, commandIterator);
     }
-  } catch (error) {
-    reply.send(['error', error.toString()]);
+  } catch (_) {
+    reply.send({'type': 'error'});
   } finally {
     await commandIterator.cancel();
     commands.close();
@@ -225,16 +298,16 @@ Future<void> _streamPosixHandle(
     while (await _nextMediaCommand(commands)) {
       final count = read(fd, buffer, 32 * 1024);
       if (count == 0) {
-        reply.send(['done']);
+        reply.send({'type': 'done'});
         return;
       }
       if (count < 0) {
         throw FileSystemException('Unable to read Core media file', filename);
       }
-      reply.send([
-        'chunk',
-        TransferableTypedData.fromList([buffer.asTypedList(count)]),
-      ]);
+      reply.send({
+        'type': 'chunk',
+        'bytes': TransferableTypedData.fromList([buffer.asTypedList(count)]),
+      });
     }
   } finally {
     calloc.free(buffer);
@@ -267,13 +340,13 @@ Future<void> _streamWindowsHandle(
         throw FileSystemException('Unable to read Core media file', filename);
       }
       if (count.value == 0) {
-        reply.send(['done']);
+        reply.send({'type': 'done'});
         return;
       }
-      reply.send([
-        'chunk',
-        TransferableTypedData.fromList([buffer.asTypedList(count.value)]),
-      ]);
+      reply.send({
+        'type': 'chunk',
+        'bytes': TransferableTypedData.fromList([buffer.asTypedList(count.value)]),
+      });
     }
   } finally {
     calloc.free(buffer);

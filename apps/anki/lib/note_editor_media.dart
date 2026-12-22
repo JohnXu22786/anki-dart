@@ -6,6 +6,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:anki_backend_models/anki_backend_models.dart'
+    show normalizeNoteField;
+import 'package:html/parser.dart' as html;
+
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show validateAnkiMediaFilename;
 import 'package:file_picker/file_picker.dart';
@@ -28,15 +32,33 @@ abstract interface class NoteEditorImagePicker {
   Future<PickedNoteImage?> pickImage();
 }
 
-final class PlatformNoteEditorImagePicker implements NoteEditorImagePicker {
+final class NoteEditorImageByteLimit implements Exception {
+  const NoteEditorImageByteLimit();
+}
+
+abstract interface class BoundedNoteEditorImagePicker {
+  Future<PickedNoteImage?> pickImageWithByteLimit(int maxBytes);
+}
+
+final class PlatformNoteEditorImagePicker
+    implements NoteEditorImagePicker, BoundedNoteEditorImagePicker {
   const PlatformNoteEditorImagePicker();
 
   @override
-  Future<PickedNoteImage?> pickImage() async {
+  Future<PickedNoteImage?> pickImage() => _pickImage(null);
+
+  @override
+  Future<PickedNoteImage?> pickImageWithByteLimit(int maxBytes) =>
+      _pickImage(maxBytes);
+
+  Future<PickedNoteImage?> _pickImage(int? maxBytes) async {
     final file = await FilePicker.pickFile(type: FileType.image);
     if (file == null) return null;
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in file.readAsByteStream()) {
+      if (maxBytes != null && bytes.length + chunk.length > maxBytes) {
+        throw const NoteEditorImageByteLimit();
+      }
       bytes.add(chunk);
     }
     return PickedNoteImage(name: file.name, bytes: bytes.takeBytes());
@@ -57,6 +79,24 @@ String validateNoteEditorMediaBasename(String filename) {
   }
   return safeName;
 }
+
+/// Media references as they will be interpreted from the persisted field.
+/// Project the raw field first, then decode literal HTML attribute values.
+/// Normalizing the decoded basename again would incorrectly adopt names
+/// expressed through entities that deliberately retain decomposed code points.
+Set<String> noteEditorDraftImageReferences(
+  Iterable<String> fields, {
+  required bool normalizeText,
+}) => {
+  for (final value in fields)
+    for (final image
+        in html
+            .parseFragment(
+              normalizeNoteField(value, normalizeText: normalizeText),
+            )
+            .querySelectorAll('img[src]'))
+      image.attributes['src']!,
+};
 
 String noteEditorImageMarkup(String filename) {
   final safeName = validateNoteEditorMediaBasename(filename);
@@ -80,11 +120,15 @@ TextEditingValue insertNoteEditorMarkup(TextEditingValue value, String markup) {
 /// Holds one transformed PNG until the user saves the note. The actual
 /// media name can differ after collision handling. Keep it for note retries.
 final class PendingMaskImage {
-  PendingMaskImage(this.index, this.original, Uint8List bytes, {required this.maskIndex})
-    : image = PickedNoteImage(
-        name: 'mask-${DateTime.now().microsecondsSinceEpoch}.png',
-        bytes: bytes,
-      );
+  PendingMaskImage(
+    this.index,
+    this.original,
+    Uint8List bytes, {
+    required this.maskIndex,
+  }) : image = PickedNoteImage(
+         name: 'mask-${DateTime.now().microsecondsSinceEpoch}.png',
+         bytes: bytes,
+       );
 
   final int index;
   final String original;

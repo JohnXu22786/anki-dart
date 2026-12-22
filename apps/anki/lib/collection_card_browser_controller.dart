@@ -4,6 +4,7 @@
  */
 
 import 'statistics_media_repository.dart';
+
 import 'dart:convert';
 import 'dart:math';
 
@@ -76,6 +77,8 @@ final class CollectionCardBrowserController
         ExistingNoteTypeChangePort,
         NoteTypeManagementPort,
         NoteEditorMediaPort,
+        LocalNoteEditorDraftMediaPort,
+        LocalNoteEditorDraftConversionPort,
         MaskOwnerGuard,
         MaskPort,
         CardBrowserNewNoteEditorController,
@@ -701,7 +704,8 @@ final class CollectionCardBrowserController
         await _serializeBrowserChange(() async {
           if (generation != _searchGeneration) return;
           await _persistMode(previous);
-          if (collections.coreOwnsCollection && generation == _searchGeneration) {
+          if (collections.coreOwnsCollection &&
+              generation == _searchGeneration) {
             await _syncCoreBrowserMode(previous, generation);
           }
         });
@@ -1345,7 +1349,10 @@ final class CollectionCardBrowserController
     return snapshot;
   }
 
-  Future<void> _syncCoreBrowserMode(BrowserColumnMode mode, int generation) async {
+  Future<void> _syncCoreBrowserMode(
+    BrowserColumnMode mode,
+    int generation,
+  ) async {
     // Core resolves each browser row as a note or card using collection
     // config. The UI mode may have been restored from local preferences.
     await collections.withCoreCollection((backend, _) async {
@@ -2035,11 +2042,16 @@ final class CollectionCardBrowserController
     }
     if (kind == BrowserBatchKind.reorder &&
         cards.any(
-          (c) => c.ctype != 0 || c.queue < 0 || (c.queue != 0 && c.originalDeckId == Int64.ZERO),
+          (c) =>
+              c.ctype != 0 ||
+              c.queue < 0 ||
+              (c.queue != 0 && c.originalDeckId == Int64.ZERO),
         )) {
       throw StateError('Expected new cards');
     }
-    final deck = dest == null ? null : core
+    final deck = dest == null
+        ? null
+        : core
         ? await _core.getDeck(dest)
         : _storage.decks.getDeck(dest)?.toProto();
     if (move && deck == null) throw StateError('Missing destination');
@@ -2093,9 +2105,13 @@ final class CollectionCardBrowserController
         ..addAll(notes.keys);
     }
     final localSchedule =
-        !core && (kind == BrowserBatchKind.grade || kind == BrowserBatchKind.due);
-    final localChange = !core && (move || kind == BrowserBatchKind.reset ||
-        kind == BrowserBatchKind.reorder);
+        !core &&
+        (kind == BrowserBatchKind.grade || kind == BrowserBatchKind.due);
+    final localChange =
+        !core &&
+        (move ||
+            kind == BrowserBatchKind.reset ||
+            kind == BrowserBatchKind.reorder);
     final snapshots = localSchedule || localChange
         ? cards.map(models.Card.fromProto).toList()
         : <models.Card>[];
@@ -2174,7 +2190,8 @@ final class CollectionCardBrowserController
       return result;
     }
 
-    final related = isTag || replace || (!core && kind == BrowserBatchKind.convert)
+    final related =
+        isTag || replace || (!core && kind == BrowserBatchKind.convert)
         ? await siblings(core ? _core : null)
         : null;
     final affected =
@@ -2247,7 +2264,8 @@ final class CollectionCardBrowserController
             reset: kind == BrowserBatchKind.reset,
             validateSelection: () async {
               if (!listEquals(ids, await resolve()) ||
-                  (dest != null && storage.decks.getDeck(dest)?.toProto() != deck)) {
+                  (dest != null &&
+                      storage.decks.getDeck(dest)?.toProto() != deck)) {
                 throw StateError('Selection or destination changed');
               }
             },
@@ -2818,9 +2836,8 @@ final class CollectionCardBrowserController
     final old = (await storage.getNotetypesByIds([
       models.NotetypeId(note.notetypeId),
     ])).single;
-    final next = (await storage.getNotetypesByIds([
-      models.NotetypeId(target),
-    ])).single;
+    final next = (await storage.getNotetypesByIds([models.NotetypeId(target)]))
+        .single;
     final cloze = old.isCloze || next.isCloze;
     List<int> match(List<String> from, List<String> to) {
       final indices = to.map(from.indexOf).toList();
@@ -2922,6 +2939,80 @@ final class CollectionCardBrowserController
   }
 
   @override
+  Future<NoteEditorDraftConversion> prepareDraftMediaConversion({
+    required NoteEditorDraftMedia media,
+    required NoteEditorContent original,
+    required Int64 noteId,
+    required Int64 target,
+    required bool Function() isCurrent,
+  }) => _withDraftMediaOwner(media, (storage) async {
+    _checkDraftMediaRoute(isCurrent);
+    if (!identical(original.owner, storage)) {
+      throw StateError('Draft collection changed');
+    }
+    final note = await storage.getNote(noteId);
+    if (note == null ||
+        note.notetypeId != original.notetypeId ||
+        !listEquals(note.fields, original.values) ||
+        !listEquals(note.tags, original.tags)) {
+      throw StateError('The original editor note changed.');
+    }
+    final info = await _localMapping(storage, note, target);
+    _checkDraftMediaRoute(isCurrent);
+    if (!listEquals(original.labels, info.oldFieldNames)) {
+      throw StateError('The original editor note field order changed.');
+    }
+    return NoteEditorDraftConversion(info, (
+      storage: storage,
+      note: note,
+      target: target,
+    ));
+  });
+
+  @override
+  Future<NoteEditorContent> convertDraftMediaNote({
+    required NoteEditorDraftMedia media,
+    required NoteEditorDraftConversion prepared,
+    required notetypes_proto.ChangeNotetypeRequest mapping,
+    required Int64 noteId,
+    required Int64 target,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  }) => _withDraftMediaOwner(media, (storage) async {
+    _checkDraftMediaRoute(isCurrent);
+    final snapshot = prepared.snapshot;
+    if (snapshot
+            is! ({
+              CollectionSqliteStorage storage,
+              models.Note note,
+              Int64 target,
+            }) ||
+        !identical(snapshot.storage, storage) ||
+        snapshot.note.id != noteId ||
+        snapshot.target != target ||
+        mapping.oldNotetypeId != snapshot.note.notetypeId ||
+        mapping.newNotetypeId != target ||
+        mapping.currentSchema != prepared.info.input.currentSchema) {
+      throw StateError('Invalid or stale note type mapping.');
+    }
+    await storage.convertEditorNote(
+      expected: snapshot.note,
+      schema: mapping.currentSchema,
+      targetId: target,
+      fields: fields,
+      tags: tags,
+      fieldMap: mapping.newFields,
+      templateMap: mapping.newTemplates,
+      beforeEditorWrite: () {
+        _checkDraftMediaRoute(isCurrent);
+        _checkNoDraftImagesForConversion(storage, media, fields);
+      },
+    );
+    return loadNote(noteId);
+  });
+
+  @override
   bool get canChangeExistingNoteType =>
       collections.coreOwnsCollection || collections.storage != null;
 
@@ -2959,6 +3050,356 @@ final class CollectionCardBrowserController
 
   @override
   void discardImage(String filename) {}
+
+  @override
+  bool canStageNoteEditorMedia(Object? owner) =>
+      !collections.coreOwnsCollection &&
+      owner is CollectionSqliteStorage &&
+      identical(owner, collections.storage) &&
+      owner.canPublishEditorMedia;
+
+  Future<T> _withDraftMediaOwner<T>(
+    NoteEditorDraftMedia media,
+    Future<T> Function(CollectionSqliteStorage storage) operation,
+  ) {
+    final storage = media.owner;
+    final profile = collections.openProfileId;
+    if (profile == null ||
+        storage is! CollectionSqliteStorage ||
+        !canStageNoteEditorMedia(storage)) {
+      throw StateError('Draft collection changed');
+    }
+    return collections.withCapturedSqliteCollection(
+      profile,
+      storage,
+      operation,
+    );
+  }
+
+  @override
+  Future<String> suggestNoteEditorDraftImage(
+    NoteEditorDraftMedia media,
+    PickedNoteImage image,
+  ) => _withDraftMediaOwner(
+    media,
+    (storage) => storage.suggestEditorImageName(
+      validateNoteEditorMediaBasename(image.name),
+      image.bytes,
+      draftNames: media.images.keys,
+    ),
+  );
+
+  void _checkDraftMediaRoute(bool Function() isCurrent) {
+    if (!isCurrent()) throw StateError('The note editor changed.');
+  }
+
+  Future<void> _publishReferencedDraftImages(
+    CollectionSqliteStorage storage,
+    NoteEditorDraftMedia media,
+    List<String> fields,
+    bool Function() isCurrent, {
+    required bool normalizeText,
+  }) async {
+    final referenced = noteEditorDraftImageReferences(
+      fields,
+      normalizeText: normalizeText,
+    );
+    final batch = <String, List<int>>{};
+    final prior = <NoteEditorDraftImage>[];
+    String? expectedVersion;
+    for (final filename in referenced) {
+      final image = media.images[filename];
+      if (image == null) continue;
+      switch (image.publication) {
+        case NoteEditorDraftImagePublication.staged:
+          batch[filename] = image.bytes;
+        case NoteEditorDraftImagePublication.published:
+          final version = image.publicationVersion;
+          if (version == null ||
+              (expectedVersion != null && expectedVersion != version)) {
+            throw const NoteEditorDraftMediaException(
+              NoteEditorDraftMediaError.mediaGenerationChanged,
+            );
+          }
+          expectedVersion = version;
+          prior.add(image);
+        case NoteEditorDraftImagePublication.unknown:
+          throw const NoteEditorDraftMediaException(
+            NoteEditorDraftMediaError.publicationUnknown,
+          );
+      }
+    }
+    _checkDraftMediaRoute(isCurrent);
+    if (batch.isEmpty && expectedVersion == null) return;
+    for (final name in batch.keys) {
+      media.images[name]!.publication = NoteEditorDraftImagePublication.unknown;
+    }
+    final CollectionEditorMediaPublicationResult result;
+    try {
+      result = await storage.publishEditorMediaIfAbsent(
+        batch,
+        expectedVersion: expectedVersion,
+      );
+    } on CollectionEditorMediaPublicationNotStarted {
+      for (final name in batch.keys) {
+        media.images[name]!.publication =
+            NoteEditorDraftImagePublication.staged;
+      }
+      throw const NoteEditorDraftMediaException(
+        NoteEditorDraftMediaError.publicationNotStarted,
+      );
+    } catch (_) {
+      // Never infer ownership or success from bytes after this error.
+      throw const NoteEditorDraftMediaException(
+        NoteEditorDraftMediaError.publicationUnknown,
+      );
+    }
+    if (result.outcome != CollectionEditorMediaPublication.published) {
+      for (final name in batch.keys) {
+        media.images[name]!.publication =
+            NoteEditorDraftImagePublication.staged;
+      }
+      throw NoteEditorDraftMediaException(
+        result.outcome == CollectionEditorMediaPublication.changed
+            ? NoteEditorDraftMediaError.mediaGenerationChanged
+            : NoteEditorDraftMediaError.nameTaken,
+      );
+    }
+    final version = result.version;
+    if (version == null) {
+      throw const NoteEditorDraftMediaException(
+        NoteEditorDraftMediaError.publicationUnknown,
+      );
+    }
+    for (final image in prior) {
+      image.publicationVersion = version;
+    }
+    for (final name in batch.keys) {
+      final image = media.images[name]!;
+      image.publication = NoteEditorDraftImagePublication.published;
+      image.publicationVersion = version;
+    }
+    _checkDraftMediaRoute(isCurrent);
+  }
+
+  EditorMediaBeforeNoteWrite _prepareDraftMedia({
+    required CollectionSqliteStorage storage,
+    required NoteEditorDraftMedia media,
+    required Int64 expectedType,
+    required List<String> expectedLabels,
+    required List<String> fields,
+    required bool Function() isCurrent,
+    bool validateNew = false,
+  }) => (type, labels, normalizeText) async {
+    _checkDraftMediaRoute(isCurrent);
+    if (type != expectedType ||
+        labels.length != fields.length ||
+        !listEquals(labels, expectedLabels)) {
+      throw StateError('The draft note type or field order changed.');
+    }
+    if (validateNew) {
+      final check = await _validateSqliteNewNote(storage, type, fields);
+      if (check is NoteFieldsCheckFailure) {
+        throw UnsupportedError(
+          check.localizedMessage ?? _l10n.noteEditorValidationError,
+        );
+      }
+    }
+    _checkDraftMediaRoute(isCurrent);
+    await _publishReferencedDraftImages(
+      storage,
+      media,
+      fields,
+      isCurrent,
+      normalizeText: normalizeText,
+    );
+    _checkDraftMediaRoute(isCurrent);
+  };
+
+  @override
+  Future<NewNoteEditorDraft> changeNewNoteTypeWithDraftMedia({
+    required NewNoteEditorDraft draft,
+    required NoteEditorDraftMedia media,
+    required Int64 notetypeId,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  }) => _withDraftMediaOwner(media, (storage) async {
+    _checkDraftMediaRoute(isCurrent);
+    final note = draft.note;
+    if (!identical(draft.owner, media.owner) ||
+        note == null ||
+        note.id != Int64.ZERO) {
+      throw StateError('The editor draft changed.');
+    }
+    return _changeSqliteNewNoteType(
+      storage: storage,
+      owner: media.owner,
+      draft: draft,
+      notetypeId: notetypeId,
+      fields: fields,
+      tags: tags,
+      beforeEditorDefaults: () {
+        _checkDraftMediaRoute(isCurrent);
+        _checkNoDraftImagesForConversion(storage, media, fields);
+      },
+    );
+  });
+
+  void _checkNoDraftImagesForConversion(
+    CollectionSqliteStorage storage,
+    NoteEditorDraftMedia media,
+    List<String> fields,
+  ) {
+    final refs = noteEditorDraftImageReferences(
+      fields,
+      normalizeText: storage.editorNormalizesNoteText,
+    );
+    if (refs.any(media.images.containsKey)) {
+      throw StateError('Resolve the editor draft images before changing type.');
+    }
+  }
+
+  @override
+  Future<int> saveNewNoteWithDraftMedia({
+    required NewNoteEditorDraft draft,
+    required NoteEditorDraftMedia media,
+    required List<String> fieldLabels,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  }) => _withDraftMediaOwner(media, (storage) async {
+    _checkDraftMediaRoute(isCurrent);
+    final note = draft.note;
+    if (!identical(draft.owner, media.owner) ||
+        note == null ||
+        note.notetypeId != draft.notetypeId ||
+        draft.deckId == Int64.ZERO ||
+        storage.decks.getDeck(draft.deckId)?.configId == null) {
+      throw StateError('The draft note or destination changed.');
+    }
+    if (note.id != Int64.ZERO) {
+      // A post-commit failure must never reissue Add for this note.
+      await storage.flushPendingWrites();
+      _checkDraftMediaRoute(isCurrent);
+      final persisted = await storage.getNote(note.id);
+      if (persisted == null || persisted.notetypeId != draft.notetypeId) {
+        throw StateError('The original draft note changed.');
+      }
+      await _writeDraftMediaExisting(
+        storage,
+        persisted,
+        media,
+        fieldLabels,
+        fields,
+        tags,
+        isCurrent,
+      );
+      return (await storage.allCardIdsOfNoteInTemplateOrder(note.id)).length;
+    }
+    note.fieldsMut()
+      ..clear()
+      ..addAll(fields);
+    note.tags
+      ..clear()
+      ..addAll(tags);
+    try {
+      final result = await storage.addNoteToDeck(
+        note,
+        draft.deckId,
+        prepareEditorMedia: _prepareDraftMedia(
+          storage: storage,
+          media: media,
+          expectedType: draft.notetypeId,
+          expectedLabels: fieldLabels,
+          fields: fields,
+          isCurrent: isCurrent,
+          validateNew: true,
+        ),
+      );
+      return result.generatedCardCount;
+    } on NoteEditorDraftMediaException {
+      rethrow;
+    } catch (_) {
+      if (media.hasPublishedOrUnknown || note.id != Int64.ZERO) {
+        throw const NoteEditorDraftMediaException(
+          NoteEditorDraftMediaError.noteNotSaved,
+        );
+      }
+      rethrow;
+    }
+  });
+
+  @override
+  Future<void> saveNoteWithDraftMedia({
+    required Int64 noteId,
+    required Int64 notetypeId,
+    required NoteEditorDraftMedia media,
+    required List<String> fieldLabels,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  }) => _withDraftMediaOwner(media, (storage) async {
+    _checkDraftMediaRoute(isCurrent);
+    final note = await storage.getNote(noteId);
+    if (note == null || note.notetypeId != notetypeId) {
+      throw StateError('The original note changed.');
+    }
+    await _writeDraftMediaExisting(
+      storage,
+      note,
+      media,
+      fieldLabels,
+      fields,
+      tags,
+      isCurrent,
+    );
+  });
+
+  Future<void> _writeDraftMediaExisting(
+    CollectionSqliteStorage storage,
+    models.Note note,
+    NoteEditorDraftMedia media,
+    List<String> fieldLabels,
+    List<String> fields,
+    List<String> tags,
+    bool Function() isCurrent,
+  ) async {
+    _checkDraftMediaRoute(isCurrent);
+    if (media.noteMayNeedFlush) {
+      await storage.flushPendingWrites();
+      _checkDraftMediaRoute(isCurrent);
+      media.noteMayNeedFlush = false;
+    }
+    note.fieldsMut()
+      ..clear()
+      ..addAll(fields);
+    note.tags
+      ..clear()
+      ..addAll(tags);
+    try {
+      await storage.updateExistingNote(
+        note,
+        prepareEditorMedia: _prepareDraftMedia(
+          storage: storage,
+          media: media,
+          expectedType: note.notetypeId,
+          expectedLabels: fieldLabels,
+          fields: fields,
+          isCurrent: isCurrent,
+        ),
+      );
+    } on NoteEditorDraftMediaException {
+      rethrow;
+    } catch (_) {
+      // A storage failure can have happened after SQL commit but before
+      // its persistent driver flush. A retry flushes before reconciling.
+      media.noteMayNeedFlush = true;
+      throw const NoteEditorDraftMediaException(
+        NoteEditorDraftMediaError.noteNotSaved,
+      );
+    }
+  }
 
   @override
   Future<List<NewNoteEditorNoteType>> loadNoteTypes() async {
@@ -3041,21 +3482,35 @@ final class CollectionCardBrowserController
   void checkMaskOwner(Object? owner) => _checkDraftOwner(owner);
 
   @override
-  Future<void> discardUnusedMask(Object? owner, String name, PickedNoteImage image) async {
+  Future<void> discardUnusedMask(
+    Object? owner,
+    String name,
+    PickedNoteImage image,
+  ) async {
     // Core may reuse an existing file and has no guarded trash operation.
     try {
-      if (owner == null || collections.coreOwnsCollection ||
-          !identical(owner, _draftOwner)) { return; }
+      if (owner == null ||
+          collections.coreOwnsCollection ||
+          !identical(owner, _draftOwner)) {
+        return;
+      }
       final storage = _storage;
-      final report = await CollectionStatisticsMediaProvider(collections).checkMedia();
-      if (!identical(owner, _draftOwner) || report.uncertain.isNotEmpty ||
-          report.moveSelected == null || !report.unused.contains(name)) { return; }
+      final report = await CollectionStatisticsMediaProvider(collections)
+          .checkMedia();
+      if (!identical(owner, _draftOwner) ||
+          report.uncertain.isNotEmpty ||
+          report.moveSelected == null ||
+          !report.unused.contains(name)) {
+        return;
+      }
       final stream = await storage.readMedia(name);
       if (stream == null) return;
       var offset = 0;
       await for (final chunk in stream) {
         for (final byte in chunk) {
-          if (offset >= image.bytes.length || image.bytes[offset++] != byte) return;
+          if (offset >= image.bytes.length || image.bytes[offset++] != byte) {
+            return;
+          }
         }
       }
       // The report rechecks references and media version under the write lock.
@@ -3716,38 +4171,63 @@ final class CollectionCardBrowserController
         ),
       );
     }
-    final storage = _storage;
-    if (notetypeId == draft.notetypeId) return draft;
-    final types = await storage.getNotetypesByIds([
-      models.NotetypeId(notetypeId),
-    ]);
-    if (types.isEmpty) throw StateError('Note type does not exist.');
-    final notetype = types.single;
+    return _changeSqliteNewNoteType(
+      storage: _storage,
+      owner: owner,
+      draft: draft,
+      notetypeId: notetypeId,
+      fields: fields,
+      tags: tags,
+    );
+  }
 
-    // NoteEditorFragment.changeNoteType sets the current model and the
-    // selected collection deck's legacy mid before refreshing the draft.
-    await storage.writeCollectionConfigInt64('curModel', notetypeId);
-    final currentDeck = storage.decks.getDeck(storage.currentDeckId);
-    if (currentDeck != null) {
+  Future<NewNoteEditorDraft> _changeSqliteNewNoteType({
+    required CollectionSqliteStorage storage,
+    required Object? owner,
+    required NewNoteEditorDraft draft,
+    required Int64 notetypeId,
+    required List<String> fields,
+    required List<String> tags,
+    void Function()? beforeEditorDefaults,
+  }) async {
+    if (notetypeId == draft.notetypeId) return draft;
+    models.Deck withDefault(models.Deck deck) {
       final common =
-          deck_proto.Deck_Common.fromBuffer(currentDeck.common.writeToBuffer())
+          deck_proto.Deck_Common.fromBuffer(deck.common.writeToBuffer())
             ..other = utf8.encode(
-              _encodeDeckOtherWithNumericMid(
-                currentDeck.common.other,
-                notetypeId,
-              ),
+              _encodeDeckOtherWithNumericMid(deck.common.other, notetypeId),
             );
-      storage.decks.updateDeck(
-        models.Deck(
-          id: currentDeck.id,
-          name: currentDeck.name,
-          mtimeSecs: currentDeck.mtimeSecs,
-          usn: currentDeck.usn,
-          common: common,
-          kind: currentDeck.kind,
-        ),
+      return models.Deck(
+        id: deck.id,
+        name: deck.name,
+        mtimeSecs: deck.mtimeSecs,
+        usn: deck.usn,
+        common: common,
+        kind: deck.kind,
       );
-      await storage.flushPendingWrites();
+    }
+
+    final models.Notetype notetype;
+    if (beforeEditorDefaults == null) {
+      final types = await storage.getNotetypesByIds([
+        models.NotetypeId(notetypeId),
+      ]);
+      if (types.isEmpty) throw StateError('Note type does not exist.');
+      notetype = types.single;
+      // Preserve the stock, non-draft editor behavior.
+      await storage.writeCollectionConfigInt64('curModel', notetypeId);
+      final currentDeck = storage.decks.getDeck(storage.currentDeckId);
+      if (currentDeck != null) {
+        storage.decks.updateDeck(withDefault(currentDeck));
+        await storage.flushPendingWrites();
+      }
+    } else {
+      notetype = await storage.writeDraftEditorTypeDefaults(
+        notetypeId,
+        beforeEditorWrite: beforeEditorDefaults,
+        withNotetypeDefault: withDefault,
+      );
+      beforeEditorDefaults();
     }
 
     var deckId = draft.deckId;
@@ -3918,7 +4398,14 @@ final class CollectionCardBrowserController
         ),
       );
     }
-    final storage = _storage;
+    return _validateSqliteNewNote(_storage, notetypeId, fields);
+  }
+
+  Future<NoteFieldsCheckResult> _validateSqliteNewNote(
+    CollectionSqliteStorage storage,
+    Int64 notetypeId,
+    List<String> fields,
+  ) async {
     final values = await storage.getNotetypesByIds([
       models.NotetypeId(notetypeId),
     ]);
@@ -5366,7 +5853,9 @@ final class CollectionCardBrowserPreviewLoader
         deckName: decksById[deckId.toString()]?.name ?? '(Deck)',
       );
       if (!sides.isAvailable) {
-        throw StateError('The card template could not be rendered (${sides.unavailableReason}).');
+        throw StateError(
+          'The card template could not be rendered (${sides.unavailableReason}).',
+        );
       }
       previewCards.add(
         CardBrowserPreviewCard(

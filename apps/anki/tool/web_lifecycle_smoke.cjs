@@ -183,12 +183,20 @@ async function flutterContext(browser) {
         localStorage.getItem(key)?.startsWith('anki.collection.restore.')),
       { timeout: 60000 },
     );
-    await page.evaluate(() => {
-      for (const key of Object.keys(localStorage)) {
-        if (key.startsWith('anki.collection.active.')) {
-          localStorage.removeItem(key);
-        }
+    const restoredWorkSelection = await page.evaluate(() => {
+      const prefix = 'anki.collection.active.';
+      const keys = Object.keys(localStorage).filter(key => key.startsWith(prefix));
+      const restored = keys.filter(key =>
+        localStorage.getItem(key)?.startsWith('anki.collection.restore.'));
+      if (restored.length !== 1) {
+        throw new Error('Expected exactly one fresh restored-profile selector');
       }
+      const result = {
+        profileKey: restored[0].slice(prefix.length),
+        generation: localStorage.getItem(restored[0]),
+      };
+      for (const key of keys) localStorage.removeItem(key);
+      return result;
     });
     await page.waitForFunction(() => {
       const button = [...document.querySelectorAll('[role="button"]')].find(
@@ -243,57 +251,15 @@ async function flutterContext(browser) {
     await page.getByText('Collection could not be opened').waitFor({
       timeout: 60000,
     });
+    await page.getByText(
+      'The collection is closed. Reload when browser storage is available to reopen it.',
+    ).waitFor({ state: 'hidden' });
     await page.evaluate(() => sessionStorage.removeItem('block-indexeddb'));
     await page.reload({ waitUntil: 'networkidle' });
     await waitForFlutterReady(page);
     await page.locator('flt-semantics-placeholder').press('Enter');
     await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
-    const backupDatabase = await page.evaluate(async () => {
-      for (const { name } of await indexedDB.databases()) {
-        if (!name.startsWith('anki.collection.backups.')) continue;
-        const database = await new Promise((resolve, reject) => {
-          const request = indexedDB.open(name, 2);
-          request.onerror = () => reject(request.error);
-          request.onsuccess = () => resolve(request.result);
-        });
-        const activeName = await new Promise((resolve, reject) => {
-          const transaction = database.transaction('metadata', 'readonly');
-          const request = transaction.objectStore('metadata').get(
-            'active-generation',
-          );
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-        database.close();
-        if (activeName?.startsWith('anki.collection.restore.')) return name;
-      }
-      return undefined;
-    });
-    if (!backupDatabase) throw new Error('missing backup metadata database');
-    await page.evaluate(async (databaseName) => {
-      const database = await new Promise((resolve, reject) => {
-        const request = indexedDB.open(databaseName, 2);
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => resolve(request.result);
-      });
-      await new Promise((resolve, reject) => {
-        const transaction = database.transaction('metadata', 'readwrite');
-        transaction.objectStore('metadata').put(
-          'anki.collection.restore.missing-generation',
-          'active-generation',
-        );
-        transaction.oncomplete = resolve;
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-      });
-      database.close();
-    }, backupDatabase);
-    await page.reload({ waitUntil: 'networkidle' });
-    await waitForFlutterReady(page);
-    await page.locator('flt-semantics-placeholder').press('Enter');
-    await page.getByText('Collection could not be opened').waitFor({
-      timeout: 60000,
-    });
+    await exerciseMissingSelectedCollection(page, restoredWorkSelection);
     console.log(JSON.stringify({
       persistedGradeAndCsvImport: true,
       editedNoteExportVerified: true,
@@ -1301,6 +1267,306 @@ async function verifyDraftImageMedia(page) {
   await cancelFixtureEditor(unicodeFront);
   await press('Back');
   console.log('A19-15 decomposed chooser filename saved and reopened with exact NFC note and media');
+}
+
+
+// Keep this after the ordinary profile/restore journey. It mutates only the
+// disposable test origin's selector while checking real collection data.
+async function exerciseMissingSelectedCollection(page, { profileKey, generation }) {
+  const assert = require('node:assert/strict');
+  const backup = 'anki.collection.backups.' + profileKey;
+  const legacyKey = 'anki.collection.active.' + profileKey;
+  const defaultMedia = 'anki.collection.media.v1.' + profileKey;
+  const controlKey = 'ZGVmYXVsdA'; // collectionProfileKey(ProfileId.default)
+  const controlDatabase = 'anki.collection.sqlite.v1';
+  const missingAuthoritative = 'anki.collection.restore.' + profileKey + '.a21-missing-idb';
+  const missingLegacy = 'anki.collection.restore.' + profileKey + '.a21-missing-legacy';
+  const guidance =
+    'The collection is closed. Reload when browser storage is available to reopen it.';
+  assert.notEqual(profileKey, controlKey);
+  assert.ok(generation.startsWith('anki.collection.restore.' + profileKey + '.'));
+
+  await page.addInitScript((observedNames) => {
+    const open = IDBFactory.prototype.open;
+    window.a21StartupProbeCounts = Object.create(null);
+    IDBFactory.prototype.open = function(name, ...args) {
+      if (observedNames.includes(name)) {
+        const counters = window.a21StartupProbeCounts;
+        counters[name] = (counters[name] ?? 0) + 1;
+      }
+      return open.call(this, name, ...args);
+    };
+  }, [backup, missingAuthoritative, missingLegacy]);
+
+  const browserRead = (action, args = {}) => page.evaluate(async ({
+    action, args, backup, legacyKey,
+  }) => {
+    const requestResult = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const openExisting = name => new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      let abortedNew = false;
+      let blocked = false;
+      request.onupgradeneeded = event => {
+        abortedNew = event.oldVersion === 0;
+        request.transaction.abort();
+      };
+      request.onerror = () => {
+        if (abortedNew && request.error?.name === 'AbortError') resolve(null);
+        else reject(request.error);
+      };
+      request.onsuccess = () => {
+        if (blocked) request.result.close();
+        else resolve(request.result);
+      };
+      request.onblocked = () => {
+        blocked = true;
+        reject(new Error('Fixture database open blocked'));
+      };
+    });
+    async function existing(name, read) {
+      const database = await openExisting(name);
+      if (!database) throw new Error('Fixture database missing: ' + name);
+      try {
+        return await read(database);
+      } finally {
+        database.close();
+      }
+    }
+
+    if (action === 'absent') {
+      const database = await openExisting(args.name);
+      if (!database) return true;
+      database.close();
+      return false;
+    }
+    if (action === 'roster') {
+      if (typeof indexedDB.databases !== 'function') return null;
+      return (await indexedDB.databases()).map(entry => entry.name).sort();
+    }
+    if (action === 'selection') {
+      return existing(backup, async (database) => {
+        const store = database.transaction('metadata', 'readonly').objectStore('metadata');
+        const [count, selected, media] = await Promise.all([
+          requestResult(store.count('active-generation')),
+          requestResult(store.get('active-generation')),
+          requestResult(store.get('active-media')),
+        ]);
+        return {
+          present: count !== 0,
+          selected: selected ?? null,
+          legacy: localStorage.getItem(legacyKey),
+          media: media ?? null,
+        };
+      });
+    }
+    if (action === 'setSelection') {
+      await existing(backup, database => new Promise((resolve, reject) => {
+        const transaction = database.transaction('metadata', 'readwrite');
+        const metadata = transaction.objectStore('metadata');
+        transaction.oncomplete = resolve;
+        transaction.onabort = () => reject(transaction.error);
+        transaction.onerror = () => reject(transaction.error);
+        if (args.present) metadata.put(args.selected, 'active-generation');
+        else metadata.delete('active-generation');
+      }));
+      if (args.legacy === null) localStorage.removeItem(legacyKey);
+      else localStorage.setItem(legacyKey, args.legacy);
+      return;
+    }
+    if (action === 'media') {
+      return existing(args.name, async (database) => {
+        const value = await requestResult(database.transaction('anki_media_v1', 'readonly')
+          .objectStore('anki_media_v1').get('fixture.png'));
+        if (value == null) return null;
+        const buffer = value instanceof Blob ? await value.arrayBuffer() : value;
+        return Array.from(new Uint8Array(buffer));
+      });
+    }
+    if (action !== 'database') throw new Error('Unknown fixture operation');
+    // Read only the pinned sqlite3 3.9.1 IndexedDB VFS format. Never write
+    // collection bytes or play a grade to manufacture readback evidence.
+    return existing(args.name, async (database) => {
+      const files = database.transaction('files', 'readonly').objectStore('files');
+      const filename = 'profiles/' + args.key + '/collection.anki2';
+      const [entries, ids] = await Promise.all([
+        requestResult(files.getAll()),
+        requestResult(files.getAllKeys()),
+      ]);
+      const index = entries.findIndex(entry =>
+        entry.name === filename || entry.name === '/' + filename);
+      if (index < 0) throw new Error('Persisted fixture collection file not found');
+      const size = entries[index].length;
+      if (!Number.isSafeInteger(size) || size < 4096 || size > 8 * 1024 * 1024) {
+        throw new Error('Unexpected fixture database size');
+      }
+      const bytes = new Uint8Array(size);
+      const conversions = [];
+      const blocks = database.transaction('blocks', 'readonly').objectStore('blocks');
+      const range = IDBKeyRange.bound([ids[index], 0], [ids[index], size - 1]);
+      await new Promise((resolve, reject) => {
+        const request = blocks.openCursor(range);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return resolve();
+          const offset = cursor.key[1];
+          const value = cursor.value;
+          const buffer = value instanceof Blob ? value.arrayBuffer() : Promise.resolve(value);
+          conversions.push(buffer.then(raw => {
+            bytes.set(new Uint8Array(raw).subarray(0, size - offset), offset);
+          }));
+          cursor.continue();
+        };
+      });
+      await Promise.all(conversions);
+      return Array.from(bytes);
+    });
+  }, { action, args, backup, legacyKey });
+
+  const before = await browserRead('selection');
+  assert.equal(before.present, true);
+  assert.equal(before.selected, generation);
+  // The healthy legacy mirror is intentionally stale in the authoritative
+  // failure case, so silently falling back cannot pass the UI assertions.
+  const media = before.media ?? defaultMedia;
+  const control = await browserRead('database', { name: controlDatabase, key: controlKey });
+  const selectedBefore = await browserRead('database', { name: generation, key: profileKey });
+  assert.equal(Buffer.from(control).subarray(0, 16).toString(), 'SQLite format 3\0');
+  assert.deepEqual(await browserRead('media', { name: media }), [0, 255, 42]);
+  const originalRoster = await browserRead('roster');
+  const retry = () => page.getByRole('button', { name: 'Try again', exact: true });
+  const waitForMissing = () => page.getByText(guidance).waitFor({ timeout: 60000 });
+
+  async function failAndRetry({ present, selected, legacy, missingName }) {
+    await browserRead('setSelection', { present, selected, legacy });
+    await page.reload({ waitUntil: 'networkidle' });
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    const waitForFailure = async () => {
+      if (missingName) {
+        await waitForMissing();
+      } else {
+        await page.getByText('Collection could not be opened', { exact: true })
+          .waitFor({ timeout: 60000 });
+        await page.getByText(guidance).waitFor({ state: 'hidden' });
+      }
+    };
+    await waitForFailure();
+    async function assertNoChanges() {
+      assert.deepEqual(await browserRead('selection'), { present, selected, legacy, media: before.media });
+      if (missingName) {
+        assert.equal(await browserRead('absent', { name: missingName }), true);
+      }
+      assert.deepEqual(await browserRead('media', { name: media }), [0, 255, 42]);
+      assert.deepEqual(await browserRead('roster'), originalRoster);
+      assert.deepEqual(await browserRead('database', { name: generation, key: profileKey }), selectedBefore);
+      assert.deepEqual(await browserRead('database', { name: controlDatabase, key: controlKey }), control);
+    }
+    await assertNoChanges();
+    const observed = missingName ?? backup;
+    const probes = await page.evaluate(name => window.a21StartupProbeCounts[name] ?? 0, observed);
+    await retry().click();
+    await page.waitForFunction(({ name, previous }) =>
+      (window.a21StartupProbeCounts[name] ?? 0) > previous,
+    { name: observed, previous: probes });
+    await waitForFailure();
+    await assertNoChanges();
+  }
+  await failAndRetry({ present: true, selected: missingAuthoritative, legacy: generation,
+    missingName: missingAuthoritative });
+  await failAndRetry({ present: false, selected: null, legacy: missingLegacy,
+    missingName: missingLegacy });
+  // A stored null is not an absent authoritative key. Even with a healthy
+  // mirror, it is a generic error, and startup must not promote the mirror.
+  await failAndRetry({ present: true, selected: null, legacy: generation });
+
+  // Only the synthetic selector is repaired, on the same error screen.
+  await browserRead('setSelection', { present: false, selected: null, legacy: generation });
+  // In this disposable context, queue a real version change behind the
+  // existing-only probe before the app can start its VFS open. Abort the
+  // upgrade, so the healthy collection is never rewritten. If the probe
+  // waits for a second open while still holding its first handle, neither
+  // the upgrade nor the normal open can settle.
+  await page.evaluate(name => {
+    const open = IDBFactory.prototype.open;
+    window.a21QueueOrder = [];
+    let installed = false;
+    IDBFactory.prototype.open = function(target, ...args) {
+      const request = open.call(this, target, ...args);
+      if (target !== name) return request;
+      if (args.length === 0 && !installed) {
+        installed = true;
+        request.addEventListener('success', () => {
+          window.a21QueueOrder.push('queued-upgrade');
+          const pending = open.call(this, name, 2);
+          pending.onupgradeneeded = () => {
+            window.a21QueueOrder.push('abort-upgrade');
+            pending.transaction.abort();
+          };
+          pending.onerror = () =>
+            window.a21QueueOrder.push('upgrade-' + pending.error?.name);
+          pending.onsuccess = () => {
+            pending.result.close();
+            window.a21QueueOrder.push('unexpected-upgrade-success');
+          };
+        }, { once: true });
+      } else if (args[0] === 1) {
+        window.a21QueueOrder.push('vfs-open');
+      }
+      return request;
+    };
+  }, generation);
+  await retry().click();
+  await page.getByText('Active profile: Web Work').waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => window.a21QueueOrder.includes('upgrade-AbortError'));
+  const queue = await page.evaluate(() => window.a21QueueOrder);
+  assert.equal(queue.filter(item => item === 'queued-upgrade').length, 1);
+  assert.equal(queue.filter(item => item === 'abort-upgrade').length, 1);
+  assert.ok(queue.indexOf('vfs-open') > queue.indexOf('queued-upgrade'));
+  assert.equal(queue.includes('unexpected-upgrade-success'), false);
+  await page.getByRole('button', { name: 'Open decks' }).click();
+  await page.getByRole('button', { name: /Before snapshot/ }).first().waitFor();
+  assert.deepEqual(await browserRead('selection'), {
+    present: true, selected: generation, legacy: generation, media: before.media,
+  });
+  assert.deepEqual(await browserRead('media', { name: media }), [0, 255, 42]);
+  assert.deepEqual(await browserRead('database', { name: controlDatabase, key: controlKey }), control);
+
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { DatabaseSync } = require('node:sqlite');
+  const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-startup-'));
+  async function readDurableRows(bytes, label) {
+    const filename = path.join(dir, label + '.anki2');
+    await fs.writeFile(filename, Buffer.from(bytes), { flag: 'wx' });
+    const db = new DatabaseSync(filename, { readOnly: true });
+    try {
+      const rows = table => {
+        const query = db.prepare('SELECT * FROM ' + table + ' ORDER BY id');
+        query.setReadBigInts(true);
+        return query.all();
+      };
+      return { notes: rows('notes'), cards: rows('cards'), revlog: rows('revlog') };
+    } finally {
+      db.close();
+    }
+  }
+  try {
+    const beforeRows = await readDurableRows(selectedBefore, 'before');
+    const afterBytes = await browserRead('database', { name: generation, key: profileKey });
+    const afterRows = await readDurableRows(afterBytes, 'after');
+    assert.deepEqual(afterRows, beforeRows);
+    const note = afterRows.notes.find(row => row.flds.includes('Journey question'));
+    assert.ok(note, 'Journey note was not physically reopened');
+    const card = afterRows.cards.find(row => row.nid === note.id);
+    assert.ok(card, 'Journey card identity was not physically reopened');
+    assert.deepEqual(afterRows.revlog.filter(row => row.cid === card.id).map(row => row.ease), [3n]);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 }
 
 async function verifyPortableBackup(page, browser) {

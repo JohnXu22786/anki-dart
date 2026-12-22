@@ -234,6 +234,70 @@ Future<void> _writeActiveDatabaseName(
   }
 }
 
+/// Resolves an explicit ordinary-startup selection without creating storage.
+/// A missing pointer keeps the existing first-run/default behavior.
+Future<({String database, bool fromLegacy})?> _preflightOrdinarySelectedCollection(
+  ProfileId profileId,
+) async {
+  String? selected;
+  var selectedFromLegacy = false;
+  final backup = await openExistingWebIndexedDbDatabase(
+    _backupDatabaseName(profileId),
+  );
+  if (backup != null) {
+    try {
+      if (backup.objectStoreNames.contains(_webBackupMetadataStoreName)) {
+        final transaction = backup.transaction(
+          _webBackupMetadataStoreName.toJS,
+          'readonly',
+        );
+        final complete = _webTransaction(transaction);
+        final store = transaction.objectStore(_webBackupMetadataStoreName);
+        final key = _webActiveGenerationMetadataKey.toJS;
+        final results = await _requestsAndTransaction(
+          Future.wait<JSAny?>([
+            _webRequest(store.count(key)),
+            _webRequest(store.get(key)),
+          ]),
+          complete,
+        );
+        // IndexedDB get() alone cannot tell a missing key from a stored null
+        // or undefined. A malformed authoritative entry never falls back.
+        if ((results[0] as JSNumber).toDartInt != 0) {
+          final pointer = results[1];
+          if (pointer == null || !pointer.isA<JSString>()) {
+            throw StateError('Web collection generation metadata is invalid.');
+          }
+          selected = (pointer as JSString).toDart;
+        }
+      } else if (backup.version != 1 ||
+          !backup.objectStoreNames.contains(_webBackupStoreName)) {
+        throw StateError('Web collection metadata store is missing.');
+      }
+    } finally {
+      backup.close();
+    }
+  }
+  if (selected == null) {
+    selected = web.window.localStorage.getItem(
+      'anki.collection.active.${collectionProfileKey(profileId)}',
+    );
+    selectedFromLegacy = selected != null;
+  }
+  if (selected == null) return null;
+  if (selected.isEmpty) {
+    throw StateError('Web collection generation metadata is empty.');
+  }
+
+  if (!await existingWebCollectionGenerationContainsCollection(
+    databaseName: selected,
+    collectionLocation: _collectionLocation(profileId),
+  )) {
+    throw const WebSelectedCollectionUnavailable();
+  }
+  return (database: selected, fromLegacy: selectedFromLegacy);
+}
+
 final Map<String, _WebProfileLease> _webProfileLeases = {};
 
 final class _WebProfileLease {
@@ -318,23 +382,43 @@ Future<CollectionRuntime> createPlatformCollectionRuntime() async =>
         IndexedDbCollectionMediaStorage? mediaStorage;
         try {
           final trial = restoreCandidateFor(collectionProfileKey(profileId));
-          final selectedMedia = trial?.media ?? await _activeMediaName(profileId);
-          mediaStorage = await IndexedDbCollectionMediaStorage.open(
-            selectedMedia,
-            existingOnly:
-                selectedMedia != collectionMediaDatabaseName(profileId),
-          );
-          final databaseName = trial?.database ?? await _activeDatabaseName(profileId);
+          final selected = trial == null
+              ? await _preflightOrdinarySelectedCollection(profileId)
+              : null;
+          Future<IndexedDbCollectionMediaStorage> openMedia() async {
+            final selectedMedia =
+                trial?.media ?? await _activeMediaName(profileId);
+            final opened = await IndexedDbCollectionMediaStorage.open(
+              selectedMedia,
+              existingOnly:
+                  selectedMedia != collectionMediaDatabaseName(profileId),
+            );
+            mediaStorage = opened;
+            return opened;
+          }
+
+          if (selected == null) await openMedia();
           return await experimentalWebCollectionSqliteDriver(
             sqliteWasmUrl: _webSqliteAsset,
-            indexedDbName: databaseName,
+            indexedDbName:
+                trial?.database ?? selected?.database ?? _webIndexedDbName,
             mediaStorage: mediaStorage,
             closeDriverOnStorageClose: true,
             onClose: () async => lease.release(),
+            requiredExistingLocation: selected == null
+                ? null
+                : _collectionLocation(profileId),
+            openMediaAfterExistingCheck: selected == null ? null : openMedia,
+            onExistingDatabaseOpened: selected != null && selected.fromLegacy
+                ? () => _writeActiveDatabaseName(profileId, selected.database)
+                : null,
           );
         } catch (_) {
-          await mediaStorage?.close();
-          lease.release();
+          try {
+            await mediaStorage?.close();
+          } finally {
+            lease.release();
+          }
           rethrow;
         }
       },

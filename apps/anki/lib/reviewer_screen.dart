@@ -323,7 +323,9 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       return;
     }
     // Menu color choices set the flag. Direct shortcuts still toggle it.
-    if (reviewerFlagCommandOperation(selected) case ReviewerToggleFlagCommand(:final flag)) {
+    if (reviewerFlagCommandOperation(selected) case ReviewerToggleFlagCommand(
+      :final flag,
+    )) {
       await controller.setFlag(flag);
       return;
     }
@@ -2413,7 +2415,89 @@ final class _ReviewEditor implements NoteEditorPort {
 }
 
 final class _ReviewNewNoteEditor
-    implements NewNoteEditorPort, NoteEditorMediaPort, MaskPort, MaskOwnerGuard {
+    implements
+        NewNoteEditorPort,
+        NoteEditorMediaPort,
+        LocalNoteEditorDraftMediaPort,
+        MaskPort,
+        MaskOwnerGuard {
+  @override
+  bool canStageNoteEditorMedia(Object? owner) =>
+      current() && delegate.canStageNoteEditorMedia(owner);
+
+  @override
+  Future<String> suggestNoteEditorDraftImage(
+    NoteEditorDraftMedia media,
+    PickedNoteImage image,
+  ) async {
+    _checkCurrent();
+    final name = await delegate.suggestNoteEditorDraftImage(media, image);
+    _checkCurrent();
+    return name;
+  }
+
+  @override
+  Future<NewNoteEditorDraft> changeNewNoteTypeWithDraftMedia({
+    required NewNoteEditorDraft draft,
+    required NoteEditorDraftMedia media,
+    required Int64 notetypeId,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  }) {
+    _checkCurrent();
+    return delegate.changeNewNoteTypeWithDraftMedia(
+      draft: draft,
+      media: media,
+      notetypeId: notetypeId,
+      fields: fields,
+      tags: tags,
+      isCurrent: () => current() && isCurrent(),
+    );
+  }
+
+  @override
+  Future<int> saveNewNoteWithDraftMedia({
+    required NewNoteEditorDraft draft,
+    required NoteEditorDraftMedia media,
+    required List<String> fieldLabels,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  }) {
+    _checkCurrent();
+    return delegate.saveNewNoteWithDraftMedia(
+      draft: draft,
+      media: media,
+      fieldLabels: fieldLabels,
+      fields: fields,
+      tags: tags,
+      isCurrent: () => current() && isCurrent(),
+    );
+  }
+
+  @override
+  Future<void> saveNoteWithDraftMedia({
+    required Int64 noteId,
+    required Int64 notetypeId,
+    required NoteEditorDraftMedia media,
+    required List<String> fieldLabels,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  }) {
+    _checkCurrent();
+    return delegate.saveNoteWithDraftMedia(
+      noteId: noteId,
+      notetypeId: notetypeId,
+      media: media,
+      fieldLabels: fieldLabels,
+      fields: fields,
+      tags: tags,
+      isCurrent: () => current() && isCurrent(),
+    );
+  }
+
   @override
   void checkMaskOwner(Object? owner) {
     _checkCurrent();
@@ -2421,8 +2505,11 @@ final class _ReviewNewNoteEditor
   }
 
   @override
-  Future<void> discardUnusedMask(Object? owner, String name, PickedNoteImage image) =>
-      delegate.discardUnusedMask(owner, name, image);
+  Future<void> discardUnusedMask(
+    Object? owner,
+    String name,
+    PickedNoteImage image,
+  ) => delegate.discardUnusedMask(owner, name, image);
 
   _ReviewNewNoteEditor(this.delegate, this.current);
 

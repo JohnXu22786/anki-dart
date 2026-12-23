@@ -615,6 +615,21 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                         ),
                     ],
                   ),
+                if (report.hasIntervals())
+                  if (report.intervals.intervals.isEmpty)
+                    Card(
+                      child: Column(
+                        children: [
+                          ListTile(title: Text(strings.statisticsIntervalsGraph)),
+                          ListTile(title: Text(strings.localNoCards)),
+                        ],
+                      ),
+                    )
+                  else
+                    StatisticsBarChart(
+                      title: strings.statisticsIntervalsGraph,
+                      values: _numericBars(report.intervals.intervals),
+                    ),
               ] else
                 ..._graphWidgets(
                   strings,
@@ -724,6 +739,12 @@ List<DeckPickerDeck> _flattenDecks(List<DeckPickerDeck> roots) {
   return decks;
 }
 
+List<MapEntry<String, num>> _numericBars(Map<int, int> data) {
+  final entries = data.entries.toList()
+    ..sort((left, right) => left.key.compareTo(right.key));
+  return [for (final entry in entries) MapEntry('${entry.key}', entry.value)];
+}
+
 List<Widget> _graphWidgets(
   AppLocalizations strings,
   GraphsResponse report,
@@ -731,12 +752,6 @@ List<Widget> _graphWidgets(
   ValueChanged<String>? onSearch,
   String searchPrefix = '',
 }) {
-  List<MapEntry<String, num>> bars(Map<int, int> data) {
-    final entries = data.entries.toList()
-      ..sort((left, right) => left.key.compareTo(right.key));
-    return [for (final entry in entries) MapEntry('${entry.key}', entry.value)];
-  }
-
   void dispatchSearch(String query) => onSearch?.call(
     [searchPrefix, query].where((part) => part.isNotEmpty).join(' '),
   );
@@ -788,32 +803,32 @@ List<Widget> _graphWidgets(
     ),
     chart(
       strings.statisticsAddedGraph,
-      bars(report.added.added),
+      _numericBars(report.added.added),
       searchGraph: StatisticsSearchGraph.added,
     ),
     chart(
       strings.statisticsIntervalsGraph,
-      bars(report.intervals.intervals),
+      _numericBars(report.intervals.intervals),
       searchGraph: StatisticsSearchGraph.interval,
     ),
     chart(
       strings.statisticsEaseGraph,
-      bars(report.eases.eases),
+      _numericBars(report.eases.eases),
       searchGraph: StatisticsSearchGraph.ease,
     ),
     chart(
       strings.statisticsDifficultyGraph,
-      bars(report.difficulty.eases),
+      _numericBars(report.difficulty.eases),
       searchGraph: StatisticsSearchGraph.difficulty,
     ),
     chart(
       strings.statisticsRetrievabilityGraph,
-      bars(report.retrievability.retrievability),
+      _numericBars(report.retrievability.retrievability),
       searchGraph: StatisticsSearchGraph.retrievability,
     ),
     chart(
       strings.statisticsFutureDueGraph,
-      bars(
+      _numericBars(
         preferences.futureDueShowBacklog
             ? report.futureDue.futureDue
             : Map<int, int>.fromEntries(
@@ -824,7 +839,10 @@ List<Widget> _graphWidgets(
       ),
       searchGraph: StatisticsSearchGraph.futureDue,
     ),
-    chart(strings.statisticsStabilityGraph, bars(report.stability.intervals)),
+    chart(
+      strings.statisticsStabilityGraph,
+      _numericBars(report.stability.intervals),
+    ),
   ];
 
   final hours = report.hours;

@@ -169,8 +169,25 @@ String localCsvFieldForImport(String value, {required bool isHtml}) {
 }
 
 final class CsvDestinationError extends FormatException {
-  const CsvDestinationError(this.row, String reason) : super(reason);
+  const CsvDestinationError(this.row, String reason, {this.isDeck = false})
+    : super(reason);
   final int row;
+  final bool isDeck;
+}
+
+String localCsvRowDeckName(List<String> row, int column) =>
+    column <= row.length ? row[column - 1].trim() : '';
+
+Int64 localCsvResolveRowDeck(String name, Map<String, Int64> decks, int row) {
+  final id = name.isEmpty ? null : decks[name];
+  if (id == null) {
+    throw CsvDestinationError(
+      row,
+      'Unknown normal deck on CSV row $row.',
+      isDeck: true,
+    );
+  }
+  return id;
 }
 
 /// Indexes per-record CSV type lookups without passing IDs through JS Number.
@@ -241,13 +258,15 @@ final class LocalCsvNotetypeIndex {
   for (final (i, row) in document.rows.indexed) {
     String value(int column) =>
         column <= row.length ? row[column - 1].trim() : '';
-    final id = deck == null ? metadata.deckId : decks[value(deck)];
-    if (id == null)
-      throw CsvDestinationError(
-        i + 1,
-        'Unknown normal deck on CSV row ${i + 1}.',
-      );
-    ids.add(id);
+    ids.add(
+      deck == null
+          ? metadata.deckId
+          : localCsvResolveRowDeck(
+              localCsvRowDeckName(row, deck),
+              decks,
+              i + 1,
+            ),
+    );
     if (type != null) {
       final target = resolvedTypes.resolve(value(type));
       if (target == null)

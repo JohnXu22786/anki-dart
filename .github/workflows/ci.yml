@@ -523,32 +523,6 @@ jobs:
       - name: Resolve SQLite adapter dependencies
         working-directory: packages/anki_collection_sqlite
         run: dart pub get
-      - name: Capture exact Dart formatting diagnostic for A10-21
-        working-directory: packages/anki_collection_sqlite
-        shell: bash
-        run: |
-          set -euo pipefail
-          file=lib/src/collection_sqlite_storage.dart
-          backup=$(mktemp)
-          patchfile=$(mktemp)
-          cp -- "$file" "$backup"
-          restore_exact() {
-            cp -- "$backup" "$file"
-            rm -f -- "$backup" "$patchfile"
-          }
-          trap restore_exact EXIT
-          dart --version
-          printf 'A10_21_FMT_BEFORE_BLOB %s\n' "$(git hash-object "$file")"
-          test "$(git hash-object "$file")" = 77547ff4e51b61504a19502f40fa5559b7b89859
-          dart format "$file"
-          printf 'A10_21_FMT_AFTER_BLOB %s\n' "$(git hash-object "$file")"
-          git diff --no-ext-diff -- "$file" > "$patchfile"
-          count=$(wc -c < "$patchfile")
-          test "$count" -gt 0
-          test "$count" -le 12000
-          printf 'A10_21_FMT_PATCH_BYTES %s\n' "$count"
-          printf 'A10_21_FMT_PATCH_SHA256 %s\n' "$(sha256sum "$patchfile" | cut -d ' ' -f 1)"
-          base64 -w0 "$patchfile" | fold -w 960 | awk '{printf "A10_21_FMT_PATCH_B64 %03d %s\n", NR, $0}'
       - name: Check formatting
         working-directory: packages/anki_collection_sqlite
         run: dart format --output=none --set-exit-if-changed lib test tool

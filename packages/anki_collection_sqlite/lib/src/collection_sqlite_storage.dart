@@ -1457,9 +1457,7 @@ final class CollectionSqliteStorage
   ///
   /// Unknown names are omitted. Known presets with no decks have an empty list.
   /// Use the stored name lookup, not Dart case folding or JS numeric IDs.
-  Map<String, List<BigInt>> resolveDeckPresetSearchIds(
-    Iterable<String> names,
-  ) {
+  Map<String, List<BigInt>> resolveDeckPresetSearchIds(Iterable<String> names) {
     final presetConfigIds = <String, Int64>{};
     for (final name in names.toSet()) {
       final configId = _deckConfigStorage.getDeckConfigIdByName(name);

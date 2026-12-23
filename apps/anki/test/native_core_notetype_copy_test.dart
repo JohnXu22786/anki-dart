@@ -126,11 +126,11 @@ void main() {
       final root = Directory.systemTemp.createTempSync('anki-type-copy-');
       final sourceFixture = _CoreFixture(root, 'source');
       final controlFixture = _CoreFixture(root, 'control');
-      final runtime = sourceFixture.createRuntime();
-      final control = controlFixture.createRuntime();
-      final services = CoreCollectionServices(runtime.runCoreServiceMethod);
-      final controlServices = CoreCollectionServices(control.runCoreServiceMethod);
-      final controller = CollectionCardBrowserController(runtime);
+      late final CollectionRuntime runtime;
+      late final CollectionRuntime control;
+      late final CoreCollectionServices services;
+      late final CoreCollectionServices controlServices;
+      late final CollectionCardBrowserController controller;
       final strings = AppLocalizationsEn();
       final unconfirmed = <String>{};
       var testFailed = false;
@@ -171,6 +171,14 @@ void main() {
 
       try {
         final controlBefore = await stage('seed and close control collection', () async {
+          // CollectionRuntime initializes its serialized Future queues on
+          // construction. Seed them in the real native I/O zone, not in the
+          // widget's fake clock that stops while runAsync waits for Core.
+          runtime = sourceFixture.createRuntime();
+          control = controlFixture.createRuntime();
+          services = CoreCollectionServices(runtime.runCoreServiceMethod);
+          controlServices = CoreCollectionServices(control.runCoreServiceMethod);
+          controller = CollectionCardBrowserController(runtime);
           await control.openCore(controlFixture.profile);
           final defaultType = (await controlServices.defaultsForAdding()).notetypeId;
           await _seedNote(control, controlServices, defaultType, 'control');

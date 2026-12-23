@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 312 · PARTIAL 125 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 313 · PARTIAL 125 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -279,7 +279,7 @@ VERIFIED 0 · IMPLEMENTED 312 · PARTIAL 125 · MISSING 16 · BLOCKED 0 · EXCLU
 | [A13-13](areas/A13.md) | 填空类型约束字段、模板结构及卡片生成 | IMPLEMENTED |
 | [A13-14](areas/A13.md) | 模板内插入字段名，并按笔记类型字段生成可选项 | PARTIAL |
 | [A13-15](areas/A13.md) | 模板保存时检测并发变更 | IMPLEMENTED |
-| [A13-16](areas/A13.md) | 复制或重命名笔记类型并处理冲突 | MISSING |
+| [A13-16](areas/A13.md) | 复制或重命名笔记类型并处理冲突 | PARTIAL |
 | [A13-17](areas/A13.md) | 批量删除选中的多个笔记类型 | PARTIAL |
 | [A13-18](areas/A13.md) | 为模板设置目标牌组覆盖 | IMPLEMENTED |
 | [A13-19](areas/A13.md) | 编辑浏览器正反面模板呈现 | IMPLEMENTED |
@@ -333,7 +333,7 @@ VERIFIED 0 · IMPLEMENTED 312 · PARTIAL 125 · MISSING 16 · BLOCKED 0 · EXCLU
 | [A16-03](areas/A16.md) | 查看牌数图并按活跃/暂停/搁置卡片分组 | IMPLEMENTED |
 | [A16-04](areas/A16.md) | 查看新增卡片图 | PARTIAL |
 | [A16-05](areas/A16.md) | 查看未来到期图 | PARTIAL |
-| [A16-06](areas/A16.md) | 查看间隔分布图 | PARTIAL |
+| [A16-06](areas/A16.md) | 查看间隔分布图 | IMPLEMENTED |
 | [A16-07](areas/A16.md) | 查看稳定性、难度及可检索性图 | PARTIAL |
 | [A16-08](areas/A16.md) | 每日复习次数及耗时 | PARTIAL |
 | [A16-09](areas/A16.md) | 按小时和回答按钮统计 | PARTIAL |

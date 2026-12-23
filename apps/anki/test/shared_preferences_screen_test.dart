@@ -52,7 +52,7 @@ void main() {
         display.answerButtonSize,
         display.keepScreenOn,
       ],
-      [50, 200, 100, false],
+      [10, 300, 100, false],
     );
   });
   test('legacy reviewer display keys are fallback-only and read-only', () {
@@ -140,11 +140,93 @@ void main() {
     expect(semantics.label, contains('Card text size'));
     expect(semantics.value, '100%');
     final format = tester.widget<Slider>(slider).semanticFormatterCallback!;
-    expect([format(50), format(200)], ['50%', '200%']);
+    expect([format(10), format(300)], ['10%', '300%']);
   });
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+  });
+
+  test('XML display percentages accept exact endpoints and unrounded values', () {
+    for (final (key, min, max) in [
+      ('cardZoom', 10, 300),
+      ('imageZoom', 50, 300),
+      ('answerButtonSize', 10, 200),
+      ('answerBtnSize', 10, 200),
+    ]) {
+      for (final value in [min, min + 1, max - 1, max]) {
+        expect(
+          parseDisplayPreferences('<map><int name="$key" value="$value"/></map>'),
+          {key: value},
+        );
+      }
+      for (final value in [min - 1, max + 1]) {
+        final inspected = inspectDisplayPreferences(
+          '<map><int name="$key" value="$value"/></map>',
+        );
+        expect(inspected.values, isEmpty);
+        expect(inspected.entries.single.valid, isFalse);
+      }
+    }
+  });
+
+  testWidgets('all display slider endpoints persist and reload without rounding', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = SharedPreferencesAsync();
+    const ranges = [
+      ('reviewer_card_zoom', 10, 300),
+      ('reviewer_image_zoom', 50, 300),
+      ('reviewer_answer_button_size', 10, 200),
+    ];
+    Future<void> open() async {
+      await tester.pumpWidget(_app(GlobalPreferencesScreen(preferences: SharedPreferencesAsync())));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Reading and display'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Reading and display'));
+      await tester.pumpAndSettle();
+    }
+    Finder slider(String key) => find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(Slider),
+    );
+    for (final (key, min, _) in ranges) {
+      await store.setInt(key, min);
+      expect(await store.getInt(key), min);
+    }
+    await open();
+    for (final (key, min, max) in ranges) {
+      final finder = slider(key);
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(finder).value, min);
+      expect(await store.getInt(key), min);
+      expect(tester.widget<Slider>(finder).min, min);
+      expect(tester.widget<Slider>(finder).max, max);
+      for (final target in [min, max]) {
+        final rect = tester.getRect(finder);
+        await tester.tapAt(Offset(
+          target == min ? rect.left + 1 : rect.right - 1,
+          rect.center.dy,
+        ));
+        await tester.pumpAndSettle();
+        expect(await SharedPreferencesAsync().getInt(key), target);
+      }
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open();
+    for (final (key, _, max) in ranges) {
+      await tester.ensureVisible(slider(key));
+      expect(tester.widget<Slider>(slider(key)).value, max);
+    }
   });
 
   test('import preserves an edit made during a preceding write', () async {
@@ -185,7 +267,7 @@ void main() {
     final input = inspectDisplayPreferences(
       '<map><int name="answerBtnSize" value="100"/>'
       '<int name="answerButtonSize" value="120"/>'
-      '<int name="cardZoom" value="201"/>'
+      '<int name="cardZoom" value="301"/>'
       '<int name="cardZoom" value="99"/>'
       '<int name="imageZoom" value="80"/>'
       '<int name="imageZoom" value="90"/></map>',
@@ -205,7 +287,7 @@ void main() {
     final store = SharedPreferencesAsync();
     final values = parseDisplayPreferences(
       '<map><int name="cardZoom" value="0x64"/>'
-      '<int name="answerButtonSize" value="161"/>'
+      '<int name="answerButtonSize" value="201"/>'
       '<int name="relativeCardBrowserFontSize" value="10"/>'
       '<int name="relativeCardBrowserFontSize" value="200"/>'
       '<boolean name="card_browser_show_media_filenames" value="true"/></map>',
@@ -412,6 +494,164 @@ void main() {
     );
     expect(browserFontSize, inInclusiveRange(10, 200));
   });
+
+  testWidgets(
+    'English XML display preview preserves valid values, cancel, and apply',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final preferences = SharedPreferencesAsync();
+      await preferences.setInt('reviewer_card_zoom', 175);
+      const xml = '<map>'
+          '<int name="cardZoom" value="299"/>'
+          '<int name="imageZoom" value="300"/>'
+          '<int name="answerButtonSize" value="199"/>'
+          '<int name="cardZoom" value="301"/>'
+          '<int name="imageZoom" value="49"/>'
+          '<int name="answerButtonSize" value="201"/>'
+          '<string name="unknownDisplay" value="private"/></map>';
+      final original = await preferences.getAll();
+      Future<void> reopenSettings() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _app(
+            GlobalPreferencesScreen(
+              preferences: SharedPreferencesAsync(),
+              displayPicker: () async => inspectDisplayPreferences(xml),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> expandDisplay() async {
+        final heading = find.text('Reading and display');
+        await tester.scrollUntilVisible(
+          heading,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(heading);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> openDisplayPreview() async {
+        await expandDisplay();
+        final picker = find.textContaining('(XML)');
+        await tester.ensureVisible(picker);
+        await tester.pumpAndSettle();
+        await tester.tap(picker);
+        await tester.pumpAndSettle();
+      }
+
+      await reopenSettings();
+      await openDisplayPreview();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(GlobalPreferencesScreen)),
+      )!;
+      expect(find.byType(AlertDialog), findsOneWidget);
+      final previewList = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(ListView),
+      );
+      final previewScroll = find.descendant(
+        of: previewList,
+        matching: find.byType(Scrollable),
+      ).first;
+      Future<void> expectPreviewEntry(String text) async {
+        final entry = find.textContaining(text);
+        await tester.scrollUntilVisible(
+          entry,
+          120,
+          scrollable: previewScroll,
+        );
+        expect(entry, findsOneWidget);
+      }
+
+      await expectPreviewEntry(
+        '#1 cardZoom · ${strings.displayImportKeep}',
+      );
+      await expectPreviewEntry(
+        '#2 imageZoom · ${strings.importDeck}',
+      );
+      await expectPreviewEntry(
+        '#3 answerButtonSize · ${strings.importDeck}',
+      );
+      await expectPreviewEntry(
+        '#4 cardZoom · ${strings.displayImportInvalid}',
+      );
+      await expectPreviewEntry(
+        '#5 imageZoom · ${strings.displayImportInvalid}',
+      );
+      await expectPreviewEntry(
+        '#6 answerButtonSize · ${strings.displayImportInvalid}',
+      );
+      await expectPreviewEntry(
+        '#7 unknownDisplay · ${strings.displayUnknownKeys}',
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextButton),
+        ).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(await preferences.getAll(), original);
+
+      await reopenSettings();
+      await openDisplayPreview();
+      final confirm = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(FilledButton),
+      );
+      expect(confirm, findsOneWidget);
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(await preferences.getInt('reviewer_card_zoom'), 175);
+      expect(await preferences.getInt('imported_reviewer_image_zoom'), 300);
+      expect(
+        await preferences.getInt('imported_reviewer_answer_button_size'),
+        199,
+      );
+      expect(await preferences.getInt('imported_reviewer_card_zoom'), isNull);
+      expect(await preferences.getInt('imported_cardZoom'), isNull);
+      expect(await preferences.getInt('imported_imageZoom'), isNull);
+      expect(await preferences.getInt('imported_answerButtonSize'), isNull);
+      expect(await preferences.getInt('imported_answerBtnSize'), isNull);
+      expect(await preferences.getInt('imported_unknownDisplay'), isNull);
+      expect(
+        await importDisplayPreferences(
+          SharedPreferencesAsync(),
+          parseDisplayPreferences(xml),
+        ),
+        0,
+      );
+      final applied = await SharedPreferencesAsync().getAll();
+      await reopenSettings();
+      await expandDisplay();
+      for (final (key, expected) in [
+        ('reviewer_card_zoom', 175),
+        ('reviewer_image_zoom', 300),
+        ('reviewer_answer_button_size', 199),
+      ]) {
+        final slider = find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(Slider),
+        );
+        await tester.ensureVisible(slider);
+        await tester.pumpAndSettle();
+        expect(tester.widget<Slider>(slider).value, expected);
+      }
+      expect(await SharedPreferencesAsync().getAll(), applied);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Arabic XML preview keeps indexed decisions and keyboard access', (
     tester,

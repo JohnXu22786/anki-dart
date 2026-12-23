@@ -1768,13 +1768,14 @@ void main() {
     tester,
   ) async {
     _setAsyncPreferences({
-      'reviewer_card_zoom': 200,
-      'reviewer_image_zoom': 200,
-      'reviewer_answer_button_size': 160,
+      'reviewer_card_zoom': 300,
+      'reviewer_image_zoom': 300,
+      'reviewer_answer_button_size': 200,
     });
     tester.view.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
     for (final size in [
+      const Size(320, 640),
       const Size(320, 568),
       const Size(568, 320),
       const Size(768, 768),
@@ -1783,7 +1784,11 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       final scheduler = _FakeReviewScheduler([
-        _state(41, queue: ReviewQueueKind.newCards),
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Question 41</p><img width="180" height="30" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">',
+        ),
       ]);
       final controller = ReviewSessionControllerAdapter(scheduler);
       await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
@@ -1792,7 +1797,82 @@ void main() {
       await tester.ensureVisible(find.text('Show answer'));
       expect(
         MediaQuery.textScalerOf(tester.element(find.byType(Html))).scale(14),
-        56,
+        84,
+      );
+      final image = find.byType(Image);
+      expect(image, findsOneWidget);
+      expect(
+        tester.renderObject<RenderBox>(image).getTransformTo(null).getMaxScaleOnAxis(),
+        closeTo(3, 0.01),
+      );
+      if (size.width == 320) {
+        final horizontal = find.ancestor(
+          of: image,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.right,
+          ),
+        ).first;
+        final position = tester.state<ScrollableState>(horizontal).position;
+        expect(position.maxScrollExtent, greaterThan(0));
+        await tester.ensureVisible(horizontal);
+        await tester.drag(horizontal, const Offset(-80, 0));
+        await tester.pumpAndSettle();
+        expect(position.pixels, greaterThan(0));
+      }
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Show answer'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('review-rating-good')),
+      );
+      expect(find.byKey(const ValueKey('review-rating-good')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+      await tester.pumpAndSettle();
+      expect(scheduler.answers, [(Int64(41), ReviewRating.good)]);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
+  testWidgets('Minimum review sizes compose with system scaling', (
+    tester,
+  ) async {
+    _setAsyncPreferences({
+      'reviewer_card_zoom': 10,
+      'reviewer_image_zoom': 50,
+      'reviewer_answer_button_size': 10,
+    });
+    tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final size in [
+      const Size(320, 640),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      final scheduler = _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Question 41</p><img width="40" height="30" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">',
+        ),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Show answer'));
+      expect(
+        MediaQuery.textScalerOf(tester.element(find.byType(Html))).scale(14),
+        closeTo(2.8, 0.01),
+      );
+      final image = find.byType(Image);
+      expect(image, findsOneWidget);
+      expect(
+        tester.renderObject<RenderBox>(image).getTransformTo(null).getMaxScaleOnAxis(),
+        closeTo(0.5, 0.01),
       );
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Show answer'));
@@ -1801,6 +1881,10 @@ void main() {
         find.byKey(const ValueKey('review-rating-good')),
       );
       expect(find.byKey(const ValueKey('review-rating-good')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+      await tester.pumpAndSettle();
+      expect(scheduler.answers, [(Int64(41), ReviewRating.good)]);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     }

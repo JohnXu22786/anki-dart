@@ -96,7 +96,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A18-04](areas/A18.md) 限制本地文件大小、行数和列数并提示解析错误 · IMPLEMENTED · 验收边界及超限错误可读性；补Core与本地错误差异记录
 - [ ] [A18-05](areas/A18.md) 预览列并把列映射到所选笔记类型字段 · IMPLEMENTED · 用实际集合验证重排、跳过字段、空列及提交结果
 - [ ] [A18-06](areas/A18.md) 通过文件指令映射 deck、notetype、tags、guid 等特殊列 · IMPLEMENTED · 逐项对照锁定Core支持指令；实际导入验证各指令列
-- [ ] [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 · PARTIAL · 验证现存、缺失、无效牌组行及准确行号提示 In progress: reject invalid row deck destinations during local CSV preview; retain commit-time validation and verify dual-deck writes and zero writes on rejection.
+- [ ] [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 · PARTIAL · [#619](https://github.com/JohnXu22786/anki-dart/pull/619) 本地预览和独占事务均校验逐行目标；双牌组重开和陈旧目标不写入已实测。Core 的 CSV 解析规则仍独立；未验证所有宿主、原因反馈细分或 Core 的目标冲突行为。
 - [ ] [A18-08](areas/A18.md) 指定导入目标牌组与默认笔记类型 · IMPLEMENTED · 实际选择不同目标牌组和类型后检查新增笔记归属
 - [ ] [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 · PARTIAL · Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [ ] [A18-10](areas/A18.md) 对重复笔记按更新、保留或复制策略处理 · IMPLEMENTED · 对GUID匹配、无GUID及三策略逐个做实际数据库验证
@@ -295,7 +295,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 · IMPLEMENTED · 在设备重启后验证新增、重名、删除、回填编辑与直接应用历史项
 - [ ] [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 · PARTIAL · 逐项验字段、精确/空/非空/regex选项生成的查询，插入后提交并与Android对照
 - [ ] [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 · IMPLEMENTED · 对空结果、查询错误、预览后返回、编辑后刷新及批量操作做平台集成验收
-- [ ] [A10-21](areas/A10.md) 本地浏览器 preset: · PARTIAL · 建两个预设，比较普通及筛选牌组原始 did 的命中 In progress: wire the local Browser to the existing preset resolver. Check card and note results, unknown/quoted names, and filtered cards’ original deck after reopening.
+- [ ] [A10-21](areas/A10.md) 本地浏览器 preset: · IMPLEMENTED · [#620](https://github.com/JohnXu22786/anki-dart/pull/620) 建两个预设，比较普通及筛选牌组原始 did 的命中；Cards/Notes、未知及带引号名称、空预设、否定/分组和冷重开已在 Linux SQLite 实测；仍待 Web 等宿主及 Core 对照。
 - [ ] [A10-22](areas/A10.md) 本地浏览器 dupe: · PARTIAL · 为同一类型制作两个首字段相同的笔记，比较重复结果
 - [ ] [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: · PARTIAL · 跨两种字段顺序搜索同名字段并与所有字段通配比较
 - [ ] [A10-24](areas/A10.md) 本地浏览器 deck:current · PARTIAL · 选中非默认牌组后核验父子路径

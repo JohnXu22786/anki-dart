@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（311）
+## IMPLEMENTED（312）
 - [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
 - [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
 
@@ -155,6 +155,7 @@
 - [A10-17](areas/A10.md) 查询排序、列排序及选中牌组过滤联动 — `card_browser_screen_test.dart`、`collection_card_browser_controller_test.dart`可查局部交互；mock不证明排序执行
 - [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 — `card_browser_screen_test.dart`及controller tests检查替身交互；重启持久性/真实存储需核实
 - [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — `card_browser_screen_test.dart`和preview/controller测试为局部替身；不覆盖Android系统返回或持久写入
+- [A10-21](areas/A10.md) 本地浏览器 preset: — [实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51375980774/job/158732951517)：真实 SQLite 中两种预设，普通及筛选牌组原始 did，Cards/Notes 精确命中；引号、未知/空预设、否定/分组及冷重开后数据不变。未实测 Web 的 preset: 用户路径或各端对照。
 - [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 — `test/browser_search_state_effects_test.dart`、`test/browser_search_string_test.dart`验证查询/状态逻辑，不覆盖设备上的集合连接
 - [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — `test/browser_filter_update_test.dart`、`browser_filter_setters_test.dart`、`browser_flag_filter_query_test.dart`、`browser_tag_filter_search_plan_test.dart`；未证明真实Core结果
 - [A11-03](areas/A11.md) 选择牌组范围并与用户查询组合 — `test/browser_selected_deck_update_plan_test.dart`、`browser_has_selected_all_decks_test.dart`；不覆盖Core SQL结果
@@ -318,7 +319,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（126）
+## PARTIAL（125）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -351,7 +352,6 @@
 - [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — `sql_compiler_test.dart`覆盖ID列表及重复搜索解析计划；真实collection查询未证实
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — parser/compiler有host-resolve用例；尚无全量错误UI链测试
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — screen测试覆盖交互mock；未证实每种生成语法均为有效Core语法
-- [A10-21](areas/A10.md) 本地浏览器 preset: — 静态检查默认参数与分支，尚未运行集合对照 Work assigned; no browser-runtime evidence yet. Verify preset filtering in card and note modes, including the original deck of cards in a filtered deck, after reopening.
 - [A10-22](areas/A10.md) 本地浏览器 dupe: — 静态检查默认参数与分支，尚未运行集合对照
 - [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — 静态检查默认参数与分支，尚未运行集合对照
 - [A10-24](areas/A10.md) 本地浏览器 deck:current — 静态检查默认参数与分支，尚未运行集合对照
@@ -406,7 +406,7 @@
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — `apps/anki/integration_test/platform_acceptance_journey_test.dart` 中 `valid media-bearing COLPKG replaces selected collection and restores study state after reopen` 在 [Android 模拟器](https://github.com/JohnXu22786/anki-dart/actions/runs/50523772720/job/155894708090)、[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/50523772720/job/155894708028)、[Windows](https://github.com/JohnXu22786/anki-dart/actions/runs/50523772720/job/155894708077) 通过（`2a4f1882cea652f543c8e9ebd781a7d5f5391c50`）。真实 Core 导出 `includeMedia:true`、`legacy:false` 的包；走实际牌组页导入与替换确认，仅以可计数的流替代系统文件选择。关闭并用新 runtime 重开目标后，核对笔记原 ID 与字段、卡片原 ID 与所选调度字段、一次实际 Good 评分对应的 `revlog` 卡片关联和 `ease`/`factor`/`ivl`/`lastIvl`/`type`、牌组关联的一个非默认命名预设及 `newPerDay`、集合 `learnAheadSecs` 与所引用 SVG 文件字节。旧目标牌组不再显示，来源和独立未选配置的受检状态与媒体不变。未验证系统文件选择、导出界面、全部复习记录字段或预设与配置项、同名媒体冲突或旧媒体清理、应用进程重启、Apple/Web、备份历史或失败回滚。
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — `apps/anki/test/native_core_colpkg_export_options_test.dart` 在 [Linux Flutter CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50691094787/job/156418303746) 用真实牌组页导出、原生 Core RPC 和独立空目标，验证新/旧格式 × 含/不含媒体。检查归档实际格式元数据和成员，关闭并重开目标后核对卡片、笔记、排程、复习记录 ID、预设及引用媒体字节或不存在；源集合仍可编辑后还原，第三库不变。取消不提交导出，保存失败重试不重复导出。CI 验证使用测试保存适配器和 Core 恢复服务，不包含系统保存选择器、恢复 UI 或其他平台同组合。
 - [A17-14](areas/A17.md) 文件导出交付和取消 — text_export_delivery_test.dart、text_export_web_adapter_test.dart 未实机验证 Existing delivery tests do not cover overlapping exports, ownership through profile recovery, or real host chooser behavior.
-- [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — `packages/anki_collection_sqlite/test/local_csv_import_test.dart`；不等于多牌组落库集成 Preview safety work is underway; this is not evidence of two-deck persistence or late-row rejection.
+- [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — [#619](https://github.com/JohnXu22786/anki-dart/pull/619) [Flutter SQLite](https://github.com/JohnXu22786/anki-dart/actions/runs/51363979600/job/158691272240) 在真实导入预览验证第 4 数据行的空、未知、筛选牌组使导入禁用；切换分隔符后双普通牌组分别写入并重开核对。目标改名或删除后同名新 ID，提示第 2 行且不写入；同资料库更换生命周期也拒绝。关闭重开后比对记录和独立控制库。
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — [隔离 CI](https://github.com/JohnXu22786/anki-dart/actions/runs/50852275861)：三种浏览器从真实导入页验证两/三字段异构类型和实际重开，非法末行不写入；真实 SQLite 测试验证切换资料库后旧窗口不写入两库。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — `local_csv_import_test.dart`；未覆盖UTF-8 BOM及非UTF-8矩阵
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — statistics_media_repository_test.dart:32 静态字段与动态保护；Linux CI `50817387524`：真实 SQLite 的媒体检查页仅报告受支持条件分支的缺失文件；未标记笔记，阻止移动/清空，重开后记录和测试目录文件字节不变。 Merged [#610](https://github.com/JohnXu22786/anki-dart/pull/610); covered supported conditions and unchanged SQLite/file data, not general template parity.

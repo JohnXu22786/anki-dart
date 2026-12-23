@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（311）
+## IMPLEMENTED（312）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -155,6 +155,7 @@
 - [A10-17](areas/A10.md) 查询排序、列排序及选中牌组过滤联动 — UI列名、持久化偏好平台不同；Core/SQL排序实现不同
 - [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 — 平台偏好存储和对话框不同
 - [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — Android Fragment导航/生命周期与Flutter Navigator不同
+- [A10-21](areas/A10.md) 本地浏览器 preset: — 共享本地 SQLite 预设解析已接入，按当前或原始牌组匹配；Core 仍走 searchCards / searchNotes。真实 Linux SQLite 验证通过，未实测 Web 的 preset: 用户路径。
 - [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 — Android Fragment/ViewModel；Dart以Flutter状态和异步请求代替。Core与SQLite分支需分别确认
 - [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — 筛选选项由当前集合提供；Flutter表单多选投影与原生Chip/菜单交互不同
 - [A11-03](areas/A11.md) 选择牌组范围并与用户查询组合 — Android目的地由Intent传值；Flutter由screen/controller state保存当前范围
@@ -318,7 +319,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（126）
+## PARTIAL（125）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -349,9 +350,8 @@
 - [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — 当前牌组特殊值缺少本地上下文，见 A10-24
 - [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — SQLite 未提供 regexFieldsByNotetype，通用 n.flds 匹配可能包含应隐藏字段
 - [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 重复搜索需要宿主按笔记类型/字段解析；SQLite不可独立替代Core host逻辑
-- [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 本地查询未提供预设对应牌组 ID，见 A10-21
+- [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 本地预设对应牌组 ID 已接入，见 A10-21；全量转义和错误反馈仍待验证
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 字段构造器已接入，SQLite 编译命名字段受限，见 A10-23
-- [A10-21](areas/A10.md) 本地浏览器 preset: — SQLite 未传 deckIdsByPreset，默认空映射会编译为 false。Core 走 searchCards / searchNotes
 - [A10-22](areas/A10.md) 本地浏览器 dupe: — SQLite 缺少 duplicatesContext 时抛 ArgumentError。Core 走 searchCards / searchNotes
 - [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — SQLite 缺少 fieldSearchContext 时，非全字段特例会抛 ArgumentError。Core 走 searchCards / searchNotes
 - [A10-24](areas/A10.md) 本地浏览器 deck:current — SQLite 缺少 currentDeckName 时回退 Default。Core 走 searchCards / searchNotes
@@ -404,7 +404,7 @@
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 牌组页仅 Core 支持整库操作。Android 模拟器、Linux、Windows 已实测确认替换含媒体的 Core 导出包并用新 runtime 重开（以流替代系统文件选择；未测试导出界面）；本次无 Apple/Web 运行证据。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — 牌组页仅 Core 支持整库操作。Linux CI 的 Flutter 部件测试连接真实原生 Core，覆盖四种导出→恢复组合；替换了最终保存交付，未操作系统文件选择器，未验收其他原生平台同组合。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-14](areas/A17.md) 文件导出交付和取消 — Android文件访问框架、桌面保存对话框与Web下载行为不同；宿主文件访问失败可能发生在Core导出之后
-- [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — 本地路径支持deck列及按行目的地；Core处理规则独立
+- [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — [#619](https://github.com/JohnXu22786/anki-dart/pull/619) 本地预览检查普通牌组并显示行号，写入时复核目标身份；真实 Flutter SQLite 已验，Core 路径不变，未验证所有宿主。
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 本地拒绝非 UTF-8，Core 需独立测试
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — Dart本地扫描会尝试静态替换模板字段，但条件模板依赖卡片上下文，未能解析时保持不确定。Linux Flutter 测试覆盖真实 SQLite 和媒体检查页；使用测试垃圾箱适配器。未验证 Core、其他平台、动态/未知模板的完整解析。

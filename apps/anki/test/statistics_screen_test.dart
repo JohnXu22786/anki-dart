@@ -32,6 +32,116 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('local interval chart keeps real zero buckets and follows filters', (
+    tester,
+  ) async {
+    GraphsResponse report(Map<int, int> bins, {bool hasHistory = false}) => GraphsResponse(
+      intervals: GraphsResponse_Intervals(intervals: bins),
+      cardCounts: GraphsResponse_CardCounts(
+        includingInactive: GraphsResponse_CardCounts_Counts(
+          young: bins.length,
+          newCards: 1,
+        ),
+      ),
+      reviews: hasHistory
+          ? GraphsResponse_ReviewCountsAndTimes(
+              count: {0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 1)},
+            )
+          : null,
+      // Unsupported local charts must not surface, even if given data.
+      added: GraphsResponse_Added(added: {1: 100}),
+      futureDue: GraphsResponse_FutureDue(futureDue: {2: 100}),
+    );
+
+    GraphsResponse reportWithoutIntervals() => GraphsResponse(
+      cardCounts: GraphsResponse_CardCounts(
+        includingInactive: GraphsResponse_CardCounts_Counts(newCards: 1),
+      ),
+      reviews: GraphsResponse_ReviewCountsAndTimes(
+        count: {0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 1)},
+      ),
+    );
+
+    final requests = <String>[];
+    final filter = Completer<GraphsResponse>();
+    final searchLinks = <String>[];
+    await tester.pumpWidget(_app(
+      () async => const [DeckPickerDeck(id: 2, name: 'Side')],
+      reportNotice: 'Local',
+      loadReport: (search, days) async {
+        requests.add(search);
+        if (search.contains('tag:fail')) throw StateError('report failed');
+        if (search.contains('tag:none')) return report({}, hasHistory: true);
+        if (search.contains('tag:absent')) return reportWithoutIntervals();
+        if (search.isEmpty) return report({21: 2, 0: 1, 1: 3});
+        return filter.future;
+      },
+      // Cards may link to search; local interval bars intentionally do not.
+      onSearch: searchLinks.add,
+      printHost: _FakeStatisticsPrintHost(),
+    ));
+    await tester.pumpAndSettle();
+
+    final intervals = find.byWidgetPredicate(
+      (widget) => widget is StatisticsBarChart && widget.title == 'Intervals',
+    );
+    void expectBuckets(List<(String, num)> expected) {
+      final chart = tester.widget<StatisticsBarChart>(intervals);
+      expect(chart.values.map((entry) => (entry.key, entry.value)), expected);
+      expect(chart.searchGraph, isNull);
+      expect(chart.onSearch, isNull);
+      expect(find.text('Cards added'), findsNothing);
+      expect(find.text('Future due'), findsNothing);
+    }
+
+    expect(find.text('Local'), findsOneWidget);
+    expectBuckets([('0', 1), ('1', 3), ('21', 2)]);
+    expect(searchLinks, isEmpty);
+    expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Side').last);
+    await tester.pump();
+    expect(intervals, findsNothing, reason: 'do not show stale interval bins');
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    expect(requests.last, contains('deck:Side'));
+    filter.complete(report({21: 1}));
+    await tester.pumpAndSettle();
+    expectBuckets([('21', 1)]);
+
+    Future<void> search(String term) async {
+      await tester.enterText(find.byType(TextField), term);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    await search('tag:none');
+    expect(intervals, findsNothing);
+    expect(find.text('Intervals'), findsOneWidget);
+    expect(find.text('No matching cards.'), findsOneWidget);
+    expect(find.text('No reviews in this period.'), findsNothing);
+    expect(find.text('Cards added'), findsNothing);
+    expect(find.text('Future due'), findsNothing);
+    expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+    expect(searchLinks, isEmpty);
+
+    await search('tag:absent');
+    expect(intervals, findsNothing);
+    expect(find.text('Intervals'), findsNothing);
+    expect(find.text('No matching cards.'), findsNothing);
+    expect(find.text('No reviews in this period.'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Try again'), findsNothing);
+
+    await search('tag:fail');
+    expect(intervals, findsNothing);
+    expect(find.text('Intervals'), findsNothing);
+    expect(find.text('No matching cards.'), findsNothing);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
+
   for (final count in [0, 1]) {
     testWidgets('local empty report with $count cards', (tester) async {
       await tester.pumpWidget(

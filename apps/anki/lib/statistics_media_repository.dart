@@ -19,6 +19,7 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsRequest,
         GraphsResponse,
         GraphsResponse_Today,
+        GraphsResponse_Intervals,
         GraphsResponse_CardCounts_Counts,
         GraphsResponse_CardCounts,
         GraphsResponse_ReviewCountsAndTimes,
@@ -606,7 +607,7 @@ bool _isRemoteMedia(String name) =>
     RegExp(r'^(?:[a-z][a-z0-9+.-]*:|//)', caseSensitive: false).hasMatch(name);
 
 /// SQLite computes today's summary, card counts, review counts and times,
-/// and true retention. Added cards, future due, intervals, stability, ease,
+/// intervals, and true retention. Added cards, future due, stability, ease,
 /// difficulty, hours, answer buttons and retrievability require Core.
 final class CollectionStatisticsMediaProvider
     implements StatisticsMediaProvider {
@@ -990,7 +991,13 @@ GraphsResponse localStatisticsReport(
 }) {
   final active = GraphsResponse_CardCounts_Counts();
   final all = GraphsResponse_CardCounts_Counts();
+  final intervals = <int, int>{};
   for (final card in cards.values) {
+    // Core's interval histogram includes all selected review/relearn cards,
+    // even if suspended or buried, and does not use the revlog date window.
+    if (card.type == 2 || card.type == 3) {
+      intervals.update(card.interval, (count) => count + 1, ifAbsent: () => 1);
+    }
     void count(GraphsResponse_CardCounts_Counts counts) {
       switch (card.type) {
         case 0:
@@ -1127,6 +1134,7 @@ GraphsResponse localStatisticsReport(
       includingInactive: all,
     ),
     today: summary,
+    intervals: GraphsResponse_Intervals(intervals: intervals),
     reviews: GraphsResponse_ReviewCountsAndTimes(count: counts, time: times),
     trueRetention: GraphsResponse_TrueRetentionStats(
       today: retentionPeriods['today'],

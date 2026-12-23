@@ -3,9 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/core_backend_transport_stub.dart';
 import 'package:anki_app/statistics_media_repository.dart';
 import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
@@ -24,11 +27,143 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse_CardCounts_Counts;
 import 'package:anki_backend_protocol/anki/tags.pb.dart'
     show NoteIdsAndTagsRequest;
+import 'package:anki_backend_models/anki_backend_models.dart' as models;
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+// ignore: implementation_imports
+import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test('SQLite interval buckets count selected review and relearn cards', () async {
+    final directory = Directory.systemTemp.createTempSync('anki-intervals-');
+    final filename = '${directory.path}/collection.anki2';
+    const profile = ProfileId.defaultId;
+    late Database db;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => filename,
+      createDriver: () async => CollectionSqliteDriver(
+        openDatabase: (path) => db = sqlite3.open(path),
+      ),
+    );
+    final repository = CollectionStatisticsMediaProvider(runtime);
+    Future<void> open() async {
+      await runtime.openOrCreate(
+        profile,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+    }
+
+    Map<String, Object> snapshot(Database connection) => {
+      for (final (table, order) in [
+        ('notes', 'id'),
+        ('cards', 'id'),
+        ('revlog', 'id'),
+        ('graves', 'oid, type'),
+        ('decks', 'id'),
+      ])
+        table: [
+          for (final row in connection.select('SELECT * FROM $table ORDER BY $order'))
+            row.values.toList(),
+        ],
+    };
+
+    Map<String, Object> coldSnapshot() {
+      final connection = sqlite3.open(filename, mode: OpenMode.readOnly);
+      try {
+        registerUnicaseCollation(connection);
+        return snapshot(connection);
+      } finally {
+        connection.close();
+      }
+    }
+
+    try {
+      await open();
+      final storage = runtime.storage!;
+      final sideDeck = await storage.getOrCreateNormalDeckUndoable('Side');
+      final types = await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      );
+      final basic = types.firstWhere((type) => type.name == 'Basic');
+      final cards = <Int64>[];
+      for (final (type, queue, interval, side) in [
+        (0, 0, 1, false), // New: same interval as reviews, but not counted.
+        (1, 1, 21, false), // Learning: same interval as reviews, not counted.
+        (2, 2, 1, false),
+        (2, -1, 21, false),
+        (3, -2, 1, false),
+        (3, 1, 21, true),
+        (2, 2, 0, true), // An actual zero-day interval is a real bucket.
+      ]) {
+        final note = models.Note.newNote(
+          basic,
+          randomU64: () => BigInt.from(cards.length + 20),
+        )
+          ..setField(0, 'Interval fixture ${cards.length}')
+          ..setField(1, 'Answer')
+          ..prepareForUpdate(basic, normalizeText: false);
+        await storage.addNote(note);
+        final id = await storage.addCard(
+          models.Card.newCard(
+            noteId: note.id,
+            templateIdx: 0,
+            deckId: side ? sideDeck.id : Int64.ONE,
+            due: 0,
+          ),
+        );
+        db.execute('UPDATE cards SET type=?,queue=?,ivl=? WHERE id=?', [
+          type, queue, interval, id.toInt(),
+        ]);
+        cards.add(id);
+      }
+      final older = DateTime.now().subtract(const Duration(days: 40));
+      db.execute('INSERT INTO revlog VALUES (?,?,-1,3,99,4,2500,100,1)', [
+        older.millisecondsSinceEpoch,
+        cards[2].toInt(),
+      ]);
+      final before = snapshot(db);
+
+      Future<void> checkBuckets() async {
+        final all = await repository.loadStatisticsReport(days: 7);
+        expect(all.hasIntervals(), isTrue);
+        expect(all.intervals.intervals, {0: 1, 1: 2, 21: 2});
+        expect(all.reviews.count, isEmpty);
+        final wholeHistory = await repository.loadStatisticsReport(days: 0);
+        expect(wholeHistory.reviews.count, isNotEmpty);
+        expect(wholeHistory.intervals.intervals, all.intervals.intervals);
+        final main = await repository.loadStatisticsReport(search: 'deck:Default');
+        expect(main.intervals.intervals, {1: 2, 21: 1});
+        final side = await repository.loadStatisticsReport(search: 'deck:Side');
+        expect(side.intervals.intervals, {0: 1, 21: 1});
+        final newOnly = await repository.loadStatisticsReport(search: 'is:new');
+        expect(newOnly.cardCounts.includingInactive.newCards, 1);
+        expect(newOnly.hasIntervals(), isTrue);
+        expect(newOnly.intervals.intervals, isEmpty);
+        final noMatch = await repository.loadStatisticsReport(search: 'deck:Missing');
+        expect(noMatch.hasIntervals(), isTrue);
+        expect(noMatch.intervals.intervals, isEmpty);
+      }
+
+      await checkBuckets();
+      expect(snapshot(db), before);
+      await runtime.close();
+      expect(coldSnapshot(), before);
+
+      await open();
+      await checkBuckets();
+      await runtime.close();
+      expect(coldSnapshot(), before);
+    } finally {
+      await runtime.close();
+      directory.deleteSync(recursive: true);
+    }
+  });
+
+
   test('field-based media resolve without relaxing dynamic protection', () {
     const raw = '<img src="prefix-{{Front}}.png">[sound:{{Back}}]';
     expect(expandMediaFields(

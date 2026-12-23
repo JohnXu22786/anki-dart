@@ -715,14 +715,27 @@ final class CollectionDeckPickerRepository
     if (profile == null || storage == null || !usesLocalCsv) {
       throw StateError('No local collection is open.');
     }
+    final lifecycle = collections.pendingCollectionLifecycle;
+    void requireOriginalCollection() {
+      if (!identical(lifecycle, collections.pendingCollectionLifecycle) ||
+          collections.openProfileId != profile ||
+          !identical(collections.storage, storage) ||
+          !usesLocalCsv) {
+        throw StateError('The active collection changed.');
+      }
+    }
+
+    final approvedDecks = Map<String, Int64>.unmodifiable(storage.csvDecks);
     final bytes = await _readLocalCsvFile(file);
+    requireOriginalCollection();
     final initialDocument = parseLocalCsvDocument(
       bytes,
       localCsvDelimiterForFile(file.name, const {}),
     );
-    final notetypes = await storage.getNotetypesByIds(
-      await storage.getAllNotetypeIds(),
-    );
+    final notetypeIds = await storage.getAllNotetypeIds();
+    requireOriginalCollection();
+    final notetypes = await storage.getNotetypesByIds(notetypeIds);
+    requireOriginalCollection();
     if (notetypes.isEmpty) {
       throw StateError('The collection has no note types.');
     }
@@ -775,6 +788,22 @@ final class CollectionDeckPickerRepository
           );
         }
       }
+      final deckColumn = document.directiveColumn('deck');
+      if (deckColumn != null) {
+        for (final (i, row) in document.rows.indexed) {
+          if (firstIssue != null && firstIssue.row < i + 1) break;
+          try {
+            localCsvResolveRowDeck(
+              localCsvRowDeckName(row, deckColumn),
+              approvedDecks,
+              i + 1,
+            );
+          } on CsvDestinationError catch (error) {
+            firstIssue = error;
+            break;
+          }
+        }
+      }
       final metadata = buildLocalCsvMetadata(
         document,
         delimiter: document.delimiter,
@@ -795,13 +824,18 @@ final class CollectionDeckPickerRepository
 
     final approved = await configure(
       preview(initialDocument),
-      refreshPreview: (nextDelimiter) async => preview(withDelimiter(nextDelimiter)),
+      refreshPreview: (nextDelimiter) async {
+        requireOriginalCollection();
+        return preview(withDelimiter(nextDelimiter));
+      },
     );
     if (approved == null) return null;
+    requireOriginalCollection();
     final result = await collections.withCapturedSqliteCollection(
       profile,
       storage,
       (storage) async {
+        requireOriginalCollection();
         final document = withDelimiter(approved.delimiter);
         final rowIssue = preview(document).rowIssue;
         if (rowIssue != null) throw rowIssue;
@@ -820,23 +854,29 @@ final class CollectionDeckPickerRepository
             'CSV field mapping does not match the selected note type.',
           );
         }
+        final deckColumn = document.directiveColumn('deck');
         final (notes, destinations) = localCsvBatch(
           document,
           approved,
-          storage.csvDecks,
+          approvedDecks,
           typeMap,
           typeIndex: typeIndex,
         );
         onProgress?.call(ImportProgress(completed: 0));
+        requireOriginalCollection();
         return storage.importNotesAtomically(
           notes,
           deckId: approved.deckId,
           expectedCsvNotetypes: document.directiveColumn('notetype') == null
               ? null
               : approvedCatalog,
-          rowDeckIds: document.directiveColumn('deck') == null
+          rowDeckIds: deckColumn == null ? null : destinations,
+          expectedCsvDeckNames: deckColumn == null
               ? null
-              : destinations,
+              : [
+                  for (final row in document.rows)
+                    localCsvRowDeckName(row, deckColumn),
+                ],
           mappedFieldIndexes: {
             for (var index = 0; index < fields.length; index++)
               if (fields[index] > 0) index,

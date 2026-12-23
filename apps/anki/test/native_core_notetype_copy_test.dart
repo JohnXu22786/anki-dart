@@ -264,8 +264,13 @@ void main() {
         final frontController = tester.widget<TextField>(front).controller!;
         await tester.enterText(front, 'Unsaved front');
         final saveTags = find.byKey(const Key('note-editor-tags'));
-        await tester.ensureVisible(saveTags);
-        await tester.tap(saveTags);
+        await Scrollable.ensureVisible(tester.element(saveTags), alignment: 0.5);
+        await tester.pump();
+        final visibleTags = saveTags.hitTestable();
+        await waitFor('tags button in the viewport', () {
+          return visibleTags.evaluate().length == 1;
+        });
+        await tester.tap(visibleTags);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('tag-select-saved-tag')));
         await tester.pumpAndSettle();
@@ -280,7 +285,14 @@ void main() {
         final platform = MaterialLocalizations.of(tester.element(front));
 
         Future<void> openCopy() async {
-          await tester.tap(find.byKey(const Key('note-editor-manage-types')));
+          final manage = find.byKey(const Key('note-editor-manage-types'));
+          await Scrollable.ensureVisible(tester.element(manage), alignment: 0.5);
+          await tester.pump();
+          final visibleManage = manage.hitTestable();
+          await waitFor('manage note types action in the viewport', () {
+            return visibleManage.evaluate().length == 1;
+          });
+          await tester.tap(visibleManage);
           await tester.pumpAndSettle();
           await tester.tap(copyEntry);
           await waitFor('native copy dialog', () => copyName.evaluate().isNotEmpty);

@@ -279,11 +279,24 @@ void main() {
         final delimiter = find.byWidgetPredicate(
           (widget) => widget is DropdownButtonFormField<csv.CsvMetadata_Delimiter>,
         );
-        await tester.ensureVisible(delimiter);
-        await tester.tap(delimiter);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(strings.csvPreviewSemicolon).last);
-        await tester.pumpAndSettle();
+        await real('select semicolon and wait for a new valid preview', () async {
+          await tester.ensureVisible(delimiter);
+          await tester.tap(delimiter);
+          final semicolon = find.text(strings.csvPreviewSemicolon).hitTestable();
+          await pumpUntil(
+            () => semicolon.evaluate().length == 1,
+            'Hit-testable semicolon option',
+          );
+          await tester.tap(semicolon);
+          await pumpUntil(
+            () => submit.evaluate().length == 1 &&
+                enabled() &&
+                find.textContaining(strings.csvDestinationError(1))
+                    .evaluate()
+                    .isEmpty,
+            'Semicolon preview replaced the old issue and reenabled Import',
+          );
+        });
         expect(enabled(), isTrue);
         expect(find.textContaining(strings.csvDestinationError(1)), findsNothing);
         await finish(submit);

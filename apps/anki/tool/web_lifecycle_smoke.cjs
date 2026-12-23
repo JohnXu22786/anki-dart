@@ -1814,7 +1814,9 @@ finally:
     await preview.getByText(/Same front/).first().waitFor();
     const submit = preview.getByRole('button', { name: 'Import', exact: true, disabled: false });
     await submit.click();
-    await p.getByText(/2 new, 0 updated/).waitFor();
+    await p.locator('flt-semantics-host')
+      .getByText('Import complete: 2 new, 0 updated', { exact: true })
+      .waitFor();
     const committed = await inspect(p, 'committed');
     assert.deepEqual(committed.revlog, baseline.revlog);
     for (const note of baseline.notes) assert.deepEqual(committed.notes.find((n) => n.id === note.id), note);

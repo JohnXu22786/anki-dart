@@ -199,6 +199,29 @@ abstract interface class NoteTypeManagementPort {
   Future<void> restoreNoteType(Int64 notetypeId);
 }
 
+typedef CoreNoteTypeCopyTarget = ({
+  String sourceName,
+  Future<List<NewNoteEditorNoteType>> Function(String name) save,
+});
+
+enum CoreNoteTypeCopyError { blank, duplicate, changed, unconfirmed }
+
+final class CoreNoteTypeCopyException implements Exception {
+  const CoreNoteTypeCopyException(this.reason);
+  final CoreNoteTypeCopyError reason;
+}
+
+/// Optional native capability. Existing management implementations are
+/// unaffected and do not offer an unimplemented Copy action.
+abstract interface class CoreNoteTypeCopyPort {
+  bool canCopyCoreNoteType(Object? owner);
+  Future<CoreNoteTypeCopyTarget> prepareCoreNoteTypeCopy({
+    required Object? owner,
+    required Int64 sourceId,
+    required bool Function() isCurrentEditor,
+  });
+}
+
 abstract interface class MaskOwnerGuard {
   void checkMaskOwner(Object? owner);
   Future<void> discardUnusedMask(
@@ -498,6 +521,27 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   bool _saving = false;
   int _conversionRevision = 0;
   bool _changingType = false;
+  bool _copyTypeRequiresReopen = false;
+  DialogRoute<List<NewNoteEditorNoteType>>? _copyDialog;
+
+  void _invalidateCopyDialog() {
+    final route = _copyDialog;
+    _copyDialog = null;
+    if (route == null) return;
+    // Lifecycle invalidation may run during build or Navigator disposal.
+    // Clear ownership immediately; remove only the captured route after frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navigator = route.navigator;
+      if (navigator != null && navigator.mounted && route.isActive) {
+        navigator.removeRoute(route);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Object? get _currentNoteTypeOwner => _newNoteDraft?.owner ?? _content?.owner;
+  Int64? get _currentNoteTypeId =>
+      _newNoteDraft?.notetypeId ?? _content?.notetypeId;
   int _noteTypeSelectionRevision = 0;
   bool _committedRetryPending = false;
   bool _committedMediaReviewRequired = false;
@@ -557,6 +601,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       _maskFloor = 0;
       _saving = false;
       _changingType = false;
+      _copyTypeRequiresReopen = false;
       _newNoteDraft = null;
       _discardStagedImages();
       _draftMedia = null;
@@ -567,6 +612,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   @override
   void dispose() {
+    _invalidateCopyDialog();
     _discardStagedImages();
     _draftMedia = null;
     _disposeFields();
@@ -633,6 +679,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     NewNoteEditorDraft? previous,
     List<String>? saved,
   }) async {
+    _invalidateCopyDialog();
     final generation = ++_generation;
     _draftMedia = null;
     setState(() {
@@ -1657,6 +1704,19 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     value: 'add-image-occlusion',
                     child: Text(strings.noteEditorAddImageOcclusionType),
                   ),
+                  if (_currentNoteTypeId != null &&
+                      widget.port is CoreNoteTypeCopyPort &&
+                      (widget.port as CoreNoteTypeCopyPort)
+                          .canCopyCoreNoteType(_currentNoteTypeOwner))
+                    PopupMenuItem(
+                      key: const Key('note-editor-copy-note-type'),
+                      enabled: !_copyTypeRequiresReopen,
+                      value: 'copy-core',
+                      child: Text(
+                        '${MaterialLocalizations.of(context).copyButtonLabel}: '
+                        '${strings.browserFilterNoteTypes}',
+                      ),
+                    ),
                   if (_newNoteDraft == null &&
                       _content?.notetypeId != null) ...[
                     PopupMenuItem(
@@ -2263,7 +2323,25 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final port = widget.port;
     if (port is! NoteTypeManagementPort) return;
     final typePort = port as NoteTypeManagementPort;
-    final notetypeId = _newNoteDraft?.notetypeId ?? _content?.notetypeId;
+    final notetypeId = _currentNoteTypeId;
+    final originalOwner = _currentNoteTypeOwner;
+    bool isCurrentEditor() =>
+        mounted &&
+        generation == _generation &&
+        identical(widget.port, port) &&
+        identical(_currentNoteTypeOwner, originalOwner) &&
+        _currentNoteTypeId == notetypeId;
+    final copyPort = switch (port) {
+      CoreNoteTypeCopyPort capability => capability,
+      _ => null,
+    };
+    if (action == 'copy-core' &&
+        (notetypeId == null ||
+            _copyTypeRequiresReopen ||
+            copyPort?.canCopyCoreNoteType(originalOwner) != true)) {
+      return;
+    }
+    List<NewNoteEditorNoteType>? copiedTypes;
     setState(() {
       _changingType = true;
       _saveError = null;
@@ -2279,6 +2357,49 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         case 'add-image-occlusion':
           await typePort.addImageOcclusionNoteType();
           break;
+        case 'copy-core':
+          final target = await copyPort!.prepareCoreNoteTypeCopy(
+            owner: originalOwner,
+            sourceId: notetypeId!,
+            isCurrentEditor: isCurrentEditor,
+          );
+          if (!mounted) return;
+          if (!isCurrentEditor()) return;
+          final navigator = Navigator.of(context, rootNavigator: true);
+          late final DialogRoute<List<NewNoteEditorNoteType>> route;
+          route = DialogRoute<List<NewNoteEditorNoteType>>(
+            context: context,
+            barrierDismissible: false,
+            themes: InheritedTheme.capture(from: context, to: navigator.context),
+            builder: (_) => _CopyCoreNoteTypeDialog(
+              target: target,
+              onClose: (types) {
+                if (isCurrentEditor() &&
+                    identical(_copyDialog, route) &&
+                    navigator.mounted &&
+                    route.isActive) {
+                  navigator.removeRoute(route, types);
+                }
+              },
+              onUnconfirmed: () {
+                if (isCurrentEditor()) {
+                  setState(() => _copyTypeRequiresReopen = true);
+                }
+              },
+            ),
+          );
+          _copyDialog = route;
+          try {
+            copiedTypes = await navigator.push(route);
+          } finally {
+            if (identical(_copyDialog, route)) _copyDialog = null;
+          }
+          if (!isCurrentEditor()) return;
+          if (copiedTypes == null) {
+            setState(() => _changingType = false);
+            return;
+          }
+          break;
         case 'remove':
           if (notetypeId != null) await typePort.removeNoteType(notetypeId);
           break;
@@ -2287,7 +2408,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           break;
       }
       if (!mounted || generation != _generation) return;
-      final noteTypes = await typePort.loadNoteTypes();
+      final noteTypes = copiedTypes ?? await typePort.loadNoteTypes();
       if (!mounted || generation != _generation) return;
       final refreshedContent =
           _newNoteDraft == null &&
@@ -2358,6 +2479,134 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           port: templatePort,
           notetypeId: _newNoteDraft!.notetypeId,
         ),
+      ),
+    );
+  }
+}
+
+final class _CopyCoreNoteTypeDialog extends StatefulWidget {
+  const _CopyCoreNoteTypeDialog({
+    required this.target,
+    required this.onClose,
+    required this.onUnconfirmed,
+  });
+
+  final CoreNoteTypeCopyTarget target;
+  final ValueChanged<List<NewNoteEditorNoteType>?> onClose;
+  final VoidCallback onUnconfirmed;
+
+  @override
+  State<_CopyCoreNoteTypeDialog> createState() => _CopyCoreNoteTypeDialogState();
+}
+
+final class _CopyCoreNoteTypeDialogState
+    extends State<_CopyCoreNoteTypeDialog> {
+  final _name = TextEditingController();
+  bool _busy = false;
+  CoreNoteTypeCopyError? _error;
+
+  bool get _canRetry =>
+      _error != CoreNoteTypeCopyError.unconfirmed &&
+      _error != CoreNoteTypeCopyError.changed;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_canRetry) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final onClose = widget.onClose;
+    final onUnconfirmed = widget.onUnconfirmed;
+    try {
+      final types = await widget.target.save(_name.text);
+      onClose(types);
+    } on CoreNoteTypeCopyException catch (error) {
+      if (error.reason == CoreNoteTypeCopyError.unconfirmed) {
+        onUnconfirmed();
+      }
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = error.reason;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = CoreNoteTypeCopyError.changed;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final platform = MaterialLocalizations.of(context);
+    // The copy-specific messages need their own translations. Do not reuse
+    // duplicate-note or duplicate-deck errors for a different operation.
+    final fieldError = switch (_error) {
+      CoreNoteTypeCopyError.blank => strings.cardTemplateNameEmpty,
+      CoreNoteTypeCopyError.duplicate => 'A note type with this name already exists.',
+      _ => null,
+    };
+    final status = switch (_error) {
+      CoreNoteTypeCopyError.changed =>
+        'The source note type or collection changed. Reopen the editor.',
+      CoreNoteTypeCopyError.unconfirmed =>
+        'The copy may already exist. Close this editor and check note types '
+            'before trying again.',
+      _ => null,
+    };
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text('${platform.copyButtonLabel}: ${widget.target.sourceName}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                key: const Key('note-type-copy-name'),
+                controller: _name,
+                enabled: !_busy && _canRetry,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: strings.newDeckName,
+                  errorText: fieldError,
+                ),
+                onChanged: (_) {
+                  if (_error != null && _canRetry) {
+                    setState(() => _error = null);
+                  }
+                },
+                onSubmitted: (_) => unawaited(_submit()),
+              ),
+              if (_busy) const LinearProgressIndicator(),
+              if (status != null)
+                Semantics(liveRegion: true, child: Text(status)),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => widget.onClose(null),
+            child: Text(
+              _canRetry ? platform.cancelButtonLabel : platform.closeButtonLabel,
+            ),
+          ),
+          FilledButton(
+            key: const Key('note-type-copy-submit'),
+            onPressed: _busy || !_canRetry ? null : _submit,
+            child: Text(platform.copyButtonLabel),
+          ),
+        ],
       ),
     );
   }

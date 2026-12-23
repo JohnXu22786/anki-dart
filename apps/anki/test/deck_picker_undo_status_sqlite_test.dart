@@ -178,7 +178,7 @@ void main() {
         });
         await native('reopen owner with fresh history', () async {
           await open(a);
-          final lease = await repo.captureUndoHistoryStatus(a.toString());
+          final lease = repo.captureUndoHistoryStatus(a.toString());
           expect(lease?.call()?.canUndo, isFalse);
           expect(lease?.call()?.canRedo, isFalse);
           expect(_rows(writer), originalA);
@@ -357,18 +357,18 @@ void main() {
         await native(
           'capture owner before held profile transition',
           () async {
-            aLease = await repo.captureUndoHistoryStatus(a.toString());
+            aLease = repo.captureUndoHistoryStatus(a.toString());
             return true;
           },
         );
         expect(aLease?.call()?.canRedo, isTrue);
-        final queueEntered = Completer<void>();
-        final releaseQueue = Completer<void>();
-        final entered = Completer<void>();
-        final release = Completer<void>();
+        final queueEntered = Completer<void>.sync();
+        final releaseQueue = Completer<void>.sync();
+        final entered = Completer<void>.sync();
+        final release = Completer<void>.sync();
         late Future<void> queueBlock;
         late Future<void> switching;
-        late Future<DeckPickerUndoHistorySnapshot? Function()?> lateOwnerRead;
+        late Future<DeckPickerUndoHistorySnapshot?> lateOwnerRead;
         try {
           await native('hold real SQLite queue before capturing owner', () async {
             queueBlock = runtime.withCapturedSqliteCollection(
@@ -380,16 +380,24 @@ void main() {
               },
             );
             await queueEntered.future;
-            // Capture while A is ready, but leave admission behind queueBlock.
-            lateOwnerRead = repo.captureUndoHistoryStatus(a.toString());
+            // Capture A while it is genuinely ready. Exercise that same
+            // capability later, after the switch request rotates its epoch.
+            final owner = runtime.storage!;
+            final oldRead = repo.captureUndoHistoryStatus(a.toString());
+            expect(oldRead?.call()?.canRedo, isTrue);
+            lateOwnerRead = runtime.withCapturedSqliteCollection(
+              a,
+              owner,
+              (_) async => oldRead?.call(),
+            );
             switching = runtime.switchProfile(b, () async {
               entered.complete();
               await release.future;
             });
             return true;
           });
-          releaseQueue.complete();
           await native('wait for held profile persistence', () async {
+            releaseQueue.complete();
             await entered.future;
             return true;
           });
@@ -408,8 +416,10 @@ void main() {
           expect(redoHead, findsNothing);
           expect(_physicalRows(path(a)), undoRowsA);
         } finally {
-          if (!releaseQueue.isCompleted) releaseQueue.complete();
-          release.complete();
+          await tester.runAsync(() async {
+            if (!releaseQueue.isCompleted) releaseQueue.complete();
+            release.complete();
+          });
         }
         await native('finish held profile transition', () async {
           await switching;
@@ -451,7 +461,7 @@ void main() {
           await open(a);
           expect(_physicalRows(path(b)), rowsB);
           expect(_rows(writer), undoRowsA);
-          final fresh = await repo.captureUndoHistoryStatus(a.toString());
+          final fresh = repo.captureUndoHistoryStatus(a.toString());
           expect(fresh?.call()?.canUndo, isFalse);
           expect(fresh?.call()?.canRedo, isFalse);
           return true;
@@ -469,7 +479,7 @@ void main() {
         final replacementRows = _rows(writer);
         await openMenu();
         expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
-        final sameProfileLease = await repo.captureUndoHistoryStatus(a.toString());
+        final sameProfileLease = repo.captureUndoHistoryStatus(a.toString());
         expect(sameProfileLease?.call()?.canUndo, isTrue);
 
         // Keep the existing maintenance popup mounted across close/reopen of
@@ -493,7 +503,7 @@ void main() {
           () async {
             await open(a);
             expect(sameProfileLease?.call(), isNull);
-            final fresh = await repo.captureUndoHistoryStatus(a.toString());
+            final fresh = repo.captureUndoHistoryStatus(a.toString());
             expect(fresh?.call()?.canUndo, isFalse);
             expect(fresh?.call()?.canRedo, isFalse);
             expect(_rows(writer), replacementRows);

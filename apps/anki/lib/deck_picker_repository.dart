@@ -3050,8 +3050,9 @@ final class CollectionDeckPickerRepository
       !collections.sqliteViewTransitionPending;
 
   @override
-  Future<DeckPickerUndoHistorySnapshot? Function()?>
-  captureUndoHistoryStatus(String? visibleProfileId) async {
+  DeckPickerUndoHistorySnapshot? Function()? captureUndoHistoryStatus(
+    String? visibleProfileId,
+  ) {
     final owner = collections.storage;
     final profile = collections.openProfileId;
     final lifecycle = collections.pendingCollectionLifecycle;
@@ -3086,19 +3087,11 @@ final class CollectionDeckPickerRepository
       return isCurrent() ? snapshot : null;
     }
 
-    try {
-      // Admit this read behind the existing lifecycle queue. A transition
-      // already requested before capture can leave the old handle visible
-      // until its queued close; never admit that handle after the transition.
-      final admitted = await collections.withCapturedSqliteCollection(
-        profile,
-        owner,
-        (_) async => isCurrent(),
-      );
-      return admitted && isCurrent() ? read : null;
-    } on StateError {
-      return null;
-    }
+    // Do not enqueue observation of an in-memory status on the collection
+    // lifecycle queue. Its admission epoch, pending flag and exact handle
+    // fence capture and every later synchronous read, with no await between
+    // the freshness check and access to that handle.
+    return isCurrent() ? read : null;
   }
 
   @override

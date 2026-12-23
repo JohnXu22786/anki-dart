@@ -15,7 +15,6 @@ import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:flutter/foundation.dart' show debugPrintSynchronously;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton, PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,34 +25,21 @@ import 'package:sqlite3/sqlite3.dart';
 void main() {
   late Directory directory;
   CollectionRuntime? runtimeForCleanup;
-  var traceFirstDeletionJourney = false;
-
-  void trace(String stage) {
-    if (traceFirstDeletionJourney) {
-      debugPrintSynchronously('[a20-11 deletion diagnostic] $stage');
-    }
-  }
 
   setUp(() {
-    traceFirstDeletionJourney = false;
     directory = Directory.systemTemp.createTempSync('anki-deck-delete-');
     runtimeForCleanup = null;
   });
 
   tearDown(() async {
     // Close SQLite before removing this test's isolated collection directory.
-    trace('teardown: close called');
     await runtimeForCleanup?.close();
-    trace('teardown: close returned');
     directory.deleteSync(recursive: true);
-    trace('teardown: cleanup complete');
   });
 
   testWidgets('delete deck, undo and redo agree with a reopened SQLite file', (
     tester,
   ) async {
-    traceFirstDeletionJourney = true;
-    trace('body: entered');
     final previousPreferences = SharedPreferencesAsyncPlatform.instance;
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
@@ -114,20 +100,15 @@ void main() {
         table: rows(table),
     };
 
-    trace('seed: entering runAsync');
     await tester.runAsync(() async {
-      trace('seed: opening runtime');
       await open();
-      trace('seed: runtime opened');
       media = File('${directory.path}/collection.media/fixture.png');
       await media.parent.create();
       await media.writeAsBytes(mediaBytes);
     });
 
-    trace('seed: runAsync returned');
     await tester.pumpWidget(picker());
     await settle();
-    trace('initial picker: loaded');
 
     Future<void> createThroughPicker(String name) async {
       await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
@@ -142,10 +123,8 @@ void main() {
     await createThroughPicker('Parent');
     await createThroughPicker('Parent::Child');
     await createThroughPicker('Unrelated');
-    trace('all deck creates: completed');
 
     await tester.runAsync(() async {
-      trace('fixture rows: runAsync entered');
       final all = await repository.loadDecks();
       parentId = all.singleWhere((deck) => deck.name == 'Parent').id;
       childId = all
@@ -201,8 +180,6 @@ void main() {
       }
     });
 
-    trace('fixture rows: runAsync returned');
-
     // Remount to re-read scheduling counts after fixture creation.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(picker());
@@ -216,7 +193,6 @@ void main() {
       await tester.tap(expandParent);
       await settle();
     }
-    trace('physical fixture: refreshed in picker');
     final before = state();
     final startUndoGeneration = repository.collectionUndoGeneration;
 
@@ -312,7 +288,6 @@ void main() {
               'remaining card rows=${rows("cards").length} '
               'undoTrace=${undoTrace.join(" | ")}');
       expectRemoved();
-      trace('actual deletion: persistence checked');
 
       await tester.tap(undoAction);
       final redoAction = find.widgetWithText(
@@ -353,34 +328,25 @@ void main() {
       expect(rows('revlog'), before['revlog']);
       expect(rows('graves'), before['graves']);
 
-      trace('actual undo: persistence checked');
       await tester.tap(redoAction.hitTestable());
       await waitForReplay(undoAction, restored: false);
       expectRemoved();
       final redone = state();
-      trace('actual redo: persistence checked');
 
       await tester.pumpWidget(const SizedBox.shrink());
-      trace('reopen: picker unmounted');
       await tester.runAsync(() async {
-        trace('reopen: runAsync entered, closing runtime');
         await runtime.close();
-        trace('reopen: close returned, opening runtime');
         await open();
-        trace('reopen: open returned');
         expect(state(), redone);
         expect(await media.readAsBytes(), mediaBytes);
       });
-      trace('reopen: runAsync returned');
       await tester.pumpWidget(picker());
       await settle();
-      trace('reopen: final picker settled');
       expectRemoved();
       expect(tester.takeException(), isNull);
     } finally {
       semantics.dispose();
     }
-    trace('body: assertions complete');
   });
 
   testWidgets(

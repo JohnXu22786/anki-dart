@@ -766,8 +766,9 @@ abstract interface class DeckPickerUndoHistoryStatusProvider {
   Stream<Object> get undoHistoryStatusOwnerChanges;
   Object get undoHistoryStatusOwnerEpoch;
   bool undoHistoryStatusOwnerReadyFor(String? visibleProfileId);
-  Future<DeckPickerUndoHistorySnapshot? Function()?>
-  captureUndoHistoryStatus(String? visibleProfileId);
+  DeckPickerUndoHistorySnapshot? Function()? captureUndoHistoryStatus(
+    String? visibleProfileId,
+  );
 }
 
 String _localizedDeckPickerUndoLabel(
@@ -1315,15 +1316,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   }
 
   Future<void> _installUndoHistoryStatus(
-    Future<DeckPickerUndoHistorySnapshot? Function()?> admission,
+    DeckPickerUndoHistorySnapshot? Function() read,
     Future<List<DeckPickerDeck>> loaded,
     int generation,
     DeckPickerRepository repository,
     String? profile,
   ) async {
     try {
-      final read = await admission;
-      if (read == null) return;
       await loaded;
       if (!mounted ||
           generation != _loadGeneration ||

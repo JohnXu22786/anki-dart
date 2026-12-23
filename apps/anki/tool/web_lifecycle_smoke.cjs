@@ -366,8 +366,12 @@ async function waitForFlutterReady(page) {
   }, { timeout: 60000 });
 }
 
-async function createDeck(page, name) {
-  await page.getByRole('button', { name: 'Add' }).press('Enter');
+async function createDeck(page, name, { pointerAdd = false } = {}) {
+  if (pointerAdd) {
+    await page.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
+  } else {
+    await page.getByRole('button', { name: 'Add' }).press('Enter');
+  }
   await page.getByRole('button', { name: 'Create deck', exact: true }).press('Enter');
   await page.getByLabel('Deck name').fill(name);
   await page.getByRole('button', { name: 'Create', exact: true }).press('Enter');
@@ -1709,7 +1713,11 @@ finally:
   }
   async function seedActualRating(p, deck, marker) {
     await p.bringToFront();
-    await createDeck(p, deck);
+    // The outgoing profile dialog also exposes an exact "Add" button.
+    // Wait for Deck Picker before activating its Add with a real pointer.
+    await p.getByText('Add profile', { exact: true }).waitFor({ state: 'hidden' });
+    await p.getByText('Decks', { exact: true }).waitFor();
+    await createDeck(p, deck, { pointerAdd: true });
     await p.getByRole('button', { name: new RegExp('^More actions for ' + deck) }).press('Enter');
     await button(p, 'Add card').press('Enter');
     async function typeField(name, value) {

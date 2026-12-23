@@ -317,8 +317,7 @@ void main() {
         for (final table in ['cards', 'notes', 'revlog', 'graves'])
           table: [
             for (final row in database.select(
-              'SELECT * FROM $table ORDER BY ' +
-                  (table == 'graves' ? 'oid, type, usn' : 'id'),
+              'SELECT * FROM $table ORDER BY ${table == 'graves' ? 'oid, type, usn' : 'id'}',
             ))
               row.values.toList(growable: false),
           ],

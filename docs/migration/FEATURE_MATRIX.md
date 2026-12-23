@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 311 · PARTIAL 126 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 312 · PARTIAL 125 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -217,7 +217,7 @@ VERIFIED 0 · IMPLEMENTED 311 · PARTIAL 126 · MISSING 16 · BLOCKED 0 · EXCLU
 | [A10-18](areas/A10.md) | 保存搜索、历史选择和编辑后再次提交 | IMPLEMENTED |
 | [A10-19](areas/A10.md) | 高级字段搜索插入器生成字段查询 | PARTIAL |
 | [A10-20](areas/A10.md) | 浏览器打开、结果操作、预览/编辑及返回路径 | IMPLEMENTED |
-| [A10-21](areas/A10.md) | 本地浏览器 preset: | PARTIAL |
+| [A10-21](areas/A10.md) | 本地浏览器 preset: | IMPLEMENTED |
 | [A10-22](areas/A10.md) | 本地浏览器 dupe: | PARTIAL |
 | [A10-23](areas/A10.md) | 本地浏览器 指定字段 Front: | PARTIAL |
 | [A10-24](areas/A10.md) | 本地浏览器 deck:current | PARTIAL |

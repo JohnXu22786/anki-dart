@@ -9,7 +9,7 @@
 - [A22-17](areas/A22.md) 从牌组页手动启动普通同步并显示完成或失败结果 — 仅原生 Core 路径已接通；需隔离端点实测，Web 无 Core transport
 - [A22-20](areas/A22.md) 全量下载覆盖本地前安全备份当前集合并等待完成 — 仅原生 Core 下载覆盖路径已接通；需核验可恢复及失败安全
 
-## PARTIAL（126）
+## PARTIAL（125）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 手工确认牌组计数刷新与 AnkiDroid 在空/有卡两态一致
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 端到端核对选中牌组、学习队列及返回概览恢复
@@ -42,7 +42,6 @@
 - [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 验证空/非法/大ID、重复字段规范化、缺失custom data以及Core/SQLite结果
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 验证存在/缺失preset、冒号空值、坏数值/日期/regex及错误文本回显；避免把无效语法静默降级
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 逐项验字段、精确/空/非空/regex选项生成的查询，插入后提交并与Android对照
-- [A10-21](areas/A10.md) 本地浏览器 preset: — 建两个预设，比较普通及筛选牌组原始 did 的命中 In progress: wire the local Browser to the existing preset resolver. Check card and note results, unknown/quoted names, and filtered cards’ original deck after reopening.
 - [A10-22](areas/A10.md) 本地浏览器 dupe: — 为同一类型制作两个首字段相同的笔记，比较重复结果
 - [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — 跨两种字段顺序搜索同名字段并与所有字段通配比较
 - [A10-24](areas/A10.md) 本地浏览器 deck:current — 选中非默认牌组后核验父子路径
@@ -95,7 +94,7 @@
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 含媒体的 Core 导出包已通过实际牌组页替换与重开，覆盖所选调度、复习记录、一个预设、一项学习偏好及所引用媒体；仍需验证未覆盖字段及配置项、同名媒体冲突与清理、系统文件选择、导出界面及其他平台
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — Linux CI 已覆盖旧/新格式 × 含/不含媒体的真实导出与恢复；其余平台上的同一组合未验收，系统文件交付另见 A17-14
 - [A17-14](areas/A17.md) 文件导出交付和取消 — 各目标平台验证取消、权限拒绝、同名文件和下载落盘；失败时应保留活动集合并显示可恢复错误 Deferred: pending export ownership and safe recovery are not ready. Resume when an integrated candidate can verify profile switches, exact dialog ownership, and Save/Cancel without losing an export.
-- [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — 验证现存、缺失、无效牌组行及准确行号提示 In progress: reject invalid row deck destinations during local CSV preview; retain commit-time validation and verify dual-deck writes and zero writes on rejection.
+- [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — [#619](https://github.com/JohnXu22786/anki-dart/pull/619) 本地已验预览禁用、双牌组重开和陈旧目标拒绝；Core 的 CSV 解析规则仍独立；未验证所有宿主、原因反馈细分或 Core 的目标冲突行为。
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 验证UTF-8、BOM、非UTF-8样本并记录各路径接受范围
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — 已验证受支持条件的仅报告路径；继续覆盖动态/未知模板及平台行为，不放宽清理保护。
@@ -157,7 +156,7 @@
 - [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — [SQLite 隔离恢复测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50470285239/job/155729566741) 已验证关闭副本修复后只读重开的五表保全；该样本的 `quick_check` 不报错，仍需对齐入口检测与恢复条件、验证应用端到端且原始库不变，并接入 Core 和适用平台
 - [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — 核验两种延迟各补发一次、不改变日程，停用或删除后取消补发
 
-## IMPLEMENTED（311）
+## IMPLEMENTED（312）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — 在目标平台验证空集合、重新载入及计数刷新时机
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — 验证长层级、收起父级后的子项可见性及屏幕阅读器顺序
@@ -306,6 +305,7 @@
 - [A10-17](areas/A10.md) 查询排序、列排序及选中牌组过滤联动 — 核对每个可选排序方向、并列稳定性、切换牌组保留查询与重载行为
 - [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 — 在设备重启后验证新增、重名、删除、回填编辑与直接应用历史项
 - [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — 对空结果、查询错误、预览后返回、编辑后刷新及批量操作做平台集成验收
+- [A10-21](areas/A10.md) 本地浏览器 preset: — 建两个预设，比较普通及筛选牌组原始 did 的命中；Cards/Notes、未知及带引号名称、空预设、否定/分组和冷重开已在 Linux SQLite 实测；仍待 Web 等宿主及 Core 对照。
 - [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 — 用实际活动集合验证查询、卡/笔记行模式和错误/空结果呈现
 - [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — 分别以实际标签、旗标、状态和笔记类型验证选中/清除及搜索条件组合
 - [A11-03](areas/A11.md) 选择牌组范围并与用户查询组合 — 验证“全部牌组”与指定牌组、子牌组和带OR查询的范围语义

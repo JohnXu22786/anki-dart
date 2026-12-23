@@ -1454,6 +1454,33 @@ final class CollectionSqliteStorage
     );
   }
 
+  /// Resolves requested preset names to exact IDs of their ordinary decks.
+  ///
+  /// Unknown names are omitted. Known presets with no decks have an empty list.
+  /// Use the stored name lookup, not Dart case folding or JS numeric IDs.
+  Map<String, List<BigInt>> resolveDeckPresetSearchIds(Iterable<String> names) {
+    final presetConfigIds = <String, Int64>{};
+    for (final name in names.toSet()) {
+      final configId = _deckConfigStorage.getDeckConfigIdByName(name);
+      if (configId != null) presetConfigIds[name] = configId;
+    }
+    if (presetConfigIds.isEmpty) return const {};
+
+    final neededConfigIds = presetConfigIds.values.toSet();
+    final deckIdsByConfig = <Int64, List<BigInt>>{};
+    for (final deck in _deckStorage.getAllDecks()) {
+      final configId = deck.configId;
+      if (configId == null || !neededConfigIds.contains(configId)) continue;
+      (deckIdsByConfig[configId] ??= <BigInt>[]).add(
+        BigInt.parse(deck.id.toString()),
+      );
+    }
+    return {
+      for (final entry in presetConfigIds.entries)
+        entry.key: deckIdsByConfig[entry.value] ?? const <BigInt>[],
+    };
+  }
+
   Future<
     ({
       Map<String, List<BigInt>> deckIdsByPreset,
@@ -1475,30 +1502,9 @@ final class CollectionSqliteStorage
           : searchParser.GroupNode(nodes);
       searchNodes.addAll(_searchNodes(root));
     }
-    final presetNames = searchNodes
-        .whereType<searchParser.Preset>()
-        .map((preset) => preset.name)
-        .toSet();
-    final presetConfigIds = <String, Int64>{};
-    for (final name in presetNames) {
-      final configId = _deckConfigStorage.getDeckConfigIdByName(name);
-      if (configId != null) presetConfigIds[name] = configId;
-    }
-    final deckIdsByConfig = <Int64, List<BigInt>>{};
-    if (presetConfigIds.isNotEmpty) {
-      final neededConfigIds = presetConfigIds.values.toSet();
-      for (final deck in _deckStorage.getAllDecks()) {
-        final configId = deck.configId;
-        if (configId == null || !neededConfigIds.contains(configId)) continue;
-        (deckIdsByConfig[configId] ??= <BigInt>[]).add(
-          BigInt.parse(deck.id.toString()),
-        );
-      }
-    }
-    final deckIdsByPreset = <String, List<BigInt>>{
-      for (final entry in presetConfigIds.entries)
-        entry.key: deckIdsByConfig[entry.value] ?? const <BigInt>[],
-    };
+    final deckIdsByPreset = resolveDeckPresetSearchIds(
+      searchNodes.whereType<searchParser.Preset>().map((preset) => preset.name),
+    );
     final deckIdsWithChildren = <BigInt, List<BigInt>>{};
     for (final parentSearch
         in searchNodes.whereType<searchParser.DeckIdWithChildren>()) {

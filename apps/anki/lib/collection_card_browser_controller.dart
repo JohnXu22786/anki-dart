@@ -1217,6 +1217,9 @@ final class CollectionCardBrowserController
       request,
       selectedDeckId,
     );
+    final presetDecks = storage.resolveDeckPresetSearchIds(
+      _collectionCardBrowserPresetNames(root),
+    );
     final sortOrder = _compileSortOrder(sortType);
     final plan = compileSearchSqlWithSort(
       root,
@@ -1230,6 +1233,10 @@ final class CollectionCardBrowserController
         nextDayAt: BigInt.from(timing.nextDayAt),
       ),
       deckIdsWithChildren: deckIdsWithChildren,
+      deckIdsByPreset: {
+        for (final entry in presetDecks.entries)
+          if (entry.value.isNotEmpty) entry.key: entry.value,
+      },
       sortOrder: sortOrder,
     );
     final ids = await storage.executeSearchPlan(plan);
@@ -6040,6 +6047,21 @@ Node collectionCardBrowserSearchNode(String query, Int64 selectedDeckId) {
     if (queryNodes.isNotEmpty) const BooleanNode(NodeKind.and),
     Search(DeckIdWithChildren(selectedDeckId)),
   ]);
+}
+
+Iterable<String> _collectionCardBrowserPresetNames(Node node) sync* {
+  switch (node) {
+    case GroupNode(:final nodes):
+      for (final child in nodes) {
+        yield* _collectionCardBrowserPresetNames(child);
+      }
+    case NegatedNode(node: final child):
+      yield* _collectionCardBrowserPresetNames(child);
+    case Search(value: Preset(:final name)):
+      yield name;
+    default:
+      break;
+  }
 }
 
 /// Converts the source-derived structured request plan into the shared search

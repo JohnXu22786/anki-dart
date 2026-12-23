@@ -35,6 +35,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
         CollectionApkgImportRejectedException,
         CollectionCsvImportCommittedFlushException,
+        CsvDestinationError,
         DatabaseCheckProgress,
         DatabaseCheckResult,
         DatabaseCheckStage,
@@ -1935,6 +1936,71 @@ void main() {
       repository.configuredCsvMetadata?.dupeResolution,
       import_proto.CsvMetadata_DupeResolution.PRESERVE,
     );
+  });
+
+  testWidgets('late valid CSV delimiter cannot enable a newer invalid preview', (
+    tester,
+  ) async {
+    const semicolon = import_proto.CsvMetadata_Delimiter.SEMICOLON;
+    const tab = import_proto.CsvMetadata_Delimiter.TAB;
+    const pipe = import_proto.CsvMetadata_Delimiter.PIPE;
+    final picker = _FakeImportFilePicker([
+      ImportFile.fromBytes(name: 'notes.csv', bytes: [65, 44, 66]),
+    ]);
+    final repository = _DelayedLocalCsvRepository([
+      const DeckPickerDeck(id: 1, name: 'Default'),
+    ]);
+    await tester.pumpWidget(_app(repository, importFilePicker: picker));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-picker-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Import CSV'), findsOneWidget);
+    final submit = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(FilledButton, 'Import'),
+    );
+
+    Future<void> selectDelimiter(String label) async {
+      await tester.tap(
+        find.byType(DropdownButtonFormField<import_proto.CsvMetadata_Delimiter>),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text(label).last);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    await selectDelimiter('Semicolon');
+    expect(repository.pending[semicolon], isNotNull);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await selectDelimiter('Tab');
+    repository.pending[tab]!.complete(
+      repository.receipt(tab, 'fresh tab', invalidRow: 4),
+    );
+    await tester.pump();
+    expect(find.textContaining('CSV row 4'), findsOneWidget);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+
+    repository.pending[semicolon]!.complete(
+      repository.receipt(semicolon, 'obsolete but valid'),
+    );
+    await tester.pump();
+    expect(find.textContaining('CSV row 4'), findsOneWidget);
+    expect(find.textContaining('obsolete but valid'), findsNothing);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    expect(repository.submitted, isNull);
+
+    await selectDelimiter('Pipe');
+    repository.pending[pipe]!.complete(repository.receipt(pipe, 'newest pipe'));
+    await tester.pump();
+    expect(find.textContaining('CSV row 4'), findsNothing);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+    await tester.tap(submit);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(repository.submitted?.delimiter, pipe);
+    expect(repository.submitted?.columnLabels.last, 'newest pipe');
   });
 
   testWidgets('committed CSV flush failure reloads without offering retry', (
@@ -4770,6 +4836,53 @@ final class _SyncDatabaseCheckDeckRepository extends _SyncDeckRepository
   Future<DatabaseCheckResult> checkDatabase({
     required void Function(DatabaseCheckProgress progress) onProgress,
   }) async => _databaseCheckResult();
+}
+
+final class _DelayedLocalCsvRepository extends _DeckRepository
+    implements DeckPickerLocalCsvImportProvider {
+  _DelayedLocalCsvRepository(super.decks) {
+    canImportFiles = true;
+  }
+
+  final pending = <import_proto.CsvMetadata_Delimiter,
+      Completer<DeckPickerCsvPreview>>{};
+  import_proto.CsvMetadata? submitted;
+
+  @override
+  bool get usesLocalCsv => true;
+
+  DeckPickerCsvPreview receipt(
+    import_proto.CsvMetadata_Delimiter delimiter,
+    String marker, {
+    int? invalidRow,
+  }) => (
+    metadata: import_proto.CsvMetadata(
+      delimiter: delimiter,
+      columnLabels: ['@notetype', marker],
+      deckId: Int64.ONE,
+      globalNotetype: import_proto.CsvMetadata_MappedNotetype(
+        id: Int64.ONE,
+        fieldColumns: [2],
+      ),
+    ),
+    rowIssue: invalidRow == null
+        ? null
+        : CsvDestinationError(invalidRow, 'Unknown fixture note type'),
+  );
+
+  @override
+  Future<String?> importLocalCsvWithPreview(
+    ImportFile file, {
+    required DeckPickerLocalCsvConfigure configure,
+    void Function(ImportProgress progress)? onProgress,
+  }) async {
+    submitted = await configure(
+      receipt(import_proto.CsvMetadata_Delimiter.COMMA, 'initial query'),
+      refreshPreview: (delimiter) =>
+          (pending[delimiter] = Completer<DeckPickerCsvPreview>()).future,
+    );
+    return submitted == null ? null : '1 new, 0 updated';
+  }
 }
 
 class _DeckRepository

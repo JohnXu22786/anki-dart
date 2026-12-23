@@ -181,6 +181,7 @@ final class CollectionDeckPickerRepository
         DeckPickerPackageImportProvider,
         DeckPickerCollectionPackageImportProvider,
         DeckPickerCsvImportProvider,
+        DeckPickerLocalCsvImportProvider,
         DeckPickerSyncAccountProvider,
         SelfHostedSyncProvider,
         DeckPickerMediaSyncProvider,
@@ -683,17 +684,41 @@ final class CollectionDeckPickerRepository
         onProgress: onProgress,
       );
     }
+    return importLocalCsvWithPreview(
+      file,
+      configure: (initial, {required refreshPreview}) => configure(
+        initial.metadata,
+        refreshPreview: (delimiter) async =>
+            (await refreshPreview(delimiter)).metadata,
+      ),
+      onProgress: onProgress,
+    );
+  }
+
+  @override
+  bool get usesLocalCsv => !collections.coreOwnsCollection;
+
+  @override
+  Future<String?> importLocalCsvWithPreview(
+    ImportFile file, {
+    required DeckPickerLocalCsvConfigure configure,
+    void Function(ImportProgress progress)? onProgress,
+  }) async {
     if (!file.isDelimitedText) {
       throw UnsupportedError(
         'Only CSV, TSV and TXT imports are supported in this collection.',
       );
     }
+    final profile = collections.openProfileId;
     final storage = collections.storage;
-    if (storage == null) throw StateError('No collection is open.');
+    if (profile == null || storage == null || !usesLocalCsv) {
+      throw StateError('No local collection is open.');
+    }
     final bytes = await _readLocalCsvFile(file);
-    var delimiter = localCsvDelimiterForFile(file.name, const {});
-    var document = parseLocalCsvDocument(bytes, delimiter);
-    delimiter = document.delimiter;
+    final initialDocument = parseLocalCsvDocument(
+      bytes,
+      localCsvDelimiterForFile(file.name, const {}),
+    );
     final notetypes = await storage.getNotetypesByIds(
       await storage.getAllNotetypeIds(),
     );
@@ -713,86 +738,116 @@ final class CollectionDeckPickerRepository
             ))
             .first;
     final defaultDeck = storage.currentDeckId;
-    import_proto.CsvMetadata preview() {
+    final typeMap = {
+      for (final type in notetypes)
+        type.name: (type.id.value, type.fields.length),
+    };
+    final typeIndex = LocalCsvNotetypeIndex(typeMap);
+    final approvedCatalog = {
+      for (final type in notetypes)
+        type.id: List<int>.unmodifiable(type.toProto().writeToBuffer()),
+    };
+
+    DeckPickerCsvPreview preview(LocalCsvDocument document) {
       var widest = defaultNotetype;
+      CsvDestinationError? firstIssue;
       final typeColumn = document.directiveColumn('notetype');
       if (typeColumn != null) {
-        final names = {
-          for (final row in document.rows)
-            if (row.length >= typeColumn) row[typeColumn - 1].trim(),
-        };
-        final selected = notetypes.where((t) => names.contains(t.name));
+        final selectedIds = <Int64>{};
+        for (final (i, row) in document.rows.indexed) {
+          final target = typeIndex.resolve(
+            typeColumn <= row.length ? row[typeColumn - 1] : '',
+          );
+          if (target == null) {
+            firstIssue ??= CsvDestinationError(
+              i + 1,
+              'Unknown note type on CSV data row ${i + 1}.',
+            );
+          } else {
+            selectedIds.add(target.$1);
+          }
+        }
+        final selected = notetypes.where((t) => selectedIds.contains(t.id.value));
         if (selected.isNotEmpty) {
           widest = selected.reduce(
             (a, b) => a.fields.length >= b.fields.length ? a : b,
           );
         }
       }
-      return buildLocalCsvMetadata(
+      final metadata = buildLocalCsvMetadata(
         document,
-        delimiter: delimiter,
+        delimiter: document.delimiter,
         notetypeId: widest.id.value,
         deckId: defaultDeck,
         fieldCount: widest.fields.length,
       );
+      return (metadata: metadata, rowIssue: firstIssue);
     }
 
-    final approved = await configure(
-      preview(),
-      refreshPreview: (nextDelimiter) async {
-        delimiter = nextDelimiter;
-        document = parseLocalCsvDocument(
+    LocalCsvDocument withDelimiter(import_proto.CsvMetadata_Delimiter delimiter) =>
+        parseLocalCsvDocument(
           bytes,
           delimiter,
           honorSeparatorDirective: false,
           detectDelimiterOnFailure: false,
         );
-        delimiter = document.delimiter;
-        return preview();
-      },
+
+    final approved = await configure(
+      preview(initialDocument),
+      refreshPreview: (nextDelimiter) async => preview(withDelimiter(nextDelimiter)),
     );
     if (approved == null) return null;
-    final columnCount = document.rows
-        .map((row) => row.length)
-        .reduce((left, right) => left > right ? left : right);
-    _validateLocalCsvMetadata(approved, columnCount);
-    final selectedTypes = await storage.getNotetypesByIds([
-      NotetypeId(approved.globalNotetype.id),
-    ]);
-    if (selectedTypes.isEmpty) throw ArgumentError('Choose a valid note type.');
-    final notetype = selectedTypes.single;
-    final fields = approved.globalNotetype.fieldColumns;
-    if (fields.length != notetype.fields.length) {
-      throw ArgumentError(
-        'CSV field mapping does not match the selected note type.',
-      );
-    }
-    final (notes, destinations) = localCsvBatch(
-      document,
-      approved,
-      storage.csvDecks,
-      {
-        for (final type in notetypes)
-          type.name: (type.id.value, type.fields.length),
+    final result = await collections.withCapturedSqliteCollection(
+      profile,
+      storage,
+      (storage) async {
+        final document = withDelimiter(approved.delimiter);
+        final rowIssue = preview(document).rowIssue;
+        if (rowIssue != null) throw rowIssue;
+        final columnCount = document.rows
+            .map((row) => row.length)
+            .reduce((left, right) => left > right ? left : right);
+        _validateLocalCsvMetadata(approved, columnCount);
+        final selectedTypes = await storage.getNotetypesByIds([
+          NotetypeId(approved.globalNotetype.id),
+        ]);
+        if (selectedTypes.isEmpty) throw ArgumentError('Choose a valid note type.');
+        final notetype = selectedTypes.single;
+        final fields = approved.globalNotetype.fieldColumns;
+        if (fields.length != notetype.fields.length) {
+          throw ArgumentError(
+            'CSV field mapping does not match the selected note type.',
+          );
+        }
+        final (notes, destinations) = localCsvBatch(
+          document,
+          approved,
+          storage.csvDecks,
+          typeMap,
+          typeIndex: typeIndex,
+        );
+        onProgress?.call(ImportProgress(completed: 0));
+        return storage.importNotesAtomically(
+          notes,
+          deckId: approved.deckId,
+          expectedCsvNotetypes: document.directiveColumn('notetype') == null
+              ? null
+              : approvedCatalog,
+          rowDeckIds: document.directiveColumn('deck') == null
+              ? null
+              : destinations,
+          mappedFieldIndexes: {
+            for (var index = 0; index < fields.length; index++)
+              if (fields[index] > 0) index,
+          },
+          updateTags: approved.tagsColumn > 0,
+          guidValuesToMatch: localCsvGuidValuesToMatch(document, approved),
+          dupeResolution: approved.dupeResolution,
+          matchScope: document.directiveColumn('deck') == null
+              ? approved.matchScope
+              : import_proto.CsvMetadata_MatchScope.NOTETYPE_AND_DECK,
+        );
       },
-    );
-    onProgress?.call(ImportProgress(completed: 0));
-    final result = await storage.importNotesAtomically(
-      notes,
-      deckId: approved.deckId,
-      rowDeckIds: document.directiveColumn('deck') == null
-          ? null
-          : destinations,
-      mappedFieldIndexes: {
-        for (var index = 0; index < fields.length; index++)
-          if (fields[index] > 0) index,
-      },
-      updateTags: approved.tagsColumn > 0,
-      guidValuesToMatch: localCsvGuidValuesToMatch(document, approved),
-      dupeResolution: approved.dupeResolution,
-      matchScope: document.directiveColumn('deck') == null
-          ? approved.matchScope
-          : import_proto.CsvMetadata_MatchScope.NOTETYPE_AND_DECK,
     );
     onProgress?.call(ImportProgress(completed: 1, total: 1));
     return '${result.added} new, ${result.updated} updated';

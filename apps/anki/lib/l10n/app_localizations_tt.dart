@@ -3164,6 +3164,30 @@ class AppLocalizationsTt extends AppLocalizations {
       'The image could not be added to the collection.';
 
   @override
+  String get noteEditorDraftImageLimit =>
+      'Too many draft images, or the images are too large. Use a smaller file or finish this draft before adding more images.';
+
+  @override
+  String get noteEditorDraftImageConflict =>
+      'An image name is no longer available. Remove its image markup and insert the image again before saving.';
+
+  @override
+  String get noteEditorDraftImageUncertain =>
+      'Could not confirm that an image was saved. Do not retry with the same image markup. Your edits are still here; you can remove the markup or close the editor and check the collection.';
+
+  @override
+  String get noteEditorDraftImageNoteFailure =>
+      'The note save could not be confirmed. Your edits are still here. Retry saving the note without reinserting images.';
+
+  @override
+  String get noteEditorDraftImageCommittedChanged =>
+      'The note was committed, but its image could not be confirmed after the media library changed. Close this editor and inspect the saved note and its image. Saving again here is disabled to avoid adding duplicates.';
+
+  @override
+  String get noteEditorDraftImageConvert =>
+      'Save the note or remove its draft images before changing this note type.';
+
+  @override
   String get noteEditorReplaceImageTitle => 'Replace image?';
 
   @override

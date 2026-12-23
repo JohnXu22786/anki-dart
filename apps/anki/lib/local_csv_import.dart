@@ -4,6 +4,7 @@
 export 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
         LocalCsvDocument,
+        LocalCsvNotetypeIndex,
         buildLocalCsvMetadata,
         decodeLocalCsv,
         decodeLocalCsvBytes,

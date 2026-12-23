@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:convert' show HtmlEscape, HtmlEscapeMode, utf8;
+
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:pasteboard/pasteboard.dart' show Pasteboard;
 
@@ -17,6 +18,8 @@ import 'occlusion_editor.dart';
 
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as nt;
 
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
+    show CollectionSqliteStorage;
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
@@ -198,7 +201,11 @@ abstract interface class NoteTypeManagementPort {
 
 abstract interface class MaskOwnerGuard {
   void checkMaskOwner(Object? owner);
-  Future<void> discardUnusedMask(Object? owner, String name, PickedNoteImage image);
+  Future<void> discardUnusedMask(
+    Object? owner,
+    String name,
+    PickedNoteImage image,
+  );
 }
 
 abstract interface class MaskPort {
@@ -208,6 +215,118 @@ abstract interface class MaskPort {
     int imageIndex,
     List<String> fields,
   );
+}
+
+enum NoteEditorDraftImagePublication { staged, published, unknown }
+
+/// Exact-name entry tracked by the editor until the draft is closed.
+final class NoteEditorDraftImage {
+  NoteEditorDraftImage(Iterable<int> bytes)
+    : bytes = List<int>.unmodifiable(bytes);
+
+  NoteEditorDraftImage.copy(NoteEditorDraftImage source)
+    : bytes = source.bytes {
+    publication = source.publication;
+    publicationVersion = source.publicationVersion;
+  }
+
+  final List<int> bytes;
+  String? publicationVersion;
+  NoteEditorDraftImagePublication publication =
+      NoteEditorDraftImagePublication.staged;
+}
+
+enum NoteEditorDraftMediaError {
+  nameTaken,
+  mediaGenerationChanged,
+  publicationNotStarted,
+  publicationUnknown,
+  noteNotSaved,
+}
+
+final class NoteEditorDraftMediaException implements Exception {
+  const NoteEditorDraftMediaException(this.reason);
+
+  final NoteEditorDraftMediaError reason;
+}
+
+/// One route's exact collection and the images it exclusively staged.
+final class NoteEditorDraftMedia {
+  NoteEditorDraftMedia(this.owner);
+
+  final Object owner;
+  final images = <String, NoteEditorDraftImage>{};
+  bool noteMayNeedFlush = false;
+
+  bool get hasPublishedOrUnknown => images.values.any(
+    (image) => image.publication != NoteEditorDraftImagePublication.staged,
+  );
+}
+
+abstract interface class LocalNoteEditorDraftMediaPort {
+  bool canStageNoteEditorMedia(Object? owner);
+
+  Future<String> suggestNoteEditorDraftImage(
+    NoteEditorDraftMedia media,
+    PickedNoteImage image,
+  );
+
+  Future<NewNoteEditorDraft> changeNewNoteTypeWithDraftMedia({
+    required NewNoteEditorDraft draft,
+    required NoteEditorDraftMedia media,
+    required Int64 notetypeId,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  });
+
+  Future<int> saveNewNoteWithDraftMedia({
+    required NewNoteEditorDraft draft,
+    required NoteEditorDraftMedia media,
+    required List<String> fieldLabels,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  });
+
+  Future<void> saveNoteWithDraftMedia({
+    required Int64 noteId,
+    required Int64 notetypeId,
+    required NoteEditorDraftMedia media,
+    required List<String> fieldLabels,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  });
+}
+
+/// One prepared mapping scoped to the draft's captured collection.
+final class NoteEditorDraftConversion {
+  const NoteEditorDraftConversion(this.info, this.snapshot);
+
+  final nt.ChangeNotetypeInfo info;
+  final Object snapshot;
+}
+
+abstract interface class LocalNoteEditorDraftConversionPort {
+  Future<NoteEditorDraftConversion> prepareDraftMediaConversion({
+    required NoteEditorDraftMedia media,
+    required NoteEditorContent original,
+    required Int64 noteId,
+    required Int64 target,
+    required bool Function() isCurrent,
+  });
+
+  Future<NoteEditorContent> convertDraftMediaNote({
+    required NoteEditorDraftMedia media,
+    required NoteEditorDraftConversion prepared,
+    required nt.ChangeNotetypeRequest mapping,
+    required Int64 noteId,
+    required Int64 target,
+    required List<String> fields,
+    required List<String> tags,
+    required bool Function() isCurrent,
+  });
 }
 
 abstract interface class NoteEditorMediaPort {
@@ -231,21 +350,35 @@ String clipboardHtmlFragment(String source) {
   ).firstMatch(source)?.group(0);
   if (header == null) throw const FormatException();
   int? offset(String name) => int.tryParse(
-    RegExp('^$name:[ \\t]*([0-9]+)[ \\t]*\$', multiLine: true,
-        caseSensitive: false).firstMatch(header)?.group(1) ?? '',
+    RegExp(
+          '^$name:[ \\t]*([0-9]+)[ \\t]*\$',
+          multiLine: true,
+          caseSensitive: false,
+        ).firstMatch(header)?.group(1) ??
+        '',
   );
-  final selectionHeaders = RegExp(r'^(?:Start|End)Selection:', multiLine: true,
-      caseSensitive: false).allMatches(header).length;
+  final selectionHeaders = RegExp(
+    r'^(?:Start|End)Selection:',
+    multiLine: true,
+    caseSensitive: false,
+  ).allMatches(header).length;
   final start = offset('StartFragment');
   final end = offset('EndFragment');
   final bytes = utf8.encode(source);
-  if (start != null && end != null && start >= utf8.encode(header).length &&
-      start < end && end <= bytes.length) {
+  if (start != null &&
+      end != null &&
+      start >= utf8.encode(header).length &&
+      start < end &&
+      end <= bytes.length) {
     final selectedStart = offset('StartSelection');
     final selectedEnd = offset('EndSelection');
     if (selectionHeaders > 0) {
-      if (selectionHeaders != 2 || selectedStart == null || selectedEnd == null ||
-          selectedStart < start || selectedEnd > end || selectedEnd <= selectedStart) {
+      if (selectionHeaders != 2 ||
+          selectedStart == null ||
+          selectedEnd == null ||
+          selectedStart < start ||
+          selectedEnd > end ||
+          selectedEnd <= selectedStart) {
         throw const FormatException();
       }
       final selection = utf8.decode(bytes.sublist(selectedStart, selectedEnd));
@@ -254,9 +387,13 @@ String clipboardHtmlFragment(String source) {
       // outside the user's selection, even when the clipboard claims more.
       final prefix = utf8.decode(bytes.sublist(start, selectedStart));
       final context = html.parseFragment(
-        clipboardHtmlContext('$prefix<anki-selection-start></anki-selection-start>'),
+        clipboardHtmlContext(
+          '$prefix<anki-selection-start></anki-selection-start>',
+        ),
       );
-      dom.Element? parent = context.querySelector('anki-selection-start')?.parent;
+      dom.Element? parent = context
+          .querySelector('anki-selection-start')
+          ?.parent;
       final ancestors = <String>[];
       while (parent != null && ancestors.length < 64) {
         final name = parent.localName;
@@ -294,8 +431,10 @@ String clipboardHtmlContext(String fragment) {
       break;
     }
   }
-  final first = RegExp(r'<([a-z]+)\b', caseSensitive: false)
-      .matchAsPrefix(fragment, start)?.group(1)?.toLowerCase();
+  final first = RegExp(
+    r'<([a-z]+)\b',
+    caseSensitive: false,
+  ).matchAsPrefix(fragment, start)?.group(1)?.toLowerCase();
   return switch (first) {
     'td' || 'th' => '<table><tbody><tr>$fragment</tr></tbody></table>',
     'tr' => '<table><tbody>$fragment</tbody></table>',
@@ -319,11 +458,13 @@ final class NoteEditorScreen extends StatefulWidget {
     super.key,
   }) : assert(noteId != null || resolveNoteId != null),
        seed = null,
+       seedDraftMedia = null,
        _isNewNote = false;
 
   const NoteEditorScreen.newNote({
     required NewNoteEditorPort newNotePort,
     this.seed,
+    this.seedDraftMedia,
     this.onCancel,
     this.imagePicker = const PlatformNoteEditorImagePicker(),
     this.readHtml = _readHtml,
@@ -339,6 +480,7 @@ final class NoteEditorScreen extends StatefulWidget {
   final Future<Int64> Function()? resolveNoteId;
   final NoteEditorPort port;
   final NoteEditorContent? seed;
+  final NoteEditorDraftMedia? seedDraftMedia;
   final bool _isNewNote;
   final VoidCallback? onCancel;
   final NoteEditorImagePicker imagePicker;
@@ -358,6 +500,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   bool _changingType = false;
   int _noteTypeSelectionRevision = 0;
   bool _committedRetryPending = false;
+  bool _committedMediaReviewRequired = false;
   bool _allowPendingRecoveryExit = false;
   bool _pendingRecoveryDialogOpen = false;
   bool _insertingImage = false;
@@ -369,11 +512,34 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   String? _saveError;
   Int64? _resolvedNoteId;
   NewNoteEditorDraft? _newNoteDraft;
+  NoteEditorDraftMedia? _draftMedia;
+
+  LocalNoteEditorDraftMediaPort? get _draftMediaPort =>
+      widget.port is LocalNoteEditorDraftMediaPort
+      ? widget.port as LocalNoteEditorDraftMediaPort
+      : null;
+
+  Set<String> _imageReferences(Iterable<String> fields) {
+    final owner = _draftMedia?.owner;
+    final normalizeText =
+        owner is CollectionSqliteStorage &&
+        _draftMediaPort?.canStageNoteEditorMedia(owner) == true &&
+        owner.editorNormalizesNoteText;
+    return noteEditorDraftImageReferences(fields, normalizeText: normalizeText);
+  }
+
+  bool get _draftImagesBlockConversion {
+    final media = _draftMedia;
+    if (media == null) return false;
+    return _imageReferences(_fields.map((field) => field.text))
+        .any(media.images.containsKey);
+  }
 
   bool get _canLeaveCommittedRecovery =>
       _committedRetryPending &&
       widget._isNewNote &&
-      _newNoteDraft?.pendingImageOcclusionCreation != null;
+      (_newNoteDraft?.pendingImageOcclusionCreation != null ||
+          _draftMedia?.hasPublishedOrUnknown == true);
 
   @override
   void initState() {
@@ -393,6 +559,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       _changingType = false;
       _newNoteDraft = null;
       _discardStagedImages();
+      _draftMedia = null;
       _disposeFields();
       _load();
     }
@@ -401,6 +568,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   @override
   void dispose() {
     _discardStagedImages();
+    _draftMedia = null;
     _disposeFields();
     super.dispose();
   }
@@ -466,12 +634,14 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     List<String>? saved,
   }) async {
     final generation = ++_generation;
+    _draftMedia = null;
     setState(() {
       _insertingImage = false;
       _loading = true;
       _loadError = null;
       _saveError = null;
       _committedRetryPending = false;
+      _committedMediaReviewRequired = false;
     });
     try {
       late final NoteEditorContent content;
@@ -493,6 +663,14 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           }
           if (!listEquals(seed.labels, draft.content.labels)) {
             throw StateError('Note type changed');
+          }
+          final media = widget.seedDraftMedia;
+          if (media != null) {
+            if (!identical(media.owner, draft.owner) ||
+                _draftMediaPort?.canStageNoteEditorMedia(draft.owner) != true) {
+              throw StateError('Duplicate media collection changed.');
+            }
+            _draftMedia = media;
           }
           _seedConsumed = true;
         }
@@ -555,22 +733,36 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       notetypeId: source.notetypeId,
       noteTypes: source.noteTypes,
     );
+    final media = _draftMedia;
+    final copied = media == null ? null : NoteEditorDraftMedia(media.owner);
+    if (media != null && copied != null) {
+      for (final name in _imageReferences(seed.values)) {
+        final image = media.images[name];
+        if (image != null) {
+          copied.images[name] = NoteEditorDraftImage.copy(image);
+        }
+      }
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => NoteEditorScreen.newNote(
           newNotePort: widget.port as NewNoteEditorPort,
           seed: seed,
+          seedDraftMedia: copied?.images.isNotEmpty == true ? copied : null,
+          imagePicker: copied == null
+              ? const PlatformNoteEditorImagePicker()
+              : widget.imagePicker,
         ),
       ),
     );
   }
 
   static final _protectedMarkup = RegExp(
-      r'\\\(.*?\\\)|\\\[.*?\\\]|<!--.*?-->|\[(latex|\${1,2})\].*?\[/\1\]|\{\{c\d+::image-occlusion:.*?\}\}|'
-      r'\[sound:[^\]]*\]|&#(?:x[0-9a-f]+|[0-9]+);?|&\w+;|\{\{c\d+::',
-      caseSensitive: false,
-      dotAll: true,
-    );
+    r'\\\(.*?\\\)|\\\[.*?\\\]|<!--.*?-->|\[(latex|\${1,2})\].*?\[/\1\]|\{\{c\d+::image-occlusion:.*?\}\}|'
+    r'\[sound:[^\]]*\]|&#(?:x[0-9a-f]+|[0-9]+);?|&\w+;|\{\{c\d+::',
+    caseSensitive: false,
+    dotAll: true,
+  );
 
   Future<void> _pasteHtml() async {
     final index = _lastField;
@@ -578,10 +770,17 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final before = field.value;
     final generation = _generation;
     if (before.composing.isValid || _content!.isImageOcclusion) return;
-    bool current() => mounted && generation == _generation &&
-        !_saving && !_loading && !_changingType && !_insertingImage &&
-        !_committedRetryPending && index == _lastField &&
-        index < _fields.length && identical(field, _fields[index]) &&
+    bool current() =>
+        mounted &&
+        generation == _generation &&
+        !_saving &&
+        !_loading &&
+        !_changingType &&
+        !_insertingImage &&
+        !_committedRetryPending &&
+        index == _lastField &&
+        index < _fields.length &&
+        identical(field, _fields[index]) &&
         before == field.value;
     try {
       // Some Flutter hosts expose only text/plain. On those hosts the user
@@ -598,16 +797,21 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       if (source == null) {
         source = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
         // Never silently downgrade the explicit HTML action to plain paste.
-        if (source == null || source.length > 1024 * 1024 ||
+        if (source == null ||
+            source.length > 1024 * 1024 ||
             !source.contains(RegExp(r'<[a-zA-Z][^<>]*>'))) {
           throw const FormatException();
         }
       }
       if (!mounted || !current()) return;
-      if (source.isEmpty || source.length > 1024 * 1024 || utf8.encode(source).length > 1024 * 1024) {
+      if (source.isEmpty ||
+          source.length > 1024 * 1024 ||
+          utf8.encode(source).length > 1024 * 1024) {
         throw const FormatException();
       }
-      final fragment = html.parseFragment(clipboardHtmlContext(clipboardHtmlFragment(source)));
+      final fragment = html.parseFragment(
+        clipboardHtmlContext(clipboardHtmlFragment(source)),
+      );
       final out = StringBuffer();
       var usable = false;
       var hasMarkup = false;
@@ -615,10 +819,21 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         if (depth > 64) throw const FormatException();
         if (node is dom.Text) {
           if (node.data.trim().isNotEmpty) usable = true;
-          out.write(const HtmlEscape(HtmlEscapeMode.element).convert(node.data));
+          out.write(
+            const HtmlEscape(HtmlEscapeMode.element).convert(node.data),
+          );
         } else if (node is dom.Element) {
           final tag = node.localName;
-          if (const {'style', 'script', 'iframe', 'object', 'svg', 'template'}.contains(tag)) return;
+          if (const {
+            'style',
+            'script',
+            'iframe',
+            'object',
+            'svg',
+            'template',
+          }.contains(tag)) {
+            return;
+          }
           if (tag == 'br') {
             hasMarkup = true;
             usable = true;
@@ -635,7 +850,50 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             out.write(noteEditorImageMarkup(name));
             return;
           }
-          final keep = const {'b','strong','em','i','s','u','sub','sup','p','div','ul','ol','li','code','pre','h1','h2','h3','h4','h5','h6','blockquote','section','article','header','footer','main','address','aside','dl','dt','dd','figure','figcaption','table','thead','tbody','tfoot','tr','th','td','caption'}.contains(tag);
+          final keep = const {
+            'b',
+            'strong',
+            'em',
+            'i',
+            's',
+            'u',
+            'sub',
+            'sup',
+            'p',
+            'div',
+            'ul',
+            'ol',
+            'li',
+            'code',
+            'pre',
+            'h1',
+            'h2',
+            'h3',
+            'h4',
+            'h5',
+            'h6',
+            'blockquote',
+            'section',
+            'article',
+            'header',
+            'footer',
+            'main',
+            'address',
+            'aside',
+            'dl',
+            'dt',
+            'dd',
+            'figure',
+            'figcaption',
+            'table',
+            'thead',
+            'tbody',
+            'tfoot',
+            'tr',
+            'th',
+            'td',
+            'caption',
+          }.contains(tag);
           if (keep) {
             hasMarkup = true;
             out.write('<$tag>');
@@ -648,26 +906,46 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           if (keep) out.write('</$tag>');
         }
       }
+
       for (final node in fragment.nodes) {
         append(node, 0);
       }
       final markup = out.toString();
-      if (!usable || markup.isEmpty || (fromPlainText && !hasMarkup)) throw const FormatException();
+      if (!usable || markup.isEmpty || (fromPlainText && !hasMarkup)) {
+        throw const FormatException();
+      }
       // Restrict replacement to a single source-text run or the entire
       // field. A selection crossing tag boundaries can unbalance the HTML.
       final selection = before.selection;
       if (selection.isValid &&
           !(selection.start == 0 && selection.end == before.text.length)) {
         final text = before.text;
-        final unsafe = _protectedMarkup.allMatches(text).any((match) =>
-                match.start < selection.end && match.end > selection.start) ||
-            RegExp(r'::|\{\{|\}\}').allMatches(text).any((match) =>
-                match.start < selection.end && match.end > selection.start) ||
+        final unsafe =
+            _protectedMarkup
+                .allMatches(text)
+                .any(
+                  (match) =>
+                      match.start < selection.end &&
+                      match.end > selection.start,
+                ) ||
+            RegExp(r'::|\{\{|\}\}')
+                .allMatches(text)
+                .any(
+                  (match) =>
+                      match.start < selection.end &&
+                      match.end > selection.start,
+                ) ||
             selection.textInside(text).contains(RegExp('[<>]')) ||
-            RegExp(r'''<!--[\s\S]*?(?:-->|$)|<(?:[^"'<>]|"[^"]*"|'[^']*')*>|\[sound:[^\]]*\]|&[#a-zA-Z0-9]+;''',
-              caseSensitive: false,
-            ).allMatches(text).any((match) =>
-                match.start < selection.end && match.end > selection.start);
+            RegExp(
+                  r'''<!--[\s\S]*?(?:-->|$)|<(?:[^"'<>]|"[^"]*"|'[^']*')*>|\[sound:[^\]]*\]|&[#a-zA-Z0-9]+;''',
+                  caseSensitive: false,
+                )
+                .allMatches(text)
+                .any(
+                  (match) =>
+                      match.start < selection.end &&
+                      match.end > selection.start,
+                );
         if (unsafe) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(AppLocalizations.of(context)!.editSelect)),
@@ -807,6 +1085,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _changingType ||
         _saving ||
         _insertingImage ||
+        _committedMediaReviewRequired ||
         _content == null) {
       return;
     }
@@ -817,12 +1096,23 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     try {
       final fields = _fields.map((field) => field.text).toList(growable: false);
       final tags = List<String>.of(_tags);
+      final fieldLabels = List<String>.unmodifiable(_content!.labels);
+      final media = _draftMedia;
+      final draftPort = _draftMediaPort;
+      final editorPort = widget.port;
+      final route = ModalRoute.of(context);
+      bool isCurrent() =>
+          mounted &&
+          generation == _generation &&
+          identical(editorPort, widget.port) &&
+          identical(media, _draftMedia) &&
+          (route == null || route.isCurrent);
       if (widget._isNewNote) {
         final port = widget.port as NewNoteEditorPort;
         final draft = _newNoteDraft!;
         final coreNoteAlreadyCommitted =
             draft.coreNote != null && draft.coreNote!.id != Int64.ZERO;
-        if (!coreNoteAlreadyCommitted) {
+        if (!coreNoteAlreadyCommitted && media == null) {
           final result = await port.validateNewNote(draft.notetypeId, fields);
           if (!mounted || generation != _generation) return;
           if (result case NoteFieldsCheckFailure(:final localizedMessage)) {
@@ -837,11 +1127,16 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         }
         await _materializePendingMaskImage(fields);
         if (!mounted || generation != _generation) return;
-        final cardCount = await port.saveNewNote(
-          draft: draft,
-          fields: fields,
-          tags: tags,
-        );
+        final cardCount = media != null
+            ? await draftPort!.saveNewNoteWithDraftMedia(
+                draft: draft,
+                media: media,
+                fieldLabels: fieldLabels,
+                fields: fields,
+                tags: tags,
+                isCurrent: isCurrent,
+              )
+            : await port.saveNewNote(draft: draft, fields: fields, tags: tags);
         if (!mounted || generation != _generation) return;
         _discardStagedImages(saved: fields);
         final strings = AppLocalizations.of(context)!;
@@ -857,7 +1152,19 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       }
       await _materializePendingMaskImage(fields);
       if (!mounted || generation != _generation) return;
-      await widget.port.saveNote(_resolvedNoteId!, fields, tags);
+      if (media != null) {
+        await draftPort!.saveNoteWithDraftMedia(
+          noteId: _resolvedNoteId!,
+          notetypeId: _content!.notetypeId!,
+          media: media,
+          fieldLabels: fieldLabels,
+          fields: fields,
+          tags: tags,
+          isCurrent: isCurrent,
+        );
+      } else {
+        await widget.port.saveNote(_resolvedNoteId!, fields, tags);
+      }
       if (!mounted || generation != _generation) return;
       _discardStagedImages(saved: fields);
       setState(() => _saving = false);
@@ -865,7 +1172,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(strings.noteEditorSaved)));
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.of(context).maybePop();
+        if (mounted &&
+            generation == _generation &&
+            (media == null || route == null || route.isCurrent)) {
+          Navigator.of(context).maybePop();
+        }
       });
     } catch (error) {
       if (!mounted || generation != _generation) return;
@@ -876,12 +1187,33 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           ((draftNoteId != null && draftNoteId != Int64.ZERO) ||
               (coreDraftNoteId != null && coreDraftNoteId != Int64.ZERO) ||
               _newNoteDraft?.pendingImageOcclusionCreation != null);
+      final imageNeedsInspection =
+          widget._isNewNote &&
+          draftNoteId != null &&
+          draftNoteId != Int64.ZERO &&
+          error is NoteEditorDraftMediaException &&
+          error.reason == NoteEditorDraftMediaError.mediaGenerationChanged;
       final strings = AppLocalizations.of(context)!;
       setState(() {
         _saving = false;
         _committedRetryPending = committedButNotFlushed;
-        _saveError = committedButNotFlushed
+        _committedMediaReviewRequired = imageNeedsInspection;
+        _saveError = imageNeedsInspection
+            ? strings.noteEditorDraftImageCommittedChanged
+            : committedButNotFlushed
             ? strings.noteEditorPendingRecoveryMessage
+            : error is NoteEditorDraftMediaException
+            ? switch (error.reason) {
+                NoteEditorDraftMediaError.nameTaken ||
+                NoteEditorDraftMediaError.mediaGenerationChanged =>
+                  strings.noteEditorDraftImageConflict,
+                NoteEditorDraftMediaError.publicationNotStarted =>
+                  strings.noteEditorMediaInsertError,
+                NoteEditorDraftMediaError.publicationUnknown =>
+                  strings.noteEditorDraftImageUncertain,
+                NoteEditorDraftMediaError.noteNotSaved =>
+                  strings.noteEditorDraftImageNoteFailure,
+              }
             : error is UnsupportedError
             ? error.message.toString()
             : strings.noteEditorSaveError;
@@ -898,12 +1230,44 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final mediaPort = widget.port as NoteEditorMediaPort;
     final generation = _generation;
     final owner = _newNoteDraft?.owner ?? content.owner;
-    bool current() => mounted && generation == _generation &&
-        identical(content, _content) && identical(mediaPort, widget.port);
+    bool current() =>
+        mounted &&
+        generation == _generation &&
+        identical(content, _content) &&
+        identical(mediaPort, widget.port);
     void checkOwner() {
       if (mediaPort is MaskOwnerGuard) {
         (mediaPort as MaskOwnerGuard).checkMaskOwner(owner);
       }
+    }
+
+    final draftPort = _draftMediaPort;
+    final stage =
+        !content.isImageOcclusion &&
+        owner != null &&
+        draftPort?.canStageNoteEditorMedia(owner) == true;
+    final route = ModalRoute.of(context);
+    var byteLimit = CollectionSqliteStorage.editorImageMaxBytes;
+    if (stage) {
+      final images = _draftMedia?.images;
+      final remaining =
+          CollectionSqliteStorage.editorImageDraftMaxBytes -
+          (images?.values.fold<int>(
+                0,
+                (sum, image) => sum + image.bytes.length,
+              ) ??
+              0);
+      if ((images?.length ?? 0) >=
+              CollectionSqliteStorage.editorImageDraftMaxFiles ||
+          remaining <= 0) {
+        setState(
+          () =>
+              _saveError = AppLocalizations.of(context)!
+                  .noteEditorDraftImageLimit,
+        );
+        return;
+      }
+      if (remaining < byteLimit) byteLimit = remaining;
     }
     setState(() => _insertingImage = true);
     try {
@@ -932,19 +1296,48 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         if (confirmed != true || !current()) return;
       }
 
-      final picked = await widget.imagePicker.pickImage();
+      final picker = widget.imagePicker;
+      final picked = stage && picker is BoundedNoteEditorImagePicker
+          ? await (picker as BoundedNoteEditorImagePicker)
+                .pickImageWithByteLimit(byteLimit)
+          : await picker.pickImage();
       if (picked == null || !current()) return;
       checkOwner();
-      final filename = await mediaPort.addImage(
-        picked,
-        retainForImageOcclusion: widget._isNewNote && content.isImageOcclusion,
-      );
-      if (!current()) {
-        mediaPort.discardImage(filename);
-        return;
+      final String filename;
+      if (stage) {
+        if (route != null && !route.isCurrent) return;
+        final media = _draftMedia ??= NoteEditorDraftMedia(owner);
+        final bytes =
+            picked.bytes.length +
+            media.images.values.fold<int>(
+              0,
+              (sum, image) => sum + image.bytes.length,
+            );
+        if (picked.bytes.length > CollectionSqliteStorage.editorImageMaxBytes ||
+            bytes > CollectionSqliteStorage.editorImageDraftMaxBytes ||
+            media.images.length >=
+                CollectionSqliteStorage.editorImageDraftMaxFiles) {
+          if (!mounted) return;
+          _saveError = AppLocalizations.of(context)!.noteEditorDraftImageLimit;
+          return;
+        }
+        filename = await draftPort!.suggestNoteEditorDraftImage(media, picked);
+        if (!current() || (route != null && !route.isCurrent)) return;
+        checkOwner();
+        media.images[filename] = NoteEditorDraftImage(picked.bytes);
+      } else {
+        filename = await mediaPort.addImage(
+          picked,
+          retainForImageOcclusion:
+              widget._isNewNote && content.isImageOcclusion,
+        );
+        if (!current()) {
+          mediaPort.discardImage(filename);
+          return;
+        }
+        checkOwner();
+        _uploadedMedia.add(filename);
       }
-      checkOwner();
-      _uploadedMedia.add(filename);
       if (widget._isNewNote && content.isImageOcclusion) {
         _stagedImageNames.add(filename);
       }
@@ -961,12 +1354,14 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         value,
         noteEditorImageMarkup(filename),
       );
-    } catch (_) {
+    } catch (error) {
+      if (!mounted) return;
       if (current()) {
+        final strings = AppLocalizations.of(context)!;
         setState(
-          () =>
-              _saveError = AppLocalizations.of(context)!
-                  .noteEditorMediaInsertError,
+          () => _saveError = error is NoteEditorImageByteLimit
+              ? strings.noteEditorDraftImageLimit
+              : strings.noteEditorMediaInsertError,
         );
       }
     } finally {
@@ -981,14 +1376,21 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final media = widget.port as NoteEditorMediaPort;
     final owner = _newNoteDraft?.owner ?? _content!.owner;
     void checkOwner() {
-      if (media is MaskOwnerGuard) (media as MaskOwnerGuard).checkMaskOwner(owner);
+      if (media is MaskOwnerGuard) {
+        (media as MaskOwnerGuard).checkMaskOwner(owner);
+      }
     }
+
     checkOwner();
-    final name = await pending.materialize(fields, (image) =>
-        media.addImage(image, retainForImageOcclusion: widget._isNewNote));
+    final name = await pending.materialize(
+      fields,
+      (image) =>
+          media.addImage(image, retainForImageOcclusion: widget._isNewNote),
+    );
     if (media is MaskOwnerGuard) {
       final guard = media as MaskOwnerGuard;
-      Future<void> cleanup() => guard.discardUnusedMask(owner, name, pending.image);
+      Future<void> cleanup() =>
+          guard.discardUnusedMask(owner, name, pending.image);
       if (mounted && identical(_pendingMask, pending)) {
         _maskCleanup[name] = cleanup;
       } else {
@@ -1025,13 +1427,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       final pending = _pendingMask;
       final (index, bytes, floor) = pending != null
           ? (pending.maskIndex, pending.image.bytes, _maskFloor)
-          : await (widget.port as MaskPort)
-          .loadMaskImage(
-            _newNoteDraft?.notetypeId ?? content.notetypeId!,
-            _resolvedNoteId,
-            content.imageFieldIndex!,
-            fields.map((e) => e.text).toList(),
-          );
+          : await (widget.port as MaskPort).loadMaskImage(
+              _newNoteDraft?.notetypeId ?? content.notetypeId!,
+              _resolvedNoteId,
+              content.imageFieldIndex!,
+              fields.map((e) => e.text).toList(),
+            );
       if (!mounted || fields != _fields) return;
       final masks = Mask.parse(fields[index].text);
       final image = await maskImage(bytes);
@@ -1051,9 +1452,16 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       if (result != null && mounted && fields == _fields) {
         if (frame != null) {
           final png = await frame!.render(bytes);
-          if (!mounted || generation != _generation || fields != _fields) return;
+          if (!mounted || generation != _generation || fields != _fields) {
+            return;
+          }
           final imageIndex = content.imageFieldIndex!;
-          _pendingMask = PendingMaskImage(imageIndex, fields[imageIndex].text, png, maskIndex: index);
+          _pendingMask = PendingMaskImage(
+            imageIndex,
+            fields[imageIndex].text,
+            png,
+            maskIndex: index,
+          );
         }
         fields[index].text = result.$1;
         _maskFloor = result.$2;
@@ -1084,7 +1492,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         context: context,
         builder: (context) => AlertDialog(
           title: Text(strings.noteEditorPendingRecoveryTitle),
-          content: Text(strings.noteEditorPendingRecoveryMessage),
+          content: Text(
+            _committedMediaReviewRequired
+                ? strings.noteEditorDraftImageCommittedChanged
+                : strings.noteEditorPendingRecoveryMessage,
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -1202,7 +1614,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     PopupMenuItem(
                       key: const Key('note-paste-html'),
                       value: 'paste-html',
-                      child: Text('${MaterialLocalizations.of(context).pasteButtonLabel} HTML'),
+                      child: Text(
+                        '${MaterialLocalizations.of(context).pasteButtonLabel} HTML',
+                      ),
                     ),
                   PopupMenuItem(value: 'upper', child: Text(strings.editUpper)),
                   PopupMenuItem(value: 'lower', child: Text(strings.editLower)),
@@ -1331,7 +1745,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                         ),
                     ],
                     onChanged:
-                        _pendingMask != null || _saving ||
+                        _pendingMask != null ||
+                            _saving ||
                             _changingType ||
                             _insertingImage ||
                             _committedRetryPending
@@ -1398,7 +1813,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     DropdownMenuItem(value: type.id, child: Text(type.name)),
                 ],
                 onChanged:
-                    _pendingMask != null || _saving ||
+                    _pendingMask != null ||
+                        _saving ||
                         _changingType ||
                         _insertingImage ||
                         _committedRetryPending
@@ -1596,7 +2012,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 ),
                 FilledButton.icon(
                   key: const Key('note-editor-save'),
-                  onPressed: _saving || _changingType || _insertingImage
+                  onPressed:
+                      _saving ||
+                          _changingType ||
+                          _insertingImage ||
+                          _committedMediaReviewRequired
                       ? null
                       : _save,
                   icon: _saving
@@ -1659,20 +2079,52 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     if (notetypeId == draft.notetypeId || _changingType || _insertingImage) {
       return;
     }
+    // This port also persists model/deck defaults while changing type.
+    // Stop before the call, not after a returned IO draft.
+    if (_draftImagesBlockConversion ||
+        (_draftMedia != null &&
+            draft.note?.id != null &&
+            draft.note!.id != Int64.ZERO)) {
+      setState(() {
+        _noteTypeSelectionRevision++;
+        _saveError = AppLocalizations.of(context)!.noteEditorDraftImageConvert;
+      });
+      return;
+    }
     setState(() {
       _changingType = true;
       _saveError = null;
     });
     try {
       final fields = _fields.map((field) => field.text).toList(growable: false);
-      final updated = await (widget.port as NewNoteEditorPort)
-          .changeNewNoteType(
-            draft: draft,
-            notetypeId: notetypeId,
-            fields: fields,
-            tags: List<String>.of(_tags),
-          );
+      final tags = List<String>.of(_tags);
+      final media = _draftMedia;
+      final editorPort = widget.port;
+      final route = ModalRoute.of(context);
+      bool isCurrent() =>
+          mounted &&
+          generation == _generation &&
+          identical(editorPort, widget.port) &&
+          identical(media, _draftMedia) &&
+          (route == null || route.isCurrent);
+      final updated = media == null
+          ? await (editorPort as NewNoteEditorPort).changeNewNoteType(
+              draft: draft,
+              notetypeId: notetypeId,
+              fields: fields,
+              tags: tags,
+            )
+          : await (editorPort as LocalNoteEditorDraftMediaPort)
+                .changeNewNoteTypeWithDraftMedia(
+                  draft: draft,
+                  media: media,
+                  notetypeId: notetypeId,
+                  fields: fields,
+                  tags: tags,
+                  isCurrent: isCurrent,
+                );
       if (!mounted || generation != _generation) return;
+      if (updated.content.isImageOcclusion) _draftMedia = null;
       if (!updated.content.isImageOcclusion) {
         _discardStagedImages(endDraft: false);
       }
@@ -1706,13 +2158,50 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _insertingImage) {
       return;
     }
+    if (_draftImagesBlockConversion) {
+      setState(() {
+        _conversionRevision++;
+        _saveError = AppLocalizations.of(context)!.noteEditorDraftImageConvert;
+      });
+      return;
+    }
     final typePort = port as ExistingNoteTypeChangePort;
+    final media = _draftMedia;
+    final original = _content;
+    final scopedPort = port is LocalNoteEditorDraftConversionPort
+        ? port as LocalNoteEditorDraftConversionPort
+        : null;
+    if (media != null && (scopedPort == null || original == null)) {
+      setState(() {
+        _conversionRevision++;
+        _saveError = AppLocalizations.of(context)!.noteEditorDraftImageConvert;
+      });
+      return;
+    }
+    final route = ModalRoute.of(context);
+    bool isCurrent() =>
+        mounted &&
+        generation == _generation &&
+        identical(port, widget.port) &&
+        identical(media, _draftMedia) &&
+        (route == null || route.isCurrent);
     setState(() {
       _changingType = true;
       _saveError = null;
     });
     try {
-      final info = await typePort.prepareConversion(noteId, notetypeId);
+      final prepared = media == null
+          ? null
+          : await scopedPort!.prepareDraftMediaConversion(
+              media: media,
+              original: original!,
+              noteId: noteId,
+              target: notetypeId,
+              isCurrent: isCurrent,
+            );
+      final info =
+          prepared?.info ??
+          await typePort.prepareConversion(noteId, notetypeId);
       if (!mounted || generation != _generation) return;
       final mapping = await showConversionMapping(context, info);
       if (!mounted || generation != _generation) return;
@@ -1723,18 +2212,32 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         });
         return;
       }
-      final content = await typePort.changeExistingNoteType(
-        original: _content,
-        mapping: mapping,
-        noteId: noteId,
-        newNotetypeId: notetypeId,
-        fields: _fields.map((field) => field.text).toList(growable: false),
-        tags: List<String>.of(_tags),
-      );
+      final fields = _fields.map((field) => field.text).toList(growable: false);
+      final tags = List<String>.of(_tags);
+      final content = prepared == null
+          ? await typePort.changeExistingNoteType(
+              original: original,
+              mapping: mapping,
+              noteId: noteId,
+              newNotetypeId: notetypeId,
+              fields: fields,
+              tags: tags,
+            )
+          : await scopedPort!.convertDraftMediaNote(
+              media: media!,
+              prepared: prepared,
+              mapping: mapping,
+              noteId: noteId,
+              target: notetypeId,
+              fields: fields,
+              tags: tags,
+              isCurrent: isCurrent,
+            );
       if (!mounted || generation != _generation) return;
       _disposeFields();
       setState(() {
         _content = content;
+        if (content.isImageOcclusion) _draftMedia = null;
         _fields = [
           for (final value in content.values)
             TextEditingController(text: value),

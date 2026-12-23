@@ -834,6 +834,9 @@ final class _StartupShellState extends State<StartupShell>
     if (error is WebProfileAlreadyOpenError) {
       return strings.webProfileAlreadyOpen;
     }
+    if (error is WebSelectedCollectionUnavailable) {
+      return '${strings.collectionOpenFailed}\n\n${strings.packageRecovery}';
+    }
     return fallback ?? strings.collectionOpenFailed;
   }
 

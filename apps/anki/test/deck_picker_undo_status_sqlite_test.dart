@@ -228,6 +228,18 @@ void main() {
           await tester.pumpAndSettle();
         }
 
+        Future<void> tapSnackBarAction(
+          Finder action,
+          String stage,
+        ) async {
+          final button = find.descendant(
+            of: action,
+            matching: find.byType(TextButton),
+          ).hitTestable();
+          await _until(tester, stage, () => button.evaluate().length == 1);
+          await tester.tap(button);
+        }
+
         Future<void> openMenu() async {
           await tester.tap(menu.hitTestable());
           await tester.pumpAndSettle();
@@ -292,7 +304,7 @@ void main() {
         // Use the real contextual Undo on the next rename. The first rename
         // already proved the menu is independent of its expired snackbar.
         await rename('First rename', 'Second rename');
-        await tester.tap(snackbarUndo.hitTestable());
+        await tapSnackBarAction(snackbarUndo, 'actionable contextual Undo');
         await _until(tester, 'contextual undo restored the first name', () {
           return find.text('First rename').evaluate().isNotEmpty &&
               repo.canRedoCollectionOperation;
@@ -308,7 +320,7 @@ void main() {
 
         // Exercise the real contextual Redo, then create a new paired Undo/Redo
         // head so the held profile transition starts with both positive heads.
-        await tester.tap(snackbarRedo.hitTestable());
+        await tapSnackBarAction(snackbarRedo, 'actionable contextual Redo');
         await _until(tester, 'contextual redo restored the second name', () {
           return find.text('Second rename').evaluate().isNotEmpty &&
               repo.canUndoCollectionOperation &&
@@ -327,7 +339,7 @@ void main() {
         await dismissTransientSnackBars();
 
         await rename('Second rename', 'Third rename');
-        await tester.tap(snackbarUndo.hitTestable());
+        await tapSnackBarAction(snackbarUndo, 'actionable contextual Undo');
         await _until(tester, 'third rename undo restores the second name', () {
           return find.text('Second rename').evaluate().isNotEmpty &&
               repo.canUndoCollectionOperation &&

@@ -1801,8 +1801,20 @@ void main() {
       );
       final image = find.byType(Image);
       expect(image, findsOneWidget);
+      final imageAlign = find.ancestor(
+        of: image,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Align && widget.child is Transform,
+        ),
+      );
+      expect(imageAlign, findsOneWidget);
+      // Exclude the outer HTML text-scaling transform while measuring the
+      // actual image wrapper's scale.
       expect(
-        tester.renderObject<RenderBox>(image).getTransformTo(null).getMaxScaleOnAxis(),
+        tester
+            .renderObject<RenderBox>(image)
+            .getTransformTo(tester.renderObject<RenderBox>(imageAlign))
+            .getMaxScaleOnAxis(),
         closeTo(3, 0.01),
       );
       if (size.width == 320) {
@@ -1870,8 +1882,20 @@ void main() {
       );
       final image = find.byType(Image);
       expect(image, findsOneWidget);
+      final imageAlign = find.ancestor(
+        of: image,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Align && widget.child is Transform,
+        ),
+      );
+      expect(imageAlign, findsOneWidget);
+      // Exclude the outer HTML text-scaling transform while measuring the
+      // actual image wrapper's scale.
       expect(
-        tester.renderObject<RenderBox>(image).getTransformTo(null).getMaxScaleOnAxis(),
+        tester
+            .renderObject<RenderBox>(image)
+            .getTransformTo(tester.renderObject<RenderBox>(imageAlign))
+            .getMaxScaleOnAxis(),
         closeTo(0.5, 0.01),
       );
       expect(tester.takeException(), isNull);

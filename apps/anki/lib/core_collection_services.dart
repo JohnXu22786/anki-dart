@@ -43,6 +43,7 @@ final class CoreCollectionServices {
   static const backendNotesRemoveNotesMethodId = 7;
   static const backendNotetypesServiceId = 23;
   static const backendNotetypesGetMethodId = 6;
+  static const backendNotetypesIdByNameMethodId = 10;
   static const backendImageOcclusionServiceId = 37;
   static const backendMediaServiceId = 41;
   static const backendMediaAddFileMethodId = 1;
@@ -698,6 +699,13 @@ final class CoreCollectionServices {
     backendNotetypesGetMethodId,
     notetypes.NotetypeId(ntid: id),
     notetypes.Notetype.fromBuffer,
+  );
+
+  Future<notetypes.NotetypeId> getNotetypeIdByName(String name) => _call(
+    backendNotetypesServiceId,
+    backendNotetypesIdByNameMethodId,
+    generic.String(val: name),
+    notetypes.NotetypeId.fromBuffer,
   );
 
   Future<collection.OpChangesWithId> addNotetype(notetypes.Notetype type) =>

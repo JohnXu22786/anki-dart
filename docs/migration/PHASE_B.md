@@ -36,7 +36,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 · PARTIAL · 双 SQLite 文件测试覆盖容量警告和取消；Android 模拟器验证当前 Core 资料库的实际读取，Linux 实测同卷容量及独立 SQLite 文件锁保护。仍需其他原生平台、Android Dart SQLite、实体设备及实际低空间验收；Web 配额不等同于同卷容量
 - [ ] [A20-03](areas/A20.md) 检查期间显示阶段及进度，完成后汇报 · IMPLEMENTED · 在大型集合上验证Core与SQLite进度阶段及完成时机
 - [ ] [A20-04](areas/A20.md) 执行 SQLite 完整性、优化及卡片/笔记/历史扫描 · IMPLEMENTED · 分别用 Core 与 SQLite 集合构造损坏/正常样本并比对报告和持久结果
-- [ ] [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 · PARTIAL · 分别对照Core问题摘要与SQLite每类修复计数，验证实际修复内容和重复检查结果
+- [ ] [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 · PARTIAL · Linux 已验证 SQLite 新卡位置与复习间隔修复、重开和重复检查；其余 SQLite 修复类别、实际 Core 结果和其他平台仍待验证
 - [ ] [A20-06](areas/A20.md) 检查失败或完整性异常时提示用户重试/采取修复步骤 · IMPLEMENTED · 注入完整性异常、通用后端错误，验证信息可理解且集合仍可重新打开
 - [ ] [A20-07](areas/A20.md) 查找空卡并按笔记分组呈现可删除结果 · IMPLEMENTED · 有空/无空、跨模板及媒体引用场景验证分组与列表
 - [ ] [A20-08](areas/A20.md) 空卡报告为空时给出无结果状态 · IMPLEMENTED · 分别验证空结果显示、笔记链接定位和返回后的报告刷新

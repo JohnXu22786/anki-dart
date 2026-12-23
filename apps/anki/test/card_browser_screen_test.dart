@@ -1330,6 +1330,228 @@ void main() {
     expect(controller.queries, ['is:due']);
   });
 
+  testWidgets('history flattens LF without changing a literal backslash n', (
+    tester,
+  ) async {
+    const query = 'tag:first\ntag:literal\\n';
+    const editable = r'tag:first tag:literal\n';
+    final controller = _Controller(_sample())
+      ..searchHistory = [const BrowserSearchHistoryEntry(query: query)];
+    await tester.pumpWidget(_app(controller, const Size(500, 800)));
+    await tester.pumpAndSettle();
+
+    final search = find.byKey(const ValueKey('browser-search'));
+    await tester.tap(search);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-history-edit-0')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, editable);
+    expect(controller.submittedRequests, isEmpty);
+
+    await tester.tap(search);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-history-entry-0')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, editable);
+    expect(controller.submittedRequests.single.query, query);
+  });
+
+  testWidgets('a newer search invalidates a pending history selection', (
+    tester,
+  ) async {
+    final controller = _DeckSelectionController(_sample())
+      ..searchHistory = [
+        const BrowserSearchHistoryEntry(query: 'tag:old', tags: ['old']),
+      ];
+
+    await tester.pumpWidget(_app(controller, const Size(500, 800)));
+    await tester.pumpAndSettle();
+    controller.selectedDeckNameCompleter = Completer<String?>();
+    await tester.tap(find.byKey(const ValueKey('browser-search')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-history-entry-0')));
+    await tester.pump();
+    expect(controller.selectedDeckNameCalls, greaterThanOrEqualTo(2));
+
+    final search = find.byKey(const ValueKey('browser-search'));
+    await tester.enterText(search, 'tag:new');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump();
+
+    await tester.longPress(find.byKey(const ValueKey('browser-row-41')));
+    await tester.pump();
+    expect(controller.selectedRows, [const BrowserRowId(41)]);
+
+    controller.selectedDeckNameCompleter!.complete('Wide deck');
+    await tester.pumpAndSettle();
+
+    expect(controller.queries, ['tag:new']);
+    expect(tester.widget<TextField>(search).controller!.text, 'tag:new');
+    expect(controller.submittedRequests, hasLength(1));
+    expect(controller.submittedRequests.single.query, 'tag:new');
+    expect(controller.submittedRequests.single.filters.tags, isEmpty);
+    expect(controller.selectedRows, [const BrowserRowId(41)]);
+  });
+
+  testWidgets('a controller change invalidates a pending history selection', (
+    tester,
+  ) async {
+    final oldController = _DeckSelectionController(_sample())
+      ..searchHistory = [
+        BrowserSearchHistoryEntry(query: 'tag:old', tags: const ['old']),
+      ];
+    final newController = _DeckSelectionController(
+      _sample(),
+      selectedDeckName: 'Replacement deck',
+    );
+    newController.searchResult = CardBrowserSnapshot(
+      columns: _sample().columns,
+      rows: [
+        CardBrowserRow(
+          id: const BrowserRowId(99),
+          cells: {'noteTags': 'recent', 'question': 'Newest result'},
+        ),
+      ],
+    );
+    await tester.pumpWidget(_app(oldController, const Size(500, 800)));
+    await tester.pumpAndSettle();
+    oldController.selectedDeckNameCompleter = Completer<String?>();
+    await tester.tap(find.byKey(const ValueKey('browser-search')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-history-entry-0')));
+    await tester.pump();
+    expect(oldController.selectedDeckNameCalls, greaterThanOrEqualTo(2));
+
+    final browser = tester.element(find.byType(CardBrowserScreen));
+    await tester.pumpWidget(_app(newController, const Size(500, 800)));
+    await tester.pumpAndSettle();
+    expect(tester.element(find.byType(CardBrowserScreen)), same(browser));
+
+    final search = find.byKey(const ValueKey('browser-search'));
+    final newRow = find.byKey(const ValueKey('browser-row-99'));
+    final deckButton = find.byKey(const ValueKey('browser-selected-deck'));
+    final newDeckLabel = find.descendant(
+      of: deckButton,
+      matching: find.textContaining('Replacement deck'),
+    );
+    await tester.enterText(search, 'tag:recent');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(newRow, findsOneWidget);
+    expect(newDeckLabel, findsOneWidget);
+    await tester.ensureVisible(newRow);
+    await tester.longPress(newRow);
+    await tester.pumpAndSettle();
+    expect(newController.selectedRows, [const BrowserRowId(99)]);
+
+    oldController.selectedDeckNameCompleter!.complete('Old deck');
+    await tester.pumpAndSettle();
+
+    expect(oldController.queries, isEmpty);
+    expect(oldController.submittedRequests, isEmpty);
+    expect(newController.queries, ['tag:recent']);
+    expect(
+      newController.submittedRequests.map((request) => request.query),
+      ['tag:recent'],
+    );
+    expect(tester.widget<TextField>(search).controller!.text, 'tag:recent');
+    expect(newDeckLabel, findsOneWidget);
+    expect(find.textContaining('Old deck'), findsNothing);
+    expect(newRow, findsOneWidget);
+    expect(find.byKey(const ValueKey('browser-row-41')), findsNothing);
+    expect(newController.selectedRows, [const BrowserRowId(99)]);
+  });
+
+  testWidgets('an accepted deck change invalidates pending history selection', (
+    tester,
+  ) async {
+    final controller = _DeckSelectionController(_sample())
+      ..searchHistory = [
+        BrowserSearchHistoryEntry(query: 'tag:old', tags: const ['old']),
+      ];
+    await tester.pumpWidget(_app(controller, const Size(500, 800)));
+    await tester.pumpAndSettle();
+    controller.selectedDeckNameCompleter = Completer<String?>();
+    await tester.tap(find.byKey(const ValueKey('browser-search')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-history-entry-0')));
+    await tester.pump();
+    expect(controller.selectedDeckNameCalls, greaterThanOrEqualTo(2));
+
+    await tester.tap(find.byKey(const ValueKey('browser-selected-deck')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('browser-deck-9007199254740995')),
+    );
+    await tester.pumpAndSettle();
+
+    controller.selectedDeckNameCompleter!.complete('Stale deck');
+    await tester.pumpAndSettle();
+
+    expect(controller.selectionCalls, [Int64.parseInt('9007199254740995')]);
+    expect(find.textContaining('Wide deck'), findsOneWidget);
+    expect(find.textContaining('Stale deck'), findsNothing);
+    expect(controller.queries, isEmpty);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('browser-search')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+  });
+
+  testWidgets('a stale history error does not replace a newer search failure', (
+    tester,
+  ) async {
+    final controller = _DeckSelectionController(_sample())
+      ..searchHistory = [BrowserSearchHistoryEntry(query: 'tag:old')]
+      ..searchErrorQuery = 'tag:new'
+      ..searchQueryError = StateError('new search failed');
+    await tester.pumpWidget(_app(controller, const Size(500, 800)));
+    await tester.pumpAndSettle();
+    controller.selectedDeckNameCompleter = Completer<String?>();
+    await tester.tap(find.byKey(const ValueKey('browser-search')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-history-entry-0')));
+    await tester.pump();
+    expect(controller.selectedDeckNameCalls, greaterThanOrEqualTo(2));
+
+    final search = find.byKey(const ValueKey('browser-search'));
+    await tester.enterText(search, 'tag:new');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('browser-search-retry')), findsOneWidget);
+    controller.selectedDeckNameCompleter!.completeError(
+      StateError('obsolete deck-name load failed'),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byKey(const ValueKey('browser-search-retry')), findsOneWidget);
+  });
+
+  testWidgets('a current history restore error is still shown', (tester) async {
+    final controller = _Controller(_sample())
+      ..searchHistory = [
+        BrowserSearchHistoryEntry(query: 'tag:broken'),
+      ]
+      ..historyRestoreError = StateError('history restore failed');
+    await tester.pumpWidget(_app(controller, const Size(500, 800)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-search')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('browser-history-entry-0')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
   testWidgets(
     'search history restores structured requests and supports edit, removal, expansion, and clear',
     (tester) async {
@@ -2834,6 +3056,10 @@ class _Controller
   Completer<CardBrowserSnapshot>? sortCompleter;
   CardBrowserSnapshot? searchResult;
   Object? searchError;
+  String? searchErrorQuery;
+  Object? searchQueryError;
+  Object? historyRestoreError;
+  Completer<BrowserSearchRequest>? historyRestoreCompleter;
   Object? loadError;
   int loadCalls = 0;
   final queries = <String>[];
@@ -2872,7 +3098,7 @@ class _Controller
   @override
   Future<CardBrowserSnapshot> search(String query) {
     queries.add(query);
-    final error = searchError;
+    final error = query == searchErrorQuery ? searchQueryError : searchError;
     if (error != null) return Future.error(error);
     return searchCompleter?.future ?? Future.value(searchResult ?? snapshot);
   }
@@ -2881,7 +3107,9 @@ class _Controller
   Future<CardBrowserSnapshot> searchRequest(BrowserSearchRequest request) {
     submittedRequests.add(request);
     queries.add(request.query);
-    final error = searchError;
+    final error = request.query == searchErrorQuery
+        ? searchQueryError
+        : searchError;
     if (error != null) return Future.error(error);
     return searchCompleter?.future ?? Future.value(searchResult ?? snapshot);
   }
@@ -2907,10 +3135,17 @@ class _Controller
   @override
   Future<BrowserSearchRequest> restoreSearchHistoryEntry(
     BrowserSearchHistoryEntry entry,
-  ) async => BrowserSearchRequest(
-    query: entry.query,
-    filters: BrowserSearchFilters(tags: entry.tags),
-  );
+  ) {
+    final error = historyRestoreError;
+    if (error != null) return Future.error(error);
+    return historyRestoreCompleter?.future ??
+        Future.value(
+          BrowserSearchRequest(
+            query: entry.query,
+            filters: BrowserSearchFilters(tags: entry.tags),
+          ),
+        );
+  }
 
   @override
   Future<void> removeSearchHistoryEntry(BrowserSearchHistoryEntry entry) async {
@@ -3285,6 +3520,8 @@ final class _DeckSelectionController extends _Controller
   Int64? launchDeckId;
   Int64 selectedDeckId = Int64.ZERO;
   String selectedDeckName;
+  Completer<String?>? selectedDeckNameCompleter;
+  int selectedDeckNameCalls = 0;
   int initializeCalls = 0;
   final selectionCalls = <Int64?>[];
 
@@ -3300,8 +3537,11 @@ final class _DeckSelectionController extends _Controller
       selectedDeckId == Int64.ZERO ? null : selectedDeckId;
 
   @override
-  Future<String?> loadSelectedBrowserDeckName() async =>
-      selectedDeckId == Int64.ZERO ? null : selectedDeckName;
+  Future<String?> loadSelectedBrowserDeckName() {
+    selectedDeckNameCalls++;
+    return selectedDeckNameCompleter?.future ??
+        Future.value(selectedDeckId == Int64.ZERO ? null : selectedDeckName);
+  }
 
   @override
   Future<CardBrowserSnapshot> selectBrowserDeck(Int64? deckId) async {

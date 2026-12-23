@@ -51,6 +51,54 @@ void main() {
     expect(expandMediaFields(raw, {'Front': '<script>'}), contains('{{Front}}'));
   });
 
+  test('conditional report accepts only complete understood ordinary atoms', () {
+    const img = '{{#Back}}<img src="cover-{{Front}}.png">{{/Back}}';
+    const snd = '{{^Back}}[sound:clip-{{Front}}.mp3]{{/Back}}';
+    expect(expandConditionalMediaFields(img + snd, {
+      'Front': 'shown', 'Back': 'Yes',
+    }), '<img src="cover-shown.png">');
+    expect(expandConditionalMediaFields(img + snd, {
+      'Front': 'quiet', 'Back': '<div><br></div>',
+    }), '[sound:clip-quiet.mp3]');
+    expect(expandConditionalMediaFields(img + snd, {
+      'Front': 'quiet', 'Back': '&nbsp;',
+    }), '<img src="cover-quiet.png">');
+    for (final unsupported in [
+      '{{^Back}}{{ #Unknown }}[sound:other-{{Front}}.mp3]{{/Unknown}}{{/Back}}',
+      '{{^Back}}{{text:Back}}{{/Back}}',
+      '{{^Back}}{{=<% %>=}}{{/Back}}',
+      '{{#Back}}[sound:incomplete-{{Front}}.mp3]',
+      '<!-- [sound:outside-{{Front}}.mp3] -->',
+    ]) {
+      expect(expandConditionalMediaFields(img + unsupported, {
+        'Front': 'shown', 'Back': 'Yes',
+      }), isEmpty, reason: unsupported);
+    }
+    expect(expandConditionalMediaFields(snd, {
+      'Front': 'track]different', 'Back': '',
+    }), isEmpty);
+    expect(expandConditionalMediaFields(
+      '{{#Back}}{{^Back}}[sound:never-{{Front}}.mp3]{{/Back}}{{/Back}}',
+      {'Front': 'shown', 'Back': 'Yes'},
+    ), isEmpty);
+  });
+
+  test('earlier emitted substitutions cannot hide later media in markup', () {
+    const later = '{{#Back}}<img src="cover-{{Front}}.png">{{/Back}}';
+    const opener = '{{#Back}}<img src="{{Wrapper}}">{{/Back}}';
+    final unsafe = {'Front': 'bird', 'Back': 'yes', 'Wrapper': '<!--'};
+    expect(expandConditionalMediaFields('{{Wrapper}}$later', unsafe), isEmpty);
+    expect(expandConditionalMediaFields(opener + later, {
+      ...unsafe, 'Wrapper': '"><!--',
+    }), isEmpty);
+    expect(expandConditionalMediaFields('{{Wrapper}}$later', {
+      ...unsafe, 'Wrapper': 'plain text',
+    }), '<img src="cover-bird.png">');
+    expect(expandConditionalMediaFields(
+      '{{^Back}}{{Wrapper}}{{/Back}}$later', unsafe,
+    ), '<img src="cover-bird.png">');
+  });
+
   test('Core report availability follows collection ownership', () async {
     final sqliteRuntime = CollectionRuntime(
       locationForProfile: (_) async => '/tmp/sqlite-collection.anki2',

@@ -21,7 +21,7 @@
 - [A05-15](areas/A05.md) 浏览器批量手动评分限制 — 分别在两后端尝试批量评分并核对 revlog、稳定度和到期日
 - [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 对同一集合逐图比对，确认不支持时给出明确提示
 - [A07-15](areas/A07.md) 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 — 明确支持的链接协议与目标行为，逐类验证外部链接、卡内锚点及未知scheme的处理策略。音频播放细节归 A09
-- [A07-16](areas/A07.md) 恢复复习检查点 — 补问题面恢复并验证切换配置后旧检查点失效
+- [A07-16](areas/A07.md) 恢复复习检查点 — 补问题面恢复并验证切换配置后旧检查点失效 Deferred: the question-side restoration candidate does not yet prove that reopening the same profile or replacing a collection invalidates an old checkpoint, or that an interrupted grade cannot be submitted twice. Resume with actual question and answer restoration, owner-switch/reopen and in-flight grade cases; confirm queue and review-log persistence after reopening the disposable collection.
 - [A07-19](areas/A07.md) 改到期日 — 覆盖 FSRS、筛选和埋藏卡，不支持时数据不得变化
 - [A08-07](areas/A08.md) 手势绑定映射到复习命令 — 验证导入绑定与手动改绑分别可用，补齐缺失输入项及冲突提示
 - [A08-08](areas/A08.md) 用户快捷键绑定、默认值及冲突处理 — 验证导入绑定与手动改绑分别可用，补齐缺失输入项及冲突提示
@@ -34,7 +34,7 @@
 - [A08-19](areas/A08.md) 白板命令 — 从实际按键和工具栏分别核验白板命令
 - [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — 切换父子牌组及重启后验证可见状态隔离与恢复
 - [A09-05](areas/A09.md) 导出白板图片 — 核对文件类型、颜色、背景和保存取消，记录格式差异是否接受
-- [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — 接入选择和试听，验证无声音及切换引擎的错误处理
+- [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — 接入选择和试听，验证无声音及切换引擎的错误处理 Deferred: the local voice picker candidate can preview a fallback voice if the selected voice disappears and does not yet prove that closing or replacing the review route stops its own playback without affecting an unrelated route. Resume with exact voice identity, isolated preview/stop, actual picker/search/copy, unavailable/error states and platform capability tests.
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — 对空集合、全字段内容及字段可见性，在Core与SQLite结果集逐一对齐
 - [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — 比较未知限定符、冒号转义、字段名大小写及不存在字段在两后端行为
 - [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — 验证同名、层级名、空格牌组名、ID列表与filtered deck；逐项确认Core/SQLite结果一致
@@ -77,7 +77,7 @@
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — 重开上游 SVG 笔记并变换。用多帧和超大图验证初次打开与变换失败后保护原文件
 - [A16-04](areas/A16.md) 查看新增卡片图 — SQLite端改由Core取数或明确提示缺图；验证新增区间和筛选牌组
 - [A16-05](areas/A16.md) 查看未来到期图 — 建立本地等价计算或对不支持路径显示明确限制，并核对学习/复习队列
-- [A16-06](areas/A16.md) 查看间隔分布图 — Core不可用时给出限制或本地实现；用长短间隔卡片核对桶边界
+- [A16-06](areas/A16.md) 查看间隔分布图 — Core不可用时给出限制或本地实现；用长短间隔卡片核对桶边界 In progress: [#625](https://github.com/JohnXu22786/anki-dart/pull/625) adds a local interval histogram candidate; verify selected review/relearn cards, inactive and zero-day buckets, empty versus unavailable reports, filtering and unchanged collection data after reopening. No runtime acceptance recorded yet.
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — Core不可用时明确逐图缺失；以不同FSRS参数核对值与空数据处理
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — 跨日、学习日切换、牌组筛选和长区间对照AnkiDroid
 - [A16-09](areas/A16.md) 按小时和回答按钮统计 — SQLite模式提示Core专属图缺失；用多时区与不同按钮revlog对照
@@ -112,7 +112,7 @@
 - [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — 普通 Web 启动遇到已缺失的明确活动代时显示恢复提示和重试，不回退至空默认库；恢复试用路径不变。尚未验证已存在但损坏的活动代恢复、外部并发清除、其他平台的恢复或全部升级路径
 - [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — 仍需验证关闭浏览器后重开、旧存储升级、其他故障点和原生后端；页面刷新不等于进程或设备重启
 - [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — 对 `preference_headers.xml` 全分组逐项核对；仅将明确平台专有项目列为排除，补齐缺组及可达性验证
-- [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — 覆盖上述上下限、重启回读及窄屏大字体布局，确保合法原值可保留
+- [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — 覆盖上述上下限、重启回读及窄屏大字体布局，确保合法原值可保留 In progress: align card/image/answer-button percentages with the original supported ranges across settings and import; verify valid values survive reopening, invalid values are rejected and extreme sizes remain usable on narrow screens.
 - [A22-08](areas/A22.md) 导入显示偏好并预览兼容键 — 导入各项原生上下限并回读，核验预览和实际值一致、未知项及取消不改原值
 - [A22-10](areas/A22.md) 设置学习日切换、提前学习/折叠时间及复习时间限制 — 对照 XML 默认值/范围及 Core 默认值；实测跨日切换、超时结束与调度效果
 - [A22-11](areas/A22.md) 管理自动备份频率/保留份数及本地备份清理 — 核实所有 XML 备份键、默认及 Core/SQLite映射；实际生成多份备份验证保留与删除边界

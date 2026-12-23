@@ -578,6 +578,10 @@ async function exerciseDraftImageJourney(browser) {
     await button('Close').click();
     await page.getByText('Active profile: Web Work').waitFor();
     await button('Open decks').click();
+    await page.bringToFront();
+    // Wait for the Deck Picker instead of activating Add in a closing profile dialog.
+    await page.getByText('Add profile', { exact: true }).waitFor({ state: 'hidden' });
+    await page.getByText('Decks', { exact: true }).waitFor();
     await verifyDraftImageMedia(page);
   } catch (error) {
     // This isolated page is still open; the stock outer catch sees the
@@ -1018,7 +1022,7 @@ async function verifyDraftImageMedia(page) {
     await button('Cancel').last().click();
     await button(/^Draft media proof New: /).waitFor();
   };
-  await createDeck(page, 'Draft media proof');
+  await createDeck(page, 'Draft media proof', { pointerAdd: true });
   const opened = await mediaSnapshot();
   const original = opened.files;
   const key = opened.active;

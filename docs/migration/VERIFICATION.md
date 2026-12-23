@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（312）
+## IMPLEMENTED（313）
 - [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
 - [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
 
@@ -222,6 +222,7 @@
 - [A16-01](areas/A16.md) 打开集合统计页并加载报表 — `apps/anki/test/statistics_screen_test.dart`；未覆盖真实 Core/service UI 集成
 - [A16-02](areas/A16.md) 今日回答数和正确率 — `statistics_media_repository_test.dart`；替身数据不能证实Core运行结果
 - [A16-03](areas/A16.md) 查看牌数图并按活跃/暂停/搁置卡片分组 — `statistics_graph_search_test.dart`；需验证卡片分组真实语义和渲染
+- [A16-06](areas/A16.md) 查看间隔分布图 — [#625 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51437674882/job/158946625071)：真实临时 SQLite 对照长短及零天间隔、复习/重学牌（含暂停与搁置）、牌组筛选、独立历史范围和冷重开数据不变；本地统计视图验证排序桶、筛选、已知空与未提供图区别、加载及错误状态。1400 通过、2 跳过。Web、各设备及实际跨后端同库对照待验。
 - [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 — `statistics_graph_search_test.dart`、`statistics_media_repository_test.dart`；未覆盖搜索语法的完整Core兼容性
 - [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — `reviewer_current_card_info_destination_test.dart`、`browser_card_info_destination_test.dart`、`card_info_screen_test.dart`；导航宿主未由单元测试证明
 - [A16-15](areas/A16.md) 查看单卡复习日志及每次回答详情 — `collection_card_info_controller_test.dart`、`packages/anki_backend_storage/test/revlog_storage_test.dart`；未覆盖Core协议实库
@@ -376,6 +377,7 @@
 - [A13-10](areas/A13.md) 删除模板并确认损失 — card_template_editor_screen_test.dart 和 card_template_editor_core_mapping_test.dart，未验证真实集合
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — #579 [Flutter app tests / d5674cf](https://github.com/JohnXu22786/anki-dart/actions/runs/50481313609/job/155763779694) 在 Linux Flutter 上以真实临时 SQLite 文件从 320px 编辑器用 IME Done 改名，保存后关库重开确认新模板名称已保存，序号、卡片与复习记录不变。该作业 1322 项通过、2 项跳过；同作业的增删重排用例不关闭其他审计编号。Core、Web 持久化及各设备未据此验证。
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen_test.dart:384、459 控件交互
+- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — [#621 实际 Linux Flutter Core 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51405447804/job/158835533518)：新 ID、重复名称拒绝、字段/模板/配置一致、原编辑草稿不变，源笔记/卡片/复习记录和独立控制库冷重开不变。Core 的后续默认类型移至新副本；未验证重命名、本地 SQLite/Web 复制和其他设备。
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — 未发现批量删除Dart入口或测试
 - [A14-06](areas/A14.md) 应用字段过滤器：text、cloze、cloze-only、hint — field_filter相关测试仅验证适配器；非Core模板全量测试
 - [A14-07](areas/A14.md) 输入答案过滤及比对 — type_answer_modifiers_test.dart:63–87 标记解析
@@ -387,7 +389,6 @@
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — `test/occlusion_editor_test.dart`未覆盖跨平台codec和SVG
 - [A16-04](areas/A16.md) 查看新增卡片图 — `statistics_screen_test.dart`图表投影；本地限制由代码路径可确认
 - [A16-05](areas/A16.md) 查看未来到期图 — `statistics_screen_test.dart`；不涵盖调度器/Core预测
-- [A16-06](areas/A16.md) 查看间隔分布图 — `statistics_screen_test.dart`只测视图/映射
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — `statistics_screen_test.dart`只覆盖响应展示
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — `statistics_media_repository_test.dart`、`statistics_graph_search_test.dart`；未验证时区/日界与真库一致
 - [A16-09](areas/A16.md) 按小时和回答按钮统计 — `statistics_screen_test.dart`只覆盖有响应的展示
@@ -451,9 +452,8 @@
 - [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — [`4818a28b` Flutter 应用测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50808786326/job/156801248833) 中六条 `card_browser_screen_test.dart` 用例通过：迟到的历史恢复不能覆盖新提交查询、同一界面换控制器后的新选区或已确认换牌组；过期错误不掩盖新查询失败，当前错误仍可见；编辑历史时仅把实际换行平铺为空格，并保留字面反斜杠。测试使用受控控制器，没有验证真实 Core、SQLite 或 Web 的并发和持久化。
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — 可定位错误保存及捕获路径；未核验日志过滤和遥测隐私策略
 
-## MISSING（16）
+## MISSING（15）
 
-- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 未找到Dart类型复制/重命名控制器测试；Android源实现可查 Core-copy work is underway; no Dart copy/rename runtime evidence yet.
 - [A13-21](areas/A13.md) 新增字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-22](areas/A13.md) 删除字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-23](areas/A13.md) 改字段名 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件

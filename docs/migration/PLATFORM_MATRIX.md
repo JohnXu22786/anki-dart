@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（312）
+## IMPLEMENTED（313）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -222,6 +222,7 @@
 - [A16-01](areas/A16.md) 打开集合统计页并加载报表 — Android页内WebView报告；Dart Flutter图表页
 - [A16-02](areas/A16.md) 今日回答数和正确率 — 本地SQLite可计算摘要；Core路径使用协议响应
 - [A16-03](areas/A16.md) 查看牌数图并按活跃/暂停/搁置卡片分组 — Android图由Core报表；Dart有SQLite牌数投影及Core图数据
+- [A16-06](areas/A16.md) 查看间隔分布图 — 本地 SQLite 按所选卡的 Review/Relearn 类型统计原始天数（含非活跃牌与零天），独立于复习历史日期范围；Core 保留原统计协议。仅开放该本地图，不据此开放其他 Core 专属统计或打印；各宿主待验。
 - [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 — 两端均支持Core搜索；SQLite经`statisticsCards(search)`过滤
 - [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — Android通过Intent/Fragment；Dart用Destination和Flutter页面路由
 - [A16-15](areas/A16.md) 查看单卡复习日志及每次回答详情 — Core路径请求ReviewLogs；SQLite路径直接读revlog；时间/评分本地化呈现不同
@@ -376,6 +377,7 @@
 - [A13-10](areas/A13.md) 删除模板并确认损失 — 共享对话框列出模板名，未见同等孤儿卡数量预检
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — 共享 Flutter 编辑器通过当前集合的模板编辑端口保存与读回。Linux Flutter 文件 SQLite 的改名、关库重开及卡片/复习记录不变已验；Core、Web 持久化和 Android、iOS、Windows、macOS 的实际用户操作未据此验证。
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen.dart:983–984 插入控件受 canManageTemplates 限制
+- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 共享 Flutter 管理类型入口支持原生 Core 复制；新类型取得新 ID，Core 后续默认类型移至副本而当前草稿不变。重命名与本地 SQLite/Web 复制尚未接入，其他设备待验。
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — Android支持多选、逐个删除并聚合异常；Dart无批量管理页
 - [A14-06](areas/A14.md) 应用字段过滤器：text、cloze、cloze-only、hint — browser_card_template_renderer.dart:550–553 本地拒绝 MathJax 填空及图片遮挡，Core 路径独立
 - [A14-07](areas/A14.md) 输入答案过滤及比对 — 消费 type:nosuggest 标记不证明本地过滤器能生成该标记
@@ -387,7 +389,6 @@
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — Flutter预览 `maskImage` 只解码并显示首帧；只有 `MaskFrame.render` 拒绝 `frameCount != 1`，且变换输出PNG。图像编解码支持集取决于平台引擎，不能据此认定SVG可读
 - [A16-04](areas/A16.md) 查看新增卡片图 — 依赖Core的新增图，SQLite本地报表无此图数据
 - [A16-05](areas/A16.md) 查看未来到期图 — Core提供未来到期预测；本地SQL路径仅覆盖受限摘要
-- [A16-06](areas/A16.md) 查看间隔分布图 — 间隔图由Core统计协议提供
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — FSRS相关统计依赖Core的排程计算
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A16-09](areas/A16.md) 按小时和回答按钮统计 — 本地SQLite统计图仅为部分覆盖；正式按钮与小时字段需要Core
@@ -447,9 +448,8 @@
 - [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — Flutter 控件的受控历史恢复与搜索竞态已测；真实后端和设备上的查询、选择及持久化仍待验收。
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — Android日志与Dart错误通道、用户反馈方式不同
 
-## MISSING（16）
+## MISSING（15）
 
-- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — Android可复制及改名；Dart页面当前未提供对应生产port能力
 - [A13-21](areas/A13.md) 新增字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-22](areas/A13.md) 删除字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-23](areas/A13.md) 改字段名 — 共享 Flutter 编辑流程缺入口，底层协议能力另计

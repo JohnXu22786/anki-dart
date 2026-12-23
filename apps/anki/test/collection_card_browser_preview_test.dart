@@ -101,6 +101,164 @@ void main() {
     }
   });
 
+  test(
+    'local Browser searches presets in Cards and Notes after SQLite reopen',
+    () async {
+      final defaultConfig = storage.deckConfigs.getDeckConfig(Int64.ONE)!;
+      Int64 addPreset(String name) {
+        final proto = defaultConfig.toProto()
+          ..id = Int64.ZERO
+          ..name = name;
+        return storage.deckConfigs
+            .addDeckConfig(models.DeckConfig.fromProto(proto))
+            .id;
+      }
+
+      Int64 addDeck(String name, Int64 configId) {
+        final proto = models.Deck.newNormal().toProto()
+          ..name = name
+          ..normal = decks_proto.Deck_Normal(configId: configId);
+        return storage.decks.addDeck(models.Deck.fromProto(proto)).id;
+      }
+
+      final alpha = addPreset('Revision Alpha');
+      final beta = addPreset('Revision Beta');
+      addPreset('No assigned decks');
+      expect(alpha, isNot(beta));
+      final alphaDeck = addDeck('Alpha ordinary', alpha);
+      final alphaOriginal = addDeck('Alpha original', alpha);
+      final betaDeck = addDeck('Beta ordinary', beta);
+      final betaOther = addDeck('Beta other', beta);
+      final filtered = storage.decks.addDeck(
+        models.Deck(
+          name: 'Preset test filtered',
+          kind: models.DeckKind.filtered(decks_proto.Deck_Filtered()),
+        ),
+      );
+
+      final firstAlpha = (await storage.getCard(cardIds[0]))!;
+      await storage.updateCard(
+        models.Card.fromProto(firstAlpha.toProto()..deckId = alphaDeck),
+      );
+      // Put a sibling in an actual filtered deck with a different effective
+      // did, but keep its Alpha original deck. The search must include it only
+      // by odid and deduplicate the two siblings in Notes mode.
+      database.execute('UPDATE cards SET did=?, odid=? WHERE id=?', [
+        BigInt.parse(filtered.id.toString()),
+        BigInt.parse(alphaOriginal.toString()),
+        BigInt.parse(cardIds[1].toString()),
+      ]);
+
+      Future<(Int64, Int64)> addFixtureNote(String front, Int64 deck) async {
+        final note = models.Note.newNote(
+          basicNotetype,
+          randomU64: () => BigInt.from(front.length),
+        );
+        note
+          ..setField(0, front)
+          ..setField(1, 'Persisted answer')
+          ..prepareForUpdate(basicNotetype, normalizeText: false);
+        await storage.addNote(note);
+        final id = await storage.addCard(
+          models.Card.newCard(
+            noteId: note.id,
+            templateIdx: 0,
+            deckId: deck,
+            due: 0,
+          ),
+        );
+        return (id, note.id);
+      }
+
+      final (betaFirstCard, betaFirstNote) = await addFixtureNote(
+        'Beta fixture one',
+        betaDeck,
+      );
+      final (betaSecondCard, betaSecondNote) = await addFixtureNote(
+        'Beta fixture other',
+        betaOther,
+      );
+      await runtime.flushPendingWrites();
+
+      Map<String, List<List<Object?>>> snapshot() => {
+        for (final table in [
+          'decks',
+          'deck_config',
+          'cards',
+          'notes',
+          'revlog',
+          'graves',
+        ])
+          table: [
+            for (final row in database.select(
+              'SELECT * FROM $table ORDER BY '
+              '${table == 'graves' ? 'oid, type, usn' : 'id'}',
+            ))
+              row.values.toList(growable: false),
+          ],
+      };
+      final baseline = snapshot();
+      final alphaCards = [cardIds[0], cardIds[1]];
+      final betaCards = [betaFirstCard, betaSecondCard];
+      final betaNotes = [betaFirstNote, betaSecondNote];
+
+      Future<void> checkSearches() async {
+        final controller = CollectionCardBrowserController(
+          runtime,
+          preferences: preferences,
+        );
+        await controller.load();
+        await controller.selectBrowserDeck(null);
+        Future<void> ids(String query, List<Int64> expected) async {
+          final result = await controller.search(query);
+          expect(
+            result.rows.map((row) => row.id.bigValue),
+            unorderedEquals(
+              expected.map((id) => BigInt.parse(id.toString())),
+            ),
+            reason: query,
+          );
+        }
+
+        const alphaQuery = 'preset:"Revision Alpha"';
+        const betaQuery = 'preset:"Revision Beta"';
+        const grouped =
+            '(preset:"Revision Alpha" OR preset:Unknown) -preset:"Revision Beta"';
+        await controller.updateMode(BrowserColumnMode.cards);
+        await ids(alphaQuery, alphaCards);
+        await ids(betaQuery, betaCards);
+        await ids(grouped, alphaCards);
+        await ids('-$alphaQuery', [cardIds.last, ...betaCards]);
+        await ids('preset:Unknown', []);
+        await ids('preset:"No assigned decks"', []);
+        await ids('$alphaQuery $betaQuery', []);
+
+        await controller.updateMode(BrowserColumnMode.notes);
+        await ids(alphaQuery, [noteIds.first]);
+        await ids(betaQuery, betaNotes);
+        await ids(grouped, [noteIds.first]);
+        await ids('-$alphaQuery', [noteIds.last, ...betaNotes]);
+        await ids('preset:Unknown', []);
+        await ids('preset:"No assigned decks"', []);
+        expect(snapshot(), baseline);
+      }
+
+      await checkSearches();
+      final oldStorage = storage;
+      await runtime.close();
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      storage = runtime.storage!;
+      expect(storage, isNot(same(oldStorage)));
+      expect(snapshot(), baseline);
+      await checkSearches();
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
   test('empty cards distinguish missing cloze and rendering failure', () async {
     final repository = CollectionDeckPickerRepository(runtime);
     final type = (await storage.getNotetypesByIds(

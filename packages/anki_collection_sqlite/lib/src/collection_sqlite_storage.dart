@@ -50,6 +50,7 @@ import 'new_card_candidate.dart';
 import 'apkg_package_builder.dart';
 import 'apkg_import.dart';
 import 'apkg_exporter.dart';
+import 'local_csv_import.dart' show CsvDestinationError;
 
 part 'legacy_collection_migrations.dart';
 part 'apkg_export_operation.dart';
@@ -3377,6 +3378,7 @@ INSERT OR REPLACE INTO cards (
     List<Note> notes, {
     required Int64 deckId,
     List<Int64>? rowDeckIds,
+    List<String>? expectedCsvDeckNames,
     Set<int>? mappedFieldIndexes,
     Map<NotetypeId, List<int>>? expectedCsvNotetypes,
     bool updateTags = true,
@@ -3389,6 +3391,7 @@ INSERT OR REPLACE INTO cards (
     notes,
     deckId: deckId,
     rowDeckIds: rowDeckIds,
+    expectedCsvDeckNames: expectedCsvDeckNames,
     mappedFieldIndexes: mappedFieldIndexes,
     expectedCsvNotetypes: expectedCsvNotetypes,
     updateTags: updateTags,
@@ -3401,6 +3404,7 @@ INSERT OR REPLACE INTO cards (
     List<Note> notes, {
     required Int64 deckId,
     List<Int64>? rowDeckIds,
+    List<String>? expectedCsvDeckNames,
     Set<int>? mappedFieldIndexes,
     Map<NotetypeId, List<int>>? expectedCsvNotetypes,
     bool updateTags = true,
@@ -3423,6 +3427,9 @@ INSERT OR REPLACE INTO cards (
             for (final entry in expectedCsvNotetypes.entries)
               entry.key: List<int>.unmodifiable(entry.value),
           };
+    final expectedDeckNames = expectedCsvDeckNames == null
+        ? null
+        : List<String>.unmodifiable(expectedCsvDeckNames);
     return _withExternalCollectionMutation(() async {
       if (_closing || _connectionClosed || _closed) {
         throw StateError('collection storage is closing');
@@ -3433,13 +3440,15 @@ INSERT OR REPLACE INTO cards (
       if (destinations != null && destinations.length != notes.length) {
         throw ArgumentError('Every CSV row must have a destination.');
       }
-      for (final id in destinations?.toSet() ?? {deckId}) {
-        if (_deckStorage.getDeck(id)?.configId == null) {
-          throw ArgumentError.value(
-            id,
-            'deckId',
-            'must identify an existing normal deck',
-          );
+      if (expectedDeckNames == null) {
+        for (final id in destinations?.toSet() ?? {deckId}) {
+          if (_deckStorage.getDeck(id)?.configId == null) {
+            throw ArgumentError.value(
+              id,
+              'deckId',
+              'must identify an existing normal deck',
+            );
+          }
         }
       }
       // Validate and snapshot only after acquiring the collection mutation
@@ -3457,6 +3466,26 @@ INSERT OR REPLACE INTO cards (
         var updated = 0;
         var preserved = 0;
         try {
+          if (expectedDeckNames != null) {
+            if (destinations == null ||
+                expectedDeckNames.length != notes.length) {
+              throw ArgumentError(
+                'Every CSV row must have an approved deck name.',
+              );
+            }
+            // The confirmation captured both name and identity. Do not silently
+            // reroute after a rename, deletion, or replacement while it was open.
+            final currentDecks = csvDecks;
+            for (final (index, name) in expectedDeckNames.indexed) {
+              if (currentDecks[name] != destinations[index]) {
+                throw CsvDestinationError(
+                  index + 1,
+                  'Normal deck changed on CSV row ${index + 1}.',
+                  isDeck: true,
+                );
+              }
+            }
+          }
           if (expected != null) {
             final ids = await getAllNotetypeIds();
             final current = await getNotetypesByIds(ids);

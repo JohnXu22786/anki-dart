@@ -2363,6 +2363,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             sourceId: notetypeId!,
             isCurrentEditor: isCurrentEditor,
           );
+          if (!mounted) return;
           if (!isCurrentEditor()) return;
           final navigator = Navigator.of(context, rootNavigator: true);
           late final DialogRoute<List<NewNoteEditorNoteType>> route;

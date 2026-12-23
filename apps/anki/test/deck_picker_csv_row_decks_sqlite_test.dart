@@ -191,8 +191,10 @@ void main() {
           expect(beforeTarget['revlog'], hasLength(1));
         });
 
+        final messengerKey = GlobalKey<ScaffoldMessengerState>();
         await tester.pumpWidget(
           MaterialApp(
+            scaffoldMessengerKey: messengerKey,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             locale: const Locale('en'),
@@ -249,6 +251,21 @@ void main() {
           expect(title, findsNothing);
         }
 
+        Future<void> clearObservedSnackBars() async {
+          messengerKey.currentState!.clearSnackBars();
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> waitForRejection(String notice) async {
+          final error = find.text(notice);
+          await real('surface expected CSV rejection', () async {
+            await pumpUntil(
+              () => error.evaluate().length == 1,
+              'No matching CSV rejection notice: $notice',
+            );
+          });
+        }
+
         void checkError(int row) {
           expect(enabled(), isFalse);
           expect(
@@ -300,7 +317,12 @@ void main() {
         expect(enabled(), isTrue);
         expect(find.textContaining(strings.csvDestinationError(1)), findsNothing);
         await finish(submit);
-        expect(find.text(strings.importComplete('2 new, 0 updated')), findsOneWidget);
+        final success = find.text(strings.importComplete('2 new, 0 updated'));
+        expect(success, findsOneWidget);
+        // Clear only the already-verified success, otherwise ScaffoldMessenger
+        // can queue a stale-destination error behind it.
+        await clearObservedSnackBars();
+        expect(success, findsNothing);
 
         late Map<String, List<List<Object?>>> afterImport;
         await real('close and independently reopen successfully imported target', () async {
@@ -356,7 +378,8 @@ void main() {
             afterDeckEdit = rows(active);
           });
           await finish(submit);
-          expect(find.text(strings.csvDestinationError(2)), findsOneWidget);
+          expect(rows(active), afterDeckEdit, reason: 'stale target wrote rows');
+          await waitForRejection(strings.csvDestinationError(2));
           expect(rows(active), afterDeckEdit);
           await real('reopen after rejected stale CSV and compare both owners', () async {
             await runtime.close();
@@ -364,8 +387,7 @@ void main() {
             expect(onDisk(control), beforeControl);
             await open(target);
           });
-          await tester.pump(const Duration(seconds: 5));
-          await tester.pumpAndSettle();
+          await clearObservedSnackBars();
         }
 
         // Re-select the same profile through the real lifecycle. Storage and
@@ -382,7 +404,8 @@ void main() {
           expect(runtime.pendingCollectionLifecycle, isNot(same(oldLifecycle)));
         });
         await finish(submit);
-        expect(find.text(strings.importFailed), findsOneWidget);
+        expect(rows(active), beforeSameOwnerAttempt, reason: 'stale owner wrote rows');
+        await waitForRejection(strings.importFailed);
         expect(rows(active), beforeSameOwnerAttempt);
         await real('reopen after rejecting stale same-owner approval', () async {
           await runtime.close();

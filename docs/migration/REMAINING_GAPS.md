@@ -42,7 +42,7 @@
 - [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 验证空/非法/大ID、重复字段规范化、缺失custom data以及Core/SQLite结果
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 验证存在/缺失preset、冒号空值、坏数值/日期/regex及错误文本回显；避免把无效语法静默降级
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 逐项验字段、精确/空/非空/regex选项生成的查询，插入后提交并与Android对照
-- [A10-21](areas/A10.md) 本地浏览器 preset: — 建两个预设，比较普通及筛选牌组原始 did 的命中
+- [A10-21](areas/A10.md) 本地浏览器 preset: — 建两个预设，比较普通及筛选牌组原始 did 的命中 In progress: wire the local Browser to the existing preset resolver. Check card and note results, unknown/quoted names, and filtered cards’ original deck after reopening.
 - [A10-22](areas/A10.md) 本地浏览器 dupe: — 为同一类型制作两个首字段相同的笔记，比较重复结果
 - [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — 跨两种字段顺序搜索同名字段并与所有字段通配比较
 - [A10-24](areas/A10.md) 本地浏览器 deck:current — 选中非默认牌组后核验父子路径
@@ -94,8 +94,8 @@
 - [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — 已实测取消与坏包拒绝；成功导入后若首次重开失败，可从牌组页重新打开而无需再次选包或导入，支持重试和同资料库页面重进；切换资料库后不会提供旧重开操作。成功替换见 [A17-09](areas/A17.md)；实际原生重开故障、导入写入中断与完整媒体目录一致性仍待验证
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 含媒体的 Core 导出包已通过实际牌组页替换与重开，覆盖所选调度、复习记录、一个预设、一项学习偏好及所引用媒体；仍需验证未覆盖字段及配置项、同名媒体冲突与清理、系统文件选择、导出界面及其他平台
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — Linux CI 已覆盖旧/新格式 × 含/不含媒体的真实导出与恢复；其余平台上的同一组合未验收，系统文件交付另见 A17-14
-- [A17-14](areas/A17.md) 文件导出交付和取消 — 各目标平台验证取消、权限拒绝、同名文件和下载落盘；失败时应保留活动集合并显示可恢复错误
-- [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — 验证现存、缺失、无效牌组行及准确行号提示
+- [A17-14](areas/A17.md) 文件导出交付和取消 — 各目标平台验证取消、权限拒绝、同名文件和下载落盘；失败时应保留活动集合并显示可恢复错误 Deferred: pending export ownership and safe recovery are not ready. Resume when an integrated candidate can verify profile switches, exact dialog ownership, and Save/Cancel without losing an export.
+- [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — 验证现存、缺失、无效牌组行及准确行号提示 In progress: reject invalid row deck destinations during local CSV preview; retain commit-time validation and verify dual-deck writes and zero writes on rejection.
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 验证UTF-8、BOM、非UTF-8样本并记录各路径接受范围
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — 已验证受支持条件的仅报告路径；继续覆盖动态/未知模板及平台行为，不放宽清理保护。
@@ -108,7 +108,7 @@
 - [A20-02](areas/A20.md) 检查前按磁盘空间状态警告用户 — 容量不足或未知可取消或继续；双 SQLite 文件测试用受控容量验证取消、继续及切换配置保护，Android 模拟器验证默认菜单的实际 Core 容量探测；Linux 实测临时 Core 库容量，独立事务锁保护通过。仍需其他原生平台、Android Dart SQLite、实体设备及实际低空间验收；Web 配额不等同于同卷容量
 - [A20-05](areas/A20.md) 修复损坏项并呈现Core问题或SQLite修复计数 — Linux 已验证 SQLite 新卡位置与复习间隔修复、重开和重复检查；其余 SQLite 修复类别、实际 Core 结果和其他平台仍待验证
 - [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 — SQLite 删除完成后只为本次有效操作提供撤销；关闭重开核对见 [VERIFICATION](VERIFICATION.md)。Core 仍只报告删除数；隔离测试确认撤销标签和步号不能标识本次删除，待接入并验证可归属本次删除的原生撤销；是否需要重做入口仍待明确
-- [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — 明确两端差异并验证各类操作反馈时机、禁用状态和动作可达性
+- [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 — 明确两端差异并验证各类操作反馈时机、禁用状态和动作可达性 Merged [#617](https://github.com/JohnXu22786/anki-dart/pull/617): the SQLite maintenance menu displays the current Undo/Redo heads without invoking them. Core status, explicit empty/unavailable states and actionable history controls remain open.
 - [A21-06](areas/A21.md) 导出便携式 `.ankibackup`，包含媒体 — 下载后在另一profile导入，核对数据库和媒体完整性与取消路径
 - [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — 普通 Web 启动遇到已缺失的明确活动代时显示恢复提示和重试，不回退至空默认库；恢复试用路径不变。尚未验证已存在但损坏的活动代恢复、外部并发清除、其他平台的恢复或全部升级路径
 - [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — 仍需验证关闭浏览器后重开、旧存储升级、其他故障点和原生后端；页面刷新不等于进程或设备重启
@@ -140,12 +140,12 @@
 
 ## MISSING（16）
 
-- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 增加生产port及界面操作，并验证重复名称、模板字段复制和已有笔记不变
+- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 增加生产port及界面操作，并验证重复名称、模板字段复制和已有笔记不变 In progress: Core copy first. Validate a fresh ID, duplicate names, copied definitions, and unchanged source notes after reopen; rename and other backends remain separate.
 - [A13-21](areas/A13.md) 新增字段 — 同名或非法名拒绝，旧笔记获得空字段
 - [A13-22](areas/A13.md) 删除字段 — 禁止删最后一个字段，提示数据损失并验证模板引用
 - [A13-23](areas/A13.md) 改字段名 — 检查所有模板引用和笔记数据
 - [A13-24](areas/A13.md) 重排字段 — 验证字段值随顺序迁移，保留排序依据
-- [A13-25](areas/A13.md) 修改排序字段 — 修改后验证已有笔记排序和浏览器显示
+- [A13-25](areas/A13.md) 修改排序字段 — 修改后验证已有笔记排序和浏览器显示 Deferred: no writable Anki test checkout. Resume with owner-bound sort-field edits, reopened browser order, and preservation of existing field data.
 - [A13-26](areas/A13.md) 字段语言提示 — 按字段切换输入语言，检查重开后生效
 - [A14-17](areas/A14.md) 卡片脚本 API · 握手及计数 — 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能
 - [A14-18](areas/A14.md) 卡片脚本 API · 评分前操作 — 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能

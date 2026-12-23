@@ -42,7 +42,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A20-08](areas/A20.md) 空卡报告为空时给出无结果状态 · IMPLEMENTED · 分别验证空结果显示、笔记链接定位和返回后的报告刷新
 - [ ] [A20-09](areas/A20.md) 删除报告中的空卡，并可选择保留无有效卡的笔记 · IMPLEMENTED · 在两个后端验证删除后卡片/笔记持久状态及错误恢复
 - [ ] [A20-10](areas/A20.md) 删除空卡后提供撤销入口并在完成页报告删除数 · PARTIAL · SQLite 删除提示提供只绑定本次操作的撤销，隔离测试核对关闭重开后的数据；Core 仍只报告删除数；隔离测试证实标签与步号不足以绑定本次删除，待接入并验收能绑定本次删除的原生撤销；重做入口待明确
-- [ ] [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 · PARTIAL · 明确两端差异并验证各类操作反馈时机、禁用状态和动作可达性
+- [ ] [A20-11](areas/A20.md) 展示当前撤销可用状态和历史动作 · PARTIAL · 明确两端差异并验证各类操作反馈时机、禁用状态和动作可达性 Merged [#617](https://github.com/JohnXu22786/anki-dart/pull/617): the SQLite maintenance menu displays the current Undo/Redo heads without invoking them. Core status, explicit empty/unavailable states and actionable history controls remain open.
 - [ ] [A20-12](areas/A20.md) 撤销/重做最近集合操作 · IMPLEMENTED · 验证具体操作的数据往返和Snackbar期限内外的动作可达性
 - [ ] [A20-13](areas/A20.md) 浏览器笔记修改及集合操作的撤销/重做 · IMPLEMENTED · 逐一验证浏览器编辑触发的菜单可用性、撤销重做及切换集合时状态失效
 - [ ] [A20-14](areas/A20.md) 复习回答和复习后操作使用集合历史回退并刷新队列 · IMPLEMENTED · 验证复习队列结束、撤销后卡片恢复、再次回答及重做后队列位置
@@ -87,7 +87,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A17-11](areas/A17.md) APKG导出牌组并选择调度、牌组配置、媒体及旧格式 · IMPLEMENTED · 导出各选项组合，重新导入并核实调度/配置/媒体及旧格式兼容
 - [ ] [A17-12](areas/A17.md) APKG导出按牌组范围限制内容 · IMPLEMENTED · 导出父牌组、子牌组和全体牌组，检查实际包内牌组边界是否与AnkiDroid一致
 - [ ] [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 · PARTIAL · Linux CI 已通过四组合恢复和导出后源集合可写验证；其余平台同组合待验收，系统交付另见 A17-14
-- [ ] [A17-14](areas/A17.md) 文件导出交付和取消 · PARTIAL · 各目标平台验证取消、权限拒绝、同名文件和下载落盘；失败时应保留活动集合并显示可恢复错误
+- [ ] [A17-14](areas/A17.md) 文件导出交付和取消 · PARTIAL · 各目标平台验证取消、权限拒绝、同名文件和下载落盘；失败时应保留活动集合并显示可恢复错误 Deferred: pending export ownership and safe recovery are not ready. Resume when an integrated candidate can verify profile switches, exact dialog ownership, and Save/Cancel without losing an export.
 - [ ] [A17-15](areas/A17.md) 导入导出异常后恢复集合服务并刷新页面状态 · IMPLEMENTED · 注入导入/导出失败与重开失败，核实页面状态、undo缓存及用户提示
 - [ ] [A17-16](areas/A17.md) Web 从备份历史下载或恢复 COLPKG · IMPLEMENTED · 验证取消、超限、配额不足及恢复后的媒体和历史
 - [ ] [A18-01](areas/A18.md) 从牌组页选择 CSV、TSV、TXT 并进入导入 · IMPLEMENTED · 在 Android、Web 实际选择三种扩展名并确认入口和字节流
@@ -96,7 +96,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A18-04](areas/A18.md) 限制本地文件大小、行数和列数并提示解析错误 · IMPLEMENTED · 验收边界及超限错误可读性；补Core与本地错误差异记录
 - [ ] [A18-05](areas/A18.md) 预览列并把列映射到所选笔记类型字段 · IMPLEMENTED · 用实际集合验证重排、跳过字段、空列及提交结果
 - [ ] [A18-06](areas/A18.md) 通过文件指令映射 deck、notetype、tags、guid 等特殊列 · IMPLEMENTED · 逐项对照锁定Core支持指令；实际导入验证各指令列
-- [ ] [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 · PARTIAL · 验证现存、缺失、无效牌组行及准确行号提示
+- [ ] [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 · PARTIAL · 验证现存、缺失、无效牌组行及准确行号提示 In progress: reject invalid row deck destinations during local CSV preview; retain commit-time validation and verify dual-deck writes and zero writes on rejection.
 - [ ] [A18-08](areas/A18.md) 指定导入目标牌组与默认笔记类型 · IMPLEMENTED · 实际选择不同目标牌组和类型后检查新增笔记归属
 - [ ] [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 · PARTIAL · Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [ ] [A18-10](areas/A18.md) 对重复笔记按更新、保留或复制策略处理 · IMPLEMENTED · 对GUID匹配、无GUID及三策略逐个做实际数据库验证
@@ -163,7 +163,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A13-13](areas/A13.md) 填空类型约束字段、模板结构及卡片生成 · IMPLEMENTED · 覆盖非法模板限制、无cloze标记及多个序号在Core实际生成的卡片数
 - [ ] [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 · PARTIAL · 核验填空类型的插入限制，确认允许的字段与光标位置
 - [ ] [A13-15](areas/A13.md) 模板保存时检测并发变更 · IMPLEMENTED · 从另一个入口修改后保存旧草稿，验证安全拒绝
-- [ ] [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 · MISSING · 增加生产port及界面操作，并验证重复名称、模板字段复制和已有笔记不变
+- [ ] [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 · MISSING · 增加生产port及界面操作，并验证重复名称、模板字段复制和已有笔记不变 In progress: Core copy first. Validate a fresh ID, duplicate names, copied definitions, and unchanged source notes after reopen; rename and other backends remain separate.
 - [ ] [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 · PARTIAL · 若要保持功能一致，提供多选和部分失败反馈并验证部分删除情况
 - [ ] [A13-18](areas/A13.md) 为模板设置目标牌组覆盖 · IMPLEMENTED · Core/SQLite验证选定牌组覆盖、重载和无效牌组拒绝
 - [ ] [A13-19](areas/A13.md) 编辑浏览器正反面模板呈现 · IMPLEMENTED · 修改两面并检查浏览器预览和学习卡面分别生效
@@ -172,7 +172,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A13-22](areas/A13.md) 删除字段 · MISSING · 禁止删最后一个字段，提示数据损失并验证模板引用
 - [ ] [A13-23](areas/A13.md) 改字段名 · MISSING · 检查所有模板引用和笔记数据
 - [ ] [A13-24](areas/A13.md) 重排字段 · MISSING · 验证字段值随顺序迁移，保留排序依据
-- [ ] [A13-25](areas/A13.md) 修改排序字段 · MISSING · 修改后验证已有笔记排序和浏览器显示
+- [ ] [A13-25](areas/A13.md) 修改排序字段 · MISSING · 修改后验证已有笔记排序和浏览器显示 Deferred: no writable Anki test checkout. Resume with owner-bound sort-field edits, reopened browser order, and preservation of existing field data.
 - [ ] [A13-26](areas/A13.md) 字段语言提示 · MISSING · 按字段切换输入语言，检查重开后生效
 
 ### S06 牌组、配置、排程、筛选与 FSRS
@@ -295,7 +295,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 · IMPLEMENTED · 在设备重启后验证新增、重名、删除、回填编辑与直接应用历史项
 - [ ] [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 · PARTIAL · 逐项验字段、精确/空/非空/regex选项生成的查询，插入后提交并与Android对照
 - [ ] [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 · IMPLEMENTED · 对空结果、查询错误、预览后返回、编辑后刷新及批量操作做平台集成验收
-- [ ] [A10-21](areas/A10.md) 本地浏览器 preset: · PARTIAL · 建两个预设，比较普通及筛选牌组原始 did 的命中
+- [ ] [A10-21](areas/A10.md) 本地浏览器 preset: · PARTIAL · 建两个预设，比较普通及筛选牌组原始 did 的命中 In progress: wire the local Browser to the existing preset resolver. Check card and note results, unknown/quoted names, and filtered cards’ original deck after reopening.
 - [ ] [A10-22](areas/A10.md) 本地浏览器 dupe: · PARTIAL · 为同一类型制作两个首字段相同的笔记，比较重复结果
 - [ ] [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: · PARTIAL · 跨两种字段顺序搜索同名字段并与所有字段通配比较
 - [ ] [A10-24](areas/A10.md) 本地浏览器 deck:current · PARTIAL · 选中非默认牌组后核验父子路径

@@ -220,9 +220,6 @@ void main() {
           SnackBarAction,
           strings.collectionOperationRedo(strings.collectionUndoLabelRenameDeck),
         );
-        final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
-
         Future<void> dismissTransientSnackBars() async {
           messengerKey.currentState!.clearSnackBars();
           await tester.pumpAndSettle();
@@ -530,6 +527,7 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
+      final semantics = tester.ensureSemantics();
       var failed = false;
       try {
         await scenario();
@@ -537,6 +535,7 @@ void main() {
         failed = true;
         rethrow;
       } finally {
+        semantics.dispose();
         SharedPreferencesAsyncPlatform.instance = previousPrefs;
         if (!uncertain) {
           try {

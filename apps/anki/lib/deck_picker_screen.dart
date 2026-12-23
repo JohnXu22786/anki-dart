@@ -11,7 +11,13 @@ import 'browser_drop_stub.dart'
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, kIsWeb, setEquals, visibleForTesting;
+    show
+        ValueListenable,
+        ValueNotifier,
+        defaultTargetPlatform,
+        kIsWeb,
+        setEquals,
+        visibleForTesting;
 
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
@@ -734,6 +740,36 @@ abstract interface class DeckPickerCollectionUndoProvider {
   Future<void> redoLastCollectionOperation();
 }
 
+/// Coherent display-only heads from one active collection.
+final class DeckPickerUndoHistorySnapshot {
+  const DeckPickerUndoHistorySnapshot({
+    required this.canUndo,
+    required this.canRedo,
+    required this.undoLabel,
+    required this.redoLabel,
+    required this.undoIsCustom,
+    required this.redoIsCustom,
+    required this.generation,
+  });
+
+  final bool canUndo;
+  final bool canRedo;
+  final String? undoLabel;
+  final String? redoLabel;
+  final bool undoIsCustom;
+  final bool redoIsCustom;
+  final int generation;
+}
+
+/// Read-only lease; a stale or unsupported owner returns no snapshot.
+abstract interface class DeckPickerUndoHistoryStatusProvider {
+  Stream<Object> get undoHistoryStatusOwnerChanges;
+  Object get undoHistoryStatusOwnerEpoch;
+  bool undoHistoryStatusOwnerReadyFor(String? visibleProfileId);
+  Future<DeckPickerUndoHistorySnapshot? Function()?>
+  captureUndoHistoryStatus(String? visibleProfileId);
+}
+
 String _localizedDeckPickerUndoLabel(
   AppLocalizations strings,
   String? key, {
@@ -763,6 +799,97 @@ String _localizedDeckPickerUndoLabel(
         null || '' => strings.browserCollectionAction,
         _ => strings.browserCollectionAction,
       };
+
+/// Status text in the maintenance popup, not an action or a disabled button.
+final class _CollectionUndoHistoryMenuEntry extends PopupMenuEntry<String> {
+  const _CollectionUndoHistoryMenuEntry({
+    required this.updates,
+    required this.read,
+    required this.strings,
+  });
+
+  final ValueListenable<int> updates;
+  final DeckPickerUndoHistorySnapshot? Function() read;
+  final AppLocalizations strings;
+
+  @override
+  double get height => 0;
+
+  @override
+  bool represents(String? value) => false;
+
+  @override
+  State<_CollectionUndoHistoryMenuEntry> createState() =>
+      _CollectionUndoHistoryMenuEntryState();
+}
+
+final class _CollectionUndoHistoryMenuEntryState
+    extends State<_CollectionUndoHistoryMenuEntry> {
+  Widget _head(BuildContext context, String title, String value, Key key) =>
+      Semantics(
+        key: key,
+        container: true,
+        label: title,
+        value: value,
+        child: ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.labelLarge),
+              Text(value),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: widget.updates,
+    builder: (context, _, _) {
+      final strings = widget.strings;
+      final status = widget.read();
+      // No truthful localized distinction is available for missing heads.
+      // Omit both empty and unavailable states rather than invent status text.
+      if (status == null || (!status.canUndo && !status.canRedo)) {
+        return const SizedBox.shrink();
+      }
+      return Padding(
+        key: const ValueKey('deck-picker-undo-history-status'),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (status.canUndo)
+              _head(
+                context,
+                strings.browserUndoBulkAction,
+                _localizedDeckPickerUndoLabel(
+                  strings,
+                  status.undoLabel,
+                  isCustom: status.undoIsCustom,
+                ),
+                const ValueKey('deck-picker-undo-history-head'),
+              ),
+            if (status.canUndo && status.canRedo)
+              const SizedBox(height: 8),
+            if (status.canRedo)
+              _head(
+                context,
+                strings.browserRedoBulkAction,
+                _localizedDeckPickerUndoLabel(
+                  strings,
+                  status.redoLabel,
+                  isCustom: status.redoIsCustom,
+                ),
+                const ValueKey('deck-picker-redo-history-head'),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
 
 /// Explicit placeholder while a platform/backend collection service is not connected.
 final class UnavailableDeckPickerRepository implements DeckPickerRepository {
@@ -854,7 +981,11 @@ final class DeckPickerScreen extends StatefulWidget {
 final class _DeckPickerScreenState extends State<DeckPickerScreen>
     with RestorationMixin {
   late Future<List<DeckPickerDeck>> _load;
+  DeckPickerUndoHistorySnapshot? Function()? _readUndoHistoryStatus;
+  final ValueNotifier<int> _undoHistoryMenuUpdates = ValueNotifier(0);
   StreamSubscription<CommittedCollectionReopen>? _committedRecoverySubscription;
+  StreamSubscription<Object>? _undoHistoryOwnerSubscription;
+  int _undoHistoryOwnerSubscriptionGeneration = 0;
   CommittedCollectionReopen? _observedCommittedRecovery;
   CommittedCollectionReopen? _deferredCommittedRefresh;
   int _committedReopenViewGeneration = 0;
@@ -985,6 +1116,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     _scheduleShare();
     _selectedExactId = _currentStudyDeckId();
     _watchCommittedRecovery();
+    _watchUndoHistoryOwner();
     _load = _requestDecks();
   }
 
@@ -996,6 +1128,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       _committedReopenViewGeneration++;
       _deferredCommittedRefresh = null;
       _watchCommittedRecovery();
+      _watchUndoHistoryOwner();
     }
     if (oldWidget.incomingShare != widget.incomingShare) _scheduleShare();
     if (oldWidget.profileId != widget.profileId &&
@@ -1042,6 +1175,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   @override
   void dispose() {
     unawaited(_committedRecoverySubscription?.cancel());
+    unawaited(_undoHistoryOwnerSubscription?.cancel());
     _stopFileDrops();
     _filterController.dispose();
     _searchFocusNode.dispose();
@@ -1049,6 +1183,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     _customStudyStage.dispose();
     _customStudyCardStateIndex.dispose();
     _pendingTextExportId.dispose();
+    _undoHistoryMenuUpdates.dispose();
     _reviewerProfileId.dispose();
     _reviewerCardId.dispose();
     _reviewerDeckId.dispose();
@@ -1076,12 +1211,75 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
+  void _refreshOpenUndoHistoryMenu() {
+    // A popup is in the Navigator overlay, not under this State's build.
+    // Notify after layout so an owner change cannot dirty a sibling in build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _undoHistoryMenuUpdates.value++;
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _watchUndoHistoryOwner() {
+    unawaited(_undoHistoryOwnerSubscription?.cancel());
+    final generation = ++_undoHistoryOwnerSubscriptionGeneration;
+    final repository = widget.repository;
+    final provider = repository is DeckPickerUndoHistoryStatusProvider
+        ? repository
+        : null;
+    if (provider == null) {
+      _undoHistoryOwnerSubscription = null;
+      _readUndoHistoryStatus = null;
+      _refreshOpenUndoHistoryMenu();
+      return;
+    }
+
+    _undoHistoryOwnerSubscription = provider.undoHistoryStatusOwnerChanges
+        .listen((eventEpoch) {
+          if (!mounted ||
+              generation != _undoHistoryOwnerSubscriptionGeneration ||
+              !identical(repository, widget.repository)) {
+            return;
+          }
+          // Ignore delayed events from an older queued collection transition.
+          if (!identical(eventEpoch, provider.undoHistoryStatusOwnerEpoch)) {
+            return;
+          }
+          _readUndoHistoryStatus = null;
+          _refreshOpenUndoHistoryMenu();
+          // A completed, ready SQLite view gets a fresh lease only through a
+          // real deck load. Never recapture status from the open menu.
+          if (provider.undoHistoryStatusOwnerReadyFor(widget.profileId)) {
+            // Refresh this matching view without firing the app's
+            // mutation-related onDeckDataChanged callback.
+            setState(() => _load = _requestDecks());
+          }
+        });
+  }
+
   Future<List<DeckPickerDeck>> _requestDecks() {
     final generation = ++_loadGeneration;
+    _readUndoHistoryStatus = null;
+    _refreshOpenUndoHistoryMenu();
     if (_currentCommittedRecovery() != null) {
       return Future.value(const <DeckPickerDeck>[]);
     }
-    final future = Future.sync(widget.repository.loadDecks);
+    final repository = widget.repository;
+    final profile = widget.profileId;
+    final undoStatus = repository is DeckPickerUndoHistoryStatusProvider
+        ? (repository as DeckPickerUndoHistoryStatusProvider)
+              .captureUndoHistoryStatus(profile)
+        : null;
+    final future = Future.sync(repository.loadDecks);
+    if (undoStatus != null) {
+      unawaited(_installUndoHistoryStatus(
+        undoStatus,
+        future,
+        generation,
+        repository,
+        profile,
+      ));
+    }
     future.then(
       (decks) {
         if (mounted && generation == _loadGeneration) {
@@ -1114,6 +1312,31 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       },
     );
     return future;
+  }
+
+  Future<void> _installUndoHistoryStatus(
+    Future<DeckPickerUndoHistorySnapshot? Function()?> admission,
+    Future<List<DeckPickerDeck>> loaded,
+    int generation,
+    DeckPickerRepository repository,
+    String? profile,
+  ) async {
+    try {
+      final read = await admission;
+      if (read == null) return;
+      await loaded;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          !identical(repository, widget.repository) ||
+          profile != widget.profileId ||
+          read() == null) {
+        return;
+      }
+      _readUndoHistoryStatus = read;
+      _refreshOpenUndoHistoryMenu();
+    } on Object {
+      // Optional status must not change the error handling for loading decks.
+    }
   }
 
   void _restoreReviewerSession(List<DeckPickerDeck> decks) {
@@ -1917,6 +2140,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                       }
                     },
                     itemBuilder: (context) => [
+                      if (widget.repository is DeckPickerUndoHistoryStatusProvider)
+                        _CollectionUndoHistoryMenuEntry(
+                          updates: _undoHistoryMenuUpdates,
+                          read: () => mounted
+                              ? _readUndoHistoryStatus?.call()
+                              : null,
+                          strings: s,
+                        ),
                       PopupMenuItem(
                         value: 'check-database',
                         enabled:

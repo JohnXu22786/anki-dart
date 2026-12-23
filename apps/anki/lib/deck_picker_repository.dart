@@ -211,6 +211,7 @@ final class CollectionDeckPickerRepository
         DeckPickerFsrsOptimizationProvider,
         DeckPickerExtendLimitsProvider,
         DeckPickerCollectionUndoProvider,
+        DeckPickerUndoHistoryStatusProvider,
         DeckPickerDatabaseCheckProvider,
         DeckPickerDatabaseCheckTargetProvider,
         DeckPickerDatabaseCheckCapacityTargetProvider,
@@ -3032,6 +3033,72 @@ final class CollectionDeckPickerRepository
       leechThreshold: leechThreshold,
       leechAction: leechAction,
     );
+  }
+
+  @override
+  Stream<Object> get undoHistoryStatusOwnerChanges =>
+      collections.sqliteViewChanges;
+
+  @override
+  Object get undoHistoryStatusOwnerEpoch => collections.sqliteViewEpoch;
+
+  @override
+  bool undoHistoryStatusOwnerReadyFor(String? visibleProfileId) =>
+      visibleProfileId != null &&
+      collections.openProfileId?.value == visibleProfileId &&
+      collections.sqliteViewReady &&
+      !collections.sqliteViewTransitionPending;
+
+  @override
+  Future<DeckPickerUndoHistorySnapshot? Function()?>
+  captureUndoHistoryStatus(String? visibleProfileId) async {
+    final owner = collections.storage;
+    final profile = collections.openProfileId;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.sqliteViewEpoch;
+    if (collections.coreOwnsCollection ||
+        !collections.sqliteViewReady ||
+        collections.sqliteViewTransitionPending ||
+        owner == null ||
+        profile == null ||
+        visibleProfileId != profile.toString()) {
+      return null;
+    }
+
+    bool isCurrent() =>
+        collections.sqliteViewReady &&
+        !collections.sqliteViewTransitionPending &&
+        collections.openProfileId == profile &&
+        identical(collections.storage, owner) &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.sqliteViewEpoch, epoch);
+    DeckPickerUndoHistorySnapshot? read() {
+      if (!isCurrent()) return null;
+      final snapshot = DeckPickerUndoHistorySnapshot(
+        canUndo: owner.canUndoCollectionOperation,
+        canRedo: owner.canRedoCollectionOperation,
+        undoLabel: owner.collectionUndoLabel,
+        redoLabel: owner.collectionRedoLabel,
+        undoIsCustom: owner.collectionUndoIsCustom,
+        redoIsCustom: owner.collectionRedoIsCustom,
+        generation: owner.collectionUndoGeneration,
+      );
+      return isCurrent() ? snapshot : null;
+    }
+
+    try {
+      // Admit this read behind the existing lifecycle queue. A transition
+      // already requested before capture can leave the old handle visible
+      // until its queued close; never admit that handle after the transition.
+      final admitted = await collections.withCapturedSqliteCollection(
+        profile,
+        owner,
+        (_) async => isCurrent(),
+      );
+      return admitted && isCurrent() ? read : null;
+    } on StateError {
+      return null;
+    }
   }
 
   @override

@@ -129,6 +129,9 @@ final class CollectionRuntime {
   CoreBackendTransport? _coreBackend;
   bool _initialized = false;
   Object _collectionLifecycle = Object();
+  Object _sqliteViewEpoch = Object();
+  Object? _pendingSqliteViewTransition;
+  final _sqliteViewChanges = StreamController<Object>.broadcast();
   CommittedCollectionReopen? _pendingCommittedReopen;
   final _committedReopenChanges =
       StreamController<CommittedCollectionReopen>.broadcast();
@@ -139,11 +142,15 @@ final class CollectionRuntime {
   bool ownsPendingCommittedReopen(CommittedCollectionReopen recovery) =>
       _isPendingCommittedReopen(recovery);
 
-  void _discardCommittedReopen() {
+  Object? _discardCommittedReopen() {
     final recovery = _pendingCommittedReopen;
     _collectionLifecycle = Object();
+    final sqliteTransition = !coreOwnsCollection && _storage != null
+        ? _beginSqliteViewTransition()
+        : null;
     _pendingCommittedReopen = null;
     if (recovery != null) _committedReopenChanges.add(recovery);
+    return sqliteTransition;
   }
 
   bool _closeNeedsRetry = false;
@@ -164,6 +171,50 @@ final class CollectionRuntime {
   /// Invalidated synchronously when common collection lifecycle changes are
   /// requested. A captured operation must also check storage identity.
   Object get pendingCollectionLifecycle => _collectionLifecycle;
+
+  /// Epoch and notifications for SQLite-only read-only Deck Picker history.
+  Object get sqliteViewEpoch => _sqliteViewEpoch;
+  Stream<Object> get sqliteViewChanges => _sqliteViewChanges.stream;
+  bool get sqliteViewTransitionPending => _pendingSqliteViewTransition != null;
+  bool get sqliteViewReady =>
+      !coreOwnsCollection &&
+      _storage != null &&
+      _initialized &&
+      !_closeNeedsRetry;
+
+  Object? _beginSqliteViewTransition({bool reusePending = false}) {
+    if (coreOwnsCollection) return null;
+    if (reusePending && _pendingSqliteViewTransition != null) return null;
+    final token = Object();
+    _pendingSqliteViewTransition = token;
+    _sqliteViewEpoch = token;
+    _sqliteViewChanges.add(token);
+    return token;
+  }
+
+  void _finishSqliteViewTransition(Object? token) {
+    if (token == null || !identical(_pendingSqliteViewTransition, token)) {
+      return;
+    }
+    _pendingSqliteViewTransition = null;
+    if (sqliteViewReady) {
+      // A completed replacement is a new readable view, never a resurrection
+      // of a lease captured before its initialization boundary.
+      _sqliteViewEpoch = Object();
+    }
+    _sqliteViewChanges.add(_sqliteViewEpoch);
+  }
+
+  Future<T> _finishSqliteViewTransitionAfter<T>(
+    Object? token,
+    Future<T> operation,
+  ) async {
+    try {
+      return await operation;
+    } finally {
+      _finishSqliteViewTransition(token);
+    }
+  }
 
   /// Explains why SQLite-backed app repositories cannot use the collection.
   String get sqliteStorageUnavailableMessage => coreOwnsCollection
@@ -659,38 +710,48 @@ final class CollectionRuntime {
     ProfileId profileId, {
     required CollectionOpenCallbacks Function(CollectionSqliteStorage storage)
     callbacks,
-  }) => _serializeOperation(() async {
-    if (coreOwnsCollection) {
-      throw UnsupportedError(
-        'SQLite schema callbacks are unavailable when Anki Core owns the collection.',
-      );
-    }
-    _initialized = false;
-    final storage = await _open(profileId);
-    try {
-      final result = await openOrCreateCollection(
-        storage,
-        callbacks(storage),
-        serverMode: false,
-      );
-      _initialized = true;
-      return result;
-    } catch (_) {
+  }) {
+    final sqliteTransition = _beginSqliteViewTransition();
+    return _serializeOperation(() async {
       try {
-        await _closeActive();
-      } catch (_) {}
-      rethrow;
-    }
-  });
+        if (coreOwnsCollection) {
+          throw UnsupportedError(
+            'SQLite schema callbacks are unavailable when Anki Core owns the collection.',
+          );
+        }
+        _initialized = false;
+        final storage = await _open(profileId);
+        try {
+          final result = await openOrCreateCollection(
+            storage,
+            callbacks(storage),
+            serverMode: false,
+          );
+          _initialized = true;
+          return result;
+        } catch (_) {
+          try {
+            await _closeActive();
+          } catch (_) {}
+          rethrow;
+        }
+      } finally {
+        _finishSqliteViewTransition(sqliteTransition);
+      }
+    });
+  }
 
   /// Flushes and closes the active collection connection, preserving its file.
   Future<void> close() {
-    _discardCommittedReopen();
+    final sqliteTransition = _discardCommittedReopen();
     _coreCallsAccepted = false;
-    return _serializeOperation(() async {
-      await _pauseCoreCalls();
-      await _closeActive();
-    });
+    return _finishSqliteViewTransitionAfter(
+      sqliteTransition,
+      _serializeOperation(() async {
+        await _pauseCoreCalls();
+        await _closeActive();
+      }),
+    );
   }
 
   /// Runs a bounded mutation against the exact SQLite collection captured
@@ -735,20 +796,25 @@ final class CollectionRuntime {
     }
 
     Future<void> reopenCurrent() async {
+      final sqliteTransition = _beginSqliteViewTransition();
       _initialized = false;
-      final storage = await _open(profileId);
       try {
-        await openOrCreateCollection(
-          storage,
-          callbacks(storage),
-          serverMode: false,
-        );
-        _initialized = true;
-      } catch (_) {
+        final storage = await _open(profileId);
         try {
-          await _closeActive();
-        } catch (_) {}
-        rethrow;
+          await openOrCreateCollection(
+            storage,
+            callbacks(storage),
+            serverMode: false,
+          );
+          _initialized = true;
+        } catch (_) {
+          try {
+            await _closeActive();
+          } catch (_) {}
+          rethrow;
+        }
+      } finally {
+        _finishSqliteViewTransition(sqliteTransition);
       }
     }
 
@@ -759,11 +825,14 @@ final class CollectionRuntime {
   /// owner. SQLite-backed repositories remain unavailable until they use Core
   /// service commands.
   Future<void> openCore(ProfileId profileId) {
-    _discardCommittedReopen();
+    final sqliteTransition = _discardCommittedReopen();
     _coreCallsAccepted = false;
-    return _serializeOperation(() async {
-      await _openCore(profileId);
-    });
+    return _finishSqliteViewTransitionAfter(
+      sqliteTransition,
+      _serializeOperation(() async {
+        await _openCore(profileId);
+      }),
+    );
   }
 
   Future<bool> _openCore(ProfileId profileId, {bool Function()? admit}) async {
@@ -850,20 +919,23 @@ final class CollectionRuntime {
     ProfileId targetProfileId,
     Future<void> Function() persistSelection,
   ) {
-    _discardCommittedReopen();
+    final sqliteTransition = _discardCommittedReopen();
     _coreCallsAccepted = false;
-    return _serializeOperation(() async {
-      await _pauseCoreCalls();
-      if (_openProfile != null &&
-          (_openProfile != targetProfileId || _closeNeedsRetry)) {
-        await _closeActive();
-      }
-      await persistSelection();
-      _selectedProfile = targetProfileId;
-      if (_openProfile == targetProfileId && !_closeNeedsRetry) {
-        _coreCallsAccepted = true;
-      }
-    });
+    return _finishSqliteViewTransitionAfter(
+      sqliteTransition,
+      _serializeOperation(() async {
+        await _pauseCoreCalls();
+        if (_openProfile != null &&
+            (_openProfile != targetProfileId || _closeNeedsRetry)) {
+          await _closeActive();
+        }
+        await persistSelection();
+        _selectedProfile = targetProfileId;
+        if (_openProfile == targetProfileId && !_closeNeedsRetry) {
+          _coreCallsAccepted = true;
+        }
+      }),
+    );
   }
 
   Future<T> _serializeOperation<T>(Future<T> Function() operation) {
@@ -923,6 +995,9 @@ final class CollectionRuntime {
   Future<void> _closeActive() async {
     final storage = _storage;
     final coreBackend = _coreBackend;
+    final sqliteTransition = storage == null
+        ? null
+        : _beginSqliteViewTransition(reusePending: true);
     if (storage == null && coreBackend == null) return;
     try {
       if (storage != null) await storage.close();
@@ -935,6 +1010,7 @@ final class CollectionRuntime {
       }
     } catch (_) {
       _closeNeedsRetry = true;
+      _finishSqliteViewTransition(sqliteTransition);
       rethrow;
     }
     _storage = null;
@@ -944,6 +1020,7 @@ final class CollectionRuntime {
     _coreCollectionAvailable = false;
     _coreCollectionWasConsumed = false;
     _closeNeedsRetry = false;
+    _finishSqliteViewTransition(sqliteTransition);
   }
 }
 

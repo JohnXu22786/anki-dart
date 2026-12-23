@@ -15,6 +15,7 @@ import 'dart:typed_data';
 
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
+import 'package:anki_backend_protocol/anki/backend.pb.dart' as backend_proto;
 import 'package:anki_backend_protocol/anki/notes.pbenum.dart' as note_proto;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
 import 'package:anki_backend_protocol/anki/collection.pb.dart'
@@ -43,6 +44,7 @@ import 'reviewer_card_audio.dart' show reviewerFrontSideContent;
 import 'package:html/parser.dart' as html_parser;
 import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'browser_row_metadata.dart';
 import 'card_browser_screen.dart';
@@ -76,6 +78,7 @@ final class CollectionCardBrowserController
         CardBrowserNoteEditorController,
         ExistingNoteTypeChangePort,
         NoteTypeManagementPort,
+        CoreNoteTypeCopyPort,
         NoteEditorMediaPort,
         LocalNoteEditorDraftMediaPort,
         LocalNoteEditorDraftConversionPort,
@@ -3423,6 +3426,117 @@ final class CollectionCardBrowserController
         )
         .map((type) => NewNoteEditorNoteType(id: type.id, name: type.name))
         .toList(growable: false);
+  }
+
+  @override
+  bool canCopyCoreNoteType(Object? owner) =>
+      owner != null &&
+      collections.coreOwnsCollection &&
+      identical(owner, collections.coreBackend) &&
+      collections.openProfileId != null;
+
+  @override
+  Future<CoreNoteTypeCopyTarget> prepareCoreNoteTypeCopy({
+    required Object? owner,
+    required Int64 sourceId,
+    required bool Function() isCurrentEditor,
+  }) async {
+    final backendOwner = collections.coreBackend;
+    final profile = collections.openProfileId;
+    final epoch = collections.pendingCollectionLifecycle;
+    void requireCurrent(CoreBackendTransport backend) {
+      if (!isCurrentEditor() ||
+          !canCopyCoreNoteType(owner) ||
+          !identical(backend, backendOwner) ||
+          !identical(collections.pendingCollectionLifecycle, epoch) ||
+          collections.openProfileId != profile) {
+        throw const CoreNoteTypeCopyException(CoreNoteTypeCopyError.changed);
+      }
+    }
+
+    final source = await collections.withCoreCollection((backend, _) async {
+      requireCurrent(backend);
+      final current = await _coreServicesFor(backend).getNotetype(sourceId);
+      requireCurrent(backend);
+      if (current.id != sourceId) {
+        throw const CoreNoteTypeCopyException(CoreNoteTypeCopyError.changed);
+      }
+      return current;
+    });
+
+    var addAttempted = false;
+    return (
+      sourceName: source.name,
+      save: (requestedName) async {
+        // This is the same spelling Core compares on insert. Core strips
+        // quotes and normalizes names to NFC before its unicase lookup.
+        final name = unorm.nfc(requestedName.trim().replaceAll('"', ''));
+        if (name.trim().isEmpty) {
+          throw const CoreNoteTypeCopyException(CoreNoteTypeCopyError.blank);
+        }
+        return collections.withCoreCollection((backend, _) async {
+          requireCurrent(backend);
+          if (addAttempted) {
+            throw const CoreNoteTypeCopyException(
+              CoreNoteTypeCopyError.unconfirmed,
+            );
+          }
+          final services = _coreServicesFor(backend);
+          if (await services.getNotetype(sourceId) != source) {
+            throw const CoreNoteTypeCopyException(CoreNoteTypeCopyError.changed);
+          }
+          try {
+            await services.getNotetypeIdByName(name);
+            throw const CoreNoteTypeCopyException(
+              CoreNoteTypeCopyError.duplicate,
+            );
+          } on CoreBackendException catch (error) {
+            if (error.status != 2 ||
+                backend_proto.BackendError.fromBuffer(error.bytes).kind !=
+                    backend_proto.BackendError_Kind.NOT_FOUND_ERROR) {
+              rethrow;
+            }
+          }
+          requireCurrent(backend);
+          final pending = source.deepCopy()
+            ..id = Int64.ZERO
+            ..name = name;
+          addAttempted = true;
+          _coreCanUndoNoteUpdate = false;
+          try {
+            // AnkiDroid also uses this single AddNotetype RPC. Core records
+            // the new default in the same transaction for future Add Note
+            // screens; the current editor keeps its original draft/type.
+            final add = await services.addNotetype(pending);
+            if (add.id <= Int64.ZERO || add.id == sourceId) {
+              throw StateError('Core did not return a new note type ID.');
+            }
+            final readBack = await services.getNotetype(add.id);
+            if (readBack.id != add.id ||
+                readBack.name != name ||
+                readBack.config != source.config ||
+                !listEquals(readBack.fields, source.fields) ||
+                !listEquals(readBack.templates, source.templates)) {
+              throw StateError('The copy did not match the confirmed source.');
+            }
+            requireCurrent(backend);
+            final catalog = await services.getNotetypeNames();
+            requireCurrent(backend);
+            return _sortedCoreNoteTypes(
+              catalog.entries.map(
+                (type) => NewNoteEditorNoteType(id: type.id, name: type.name),
+              ),
+            );
+          } on Object {
+            // A native RPC/receipt failure can happen after commit. Never
+            // issue a second Add to recover an uncertain result.
+            throw const CoreNoteTypeCopyException(
+              CoreNoteTypeCopyError.unconfirmed,
+            );
+          }
+        }, exclusive: true);
+      },
+    );
   }
 
   @override

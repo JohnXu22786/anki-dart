@@ -1290,6 +1290,124 @@ void main() {
     expect(field.controller!.text, 'front<img src="a&amp;b.png"> value');
   });
 
+  testWidgets('native type copy completes only its own covered dialog', (
+    tester,
+  ) async {
+    final port = _CopyRoutePort();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(_copyRouteApp(navigator, port));
+    await _openCopyRoute(tester);
+    await tester.enterText(_copyRouteField, 'New copy');
+    await tester.tap(_copyRouteSubmit);
+    await tester.pump();
+    expect(port.addCalls, 1);
+    _coverCopyRoute(navigator);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Unrelated route'), findsOneWidget);
+    port.receipt.complete(port.noteTypes);
+    await tester.pumpAndSettle();
+    expect(find.text('Unrelated route'), findsOneWidget);
+    expect(_copyRouteField, findsNothing);
+    expect(port.addCalls, 1);
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('note-field-0')), findsOneWidget);
+    expect(_copyRouteField, findsNothing);
+  });
+
+  testWidgets('unconfirmed copy receipt blocks repeat after exact dismissal', (
+    tester,
+  ) async {
+    final port = _CopyRoutePort();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(_copyRouteApp(navigator, port));
+    await _openCopyRoute(tester);
+    await tester.enterText(_copyRouteField, 'New copy');
+    await tester.tap(_copyRouteSubmit);
+    await tester.pump();
+    expect(port.addCalls, 1);
+    port.receipt.completeError(
+      const CoreNoteTypeCopyException(CoreNoteTypeCopyError.unconfirmed),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('The copy may already exist'), findsOneWidget);
+    expect(tester.widget<FilledButton>(_copyRouteSubmit).onPressed, isNull);
+    await tester.tap(_copyRouteSubmit);
+    expect(port.addCalls, 1);
+    final strings = MaterialLocalizations.of(tester.element(_copyRouteField));
+    await tester.tap(find.widgetWithText(TextButton, strings.closeButtonLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('note-editor-manage-types')));
+    await tester.pumpAndSettle();
+    final choice = tester.widget<PopupMenuItem<String>>(
+      find.byKey(const Key('note-editor-copy-note-type')),
+    );
+    expect(choice.enabled, isFalse);
+    expect(port.addCalls, 1);
+  });
+
+  testWidgets('detached copy still reports unconfirmed receipt to its editor', (
+    tester,
+  ) async {
+    final port = _CopyRoutePort();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(_copyRouteApp(navigator, port));
+    await _openCopyRoute(tester);
+    await tester.enterText(_copyRouteField, 'Detached copy');
+    final route = ModalRoute.of(tester.element(_copyRouteField))!;
+    await tester.tap(_copyRouteSubmit);
+    await tester.pump();
+    expect(port.addCalls, 1);
+    navigator.currentState!.removeRoute(route);
+    await tester.pumpAndSettle();
+    expect(_copyRouteField, findsNothing);
+
+    port.receipt.completeError(
+      const CoreNoteTypeCopyException(CoreNoteTypeCopyError.unconfirmed),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('note-editor-manage-types')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<PopupMenuItem<String>>(
+        find.byKey(const Key('note-editor-copy-note-type')),
+      ).enabled,
+      isFalse,
+    );
+    expect(port.addCalls, 1);
+  });
+
+  testWidgets('copy invalidation never closes a successor or adds stale data', (
+    tester,
+  ) async {
+    final beforeAdd = Completer<void>();
+    final oldPort = _CopyRoutePort(beforeAdd: beforeAdd.future);
+    final successor = _CopyRoutePort();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(_copyRouteApp(navigator, oldPort));
+    await _openCopyRoute(tester);
+    await tester.enterText(_copyRouteField, 'Stale copy');
+    await tester.tap(_copyRouteSubmit);
+    await tester.pump();
+    expect(oldPort.addCalls, 0);
+    _coverCopyRoute(navigator);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpWidget(_copyRouteApp(navigator, successor));
+    await tester.pumpAndSettle();
+    expect(find.text('Unrelated route'), findsOneWidget);
+    expect(_copyRouteField, findsNothing);
+    beforeAdd.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Unrelated route'), findsOneWidget);
+    expect(oldPort.addCalls, 0);
+    expect(successor.addCalls, 0);
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('note-field-0')), findsOneWidget);
+  });
+
   testWidgets('note type management preserves Image Occlusion mask warning', (
     tester,
   ) async {
@@ -1566,6 +1684,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(port.savedFields, ['submitted', 'back value']);
   });
+}
+
+final _copyRouteField = find.byKey(const Key('note-type-copy-name'));
+final _copyRouteSubmit = find.byKey(const Key('note-type-copy-submit'));
+
+Widget _copyRouteApp(
+  GlobalKey<NavigatorState> navigator,
+  _CopyRoutePort port,
+) => MaterialApp(
+  navigatorKey: navigator,
+  locale: const Locale('en'),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: NoteEditorScreen(noteId: Int64(7), port: port),
+);
+
+Future<void> _openCopyRoute(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('note-editor-manage-types')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('note-editor-copy-note-type')));
+  await tester.pumpAndSettle();
+  expect(_copyRouteField, findsOneWidget);
+}
+
+void _coverCopyRoute(GlobalKey<NavigatorState> navigator) {
+  unawaited(
+    navigator.currentState!.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Unrelated route')),
+      ),
+    ),
+  );
+}
+
+final class _CopyRoutePort extends _FakeMediaNoteEditorPort
+    implements CoreNoteTypeCopyPort {
+  _CopyRoutePort({this.beforeAdd});
+
+  final Future<void>? beforeAdd;
+  final owner = Object();
+  final receipt = Completer<List<NewNoteEditorNoteType>>();
+  final noteTypes = [NewNoteEditorNoteType(id: Int64.ONE, name: 'Original')];
+  int addCalls = 0;
+
+  @override
+  Future<NoteEditorContent> loadNote(Int64 noteId) async => NoteEditorContent(
+    labels: const ['Front', 'Back'],
+    values: const ['front value', 'back value'],
+    noteTypes: noteTypes,
+    notetypeId: Int64.ONE,
+    owner: owner,
+  );
+
+  @override
+  bool canCopyCoreNoteType(Object? value) => identical(value, owner);
+
+  @override
+  Future<CoreNoteTypeCopyTarget> prepareCoreNoteTypeCopy({
+    required Object? owner,
+    required Int64 sourceId,
+    required bool Function() isCurrentEditor,
+  }) async => (
+    sourceName: 'Original',
+    save: (_) async {
+      final gate = beforeAdd;
+      if (gate != null) await gate;
+      if (!isCurrentEditor()) {
+        throw const CoreNoteTypeCopyException(CoreNoteTypeCopyError.changed);
+      }
+      addCalls++;
+      return receipt.future;
+    },
+  );
 }
 
 final class _FakeMediaNoteEditorPort

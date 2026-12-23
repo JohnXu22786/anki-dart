@@ -78,7 +78,6 @@ void main() {
       },
       // Cards may link to search; local interval bars intentionally do not.
       onSearch: searchLinks.add,
-      printHost: _FakeStatisticsPrintHost(),
     ));
     await tester.pumpAndSettle();
 

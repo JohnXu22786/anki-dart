@@ -103,414 +103,438 @@ void main() {
         }
       }
 
-      addTearDown(() async {
-        SharedPreferencesAsyncPlatform.instance = previousPrefs;
-        if (uncertain) return;
-        final runtime = created;
-        if (runtime != null) {
-          await runtime.close().timeout(const Duration(seconds: 12));
-        }
-        directory.deleteSync(recursive: true);
-      });
-
-      final runtime = await native('construct closed runtime', () async {
-        final result = CollectionRuntime(
-          locationForProfile: (id) async => path(id),
-          createDriver: () async => CollectionSqliteDriver(
-            openDatabase: (location) => writer = sqlite3.open(location),
-          ),
-        );
-        created = result;
-        return result;
-      });
-      final repo = CollectionDeckPickerRepository(runtime);
-
-      Future<void> open(ProfileId owner) async {
-        await runtime.switchProfile(owner, () async {});
-        await runtime.openOrCreate(
-          owner,
-          callbacks: (storage) => appCollectionOpenCallbacks(storage, strings),
-        );
-        expect(runtime.openProfileId, owner);
-      }
-
-      Future<_Rows> seed(ProfileId owner, String name, int marker) async {
-        await open(owner);
-        await repo.createDeck(name);
-        final deck = (await repo.loadDecks()).singleWhere(
-          (deck) => deck.name == name,
-        );
-        final storage = runtime.storage!;
-        final types = await storage.getNotetypesByIds(
-          await storage.getAllNotetypeIds(),
-        );
-        final basic = types.firstWhere(
-          (type) => type.name == strings.collectionBasic,
-        );
-        final note = models.Note.newNote(
-          basic,
-          randomU64: () => BigInt.from(marker),
-        );
-        note.setField(0, 'Question $marker');
-        note.setField(1, 'Answer $marker');
-        note.prepareForUpdate(basic, normalizeText: false);
-        await storage.addNote(note);
-        final card = await storage.addCard(
-          models.Card.newCard(
-            noteId: note.id,
-            templateIdx: 0,
-            deckId: deck.exactId ?? Int64(deck.id),
-            due: 0,
-          ),
-        );
-        writer.execute(
-          'INSERT INTO revlog VALUES (?,?,-1,3,9,4,2500,100,1)',
-          [1000 + marker, card.toInt()],
-        );
-        writer.execute('INSERT INTO graves (oid,type,usn) VALUES (?,?,?)', [
-          7000 + marker,
-          2,
-          19,
-        ]);
-        await runtime.flushPendingWrites();
-        final before = _rows(writer);
-        await runtime.close();
-        expect(_physicalRows(path(owner)), before);
-        return before;
-      }
-
-      final originalB = await native('seed disposable control', () {
-        return seed(b, 'Control deck', 2);
-      });
-      final originalA = await native('seed disposable owner', () {
-        return seed(a, 'Original deck', 1);
-      });
-      await native('reopen owner with fresh history', () async {
-        await open(a);
-        final lease = await repo.captureUndoHistoryStatus(a.toString());
-        expect(lease?.call()?.canUndo, isFalse);
-        expect(lease?.call()?.canRedo, isFalse);
-        expect(_rows(writer), originalA);
-        return true;
-      });
-
-      var deckDataChanges = 0;
-      Widget picker(ProfileId owner) => MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: DeckPickerScreen(
-          repository: repo,
-          profileId: owner.toString(),
-          onDeckDataChanged: () async {
-            deckDataChanges++;
-          },
-        ),
-      );
-      await tester.pumpWidget(picker(a));
-      final screen = find.byType(DeckPickerScreen, skipOffstage: false);
-      final retained = tester.state(screen);
-      final menu = find.byKey(
-        const ValueKey('deck-picker-maintenance-menu'),
-        skipOffstage: false,
-      );
-      final status = find.byKey(
-        const ValueKey('deck-picker-undo-history-status'),
-      );
-      final undoHead = find.byKey(const ValueKey('deck-picker-undo-history-head'));
-      final redoHead = find.byKey(const ValueKey('deck-picker-redo-history-head'));
-      final snackbarUndo = find.widgetWithText(
-        SnackBarAction,
-        strings.collectionOperationUndo(strings.collectionUndoLabelRenameDeck),
-      );
-      final snackbarRedo = find.widgetWithText(
-        SnackBarAction,
-        strings.collectionOperationRedo(strings.collectionUndoLabelRenameDeck),
-      );
-      final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
-
-      Future<void> openMenu() async {
-        await tester.tap(menu.hitTestable());
-        await tester.pumpAndSettle();
-      }
-
-      Future<void> closeMenu() async {
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-      }
-
-      void expectHead(Finder head, String label) {
-        expect(head, findsOneWidget);
-        final semantics = tester.widget<Semantics>(head).properties;
-        expect(semantics.value, label);
-        expect(semantics.button, isNot(true));
-        expect(semantics.onTap, isNull);
-        expect(find.descendant(
-          of: head,
-          matching: find.byType(InkWell),
-        ), findsNothing);
-      }
-
-      Future<void> rename(String before, String after) async {
-        final more = find.byTooltip(strings.deckActions(before));
-        await _until(tester, 'deck menu for $before', () => more.evaluate().isNotEmpty);
-        await tester.tap(more.hitTestable());
-        await tester.pumpAndSettle();
-        final item = find.widgetWithText(ListTile, strings.renameDeck);
-        await tester.ensureVisible(item);
-        await tester.tap(item.hitTestable());
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const ValueKey('rename-deck-name')),
-          after,
-        );
-        await tester.tap(find.widgetWithText(FilledButton, strings.rename));
-        await _until(tester, 'real rename Undo snackbar', () {
-          return snackbarUndo.evaluate().isNotEmpty;
-        });
-        expect(find.text(after), findsOneWidget);
-      }
-
-      await _until(tester, 'initial deck', () {
-        return find.text('Original deck').evaluate().isNotEmpty;
-      });
-      await openMenu();
-      expect(status, findsNothing);
-      await closeMenu();
-
-      await rename('Original deck', 'First rename');
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
-      expect(snackbarUndo, findsNothing);
-      final renamedA = _rows(writer);
-      final generationA = repo.collectionUndoGeneration;
-      await openMenu();
-      expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
-      expect(redoHead, findsNothing);
-      expect(_rows(writer), renamedA);
-      expect(repo.collectionUndoGeneration, generationA);
-      await closeMenu();
-
-      // Use the real contextual Undo on the next rename. The first rename
-      // already proved the menu is independent of its expired snackbar.
-      await rename('First rename', 'Second rename');
-      await tester.tap(snackbarUndo.hitTestable());
-      await _until(tester, 'contextual undo restored the first name', () {
-        return find.text('First rename').evaluate().isNotEmpty &&
-            repo.canRedoCollectionOperation;
-      });
-      var undoRowsA = _rows(writer);
-      var undoGenerationA = repo.collectionUndoGeneration;
-      await openMenu();
-      expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
-      expectHead(redoHead, strings.collectionUndoLabelRenameDeck);
-      expect(_rows(writer), undoRowsA);
-      expect(repo.collectionUndoGeneration, undoGenerationA);
-      await closeMenu();
-
-      // Exercise the real contextual Redo, then create a new paired Undo/Redo
-      // head so the held profile transition starts with both positive heads.
-      await tester.tap(snackbarRedo.hitTestable());
-      await _until(tester, 'contextual redo restored the second name', () {
-        return find.text('Second rename').evaluate().isNotEmpty &&
-            repo.canUndoCollectionOperation &&
-            !repo.canRedoCollectionOperation;
-      });
-      final redoneRowsA = _rows(writer);
-      final redoneGenerationA = repo.collectionUndoGeneration;
-      expect(redoneRowsA, isNot(undoRowsA));
-      expect(redoneGenerationA, greaterThan(undoGenerationA));
-      await openMenu();
-      expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
-      expect(redoHead, findsNothing);
-      expect(_rows(writer), redoneRowsA);
-      expect(repo.collectionUndoGeneration, redoneGenerationA);
-      await closeMenu();
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
-
-      await rename('Second rename', 'Third rename');
-      await tester.tap(snackbarUndo.hitTestable());
-      await _until(tester, 'third rename undo restores the second name', () {
-        return find.text('Second rename').evaluate().isNotEmpty &&
-            repo.canUndoCollectionOperation &&
-            repo.canRedoCollectionOperation;
-      });
-      undoRowsA = _rows(writer);
-      undoGenerationA = repo.collectionUndoGeneration;
-      await openMenu();
-      expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
-      expectHead(redoHead, strings.collectionUndoLabelRenameDeck);
-      expect(_rows(writer), undoRowsA);
-      expect(repo.collectionUndoGeneration, undoGenerationA);
-
-      DeckPickerUndoHistorySnapshot? Function()? aLease;
-      await native(
-        'capture owner before held profile transition',
-        () async {
-          aLease = await repo.captureUndoHistoryStatus(a.toString());
-          return true;
-        },
-      );
-      expect(aLease?.call()?.canRedo, isTrue);
-      final queueEntered = Completer<void>();
-      final releaseQueue = Completer<void>();
-      final entered = Completer<void>();
-      final release = Completer<void>();
-      late Future<void> queueBlock;
-      late Future<void> switching;
-      late Future<DeckPickerUndoHistorySnapshot? Function()?> lateOwnerRead;
-      try {
-        await native('hold real SQLite queue before capturing owner', () async {
-          queueBlock = runtime.withCapturedSqliteCollection(
-            a,
-            runtime.storage!,
-            (_) async {
-              queueEntered.complete();
-              await releaseQueue.future;
-            },
+      Future<void> scenario() async {
+        final runtime = await native('construct closed runtime', () async {
+          final result = CollectionRuntime(
+            locationForProfile: (id) async => path(id),
+            createDriver: () async => CollectionSqliteDriver(
+              openDatabase: (location) => writer = sqlite3.open(location),
+            ),
           );
-          await queueEntered.future;
-          // Capture while A is ready, but leave admission behind queueBlock.
-          lateOwnerRead = repo.captureUndoHistoryStatus(a.toString());
-          switching = runtime.switchProfile(b, () async {
-            entered.complete();
-            await release.future;
-          });
+          created = result;
+          return result;
+        });
+        final repo = CollectionDeckPickerRepository(runtime);
+
+        Future<void> open(ProfileId owner) async {
+          await runtime.switchProfile(owner, () async {});
+          await runtime.openOrCreate(
+            owner,
+            callbacks: (storage) => appCollectionOpenCallbacks(storage, strings),
+          );
+          expect(runtime.openProfileId, owner);
+        }
+
+        Future<_Rows> seed(ProfileId owner, String name, int marker) async {
+          await open(owner);
+          await repo.createDeck(name);
+          final deck = (await repo.loadDecks()).singleWhere(
+            (deck) => deck.name == name,
+          );
+          final storage = runtime.storage!;
+          final types = await storage.getNotetypesByIds(
+            await storage.getAllNotetypeIds(),
+          );
+          final basic = types.firstWhere(
+            (type) => type.name == strings.collectionBasic,
+          );
+          final note = models.Note.newNote(
+            basic,
+            randomU64: () => BigInt.from(marker),
+          );
+          note.setField(0, 'Question $marker');
+          note.setField(1, 'Answer $marker');
+          note.prepareForUpdate(basic, normalizeText: false);
+          await storage.addNote(note);
+          final card = await storage.addCard(
+            models.Card.newCard(
+              noteId: note.id,
+              templateIdx: 0,
+              deckId: deck.exactId ?? Int64(deck.id),
+              due: 0,
+            ),
+          );
+          writer.execute(
+            'INSERT INTO revlog VALUES (?,?,-1,3,9,4,2500,100,1)',
+            [1000 + marker, card.toInt()],
+          );
+          writer.execute('INSERT INTO graves (oid,type,usn) VALUES (?,?,?)', [
+            7000 + marker,
+            2,
+            19,
+          ]);
+          await runtime.flushPendingWrites();
+          final before = _rows(writer);
+          await runtime.close();
+          expect(_physicalRows(path(owner)), before);
+          return before;
+        }
+
+        final originalB = await native('seed disposable control', () {
+          return seed(b, 'Control deck', 2);
+        });
+        final originalA = await native('seed disposable owner', () {
+          return seed(a, 'Original deck', 1);
+        });
+        await native('reopen owner with fresh history', () async {
+          await open(a);
+          final lease = await repo.captureUndoHistoryStatus(a.toString());
+          expect(lease?.call()?.canUndo, isFalse);
+          expect(lease?.call()?.canRedo, isFalse);
+          expect(_rows(writer), originalA);
           return true;
         });
-        releaseQueue.complete();
-        await native('wait for held profile persistence', () async {
-          await entered.future;
-          return true;
-        });
-        expect(
-          await native('queued old read must reject', () async {
-            await queueBlock;
-            return await lateOwnerRead == null;
-          }),
-          isTrue,
+
+        var deckDataChanges = 0;
+        final messengerKey = GlobalKey<ScaffoldMessengerState>();
+        Widget picker(ProfileId owner) => MaterialApp(
+          scaffoldMessengerKey: messengerKey,
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DeckPickerScreen(
+            repository: repo,
+            profileId: owner.toString(),
+            onDeckDataChanged: () async {
+              deckDataChanges++;
+            },
+          ),
         );
-        await tester.pump();
-        await tester.pump();
+        await tester.pumpWidget(picker(a));
+        final screen = find.byType(DeckPickerScreen, skipOffstage: false);
+        final retained = tester.state(screen);
+        final menu = find.byKey(
+          const ValueKey('deck-picker-maintenance-menu'),
+          skipOffstage: false,
+        );
+        final status = find.byKey(
+          const ValueKey('deck-picker-undo-history-status'),
+        );
+        final undoHead = find.byKey(const ValueKey('deck-picker-undo-history-head'));
+        final redoHead = find.byKey(const ValueKey('deck-picker-redo-history-head'));
+        final snackbarUndo = find.widgetWithText(
+          SnackBarAction,
+          strings.collectionOperationUndo(strings.collectionUndoLabelRenameDeck),
+        );
+        final snackbarRedo = find.widgetWithText(
+          SnackBarAction,
+          strings.collectionOperationRedo(strings.collectionUndoLabelRenameDeck),
+        );
+        final semantics = tester.ensureSemantics();
+        addTearDown(semantics.dispose);
+
+        Future<void> dismissTransientSnackBars() async {
+          messengerKey.currentState!.clearSnackBars();
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> openMenu() async {
+          await tester.tap(menu.hitTestable());
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> closeMenu() async {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        }
+
+        void expectHead(Finder head, String label) {
+          expect(head, findsOneWidget);
+          final semantics = tester.widget<Semantics>(head).properties;
+          expect(semantics.value, label);
+          expect(semantics.button, isNot(true));
+          expect(semantics.onTap, isNull);
+          expect(find.descendant(
+            of: head,
+            matching: find.byType(InkWell),
+          ), findsNothing);
+        }
+
+        Future<void> rename(String before, String after) async {
+          final more = find.byTooltip(strings.deckActions(before));
+          await _until(tester, 'deck menu for $before', () => more.evaluate().isNotEmpty);
+          await tester.tap(more.hitTestable());
+          await tester.pumpAndSettle();
+          final item = find.widgetWithText(ListTile, strings.renameDeck);
+          await tester.ensureVisible(item);
+          await tester.tap(item.hitTestable());
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.byKey(const ValueKey('rename-deck-name')),
+            after,
+          );
+          await tester.tap(find.widgetWithText(FilledButton, strings.rename));
+          await _until(tester, 'real rename Undo snackbar', () {
+            return snackbarUndo.evaluate().isNotEmpty;
+          });
+          expect(find.text(after), findsOneWidget);
+        }
+
+        await _until(tester, 'initial deck', () {
+          return find.text('Original deck').evaluate().isNotEmpty;
+        });
+        await openMenu();
+        expect(status, findsNothing);
+        await closeMenu();
+
+        await rename('Original deck', 'First rename');
+        await dismissTransientSnackBars();
+        expect(snackbarUndo, findsNothing);
+        final renamedA = _rows(writer);
+        final generationA = repo.collectionUndoGeneration;
+        await openMenu();
+        expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
+        expect(redoHead, findsNothing);
+        expect(_rows(writer), renamedA);
+        expect(repo.collectionUndoGeneration, generationA);
+        await closeMenu();
+
+        // Use the real contextual Undo on the next rename. The first rename
+        // already proved the menu is independent of its expired snackbar.
+        await rename('First rename', 'Second rename');
+        await tester.tap(snackbarUndo.hitTestable());
+        await _until(tester, 'contextual undo restored the first name', () {
+          return find.text('First rename').evaluate().isNotEmpty &&
+              repo.canRedoCollectionOperation;
+        });
+        var undoRowsA = _rows(writer);
+        var undoGenerationA = repo.collectionUndoGeneration;
+        await openMenu();
+        expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
+        expectHead(redoHead, strings.collectionUndoLabelRenameDeck);
+        expect(_rows(writer), undoRowsA);
+        expect(repo.collectionUndoGeneration, undoGenerationA);
+        await closeMenu();
+
+        // Exercise the real contextual Redo, then create a new paired Undo/Redo
+        // head so the held profile transition starts with both positive heads.
+        await tester.tap(snackbarRedo.hitTestable());
+        await _until(tester, 'contextual redo restored the second name', () {
+          return find.text('Second rename').evaluate().isNotEmpty &&
+              repo.canUndoCollectionOperation &&
+              !repo.canRedoCollectionOperation;
+        });
+        final redoneRowsA = _rows(writer);
+        final redoneGenerationA = repo.collectionUndoGeneration;
+        expect(redoneRowsA, isNot(undoRowsA));
+        expect(redoneGenerationA, greaterThan(undoGenerationA));
+        await openMenu();
+        expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
+        expect(redoHead, findsNothing);
+        expect(_rows(writer), redoneRowsA);
+        expect(repo.collectionUndoGeneration, redoneGenerationA);
+        await closeMenu();
+        await dismissTransientSnackBars();
+
+        await rename('Second rename', 'Third rename');
+        await tester.tap(snackbarUndo.hitTestable());
+        await _until(tester, 'third rename undo restores the second name', () {
+          return find.text('Second rename').evaluate().isNotEmpty &&
+              repo.canUndoCollectionOperation &&
+              repo.canRedoCollectionOperation;
+        });
+        undoRowsA = _rows(writer);
+        undoGenerationA = repo.collectionUndoGeneration;
+        await openMenu();
+        expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
+        expectHead(redoHead, strings.collectionUndoLabelRenameDeck);
+        expect(_rows(writer), undoRowsA);
+        expect(repo.collectionUndoGeneration, undoGenerationA);
+
+        DeckPickerUndoHistorySnapshot? Function()? aLease;
+        await native(
+          'capture owner before held profile transition',
+          () async {
+            aLease = await repo.captureUndoHistoryStatus(a.toString());
+            return true;
+          },
+        );
+        expect(aLease?.call()?.canRedo, isTrue);
+        final queueEntered = Completer<void>();
+        final releaseQueue = Completer<void>();
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        late Future<void> queueBlock;
+        late Future<void> switching;
+        late Future<DeckPickerUndoHistorySnapshot? Function()?> lateOwnerRead;
+        try {
+          await native('hold real SQLite queue before capturing owner', () async {
+            queueBlock = runtime.withCapturedSqliteCollection(
+              a,
+              runtime.storage!,
+              (_) async {
+                queueEntered.complete();
+                await releaseQueue.future;
+              },
+            );
+            await queueEntered.future;
+            // Capture while A is ready, but leave admission behind queueBlock.
+            lateOwnerRead = repo.captureUndoHistoryStatus(a.toString());
+            switching = runtime.switchProfile(b, () async {
+              entered.complete();
+              await release.future;
+            });
+            return true;
+          });
+          releaseQueue.complete();
+          await native('wait for held profile persistence', () async {
+            await entered.future;
+            return true;
+          });
+          expect(
+            await native('queued old read must reject', () async {
+              await queueBlock;
+              return await lateOwnerRead == null;
+            }),
+            isTrue,
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(identical(tester.state(screen), retained), isTrue);
+          expect(status, findsNothing);
+          expect(undoHead, findsNothing);
+          expect(redoHead, findsNothing);
+          expect(_physicalRows(path(a)), undoRowsA);
+        } finally {
+          if (!releaseQueue.isCompleted) releaseQueue.complete();
+          release.complete();
+        }
+        await native('finish held profile transition', () async {
+          await switching;
+          return true;
+        });
+
+        final rowsB = await native('open distinct control after transition', () async {
+          expect(_physicalRows(path(a)), undoRowsA);
+          await open(b);
+          expect(_rows(writer), originalB);
+          // Give B its own different history, so an A label is distinguishable.
+          await repo.createDeck('Only B added this');
+          await runtime.flushPendingWrites();
+          return _rows(writer);
+        });
+        final generationB = repo.collectionUndoGeneration;
+        final deckDataChangesBeforeOwnerEvents = deckDataChanges;
+        await tester.pumpAndSettle();
         expect(identical(tester.state(screen), retained), isTrue);
         expect(status, findsNothing);
-        expect(undoHead, findsNothing);
+        expect(find.text('Second rename', skipOffstage: false), findsOneWidget);
+        expect(find.text('Only B added this', skipOffstage: false), findsNothing);
+        expect(find.text('Control deck', skipOffstage: false), findsNothing);
+        expect(deckDataChanges, deckDataChangesBeforeOwnerEvents);
+        await tester.pumpWidget(picker(b));
+        await _until(tester, 'retained popup now reads only control profile', () {
+          return undoHead.evaluate().isNotEmpty &&
+              tester.widget<Semantics>(undoHead).properties.value ==
+                  strings.collectionUndoLabelCreateDeck;
+        });
+        expect(identical(tester.state(screen), retained), isTrue);
+        expectHead(undoHead, strings.collectionUndoLabelCreateDeck);
         expect(redoHead, findsNothing);
+        expect(_rows(writer), rowsB);
+        expect(repo.collectionUndoGeneration, generationB);
         expect(_physicalRows(path(a)), undoRowsA);
-      } finally {
-        if (!releaseQueue.isCompleted) releaseQueue.complete();
-        release.complete();
-      }
-      await native('finish held profile transition', () async {
-        await switching;
-        return true;
-      });
 
-      final rowsB = await native('open distinct control after transition', () async {
-        expect(_physicalRows(path(a)), undoRowsA);
-        await open(b);
-        expect(_rows(writer), originalB);
-        // Give B its own different history, so an A label is distinguishable.
-        await repo.createDeck('Only B added this');
-        await runtime.flushPendingWrites();
-        return _rows(writer);
-      });
-      final generationB = repo.collectionUndoGeneration;
-      final deckDataChangesBeforeOwnerEvents = deckDataChanges;
-      await tester.pumpAndSettle();
-      expect(identical(tester.state(screen), retained), isTrue);
-      expect(status, findsNothing);
-      expect(find.text('Second rename', skipOffstage: false), findsOneWidget);
-      expect(find.text('Only B added this', skipOffstage: false), findsNothing);
-      expect(find.text('Control deck', skipOffstage: false), findsNothing);
-      expect(deckDataChanges, deckDataChangesBeforeOwnerEvents);
-      await tester.pumpWidget(picker(b));
-      await _until(tester, 'retained popup now reads only control profile', () {
-        return undoHead.evaluate().isNotEmpty &&
-            tester.widget<Semantics>(undoHead).properties.value ==
-                strings.collectionUndoLabelCreateDeck;
-      });
-      expect(identical(tester.state(screen), retained), isTrue);
-      expectHead(undoHead, strings.collectionUndoLabelCreateDeck);
-      expect(redoHead, findsNothing);
-      expect(_rows(writer), rowsB);
-      expect(repo.collectionUndoGeneration, generationB);
-      expect(_physicalRows(path(a)), undoRowsA);
-
-      await native('close control and physically reopen original owner', () async {
-        await open(a);
-        expect(_physicalRows(path(b)), rowsB);
-        expect(_rows(writer), undoRowsA);
-        final fresh = await repo.captureUndoHistoryStatus(a.toString());
-        expect(fresh?.call()?.canUndo, isFalse);
-        expect(fresh?.call()?.canRedo, isFalse);
-        return true;
-      });
-      await tester.pumpWidget(picker(a));
-      await _until(tester, 'no old history after reopening original owner', () {
-        return status.evaluate().isEmpty;
-      });
-      expect(identical(tester.state(screen), retained), isTrue);
-      await closeMenu();
-      expect(find.text('Second rename'), findsOneWidget);
-
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
-      await rename('Second rename', 'Replacement owner rename');
-      final replacementRows = _rows(writer);
-      await openMenu();
-      expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
-      final sameProfileLease = await repo.captureUndoHistoryStatus(a.toString());
-      expect(sameProfileLease?.call()?.canUndo, isTrue);
-
-      // Keep the existing maintenance popup mounted across close/reopen of
-      // the same profile; the old lease must disappear before new data loads.
-      await native('close same-profile SQLite owner', () async {
-        await runtime.close();
-        expect(sameProfileLease?.call(), isNull);
-        expect(_physicalRows(path(a)), replacementRows);
-        return true;
-      });
-      await tester.pump();
-      await tester.pump();
-      expect(status, findsNothing);
-      expect(undoHead, findsNothing);
-      expect(redoHead, findsNothing);
-      expect(identical(tester.state(screen), retained), isTrue);
-
-      final deckDataChangesBeforeReopen = deckDataChanges;
-      final freshRows = await native(
-        'reopen and mutate fresh owner without any picker callback',
-        () async {
+        await native('close control and physically reopen original owner', () async {
           await open(a);
-          expect(sameProfileLease?.call(), isNull);
+          expect(_physicalRows(path(b)), rowsB);
+          expect(_rows(writer), undoRowsA);
           final fresh = await repo.captureUndoHistoryStatus(a.toString());
           expect(fresh?.call()?.canUndo, isFalse);
           expect(fresh?.call()?.canRedo, isFalse);
-          expect(_rows(writer), replacementRows);
-          await repo.createDeck('Only fresh A added this');
-          await runtime.flushPendingWrites();
-          return _rows(writer);
-        },
-      );
-      final freshGeneration = repo.collectionUndoGeneration;
-      await _until(tester, 'ready event rebinds the still-open popup', () {
-        return undoHead.evaluate().isNotEmpty &&
-            tester.widget<Semantics>(undoHead).properties.value ==
-                strings.collectionUndoLabelCreateDeck;
-      });
-      expect(identical(tester.state(screen), retained), isTrue);
-      expectHead(undoHead, strings.collectionUndoLabelCreateDeck);
-      expect(redoHead, findsNothing);
-      expect(_rows(writer), freshRows);
-      expect(repo.collectionUndoGeneration, freshGeneration);
-      expect(deckDataChanges, deckDataChangesBeforeReopen);
-      await closeMenu();
+          return true;
+        });
+        await tester.pumpWidget(picker(a));
+        await _until(tester, 'no old history after reopening original owner', () {
+          return status.evaluate().isEmpty;
+        });
+        expect(identical(tester.state(screen), retained), isTrue);
+        await closeMenu();
+        expect(find.text('Second rename'), findsOneWidget);
 
-      expect(_physicalRows(path(b)), rowsB);
-      expect(tester.takeException(), isNull);
+        await dismissTransientSnackBars();
+        await rename('Second rename', 'Replacement owner rename');
+        final replacementRows = _rows(writer);
+        await openMenu();
+        expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
+        final sameProfileLease = await repo.captureUndoHistoryStatus(a.toString());
+        expect(sameProfileLease?.call()?.canUndo, isTrue);
+
+        // Keep the existing maintenance popup mounted across close/reopen of
+        // the same profile; the old lease must disappear before new data loads.
+        await native('close same-profile SQLite owner', () async {
+          await runtime.close();
+          expect(sameProfileLease?.call(), isNull);
+          expect(_physicalRows(path(a)), replacementRows);
+          return true;
+        });
+        await tester.pump();
+        await tester.pump();
+        expect(status, findsNothing);
+        expect(undoHead, findsNothing);
+        expect(redoHead, findsNothing);
+        expect(identical(tester.state(screen), retained), isTrue);
+
+        final deckDataChangesBeforeReopen = deckDataChanges;
+        final freshRows = await native(
+          'reopen and mutate fresh owner without any picker callback',
+          () async {
+            await open(a);
+            expect(sameProfileLease?.call(), isNull);
+            final fresh = await repo.captureUndoHistoryStatus(a.toString());
+            expect(fresh?.call()?.canUndo, isFalse);
+            expect(fresh?.call()?.canRedo, isFalse);
+            expect(_rows(writer), replacementRows);
+            await repo.createDeck('Only fresh A added this');
+            await runtime.flushPendingWrites();
+            return _rows(writer);
+          },
+        );
+        final freshGeneration = repo.collectionUndoGeneration;
+        await _until(tester, 'ready event rebinds the still-open popup', () {
+          return undoHead.evaluate().isNotEmpty &&
+              tester.widget<Semantics>(undoHead).properties.value ==
+                  strings.collectionUndoLabelCreateDeck;
+        });
+        expect(identical(tester.state(screen), retained), isTrue);
+        expectHead(undoHead, strings.collectionUndoLabelCreateDeck);
+        expect(redoHead, findsNothing);
+        expect(_rows(writer), freshRows);
+        expect(repo.collectionUndoGeneration, freshGeneration);
+        expect(deckDataChanges, deckDataChangesBeforeReopen);
+        await closeMenu();
+
+        expect(_physicalRows(path(b)), rowsB);
+        expect(tester.takeException(), isNull);
+      }
+
+      var failed = false;
+      try {
+        await scenario();
+      } on Object {
+        failed = true;
+        rethrow;
+      } finally {
+        SharedPreferencesAsyncPlatform.instance = previousPrefs;
+        if (!uncertain) {
+          try {
+            // Unsubscribe the picker and drain its queued view work while
+            // Flutter's widget-test clock is still available.
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pumpAndSettle();
+            await native('close disposable collection', () async {
+              final runtime = created;
+              if (runtime != null) await runtime.close();
+              return true;
+            });
+            directory.deleteSync(recursive: true);
+          } on Object {
+            // Never override the earlier assertion. A failed close retains
+            // the disposable collection.
+            if (!failed) rethrow;
+          }
+        }
+      }
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );

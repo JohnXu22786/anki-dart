@@ -1250,7 +1250,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           if (provider.undoHistoryStatusOwnerReadyFor(widget.profileId)) {
             // Refresh this matching view without firing the app's
             // mutation-related onDeckDataChanged callback.
-            setState(() => _load = _requestDecks());
+            setState(() {
+              _load = _requestDecks();
+            });
           }
         });
   }

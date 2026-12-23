@@ -368,7 +368,11 @@ async function waitForFlutterReady(page) {
 
 async function createDeck(page, name, { pointerAdd = false } = {}) {
   if (pointerAdd) {
-    await page.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
+    // Flutter may combine the Add semantics label and tooltip into "Add Add".
+    const add = page.getByRole('button', { name: /^Add(?:\s+Add)?$/, disabled: false });
+    await add.waitFor();
+    if (await add.count() !== 1) throw new Error('Expected one enabled Deck Picker Add');
+    await add.click();
   } else {
     await page.getByRole('button', { name: 'Add' }).press('Enter');
   }

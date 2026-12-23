@@ -5767,7 +5767,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                       },
                     ),
                     if ((previewFailure ??
-                        (rowIssue == null ? null : '${labels.csvTypeColumn}: ${labels.csvDestinationError(rowIssue!.row)}'))
+                        (rowIssue == null
+                            ? null
+                            : '${rowIssue!.isDeck ? labels.csvDeckColumn : labels.csvTypeColumn}: '
+                                '${labels.csvDestinationError(rowIssue!.row)}'))
                         case final failure?) ...[
                       const SizedBox(height: 8),
                       Text(

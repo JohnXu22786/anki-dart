@@ -1224,16 +1224,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     unawaited(_undoHistoryOwnerSubscription?.cancel());
     final generation = ++_undoHistoryOwnerSubscriptionGeneration;
     final repository = widget.repository;
-    final provider = repository is DeckPickerUndoHistoryStatusProvider
-        ? repository
-        : null;
-    if (provider == null) {
+    if (repository is! DeckPickerUndoHistoryStatusProvider) {
       _undoHistoryOwnerSubscription = null;
       _readUndoHistoryStatus = null;
       _refreshOpenUndoHistoryMenu();
       return;
     }
 
+    final provider = repository as DeckPickerUndoHistoryStatusProvider;
     _undoHistoryOwnerSubscription = provider.undoHistoryStatusOwnerChanges
         .listen((eventEpoch) {
           if (!mounted ||

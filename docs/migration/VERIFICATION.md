@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（315）
+## IMPLEMENTED（316）
 - [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
 - [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
 
@@ -224,6 +224,7 @@
 - [A16-01](areas/A16.md) 打开集合统计页并加载报表 — `apps/anki/test/statistics_screen_test.dart`；未覆盖真实 Core/service UI 集成
 - [A16-02](areas/A16.md) 今日回答数和正确率 — `statistics_media_repository_test.dart`；替身数据不能证实Core运行结果
 - [A16-03](areas/A16.md) 查看牌数图并按活跃/暂停/搁置卡片分组 — `statistics_graph_search_test.dart`；需验证卡片分组真实语义和渲染
+- [A16-04](areas/A16.md) 查看新增卡片图 — [#631 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656488)：真实 SQLite 父子/筛选牌组、原始归属、暂停/搁置、日期范围独立及冷重开数据不变；固定日边界与 int64 极值，Widget 图表排序、筛选、加载、空态和错误路径，原间隔图回归，1405 通过、2 跳过。该次 [Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656455)、[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656680) 和 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656103) 通过；未实测 Web 新增图用户路径或同集合 Core 对照，Apple 未运行完成。
 - [A16-06](areas/A16.md) 查看间隔分布图 — [#625 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51437674882/job/158946625071)：真实临时 SQLite 对照长短及零天间隔、复习/重学牌（含暂停与搁置）、牌组筛选、独立历史范围和冷重开数据不变；本地统计视图验证排序桶、筛选、已知空与未提供图区别、加载及错误状态。1400 通过、2 跳过。Web、各设备及实际跨后端同库对照待验。
 - [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 — `statistics_graph_search_test.dart`、`statistics_media_repository_test.dart`；未覆盖搜索语法的完整Core兼容性
 - [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — `reviewer_current_card_info_destination_test.dart`、`browser_card_info_destination_test.dart`、`card_info_screen_test.dart`；导航宿主未由单元测试证明
@@ -322,7 +323,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（123）
+## PARTIAL（122）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -387,7 +388,6 @@
 - [A15-08](areas/A15.md) 读取标准遮挡标记的受支持子集 — occlusion_editor_test.dart:182 group identity, flags and unsupported content
 - [A15-13](areas/A15.md) 从相册/文件等入口提供图像并保留图片遮挡新增所需媒体 — `test/note_editor_image_occlusion_to_intent_test.dart`验证Intent字段，不代表图片选择器/URI权限可用
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — `test/occlusion_editor_test.dart`未覆盖跨平台codec和SVG
-- [A16-04](areas/A16.md) 查看新增卡片图 — `statistics_screen_test.dart`图表投影；本地限制由代码路径可确认
 - [A16-05](areas/A16.md) 查看未来到期图 — `statistics_screen_test.dart`；不涵盖调度器/Core预测
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — `statistics_screen_test.dart`只覆盖响应展示
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — `statistics_media_repository_test.dart`、`statistics_graph_search_test.dart`；未验证时区/日界与真库一致

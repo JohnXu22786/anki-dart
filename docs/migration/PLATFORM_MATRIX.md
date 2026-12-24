@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（313）
+## IMPLEMENTED（314）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -156,6 +156,7 @@
 - [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 — 平台偏好存储和对话框不同
 - [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — Android Fragment导航/生命周期与Flutter Navigator不同
 - [A10-21](areas/A10.md) 本地浏览器 preset: — 共享本地 SQLite 预设解析已接入，按当前或原始牌组匹配；Core 仍走 searchCards / searchNotes。真实 Linux SQLite 验证通过，未实测 Web 的 preset: 用户路径。
+- [A10-24](areas/A10.md) 本地浏览器 deck:current — 本地 SQLite 按资料库实际当前牌组原生名称匹配父子及原始牌组（缺失时 Default）；浏览器下拉筛选独立，当前牌组敏感查询不复用旧结果。Core 仍走 searchCards / searchNotes；各端待验。
 - [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 — Android Fragment/ViewModel；Dart以Flutter状态和异步请求代替。Core与SQLite分支需分别确认
 - [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — 筛选选项由当前集合提供；Flutter表单多选投影与原生Chip/菜单交互不同
 - [A11-03](areas/A11.md) 选择牌组范围并与用户查询组合 — Android目的地由Intent传值；Flutter由screen/controller state保存当前范围
@@ -320,7 +321,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（125）
+## PARTIAL（124）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -348,14 +349,13 @@
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — 语音合成可用不代表有声音选择界面
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — 本地查询未传入文本上下文，字段和重音差异见 A10-25
 - [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — 未知键转单字段后受本地上下文限制，见 A10-23
-- [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — 当前牌组特殊值缺少本地上下文，见 A10-24
+- [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — 本地当前牌组特殊值已接入，见 A10-24；其余指定牌组/笔记类型语义及跨端一致性仍待验
 - [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — SQLite 未提供 regexFieldsByNotetype，通用 n.flds 匹配可能包含应隐藏字段
 - [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 重复搜索需要宿主按笔记类型/字段解析；SQLite不可独立替代Core host逻辑
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 本地预设对应牌组 ID 已接入，见 A10-21；全量转义和错误反馈仍待验证
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 字段构造器已接入，SQLite 编译命名字段受限，见 A10-23
 - [A10-22](areas/A10.md) 本地浏览器 dupe: — SQLite 缺少 duplicatesContext 时抛 ArgumentError。Core 走 searchCards / searchNotes
 - [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — SQLite 缺少 fieldSearchContext 时，非全字段特例会抛 ArgumentError。Core 走 searchCards / searchNotes
-- [A10-24](areas/A10.md) 本地浏览器 deck:current — SQLite 缺少 currentDeckName 时回退 Default。Core 走 searchCards / searchNotes
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — SQLite 缺少 textSearchContext 时默认不忽略重音，字段可见性也需对照。Core 走 searchCards / searchNotes
 - [A11-12](areas/A11.md) 删除选中卡片所属笔记 — 绕过 _batch 确认，存在误删同笔记其他卡片的风险
 - [A11-21](areas/A11.md) 批量改期 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照

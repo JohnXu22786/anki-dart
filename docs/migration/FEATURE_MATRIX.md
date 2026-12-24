@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 313 · PARTIAL 125 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 314 · PARTIAL 124 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -220,7 +220,7 @@ VERIFIED 0 · IMPLEMENTED 313 · PARTIAL 125 · MISSING 15 · BLOCKED 0 · EXCLU
 | [A10-21](areas/A10.md) | 本地浏览器 preset: | IMPLEMENTED |
 | [A10-22](areas/A10.md) | 本地浏览器 dupe: | PARTIAL |
 | [A10-23](areas/A10.md) | 本地浏览器 指定字段 Front: | PARTIAL |
-| [A10-24](areas/A10.md) | 本地浏览器 deck:current | PARTIAL |
+| [A10-24](areas/A10.md) | 本地浏览器 deck:current | IMPLEMENTED |
 | [A10-25](areas/A10.md) | 本地浏览器 普通文本重音及字段可见性 | PARTIAL |
 | [A11-01](areas/A11.md) | 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 | IMPLEMENTED |
 | [A11-02](areas/A11.md) | 按标签、旗标、卡片状态、笔记类型等过滤结果 | IMPLEMENTED |

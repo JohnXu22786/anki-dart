@@ -2835,6 +2835,9 @@ final class CollectionCardBrowserController
         tags: note.tags,
         availableTags: availableTags.vals,
         notetypeId: note.notetypeId,
+        isCloze:
+            notetype.config.kind ==
+            notetypes_proto.Notetype_Config_Kind.KIND_CLOZE,
         isImageOcclusion: imageFieldIndex != null,
         imageFieldIndex: imageFieldIndex,
         noteTypes: _sortedCoreNoteTypes(
@@ -2861,6 +2864,7 @@ final class CollectionCardBrowserController
       noteTypes: _sortedNewNoteTypes(
         await storage.getNotetypesByIds(await storage.getAllNotetypeIds()),
       ),
+      isCloze: notetype.single.isCloze,
       isImageOcclusion: notetype.single.isImageOcclusion,
       imageFieldIndex: _imageIndex(notetype.single),
       labels: fields.map((field) => field.name).toList(growable: false),
@@ -3748,6 +3752,9 @@ final class CollectionCardBrowserController
           labels: notetype.fields.map((field) => field.name).toList(),
           values: note.fields,
           availableTags: tags.vals,
+          isCloze:
+              notetype.config.kind ==
+              notetypes_proto.Notetype_Config_Kind.KIND_CLOZE,
           isImageOcclusion: imageFieldIndex != null,
           imageFieldIndex: imageFieldIndex,
         ),
@@ -3821,6 +3828,7 @@ final class CollectionCardBrowserController
       note: note,
       noteTypes: sortedTypes,
       content: NoteEditorContent(
+        isCloze: notetype.isCloze,
         isImageOcclusion: notetype.isImageOcclusion,
         imageFieldIndex: _imageIndex(notetype),
         labels: notetype.fields.map((field) => field.name).toList(),
@@ -4341,6 +4349,9 @@ final class CollectionCardBrowserController
           values: note.fields,
           tags: tags,
           availableTags: availableTags.vals,
+          isCloze:
+              notetype.config.kind ==
+              notetypes_proto.Notetype_Config_Kind.KIND_CLOZE,
           isImageOcclusion: imageFieldIndex != null,
           imageFieldIndex: imageFieldIndex,
         ),
@@ -4447,6 +4458,7 @@ final class CollectionCardBrowserController
         await storage.getNotetypesByIds(await storage.getAllNotetypeIds()),
       ),
       content: NoteEditorContent(
+        isCloze: notetype.isCloze,
         isImageOcclusion: notetype.isImageOcclusion,
         imageFieldIndex: _imageIndex(notetype),
         labels: notetype.fields.map((field) => field.name).toList(),

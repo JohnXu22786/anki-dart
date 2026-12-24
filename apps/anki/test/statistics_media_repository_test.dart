@@ -12,6 +12,7 @@ import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/core_backend_transport_stub.dart';
 import 'package:anki_app/statistics_media_repository.dart';
 import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks_proto;
 import 'package:anki_backend_protocol/anki/media.pb.dart'
     show CheckMediaResponse, TrashMediaFilesRequest;
 import 'package:anki_backend_protocol/anki/collection.pb.dart'
@@ -37,138 +38,363 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
-  test('SQLite interval buckets count selected review and relearn cards', () async {
-    final directory = Directory.systemTemp.createTempSync('anki-intervals-');
-    final filename = '${directory.path}/collection.anki2';
-    const profile = ProfileId.defaultId;
-    late Database db;
-    final runtime = CollectionRuntime(
-      locationForProfile: (_) async => filename,
-      createDriver: () async => CollectionSqliteDriver(
-        openDatabase: (path) => db = sqlite3.open(path),
-      ),
-    );
-    final repository = CollectionStatisticsMediaProvider(runtime);
-    Future<void> open() async {
-      await runtime.openOrCreate(
-        profile,
-        callbacks: (storage) =>
-            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+  test(
+    'added buckets use signed fixed-second cutoff and precise int64 IDs',
+    () {
+      final cutoff = DateTime.utc(2026, 3, 8, 8).millisecondsSinceEpoch ~/ 1000;
+      final report = localStatisticsReport(
+        [],
+        now: DateTime.utc(2026, 3, 8, 7),
+        days: 7,
+        nextDayAt: cutoff,
+        cards: {
+          Int64((cutoff - 86400) * 1000): (type: 0, queue: 0, interval: 0),
+          Int64((cutoff - 86400) * 1000 + 999): (
+            type: 2,
+            queue: -1,
+            interval: 1,
+          ),
+          Int64((cutoff - 82800) * 1000): (type: 1, queue: 1, interval: 0),
+          Int64(cutoff * 1000 + 999): (type: 3, queue: -2, interval: 1),
+          Int64((cutoff + 1) * 1000): (type: 0, queue: 0, interval: 0),
+          Int64.parseInt('9223372036854775807'): (
+            type: 0,
+            queue: 0,
+            interval: 0,
+          ),
+          Int64.parseInt('-9223372036854775808'): (
+            type: 0,
+            queue: 0,
+            interval: 0,
+          ),
+        },
       );
-    }
+      expect(report.hasAdded(), isTrue);
+      expect(report.added.added, {
+        -2147483648: 1,
+        -1: 2,
+        0: 2,
+        1: 1,
+        2147483647: 1,
+      });
+      expect(report.reviews.count, isEmpty);
+    },
+  );
 
-    Map<String, Object> snapshot(Database connection) => {
-      for (final (table, order) in [
-        ('notes', 'id'),
-        ('cards', 'id'),
-        ('revlog', 'id'),
-        ('graves', 'oid, type'),
-        ('decks', 'id'),
-      ])
-        table: [
-          for (final row in connection.select('SELECT * FROM $table ORDER BY $order'))
-            row.values.toList(),
-        ],
-    };
+  test(
+    'SQLite added buckets include all selected cards and survive reopen',
+    () async {
+      final directory = Directory.systemTemp.createTempSync('anki-added-');
+      final filename = '${directory.path}/collection.anki2';
+      const profile = ProfileId.defaultId;
+      late Database db;
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => filename,
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (path) => db = sqlite3.open(path),
+        ),
+      );
+      final repository = CollectionStatisticsMediaProvider(runtime);
 
-    Map<String, Object> coldSnapshot() {
-      final connection = sqlite3.open(filename, mode: OpenMode.readOnly);
-      try {
-        registerUnicaseCollation(connection);
-        return snapshot(connection);
-      } finally {
-        connection.close();
+      Future<void> open() async {
+        await runtime.openOrCreate(
+          profile,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
       }
-    }
 
-    try {
-      await open();
-      final storage = runtime.storage!;
-      final sideDeck = await storage.getOrCreateNormalDeckUndoable('Side');
-      final types = await storage.getNotetypesByIds(
-        await storage.getAllNotetypeIds(),
-      );
-      final basic = types.firstWhere((type) => type.name == 'Basic');
-      final cards = <Int64>[];
-      for (final (type, queue, interval, side) in [
-        (0, 0, 1, false), // New: same interval as reviews, but not counted.
-        (1, 1, 21, false), // Learning: same interval as reviews, not counted.
-        (2, 2, 1, false),
-        (2, -1, 21, false),
-        (3, -2, 1, false),
-        (3, 1, 21, true),
-        (2, 2, 0, true), // An actual zero-day interval is a real bucket.
-      ]) {
-        final note = models.Note.newNote(
-          basic,
-          randomU64: () => BigInt.from(cards.length + 20),
-        )
-          ..setField(0, 'Interval fixture ${cards.length}')
-          ..setField(1, 'Answer')
-          ..prepareForUpdate(basic, normalizeText: false);
-        await storage.addNote(note);
-        final id = await storage.addCard(
-          models.Card.newCard(
-            noteId: note.id,
-            templateIdx: 0,
-            deckId: side ? sideDeck.id : Int64.ONE,
-            due: 0,
+      Map<String, Object> snapshot(Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid, type'),
+          ('decks', 'id'),
+          ('config', 'key'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+
+      Map<String, Object> coldSnapshot() {
+        final connection = sqlite3.open(filename, mode: OpenMode.readOnly);
+        try {
+          registerUnicaseCollation(connection);
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      try {
+        await open();
+        final storage = runtime.storage!;
+        final parent = await storage.getOrCreateNormalDeck('Added parent');
+        final child = await storage.getOrCreateNormalDeck(
+          'Added parent::Child',
+        );
+        final other = await storage.getOrCreateNormalDeck('Added other');
+        final filtered = storage.decks.addDeck(
+          models.Deck(
+            name: 'Added filtered',
+            kind: models.DeckKind.filtered(decks_proto.Deck_Filtered()),
           ),
         );
-        db.execute('UPDATE cards SET type=?,queue=?,ivl=? WHERE id=?', [
-          type, queue, interval, id.toInt(),
+        final types = await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        );
+        final basic = types.firstWhere((type) => type.name == 'Basic');
+        final cutoff = storage.timingTodayForNow().nextDayAt;
+        var fixture = 0;
+        for (final (offsetMs, deck, original, type, queue) in [
+          (-86401000, parent.id, Int64.ZERO, 0, 0),
+          (-86400000, child.id, Int64.ZERO, 1, 1),
+          (-86399000, child.id, Int64.ZERO, 2, -1),
+          (-40 * 86400000, filtered.id, child.id, 2, 2),
+          (0, other.id, Int64.ZERO, 0, 0),
+          (999, parent.id, Int64.ZERO, 3, 1),
+          (1000, other.id, Int64.ZERO, 2, 2),
+          (86401000, child.id, Int64.ZERO, 3, -2),
+        ]) {
+          final note =
+              models.Note.newNote(
+                  basic,
+                  randomU64: () => BigInt.from(++fixture + 20),
+                )
+                ..setField(0, 'Added fixture $fixture')
+                ..setField(1, 'Answer')
+                ..prepareForUpdate(basic, normalizeText: false);
+          await storage.addNote(note);
+          final cardId = await storage.addCard(
+            models.Card.newCard(
+              noteId: note.id,
+              templateIdx: 0,
+              deckId: deck,
+              due: 0,
+            ),
+          );
+          // Change only fixture card IDs before any revlog has been created.
+          // Each ID is distinct and all dependent note/deck IDs stay valid.
+          db.execute(
+            'UPDATE cards SET id=?, type=?, queue=?, odid=? WHERE id=?',
+            [
+              cutoff * 1000 + offsetMs,
+              type,
+              queue,
+              original.toInt(),
+              cardId.toInt(),
+            ],
+          );
+        }
+        await runtime.flushPendingWrites();
+        final before = snapshot(db);
+
+        Future<void> checkBuckets() async {
+          expect(runtime.storage!.timingTodayForNow().nextDayAt, cutoff);
+          final all = await repository.loadStatisticsReport(days: 7);
+          expect(all.hasAdded(), isTrue);
+          expect(all.added.added, {-40: 1, -1: 2, 0: 3, 1: 1, 2: 1});
+          expect(all.reviews.count, isEmpty);
+          final history = await repository.loadStatisticsReport(days: 0);
+          expect(history.added.added, all.added.added);
+          final p = await repository.loadStatisticsReport(
+            search: 'deck:"Added parent"',
+          );
+          expect(p.added.added, {-40: 1, -1: 2, 0: 2, 2: 1});
+          final c = await repository.loadStatisticsReport(
+            search: 'deck:"Added parent::Child"',
+          );
+          expect(c.added.added, {-40: 1, -1: 1, 0: 1, 2: 1});
+          final f = await repository.loadStatisticsReport(
+            search: 'deck:filtered',
+          );
+          expect(f.added.added, {-40: 1});
+          final o = await repository.loadStatisticsReport(
+            search: 'deck:"Added other"',
+          );
+          expect(o.added.added, {0: 1, 1: 1});
+          final inactive = await repository.loadStatisticsReport(
+            search: 'is:suspended OR is:buried',
+          );
+          expect(inactive.added.added, {0: 1, 2: 1});
+          final noMatch = await repository.loadStatisticsReport(
+            search: 'deck:Missing',
+          );
+          expect(noMatch.hasAdded(), isTrue);
+          expect(noMatch.added.added, isEmpty);
+          expect(snapshot(db), before);
+        }
+
+        await checkBuckets();
+        await runtime.close();
+        expect(coldSnapshot(), before);
+        await open();
+        await checkBuckets();
+        await runtime.close();
+        expect(coldSnapshot(), before);
+      } finally {
+        await runtime.close();
+        directory.deleteSync(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'SQLite interval buckets count selected review and relearn cards',
+    () async {
+      final directory = Directory.systemTemp.createTempSync('anki-intervals-');
+      final filename = '${directory.path}/collection.anki2';
+      const profile = ProfileId.defaultId;
+      late Database db;
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => filename,
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (path) => db = sqlite3.open(path),
+        ),
+      );
+      final repository = CollectionStatisticsMediaProvider(runtime);
+      Future<void> open() async {
+        await runtime.openOrCreate(
+          profile,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+      }
+
+      Map<String, Object> snapshot(Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid, type'),
+          ('decks', 'id'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+
+      Map<String, Object> coldSnapshot() {
+        final connection = sqlite3.open(filename, mode: OpenMode.readOnly);
+        try {
+          registerUnicaseCollation(connection);
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      try {
+        await open();
+        final storage = runtime.storage!;
+        final sideDeck = await storage.getOrCreateNormalDeckUndoable('Side');
+        final types = await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        );
+        final basic = types.firstWhere((type) => type.name == 'Basic');
+        final cards = <Int64>[];
+        for (final (type, queue, interval, side) in [
+          (0, 0, 1, false), // New: same interval as reviews, but not counted.
+          (1, 1, 21, false), // Learning: same interval as reviews, not counted.
+          (2, 2, 1, false),
+          (2, -1, 21, false),
+          (3, -2, 1, false),
+          (3, 1, 21, true),
+          (2, 2, 0, true), // An actual zero-day interval is a real bucket.
+        ]) {
+          final note =
+              models.Note.newNote(
+                  basic,
+                  randomU64: () => BigInt.from(cards.length + 20),
+                )
+                ..setField(0, 'Interval fixture ${cards.length}')
+                ..setField(1, 'Answer')
+                ..prepareForUpdate(basic, normalizeText: false);
+          await storage.addNote(note);
+          final id = await storage.addCard(
+            models.Card.newCard(
+              noteId: note.id,
+              templateIdx: 0,
+              deckId: side ? sideDeck.id : Int64.ONE,
+              due: 0,
+            ),
+          );
+          db.execute('UPDATE cards SET type=?,queue=?,ivl=? WHERE id=?', [
+            type,
+            queue,
+            interval,
+            id.toInt(),
+          ]);
+          cards.add(id);
+        }
+        final older = DateTime.now().subtract(const Duration(days: 40));
+        db.execute('INSERT INTO revlog VALUES (?,?,-1,3,99,4,2500,100,1)', [
+          older.millisecondsSinceEpoch,
+          cards[2].toInt(),
         ]);
-        cards.add(id);
+        final before = snapshot(db);
+
+        Future<void> checkBuckets() async {
+          final all = await repository.loadStatisticsReport(days: 7);
+          expect(all.hasIntervals(), isTrue);
+          expect(all.intervals.intervals, {0: 1, 1: 2, 21: 2});
+          expect(all.reviews.count, isEmpty);
+          final wholeHistory = await repository.loadStatisticsReport(days: 0);
+          expect(wholeHistory.reviews.count, isNotEmpty);
+          expect(wholeHistory.intervals.intervals, all.intervals.intervals);
+          final main = await repository.loadStatisticsReport(
+            search: 'deck:Default',
+          );
+          expect(main.intervals.intervals, {1: 2, 21: 1});
+          final side = await repository.loadStatisticsReport(
+            search: 'deck:Side',
+          );
+          expect(side.intervals.intervals, {0: 1, 21: 1});
+          final newOnly = await repository.loadStatisticsReport(
+            search: 'is:new',
+          );
+          expect(newOnly.cardCounts.includingInactive.newCards, 1);
+          expect(newOnly.hasIntervals(), isTrue);
+          expect(newOnly.intervals.intervals, isEmpty);
+          final noMatch = await repository.loadStatisticsReport(
+            search: 'deck:Missing',
+          );
+          expect(noMatch.hasIntervals(), isTrue);
+          expect(noMatch.intervals.intervals, isEmpty);
+        }
+
+        await checkBuckets();
+        expect(snapshot(db), before);
+        await runtime.close();
+        expect(coldSnapshot(), before);
+
+        await open();
+        await checkBuckets();
+        await runtime.close();
+        expect(coldSnapshot(), before);
+      } finally {
+        await runtime.close();
+        directory.deleteSync(recursive: true);
       }
-      final older = DateTime.now().subtract(const Duration(days: 40));
-      db.execute('INSERT INTO revlog VALUES (?,?,-1,3,99,4,2500,100,1)', [
-        older.millisecondsSinceEpoch,
-        cards[2].toInt(),
-      ]);
-      final before = snapshot(db);
-
-      Future<void> checkBuckets() async {
-        final all = await repository.loadStatisticsReport(days: 7);
-        expect(all.hasIntervals(), isTrue);
-        expect(all.intervals.intervals, {0: 1, 1: 2, 21: 2});
-        expect(all.reviews.count, isEmpty);
-        final wholeHistory = await repository.loadStatisticsReport(days: 0);
-        expect(wholeHistory.reviews.count, isNotEmpty);
-        expect(wholeHistory.intervals.intervals, all.intervals.intervals);
-        final main = await repository.loadStatisticsReport(search: 'deck:Default');
-        expect(main.intervals.intervals, {1: 2, 21: 1});
-        final side = await repository.loadStatisticsReport(search: 'deck:Side');
-        expect(side.intervals.intervals, {0: 1, 21: 1});
-        final newOnly = await repository.loadStatisticsReport(search: 'is:new');
-        expect(newOnly.cardCounts.includingInactive.newCards, 1);
-        expect(newOnly.hasIntervals(), isTrue);
-        expect(newOnly.intervals.intervals, isEmpty);
-        final noMatch = await repository.loadStatisticsReport(search: 'deck:Missing');
-        expect(noMatch.hasIntervals(), isTrue);
-        expect(noMatch.intervals.intervals, isEmpty);
-      }
-
-      await checkBuckets();
-      expect(snapshot(db), before);
-      await runtime.close();
-      expect(coldSnapshot(), before);
-
-      await open();
-      await checkBuckets();
-      await runtime.close();
-      expect(coldSnapshot(), before);
-    } finally {
-      await runtime.close();
-      directory.deleteSync(recursive: true);
-    }
-  });
-
+    },
+  );
 
   test('field-based media resolve without relaxing dynamic protection', () {
     const raw = '<img src="prefix-{{Front}}.png">[sound:{{Back}}]';
-    expect(expandMediaFields(
-      '{{#Front}}[sound:{{Front}}.mp3]{{/Front}}', {'Front': ''},
-    ), isEmpty);
+    expect(
+      expandMediaFields('{{#Front}}[sound:{{Front}}.mp3]{{/Front}}', {
+        'Front': '',
+      }),
+      isEmpty,
+    );
     final mixed = expandMediaFields(
       '[sound:{{Front}}.mp3]{{#Back}}{{^Front}}[video:{{Back}}]{{/Front}}{{/Back}}',
       {'Front': 'cat', 'Back': 'dog'},
@@ -177,27 +403,44 @@ void main() {
     expect(mixed, isNot(contains('[video:dog]')));
     final extra = expandMediaFields(raw, {'Front': 'cat', 'Back': 'voice.mp3'});
     final report = localMediaCheckResponse(
-      [extra], ['prefix-cat.png', 'extra.png'],
-      templates: [('Card', raw)], moveSelected: (_) async {},
+      [extra],
+      ['prefix-cat.png', 'extra.png'],
+      templates: [('Card', raw)],
+      moveSelected: (_) async {},
     );
     expect(report.missing, contains('voice.mp3'));
     expect(report.unused, isNot(contains('prefix-cat.png')));
     expect(report.uncertain, isNotEmpty);
-    expect(expandMediaFields(raw, {'Front': '<script>'}), contains('{{Front}}'));
+    expect(
+      expandMediaFields(raw, {'Front': '<script>'}),
+      contains('{{Front}}'),
+    );
   });
 
   test('conditional report accepts only complete understood ordinary atoms', () {
     const img = '{{#Back}}<img src="cover-{{Front}}.png">{{/Back}}';
     const snd = '{{^Back}}[sound:clip-{{Front}}.mp3]{{/Back}}';
-    expect(expandConditionalMediaFields(img + snd, {
-      'Front': 'shown', 'Back': 'Yes',
-    }), '<img src="cover-shown.png">');
-    expect(expandConditionalMediaFields(img + snd, {
-      'Front': 'quiet', 'Back': '<div><br></div>',
-    }), '[sound:clip-quiet.mp3]');
-    expect(expandConditionalMediaFields(img + snd, {
-      'Front': 'quiet', 'Back': '&nbsp;',
-    }), '<img src="cover-quiet.png">');
+    expect(
+      expandConditionalMediaFields(img + snd, {
+        'Front': 'shown',
+        'Back': 'Yes',
+      }),
+      '<img src="cover-shown.png">',
+    );
+    expect(
+      expandConditionalMediaFields(img + snd, {
+        'Front': 'quiet',
+        'Back': '<div><br></div>',
+      }),
+      '[sound:clip-quiet.mp3]',
+    );
+    expect(
+      expandConditionalMediaFields(img + snd, {
+        'Front': 'quiet',
+        'Back': '&nbsp;',
+      }),
+      '<img src="cover-quiet.png">',
+    );
     for (final unsupported in [
       '{{^Back}}{{ #Unknown }}[sound:other-{{Front}}.mp3]{{/Unknown}}{{/Back}}',
       '{{^Back}}{{text:Back}}{{/Back}}',
@@ -205,17 +448,29 @@ void main() {
       '{{#Back}}[sound:incomplete-{{Front}}.mp3]',
       '<!-- [sound:outside-{{Front}}.mp3] -->',
     ]) {
-      expect(expandConditionalMediaFields(img + unsupported, {
-        'Front': 'shown', 'Back': 'Yes',
-      }), isEmpty, reason: unsupported);
+      expect(
+        expandConditionalMediaFields(img + unsupported, {
+          'Front': 'shown',
+          'Back': 'Yes',
+        }),
+        isEmpty,
+        reason: unsupported,
+      );
     }
-    expect(expandConditionalMediaFields(snd, {
-      'Front': 'track]different', 'Back': '',
-    }), isEmpty);
-    expect(expandConditionalMediaFields(
-      '{{#Back}}{{^Back}}[sound:never-{{Front}}.mp3]{{/Back}}{{/Back}}',
-      {'Front': 'shown', 'Back': 'Yes'},
-    ), isEmpty);
+    expect(
+      expandConditionalMediaFields(snd, {
+        'Front': 'track]different',
+        'Back': '',
+      }),
+      isEmpty,
+    );
+    expect(
+      expandConditionalMediaFields(
+        '{{#Back}}{{^Back}}[sound:never-{{Front}}.mp3]{{/Back}}{{/Back}}',
+        {'Front': 'shown', 'Back': 'Yes'},
+      ),
+      isEmpty,
+    );
   });
 
   test('earlier emitted substitutions cannot hide later media in markup', () {
@@ -223,15 +478,27 @@ void main() {
     const opener = '{{#Back}}<img src="{{Wrapper}}">{{/Back}}';
     final unsafe = {'Front': 'bird', 'Back': 'yes', 'Wrapper': '<!--'};
     expect(expandConditionalMediaFields('{{Wrapper}}$later', unsafe), isEmpty);
-    expect(expandConditionalMediaFields(opener + later, {
-      ...unsafe, 'Wrapper': '"><!--',
-    }), isEmpty);
-    expect(expandConditionalMediaFields('{{Wrapper}}$later', {
-      ...unsafe, 'Wrapper': 'plain text',
-    }), '<img src="cover-bird.png">');
-    expect(expandConditionalMediaFields(
-      '{{^Back}}{{Wrapper}}{{/Back}}$later', unsafe,
-    ), '<img src="cover-bird.png">');
+    expect(
+      expandConditionalMediaFields(opener + later, {
+        ...unsafe,
+        'Wrapper': '"><!--',
+      }),
+      isEmpty,
+    );
+    expect(
+      expandConditionalMediaFields('{{Wrapper}}$later', {
+        ...unsafe,
+        'Wrapper': 'plain text',
+      }),
+      '<img src="cover-bird.png">',
+    );
+    expect(
+      expandConditionalMediaFields(
+        '{{^Back}}{{Wrapper}}{{/Back}}$later',
+        unsafe,
+      ),
+      '<img src="cover-bird.png">',
+    );
   });
 
   test('Core report availability follows collection ownership', () async {

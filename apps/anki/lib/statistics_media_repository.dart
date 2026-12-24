@@ -19,6 +19,7 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsRequest,
         GraphsResponse,
         GraphsResponse_Today,
+        GraphsResponse_Added,
         GraphsResponse_Intervals,
         GraphsResponse_CardCounts_Counts,
         GraphsResponse_CardCounts,
@@ -116,7 +117,9 @@ String expandMediaFields(String template, Map<String, String> fields) {
   final sections = RegExp(r'\{\{\s*([#^/])([^{}]+)\}\}');
   for (final match in sections.allMatches(template)) {
     final field = match[2]!.trim();
-    if (stack.isEmpty) unconditional.write(template.substring(cursor, match.start));
+    if (stack.isEmpty) {
+      unconditional.write(template.substring(cursor, match.start));
+    }
     if (match[1] == '/') {
       if (stack.isEmpty || stack.removeLast() != field) return '';
       if (stack.isEmpty) unconditional.write('{{unresolved:section}}');
@@ -129,15 +132,18 @@ String expandMediaFields(String template, Map<String, String> fields) {
   unconditional.write(template.substring(cursor));
   template = unconditional.toString();
   if (!_fieldMedia.hasMatch(template)) return '';
-  String expand(String raw) => raw.replaceAllMapped(RegExp(r'\{\{([^{}:]+)\}\}'), (match) {
-    final value = fields[match[1]!.trim()];
-    if (value == null || value.contains(RegExp(r'''[<>"'{}\[\]\r\n]'''))) {
-      return match[0]!;
-    }
-    return value;
-  });
+  String expand(String raw) =>
+      raw.replaceAllMapped(RegExp(r'\{\{([^{}:]+)\}\}'), (match) {
+        final value = fields[match[1]!.trim()];
+        if (value == null || value.contains(RegExp(r'''[<>"'{}\[\]\r\n]'''))) {
+          return match[0]!;
+        }
+        return value;
+      });
   final out = StringBuffer();
-  for (final marker in RegExp(r'\[(?:sound|video):[^\]]+\]').allMatches(template)) {
+  for (final marker in RegExp(
+    r'\[(?:sound|video):[^\]]+\]',
+  ).allMatches(template)) {
     if (marker[0]!.contains('{{')) out.writeln(expand(marker[0]!));
   }
   if (template.contains('<')) {
@@ -146,7 +152,9 @@ String expandMediaFields(String template, Map<String, String> fields) {
       for (final name in ['src', 'href', 'poster']) {
         final raw = node.attributes[name];
         if (raw == null || !raw.contains('{{')) continue;
-        final value = expand(raw).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+        final value = expand(raw)
+            .replaceAll('&', '&amp;')
+            .replaceAll('"', '&quot;');
         out.writeln('<img src="$value">');
       }
     }
@@ -154,26 +162,34 @@ String expandMediaFields(String template, Map<String, String> fields) {
   return out.toString();
 }
 
-
-final _mediaSection = RegExp(r'\{\{\s*([#^/])\s*([A-Za-z][A-Za-z0-9 _-]*)\s*\}\}');
+final _mediaSection = RegExp(
+  r'\{\{\s*([#^/])\s*([A-Za-z][A-Za-z0-9 _-]*)\s*\}\}',
+);
 final _mediaField = RegExp(r'\{\{\s*([A-Za-z][A-Za-z0-9 _-]*)\s*\}\}');
-final _sectionImage = RegExp(r'<img[ \t]+src="([^"<>\r\n]+)"[ \t]*>', caseSensitive: false);
+final _sectionImage = RegExp(
+  r'<img[ \t]+src="([^"<>\r\n]+)"[ \t]*>',
+  caseSensitive: false,
+);
 final _sectionSound = RegExp(r'\[sound:([^\[\]\r\n]+)\]');
 final _sectionText = RegExp(r'[^<>{}\[\]]+');
 final _mediaSectionMarker = RegExp(r'\{\{\s*[#^/]');
 final _mediaBasename = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
 final _safeConditionalText = RegExp(r'^[A-Za-z0-9 _.-]*$');
 const _reservedMediaFields = {
-  'frontside', 'tags', 'type', 'deck', 'subdeck', 'card', 'cardid', 'cardflag',
+  'frontside',
+  'tags',
+  'type',
+  'deck',
+  'subdeck',
+  'card',
+  'cardid',
+  'cardflag',
 };
 
 /// Reports complete image/sound atoms inside fully proven active ordinary
 /// sections. Never evaluate HTML, helpers, filters or script. Even inactive
 /// branches must parse successfully before any new references are returned.
-String expandConditionalMediaFields(
-  String format,
-  Map<String, String> fields,
-) {
+String expandConditionalMediaFields(String format, Map<String, String> fields) {
   if (!_fieldMedia.hasMatch(format) || !_mediaSectionMarker.hasMatch(format)) {
     return '';
   }
@@ -198,7 +214,8 @@ String expandConditionalMediaFields(
         final nonempty = !fieldIsEmpty(fields[name]!);
         sections.add((
           name: name,
-          active: (sections.isEmpty || sections.last.active) &&
+          active:
+              (sections.isEmpty || sections.last.active) &&
               (marker == '#' ? nonempty : !nonempty),
         ));
       }
@@ -242,7 +259,9 @@ String expandConditionalMediaFields(
         return '';
       }
       if (rendered && sections.isNotEmpty && substituted) {
-        result.add(image == null ? '[sound:$basename]' : '<img src="$basename">');
+        result.add(
+          image == null ? '[sound:$basename]' : '<img src="$basename">',
+        );
       }
       cursor = atom.end;
       continue;
@@ -607,7 +626,7 @@ bool _isRemoteMedia(String name) =>
     RegExp(r'^(?:[a-z][a-z0-9+.-]*:|//)', caseSensitive: false).hasMatch(name);
 
 /// SQLite computes today's summary, card counts, review counts and times,
-/// intervals, and true retention. Added cards, future due, stability, ease,
+/// added cards, intervals, and true retention. Future due, stability, ease,
 /// difficulty, hours, answer buttons and retrievability require Core.
 final class CollectionStatisticsMediaProvider
     implements StatisticsMediaProvider {
@@ -717,10 +736,15 @@ final class CollectionStatisticsMediaProvider
       final fields = storage.mediaFieldsByNote();
       final dynamicTypes = {
         for (final type in types)
-          if (type.templates.any((t) => [
-            t.config.qFormat, t.config.aFormat,
-            t.config.qFormatBrowser, t.config.aFormatBrowser,
-          ].any(_fieldMedia.hasMatch))) type.id.value: type,
+          if (type.templates.any(
+            (t) => [
+              t.config.qFormat,
+              t.config.aFormat,
+              t.config.qFormatBrowser,
+              t.config.aFormatBrowser,
+            ].any(_fieldMedia.hasMatch),
+          ))
+            type.id.value: type,
       };
       final expanded = <Int64, Set<String>>{};
       final candidates = <Int64, Note>{};
@@ -736,22 +760,30 @@ final class CollectionStatisticsMediaProvider
               type.fields.length == note.fields.length &&
               type.fields.map((field) => field.name).toSet().length ==
                   type.fields.length &&
-              type.templates.any((template) => [
-                template.config.qFormat,
-                template.config.aFormat,
-                template.config.qFormatBrowser,
-                template.config.aFormatBrowser,
-              ].any(_mediaSectionMarker.hasMatch))) {
+              type.templates.any(
+                (template) => [
+                  template.config.qFormat,
+                  template.config.aFormat,
+                  template.config.qFormatBrowser,
+                  template.config.aFormatBrowser,
+                ].any(_mediaSectionMarker.hasMatch),
+              )) {
             candidates[id] = note;
           }
           final values = {
-            for (var i=0; i<type.fields.length && i<note.fields.length; i++)
+            for (
+              var i = 0;
+              i < type.fields.length && i < note.fields.length;
+              i++
+            )
               type.fields[i].name: note.fields[i],
           };
           for (final t in type.templates) {
             for (final format in [
-              t.config.qFormat, t.config.aFormat,
-              t.config.qFormatBrowser, t.config.aFormatBrowser,
+              t.config.qFormat,
+              t.config.aFormat,
+              t.config.qFormatBrowser,
+              t.config.aFormatBrowser,
             ]) {
               final extra = expandMediaFields(format, values);
               if (extra.isNotEmpty) {
@@ -1029,21 +1061,61 @@ GraphsResponse localStatisticsReport(
   // Today includes the exact lower boundary, whereas the graph truncates
   // signed seconds toward zero and puts that second in the prior bucket.
   final local = now.toLocal();
-  final wall = DateTime.utc(local.year, local.month, local.day)
-      .add(rollover)
-      .subtract(local.timeZoneOffset);
-  final cutoff = nextDayAt ??
+  final wall = DateTime.utc(
+    local.year,
+    local.month,
+    local.day,
+  ).add(rollover).subtract(local.timeZoneOffset);
+  final cutoff =
+      nextDayAt ??
       (wall.isAfter(now) ? wall : wall.add(const Duration(days: 1)))
-          .millisecondsSinceEpoch ~/ 1000;
+              .millisecondsSinceEpoch ~/
+          1000;
+  // The added-card graph counts all selected cards, regardless of card state
+  // or review date window. Card IDs encode milliseconds since the epoch.
+  final added = <int, int>{};
+  final secondsPerDay = BigInt.from(Duration.secondsPerDay);
+  final millisecondsPerSecond = BigInt.from(1000);
+  final rolloverSeconds = BigInt.from(cutoff);
+  final minDay = BigInt.from(-2147483648);
+  final maxDay = BigInt.from(2147483647);
+  for (final id in cards.keys) {
+    final seconds = BigInt.parse(id.toString()) ~/ millisecondsPerSecond;
+    final offset = seconds - rolloverSeconds;
+    // Integer division truncates toward zero, already ceil for negatives.
+    // Positive non-integral offsets need one additional bucket.
+    var day = offset ~/ secondsPerDay;
+    if (offset > BigInt.zero &&
+        offset.remainder(secondsPerDay) != BigInt.zero) {
+      day += BigInt.one;
+    }
+    // Mirror the pinned Core floating-point-to-i32 saturating cast.
+    if (day < minDay) day = minDay;
+    if (day > maxDay) day = maxDay;
+    final bucket = day.toInt();
+    added.update(bucket, (count) => count + 1, ifAbsent: () => 1);
+  }
   final counts = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
   final times = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
-  final retentionPeriods = <String, GraphsResponse_TrueRetentionStats_TrueRetention>{
-    for (final name in ['today', 'yesterday', 'week', 'month', 'year', 'allTime'])
-      name: GraphsResponse_TrueRetentionStats_TrueRetention(),
-  };
+  final retentionPeriods =
+      <String, GraphsResponse_TrueRetentionStats_TrueRetention>{
+        for (final name in [
+          'today',
+          'yesterday',
+          'week',
+          'month',
+          'year',
+          'allTime',
+        ])
+          name: GraphsResponse_TrueRetentionStats_TrueRetention(),
+      };
   final retentionRanges = <(String, int, int)>[
     ('today', cutoff - Duration.secondsPerDay, cutoff),
-    ('yesterday', cutoff - 2 * Duration.secondsPerDay, cutoff - Duration.secondsPerDay),
+    (
+      'yesterday',
+      cutoff - 2 * Duration.secondsPerDay,
+      cutoff - Duration.secondsPerDay,
+    ),
     ('week', cutoff - 7 * Duration.secondsPerDay, cutoff),
     ('month', cutoff - 30 * Duration.secondsPerDay, cutoff),
     ('year', cutoff - 365 * Duration.secondsPerDay, cutoff),
@@ -1057,8 +1129,10 @@ GraphsResponse localStatisticsReport(
       continue;
     }
     final reviewSeconds = seconds + cutoff;
-    final intervalEligible = entry.reviewKind == RevlogReviewKind.review ||
-        entry.lastInterval <= -Duration.secondsPerDay || entry.lastInterval >= 1;
+    final intervalEligible =
+        entry.reviewKind == RevlogReviewKind.review ||
+        entry.lastInterval <= -Duration.secondsPerDay ||
+        entry.lastInterval >= 1;
     if (entry.hasRatingAndAffectsScheduling && intervalEligible) {
       for (final (name, start, end) in retentionRanges) {
         if (reviewSeconds < start || reviewSeconds >= end) continue;
@@ -1134,6 +1208,7 @@ GraphsResponse localStatisticsReport(
       includingInactive: all,
     ),
     today: summary,
+    added: GraphsResponse_Added(added: added),
     intervals: GraphsResponse_Intervals(intervals: intervals),
     reviews: GraphsResponse_ReviewCountsAndTimes(count: counts, time: times),
     trueRetention: GraphsResponse_TrueRetentionStats(

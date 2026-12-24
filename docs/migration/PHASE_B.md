@@ -296,7 +296,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 · PARTIAL · 逐项验字段、精确/空/非空/regex选项生成的查询，插入后提交并与Android对照
 - [ ] [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 · IMPLEMENTED · 对空结果、查询错误、预览后返回、编辑后刷新及批量操作做平台集成验收
 - [ ] [A10-21](areas/A10.md) 本地浏览器 preset: · IMPLEMENTED · [#620](https://github.com/JohnXu22786/anki-dart/pull/620) 建两个预设，比较普通及筛选牌组原始 did 的命中；Cards/Notes、未知及带引号名称、空预设、否定/分组和冷重开已在 Linux SQLite 实测；仍待 Web 等宿主及 Core 对照。
-- [ ] [A10-22](areas/A10.md) 本地浏览器 dupe: · PARTIAL · 为同一类型制作两个首字段相同的笔记，比较重复结果
+- [ ] [A10-22](areas/A10.md) 本地浏览器 dupe: · IMPLEMENTED · [#630](https://github.com/JohnXu22786/anki-dart/pull/630) 为同一类型制作两个首字段相同的笔记，比较重复结果；Linux SQLite 已验 HTML/媒体文件名、规范化开关、校验和碰撞排除、异类型及非首字段排除、Cards/Notes、引号/否定/分组、修改后刷新及冷重开不变；仍待 Web 等宿主和 Core 逐项对照。
 - [ ] [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: · PARTIAL · 跨两种字段顺序搜索同名字段并与所有字段通配比较
 - [ ] [A10-24](areas/A10.md) 本地浏览器 deck:current · IMPLEMENTED · [#628](https://github.com/JohnXu22786/anki-dart/pull/628) 选中非默认牌组后核验父子路径；本地 Cards/Notes 的实际父子、独立筛选、引号/否定/分组、筛选牌原始归属、切换和改名及冷重开已验，仍待 Web 等宿主及 Core 对照。
 - [ ] [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 · PARTIAL · 配置忽略重音并排除某字段后比较匹配 ID

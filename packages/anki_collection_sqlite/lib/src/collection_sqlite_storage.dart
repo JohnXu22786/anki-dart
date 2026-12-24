@@ -1550,19 +1550,7 @@ final class CollectionSqliteStorage
     );
     final fieldSearchContext =
         searchNodes.any((node) => node is searchParser.SingleFieldSearch)
-        ? SearchSqlFieldContext([
-            for (final notetype in notetypes)
-              SearchSqlNotetypeFields(
-                notetypeId: BigInt.parse(notetype.id.value.toString()),
-                fields: [
-                  for (var index = 0; index < notetype.fields.length; index++)
-                    SearchSqlField(
-                      name: notetype.fields[index].name,
-                      ordinal: notetype.fields[index].ord ?? index,
-                    ),
-                ],
-              ),
-          ])
+        ? _fieldSearchContextFromNotetypes(notetypes)
         : null;
     final includedRegexContexts = <RegexNotetypeSearchContext>[];
     final includedTextContexts = <TextNotetypeSearchContext>[];
@@ -1630,6 +1618,30 @@ final class CollectionSqliteStorage
       duplicatesContext: duplicatesContext,
     );
   }
+
+  /// Resolves named-field searches against the actual collection catalog.
+  /// Callers should only request this context when a predicate needs it;
+  /// all-field aliases do not need to load note types.
+  Future<SearchSqlFieldContext> resolveFieldSearchContext() async =>
+      _fieldSearchContextFromNotetypes(
+        await getNotetypesByIds(await getAllNotetypeIds()),
+      );
+
+  SearchSqlFieldContext _fieldSearchContextFromNotetypes(
+    Iterable<Notetype> notetypes,
+  ) => SearchSqlFieldContext([
+    for (final notetype in notetypes)
+      SearchSqlNotetypeFields(
+        notetypeId: BigInt.parse(notetype.id.value.toString()),
+        fields: [
+          for (var index = 0; index < notetype.fields.length; index++)
+            SearchSqlField(
+              name: notetype.fields[index].name,
+              ordinal: notetype.fields[index].ord ?? index,
+            ),
+        ],
+      ),
+  ]);
 
   Iterable<searchParser.SearchNode> _searchNodes(searchParser.Node node) sync* {
     switch (node) {

@@ -1181,6 +1181,11 @@ final class CollectionCardBrowserController
     int? issued,
   }) async {
     final generation = issued ?? ++_searchGeneration;
+    final localStorage = collections.coreOwnsCollection
+        ? null
+        : collections.storage;
+    final localProfile = collections.openProfileId;
+    final localLifecycle = collections.pendingCollectionLifecycle;
     if (issued == null) _cachedRequest = null;
     // Direct refreshes must observe sort writes already in flight.
     await _browserWriteTail;
@@ -1232,6 +1237,34 @@ final class CollectionCardBrowserController
     final duplicatesContext = storage.resolveDuplicateSearchContext(
       _collectionCardBrowserDuplicateSearches(root),
     );
+    final needsFieldCatalog = _collectionCardBrowserNeedsFieldCatalog(root);
+    void requireCurrentFieldSearch() {
+      if (generation != _searchGeneration ||
+          _mode != mode ||
+          _sortType != sortType ||
+          !identical(localStorage, storage) ||
+          !identical(collections.storage, storage) ||
+          localProfile == null ||
+          collections.openProfileId != localProfile ||
+          !identical(collections.pendingCollectionLifecycle, localLifecycle) ||
+          collections.sqliteViewTransitionPending) {
+        throw StateError('Browser search was superseded');
+      }
+    }
+
+    SearchSqlFieldContext? fieldSearchContext;
+    if (needsFieldCatalog) {
+      requireCurrentFieldSearch();
+      try {
+        fieldSearchContext = await storage.resolveFieldSearchContext();
+      } catch (_) {
+        // If the owner closed during the catalog read, reject as superseded
+        // rather than exposing a closed-connection error.
+        requireCurrentFieldSearch();
+        rethrow;
+      }
+      requireCurrentFieldSearch();
+    }
     final sortOrder = _compileSortOrder(sortType);
     final plan = compileSearchSqlWithSort(
       root,
@@ -1246,6 +1279,7 @@ final class CollectionCardBrowserController
       ),
       currentDeckName: currentDeckName,
       duplicatesContext: duplicatesContext,
+      fieldSearchContext: fieldSearchContext,
       deckIdsWithChildren: deckIdsWithChildren,
       deckIdsByPreset: {
         for (final entry in presetDecks.entries)
@@ -1367,11 +1401,13 @@ final class CollectionCardBrowserController
         _sortType != sortType) {
       throw StateError('Browser search was superseded');
     }
+    if (needsFieldCatalog) requireCurrentFieldSearch();
     _lastSnapshot = snapshot;
     _cachedDeck = selector;
-    // The current deck ID/name or duplicate first fields can change outside
-    // this controller without changing its request. Keep these searches fresh.
-    _cachedRequest = usesCurrentDeck || duplicatesContext != null
+    // Current deck, duplicate first fields and named-field catalogs can
+    // change outside this controller. Keep these local searches fresh.
+    _cachedRequest =
+        usesCurrentDeck || duplicatesContext != null || needsFieldCatalog
         ? null
         : request;
     return snapshot;
@@ -6071,6 +6107,19 @@ bool _collectionCardBrowserUsesCurrentDeck(Node node) => switch (node) {
   GroupNode(:final nodes) => nodes.any(_collectionCardBrowserUsesCurrentDeck),
   NegatedNode(node: final child) => _collectionCardBrowserUsesCurrentDeck(child),
   Search(value: Deck(name: 'current')) => true,
+  _ => false,
+};
+
+bool _collectionCardBrowserNeedsFieldCatalog(Node node) => switch (node) {
+  GroupNode(:final nodes) => nodes.any(_collectionCardBrowserNeedsFieldCatalog),
+  NegatedNode(node: final child) => _collectionCardBrowserNeedsFieldCatalog(
+    child,
+  ),
+  Search(value: SingleFieldSearch(:final field)) => !(const {
+    '*',
+    '_*',
+    '*_',
+  }).contains(field),
   _ => false,
 };
 

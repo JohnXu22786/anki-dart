@@ -75,6 +75,60 @@ import 'reviewer_session_controller.dart';
 import 'reviewer_video.dart';
 import 'reviewer_voice_recording.dart';
 
+/// Visibility is scoped to the selected study deck, not the card's deck.
+typedef ReviewerWhiteboardOwner = ({String profileId, Int64 selectedDeckId});
+
+final class ReviewerWhiteboardPreferences {
+  const ReviewerWhiteboardPreferences({this.read, this.write});
+
+  final Future<bool?> Function(String key)? read;
+  final Future<void> Function(String key, bool visible)? write;
+  static final _pending = <String, Future<void>>{};
+  static const _readTimeout = Duration(seconds: 2);
+
+  static String keyFor(ReviewerWhiteboardOwner owner) =>
+      'reviewer.whiteboard.visible.${Uri.encodeComponent(owner.profileId)}.${owner.selectedDeckId}';
+
+  // Serialize reads and writes across route instances for the exact same key.
+  // A failed operation must not poison the next route's queue.
+  Future<T> _serialize<T>(String key, Future<T> Function() operation) {
+    final predecessor = _pending[key] ?? Future<void>.value();
+    final result = predecessor.then((_) => operation());
+    final tail = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    _pending[key] = tail;
+    unawaited(
+      tail.then((_) {
+        if (identical(_pending[key], tail)) _pending.remove(key);
+      }),
+    );
+    return result;
+  }
+
+  Future<bool> load(ReviewerWhiteboardOwner owner) {
+    final key = keyFor(owner);
+    return _serialize(
+      key,
+      () async =>
+          await (read?.call(key) ?? SharedPreferencesAsync().getBool(key))
+              .timeout(_readTimeout) ??
+          false,
+    );
+  }
+
+  Future<void> save(ReviewerWhiteboardOwner owner, bool visible) {
+    final key = keyFor(owner);
+    return _serialize(
+      key,
+      () =>
+          write?.call(key, visible) ??
+          SharedPreferencesAsync().setBool(key, visible),
+    );
+  }
+}
+
 /// Shared cross-platform surface for a collection-backed study session.
 final class ReviewerScreen extends StatefulWidget {
   const ReviewerScreen({
@@ -85,6 +139,8 @@ final class ReviewerScreen extends StatefulWidget {
     this.onOpenCardInfo,
     this.resumeCheckpoint,
     this.profileId,
+    this.selectedStudyDeckId,
+    this.whiteboardPreferences = const ReviewerWhiteboardPreferences(),
     this.onShowingAnswerChanged,
     this.voiceRecording,
     this.toggleWakeLock,
@@ -98,6 +154,8 @@ final class ReviewerScreen extends StatefulWidget {
   final ValueChanged<BigInt>? onOpenCardInfo;
   final ReviewSessionCheckpoint? resumeCheckpoint;
   final String? profileId;
+  final Int64? selectedStudyDeckId;
+  final ReviewerWhiteboardPreferences whiteboardPreferences;
   final ValueChanged<bool>? onShowingAnswerChanged;
   final ReviewerVoiceRecording? voiceRecording;
   final Future<void> Function(bool)? toggleWakeLock;
@@ -118,22 +176,49 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   _ReviewerInputBindings? _inputBindings;
   Object? _menuCard;
   ReviewSessionPhase? _menuPhase;
+  int? _menuBoardIntent;
   void _captureMenu() {
+    _menuBoardIntent = _boardVisibilityIntent;
     _menuCard = widget.controller.current?.card;
     _menuPhase = widget.controller.phase;
   }
 
-  bool _allowedWhileDrawing(ViewerCommand command) =>
-      !_drawing ||
-      (command == ViewerCommand.UNDO &&
-          widget.controller.phase == ReviewSessionPhase.finished) ||
-      const {
-        ViewerCommand.TOGGLE_WHITEBOARD,
-        ViewerCommand.TOGGLE_ERASER,
-        ViewerCommand.CLEAR_WHITEBOARD,
-        ViewerCommand.CHANGE_WHITEBOARD_PEN_COLOR,
-        ViewerCommand.SHOW_ANSWER,
-      }.contains(command);
+  bool _allowedWhileDrawing(ViewerCommand command) {
+    if (_invalidControllerReplacement) return false;
+    if (_boardVisibilityWaiting &&
+        (reviewerFlagCommandOperation(command) != null ||
+            const {
+              ViewerCommand.SHOW_ANSWER,
+              ViewerCommand.ANSWER_AGAIN,
+              ViewerCommand.ANSWER_HARD,
+              ViewerCommand.ANSWER_GOOD,
+              ViewerCommand.ANSWER_EASY,
+              ViewerCommand.FLAG_MENU,
+              ViewerCommand.BURY_MENU,
+              ViewerCommand.SUSPEND_MENU,
+              ViewerCommand.BURY_CARD,
+              ViewerCommand.BURY_NOTE,
+              ViewerCommand.SUSPEND_CARD,
+              ViewerCommand.SUSPEND_NOTE,
+              ViewerCommand.MARK,
+              ViewerCommand.RESET_PROGRESS,
+              ViewerCommand.DELETE,
+              ViewerCommand.RESCHEDULE_NOTE,
+            }.contains(command))) {
+      return false;
+    }
+    return !_drawing ||
+        (command == ViewerCommand.UNDO &&
+            widget.controller.phase == ReviewSessionPhase.finished) ||
+        const {
+          ViewerCommand.TOGGLE_WHITEBOARD,
+          ViewerCommand.TOGGLE_ERASER,
+          ViewerCommand.CLEAR_WHITEBOARD,
+          ViewerCommand.CHANGE_WHITEBOARD_PEN_COLOR,
+          ViewerCommand.SHOW_ANSWER,
+        }.contains(command);
+  }
+
   int _shownHints = 0;
   Object? _hintCard;
   ReviewSessionPhase? _hintPhase;
@@ -165,6 +250,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   bool _available(ViewerCommand command) {
     final controller = widget.controller;
     if (_drawing ||
+        !_allowedWhileDrawing(command) ||
         controller.isBusy ||
         controller.current == null ||
         (controller is ReviewSessionControllerAdapter &&
@@ -270,10 +356,11 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   Future<void> _chooseAction(ViewerCommand command) async {
     final bindings = _inputBindings;
-    if (bindings == null || _choosingAction) return;
+    if (bindings == null || _choosingAction || !_available(command)) return;
     final controller = widget.controller;
     final card = controller.current?.card;
     final phase = controller.phase;
+    final boardIntent = _boardVisibilityIntent;
     final labels = controlLabels(AppLocalizations.of(context)!);
     final choices = switch (command) {
       ViewerCommand.FLAG_MENU => [
@@ -319,7 +406,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         !identical(bindings, _inputBindings) ||
         !identical(card, controller.current?.card) ||
         controller.phase != phase ||
-        !_available(command)) {
+        boardIntent != _boardVisibilityIntent ||
+        !_available(command) ||
+        !choices.contains(selected) ||
+        !_allowedWhileDrawing(selected)) {
       return;
     }
     // Menu color choices set the flag. Direct shortcuts still toggle it.
@@ -542,11 +632,126 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   Object? _boardCard;
   var _boardKey = GlobalKey<ReviewerBoardState>();
 
+  int _boardVisibilityIntent = 0;
+  bool _boardVisibilityWaiting = false;
+  bool _boardVisibilityUnresolved = false;
+  bool _invalidControllerReplacement = false;
+  late final ReviewerSessionController _boundController;
+
+  ReviewerWhiteboardOwner? get _whiteboardOwner {
+    final profile = widget.profileId;
+    final deck = widget.selectedStudyDeckId;
+    if (profile == null ||
+        profile.isEmpty ||
+        deck == null ||
+        deck <= Int64.ZERO) {
+      return null;
+    }
+    return (profileId: profile, selectedDeckId: deck);
+  }
+
+  void _syncDrawingPause() {
+    final session = _boundController;
+    if (session is ReviewSessionControllerAdapter) {
+      // The adapter's drawing gate also cancels pending auto-advance jobs.
+      // Do not run an automatic rating while visibility is unresolved.
+      session.setDrawing(_drawing || _boardVisibilityUnresolved);
+    }
+  }
+
+  Future<void> _restoreDrawing() async {
+    final intent = ++_boardVisibilityIntent;
+    final owner = _whiteboardOwner;
+    if (owner == null) {
+      _boardVisibilityWaiting = false;
+      _boardVisibilityUnresolved = false;
+      _syncDrawingPause();
+      return;
+    }
+    final controller = _boundController;
+    final preferences = widget.whiteboardPreferences;
+    _boardVisibilityWaiting = true;
+    _boardVisibilityUnresolved = true;
+    _syncDrawingPause();
+    bool current() =>
+        mounted &&
+        !_invalidControllerReplacement &&
+        intent == _boardVisibilityIntent &&
+        identical(widget.controller, controller) &&
+        identical(widget.whiteboardPreferences, preferences) &&
+        _whiteboardOwner == owner;
+    try {
+      // Bound this wait even if a predecessor write for this key is hung.
+      final visible = await preferences
+          .load(owner)
+          .timeout(ReviewerWhiteboardPreferences._readTimeout);
+      if (!current()) return;
+      setState(() {
+        _boardVisibilityWaiting = false;
+        _boardVisibilityUnresolved = false;
+        _drawing = visible;
+      });
+      // Known hidden must release the pause even if the screen was already
+      // hidden. Known visible retains the existing drawing protection.
+      _syncDrawingPause();
+    } catch (_) {
+      if (!current()) return;
+      // A failed or timed-out read must not deadlock manual review. Keep
+      // automatic advance paused until the user explicitly chooses a state.
+      setState(() => _boardVisibilityWaiting = false);
+    }
+  }
+
   void _toggleDrawing() {
+    if (_invalidControllerReplacement) return;
     _reviewFocus.requestFocus();
-    setState(() => _drawing = !_drawing);
-    final session = widget.controller;
-    if (session is ReviewSessionControllerAdapter) session.setDrawing(_drawing);
+    ++_boardVisibilityIntent;
+    setState(() {
+      _boardVisibilityWaiting = false;
+      _boardVisibilityUnresolved = false;
+      _drawing = !_drawing;
+    });
+    _syncDrawingPause();
+    final owner = _whiteboardOwner;
+    if (owner != null) {
+      // Capture immutable ownership and user intent before the asynchronous write.
+      unawaited(
+        widget.whiteboardPreferences
+            .save(owner, _drawing)
+            .catchError((Object _) {}),
+      );
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ReviewerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A session owns its State, listener and answer override. The production
+    // Deck Picker keys this route by owner and session identity.
+    if (_invalidControllerReplacement ||
+        !identical(widget.controller, _boundController)) {
+      if (!_invalidControllerReplacement) {
+        _invalidControllerReplacement = true;
+        ++_boardVisibilityIntent;
+        ++_generation;
+        _boardVisibilityUnresolved = true;
+        _syncDrawingPause();
+        _boundController.stopAutoAdvance();
+        unawaited(_wake.update(false));
+      }
+      return;
+    }
+    if (oldWidget.profileId != widget.profileId ||
+        oldWidget.selectedStudyDeckId != widget.selectedStudyDeckId ||
+        !identical(
+          oldWidget.whiteboardPreferences,
+          widget.whiteboardPreferences,
+        )) {
+      ++_boardVisibilityIntent;
+      _drawing = false;
+      _boardKey = GlobalKey<ReviewerBoardState>();
+      unawaited(_restoreDrawing());
+    }
   }
 
   final _reviewFocus = FocusNode();
@@ -580,6 +785,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     },
   );
   void _syncWake() {
+    if (_invalidControllerReplacement) return;
     unawaited(
       _wake.update(
         _display.keepScreenOn &&
@@ -594,6 +800,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   @override
   void initState() {
     super.initState();
+    _boundController = widget.controller;
     controlsRevision.addListener(_reloadControls);
     _voiceRecording = widget.voiceRecording ?? ReviewerVoiceRecording();
     WidgetsBinding.instance.addObserver(this);
@@ -607,6 +814,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
       didChangeAppLifecycleState(lifecycle);
     }
+    unawaited(_restoreDrawing());
     _startSession();
   }
 
@@ -621,11 +829,12 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     } else {
       await widget.controller.start();
     }
-    if (!mounted) return;
+    if (!mounted || _invalidControllerReplacement) return;
     _reportShowingAnswer();
   }
 
   void _onControllerChanged() {
+    if (_invalidControllerReplacement) return;
     _reportShowingAnswer();
   }
 
@@ -649,6 +858,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_invalidControllerReplacement) return;
     _visible = ModalRoute.isCurrentOf(context) ?? true;
     _syncWake();
     if (_inputBindingsLoading || _inputBindings != null) return;
@@ -658,6 +868,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   int _generation = 0;
   void _reloadControls() {
+    if (_invalidControllerReplacement) return;
     unawaited(_loadInputBindings());
   }
 
@@ -811,6 +1022,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_invalidControllerReplacement) return;
     _resumed = state == AppLifecycleState.resumed;
     _syncWake();
     if (shouldResetReviewerVoiceForLifecycle(
@@ -969,27 +1181,39 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   @override
   void dispose() {
+    ++_boardVisibilityIntent;
     unawaited(_wake.update(false));
     controlsRevision.removeListener(_reloadControls);
     _reviewFocus.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    widget.controller.removeListener(_onControllerChanged);
-    if (widget.controller is ReviewerAnswerRevealOverride) {
-      (widget.controller as ReviewerAnswerRevealOverride)
+    _boundController.removeListener(_onControllerChanged);
+    if (_boundController is ReviewerAnswerRevealOverride) {
+      (_boundController as ReviewerAnswerRevealOverride)
           .setAnswerRevealOverride(null);
     }
     _answerTimerTicker?.cancel();
     _inputBindings?.gestureParser.dispose();
     _reviewScrollController.dispose();
-    widget.controller.stopAutoAdvance();
+    _boundController.stopAutoAdvance();
     unawaited(_voiceRecording.close());
-    widget.controller.dispose();
+    _boundController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
+    if (_invalidControllerReplacement) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(strings.reviewerTitle),
+          leading: BackButton(onPressed: _close),
+        ),
+        body: const Center(
+          child: Text('Study session changed. Close and reopen the reviewer.'),
+        ),
+      );
+    }
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
@@ -1223,6 +1447,13 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
               ),
             ),
           ),
+        if (_boardVisibilityUnresolved && !_boardVisibilityWaiting)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text(
+              'Whiteboard preference unavailable. Automatic advance is paused until you toggle the whiteboard.',
+            ),
+          ),
         if (controller.error != null)
           MaterialBanner(
             content: Text(strings.reviewerActionFailed),
@@ -1285,7 +1516,9 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                   enabled:
                       voiceControlsAvailable &&
                       !_reviewBlocked(controller) &&
-                      !_drawing,
+                      !_invalidControllerReplacement &&
+                      !_drawing &&
+                      (!_boardVisibilityWaiting || _tools.any(_available)),
                   icon: const Icon(Icons.more_horiz),
                   itemBuilder: (_) => [
                     for (final action in _tools)
@@ -1295,7 +1528,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                           child: Text(controlLabels(strings)[action]!),
                         ),
                     for (final action in ViewerCommand.values)
-                      if (reviewerFlagCommandOperation(action) != null)
+                      if (reviewerFlagCommandOperation(action) != null &&
+                          _allowedWhileDrawing(action))
                         PopupMenuItem(
                           value: action,
                           child: Text(controlLabels(strings)[action]!),
@@ -1304,6 +1538,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                   onSelected: (action) {
                     if (!_drawing &&
                         !_reviewBlocked(controller) &&
+                        _allowedWhileDrawing(action) &&
+                        _menuBoardIntent == _boardVisibilityIntent &&
                         _menuPhase == controller.phase &&
                         identical(_menuCard, controller.current?.card) &&
                         !_dispatchFlag(action, controller)) {
@@ -1348,7 +1584,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                         ),
                     ],
                     onSelected: (action) {
-                      if (_menuPhase == controller.phase &&
+                      if (_menuBoardIntent == _boardVisibilityIntent &&
+                          _menuPhase == controller.phase &&
                           identical(_menuCard, controller.current?.card)) {
                         bindings._executeCommand(action, controller);
                       }
@@ -1445,7 +1682,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                   : SizedBox(
                       width: double.infinity,
                       child: FilledButton(
-                        onPressed: controller.isBusy
+                        onPressed: controller.isBusy || _boardVisibilityWaiting
                             ? null
                             : () => unawaited(
                                 _showTypedAnswer(
@@ -1773,7 +2010,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
             (rating != ReviewRating.hard && rating != ReviewRating.easy))
           FilledButton.tonal(
             key: ValueKey('review-rating-${rating.name}'),
-            onPressed: _drawing || _reviewBlocked(controller)
+            onPressed:
+                _drawing ||
+                    _boardVisibilityWaiting ||
+                    _reviewBlocked(controller)
                 ? null
                 : () => controller.answerCard(rating),
             child: Text(switch (rating) {
@@ -1833,6 +2073,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     ReviewerSessionController controller, {
     bool revealAfterFailure = false,
   }) async {
+    if (_invalidControllerReplacement || _boardVisibilityWaiting) return;
     final strings = AppLocalizations.of(context)!;
     final currentCard = controller.current?.card;
     final comparisonRequest = ++_typedAnswerComparisonRequest;
@@ -1913,11 +2154,16 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     int answerRevision,
   ) =>
       mounted &&
+      !_invalidControllerReplacement &&
+      !_boardVisibilityWaiting &&
       identical(controller.current?.card, card) &&
       _typedAnswerComparisonRequest == request &&
       _typedAnswerRevision == answerRevision;
 
   Future<void> _revealAnswer(ReviewerSessionController controller) {
+    if (_invalidControllerReplacement || _boardVisibilityWaiting) {
+      return Future<void>.value();
+    }
     if (controller is ReviewerAnswerRevealOverride) {
       return (controller as ReviewerAnswerRevealOverride)
           .revealAnswerWithoutOverride();

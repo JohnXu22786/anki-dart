@@ -79,6 +79,7 @@ import 'deck_options_editor.dart'
         DeckOptionsCollectionSettings,
         DeckOptionsEditor,
         DeckOptionsValues,
+        DeckPresetAssociationSource,
         IgnoredBeforeCount;
 import 'card_info_screen.dart';
 import 'reviewer_screen.dart';
@@ -1910,9 +1911,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           : session == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : ReviewerScreen(
-              key: ValueKey('reviewer-${_reviewerDeckId.value}'),
+              key: ValueKey((widget.profileId, _reviewerDeckId.value, session)),
               controller: session,
               profileId: widget.profileId,
+              selectedStudyDeckId: Int64.parseInt(_reviewerDeckId.value!),
               onClose: _closeReviewer,
               onOpenStatistics: _openStatistics,
               onOpenDeckOptions: !hasOptions
@@ -3928,6 +3930,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           canComputeCurrentPresetFsrs && fsrsHealthCheckProvider != null
           ? fsrsHealthCheckProvider.fsrsHealthCheckEnabled
           : true;
+      if (!mounted || !optionsCurrent()) return;
       await showDialog<void>(
         context: context,
         barrierDismissible: false,

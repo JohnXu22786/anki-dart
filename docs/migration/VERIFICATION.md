@@ -349,7 +349,7 @@
 - [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 — `test/reviewer_key_dispatch_test.dart`不能验证真实控制器事件
 - [A08-18](areas/A08.md) 录音与保存按键 — reviewer_screen_test.dart 替身不证明硬件分发
 - [A08-19](areas/A08.md) 白板命令 — reviewer_screen_test.dart 替身不证明硬件分发
-- [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — `test/reviewer_whiteboard_toggle_test.dart`、`apps/anki/test/reviewer_screen_test.dart`；未验证真实宿主注入
+- [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — [#643 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330448)：8 项白板用例通过，实际共享控件验证可见状态、受控启用自动复习读等待/故障、按键/菜单/固定动作、旧回调与同挂载更换资料库/控制器、串行偏好读写；真实临时 SQLite 牌组页以父级、子级、过滤牌组及两个资料库复习同一卡，冷重开核对 notes/cards/revlog/graves 不变。1426 通过、2 跳过。[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330600)、[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330597) 三浏览器及 [Android 通用验收](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330835) 通过；不证明本项 Core/Web/设备、进程重启或描线持久化。
 - [A09-05](areas/A09.md) 导出白板图片 — 无白板文件交付专用测试；历史测试不验证PNG编码和平台文件对话框
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — `test/tts_voice_filter_projection_test.dart`、`test/tts_voice_playback_effects_test.dart`验证投影/效果，不证实平台语音可用
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — `anki_search_parser/test/parser_test.dart`；`anki_search_sql/test/sql_compiler_test.dart`；仅测AST/SQL生成

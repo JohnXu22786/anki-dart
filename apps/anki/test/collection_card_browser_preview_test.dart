@@ -259,6 +259,221 @@ void main() {
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
+  test(
+    'local Browser resolves current deck independently of its selector after reopen',
+    () async {
+      final parent = await storage.getOrCreateNormalDeck('Study (A)+');
+      final child = await storage.getOrCreateNormalDeck('Study (A)+::Child');
+      final decoy = await storage.getOrCreateNormalDeck('Study (A)+ extra');
+      final filtered = storage.decks.addDeck(
+        models.Deck(
+          name: 'Current deck test filtered',
+          kind: models.DeckKind.filtered(decks_proto.Deck_Filtered()),
+        ),
+      );
+      final first = (await storage.getCard(cardIds.first))!;
+      await storage.updateCard(
+        models.Card.fromProto(first.toProto()..deckId = parent.id),
+      );
+      database.execute('UPDATE cards SET did=?, odid=? WHERE id=?', [
+        BigInt.parse(filtered.id.toString()),
+        BigInt.parse(child.id.toString()),
+        BigInt.parse(cardIds[1].toString()),
+      ]);
+
+      Future<(Int64, Int64)> addFixtureNote(String front, Int64 deck) async {
+        final note = models.Note.newNote(
+          basicNotetype,
+          randomU64: () => BigInt.from(front.length),
+        );
+        note
+          ..setField(0, front)
+          ..setField(1, 'Persisted answer')
+          ..prepareForUpdate(basicNotetype, normalizeText: false);
+        await storage.addNote(note);
+        final cardId = await storage.addCard(
+          models.Card.newCard(
+            noteId: note.id,
+            templateIdx: 0,
+            deckId: deck,
+            due: 0,
+          ),
+        );
+        return (cardId, note.id);
+      }
+
+      final (childCard, childNote) = await addFixtureNote(
+        'Current child fixture',
+        child.id,
+      );
+      final (decoyCard, decoyNote) = await addFixtureNote(
+        'Current decoy fixture other',
+        decoy.id,
+      );
+      await storage.selectDeck(parent.id);
+      await runtime.flushPendingWrites();
+
+      Map<String, List<List<Object?>>> snapshot() => {
+        for (final table in ['cards', 'notes', 'revlog', 'graves'])
+          table: [
+            for (final row in database.select(
+              'SELECT * FROM $table ORDER BY ${table == 'graves' ? 'oid, type, usn' : 'id'}',
+            ))
+              row.values.toList(growable: false),
+          ],
+      };
+      final baseline = snapshot();
+
+      Future<CollectionCardBrowserController> browser() async {
+        final controller = CollectionCardBrowserController(
+          runtime,
+          preferences: preferences,
+        );
+        await controller.load();
+        await controller.selectBrowserDeck(null);
+        await controller.updateMode(BrowserColumnMode.cards);
+        return controller;
+      }
+
+      void ids(
+        CardBrowserSnapshot result,
+        List<Int64> expected, {
+        required String reason,
+      }) {
+        expect(
+          result.rows.map((row) => row.id.bigValue),
+          unorderedEquals(expected.map((id) => BigInt.parse(id.toString()))),
+          reason: reason,
+        );
+      }
+
+      List<Object?> currentConfig() => database
+          .select("SELECT * FROM config WHERE key = 'curDeck'")
+          .single
+          .values
+          .toList();
+
+      Future<void> query(
+        CollectionCardBrowserController controller,
+        String search,
+        List<Int64> expected,
+      ) async {
+        final configBefore = currentConfig();
+        final decksBefore = [
+          for (final row in database.select('SELECT * FROM decks ORDER BY id'))
+            row.values.toList(),
+        ];
+        ids(await controller.search(search), expected, reason: search);
+        expect(currentConfig(), configBefore);
+        expect(
+          database.select('SELECT * FROM decks ORDER BY id')
+              .map((row) => row.values.toList()),
+          decksBefore,
+        );
+        expect(snapshot(), baseline);
+      }
+
+      final parentCards = [cardIds[0], cardIds[1], childCard];
+      final parentNotes = [noteIds.first, childNote];
+      final controller = await browser();
+      const current = 'deck:current';
+
+      expect(storage.currentDeckId, parent.id);
+      await query(controller, current, parentCards);
+      await query(controller, 'deck:"current"', parentCards);
+      await query(
+        controller,
+        '(deck:"current" OR deck:NoSuchDeck) -deck:Default',
+        parentCards,
+      );
+      await query(controller, '-$current', [cardIds.last, decoyCard]);
+      await query(controller, current, parentCards);
+      ids(
+        await controller.selectBrowserDeck(decoy.id),
+        [],
+        reason: 'unrelated Browser selector intersects collection current deck',
+      );
+      expect(storage.currentDeckId, parent.id);
+      ids(
+        await controller.selectBrowserDeck(filtered.id),
+        [cardIds[1]],
+        reason: 'current matches original deck even in a filtered deck',
+      );
+      ids(
+        await controller.selectBrowserDeck(null),
+        parentCards,
+        reason: 'clearing the independent selector restores current results',
+      );
+      expect(storage.currentDeckId, parent.id);
+
+      await controller.updateMode(BrowserColumnMode.notes);
+      await query(controller, current, parentNotes);
+      await query(controller, '-$current', [noteIds.last, decoyNote]);
+      await query(controller, current, parentNotes);
+      await controller.updateMode(BrowserColumnMode.cards);
+      await query(controller, current, parentCards);
+
+      // Keep the request and Browser selection unchanged. The local mode
+      // cache must not reuse the old collection current deck.
+      await storage.selectDeck(child.id);
+      ids(
+        await controller.updateMode(BrowserColumnMode.cards),
+        [cardIds[1], childCard],
+        reason: 'same mode observes current child deck',
+      );
+      await query(controller, current, [cardIds[1], childCard]);
+      await storage.selectDeck(decoy.id);
+      ids(
+        await controller.selectBrowserDeck(null),
+        [decoyCard],
+        reason: 'same Browser selector observes a changed current deck',
+      );
+      await storage.selectDeck(parent.id);
+      ids(
+        await controller.updateMode(BrowserColumnMode.cards),
+        parentCards,
+        reason: 'same mode observes changed collection current deck',
+      );
+
+      // A missing selected deck falls back to Default without repairing or
+      // otherwise mutating the stored selection.
+      final missing = Int64.parseInt('9223372036854775000');
+      expect(storage.decks.getDeck(missing), isNull);
+      await storage.selectDeck(missing);
+      await query(controller, current, [cardIds.last]);
+      expect(storage.currentDeckId, missing);
+
+      // Rename the current deck and reuse its old name for the decoy. A stale
+      // name would select the wrong deck even with the same current deck ID.
+      await storage.selectDeck(parent.id);
+      expect(await storage.renameDeck(parent.id, 'Renamed (B)+'), isTrue);
+      expect(await storage.renameDeck(decoy.id, 'Study (A)+'), isTrue);
+      await query(controller, current, parentCards);
+      await query(controller, '-$current', [cardIds.last, decoyCard]);
+      await runtime.flushPendingWrites();
+      expect(snapshot(), baseline);
+
+      final oldStorage = storage;
+      await runtime.close();
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      storage = runtime.storage!;
+      expect(storage, isNot(same(oldStorage)));
+      expect(storage.currentDeckId, parent.id);
+      expect(snapshot(), baseline);
+      final reopened = await browser();
+      await query(reopened, current, parentCards);
+      await query(reopened, '-$current', [cardIds.last, decoyCard]);
+      await reopened.updateMode(BrowserColumnMode.notes);
+      await query(reopened, 'deck:"current"', parentNotes);
+      await query(reopened, '-$current', [noteIds.last, decoyNote]);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
   test('empty cards distinguish missing cloze and rendering failure', () async {
     final repository = CollectionDeckPickerRepository(runtime);
     final type = (await storage.getNotetypesByIds(

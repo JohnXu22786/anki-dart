@@ -1217,6 +1217,15 @@ final class CollectionCardBrowserController
       request,
       selectedDeckId,
     );
+    final usesCurrentDeck = _collectionCardBrowserUsesCurrentDeck(root);
+    // Browser's deck selector is an independent filter; `deck:current`
+    // instead resolves the collection's actual selected deck at search time.
+    final currentDeck = usesCurrentDeck
+        ? storage.decks.getDeck(storage.currentDeckId)
+        : null;
+    final currentDeckName = usesCurrentDeck
+        ? (currentDeck?.name ?? 'Default').replaceAll('::', '\x1f')
+        : null;
     final presetDecks = storage.resolveDeckPresetSearchIds(
       _collectionCardBrowserPresetNames(root),
     );
@@ -1232,6 +1241,7 @@ final class CollectionCardBrowserController
         learnAheadSecs: learnAheadSecs is int ? learnAheadSecs : 1200,
         nextDayAt: BigInt.from(timing.nextDayAt),
       ),
+      currentDeckName: currentDeckName,
       deckIdsWithChildren: deckIdsWithChildren,
       deckIdsByPreset: {
         for (final entry in presetDecks.entries)
@@ -1355,7 +1365,9 @@ final class CollectionCardBrowserController
     }
     _lastSnapshot = snapshot;
     _cachedDeck = selector;
-    _cachedRequest = request;
+    // The current deck ID or name can change outside this controller without
+    // changing the Browser request. Keep these local searches fresh.
+    _cachedRequest = usesCurrentDeck ? null : request;
     return snapshot;
   }
 
@@ -6048,6 +6060,13 @@ Node collectionCardBrowserSearchNode(String query, Int64 selectedDeckId) {
     Search(DeckIdWithChildren(selectedDeckId)),
   ]);
 }
+
+bool _collectionCardBrowserUsesCurrentDeck(Node node) => switch (node) {
+  GroupNode(:final nodes) => nodes.any(_collectionCardBrowserUsesCurrentDeck),
+  NegatedNode(node: final child) => _collectionCardBrowserUsesCurrentDeck(child),
+  Search(value: Deck(name: 'current')) => true,
+  _ => false,
+};
 
 Iterable<String> _collectionCardBrowserPresetNames(Node node) sync* {
   switch (node) {

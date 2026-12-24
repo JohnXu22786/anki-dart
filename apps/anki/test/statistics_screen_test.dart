@@ -33,6 +33,194 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
+    'local future due shows daily load, toggles backlog and follows filters',
+    (tester) async {
+      GraphsResponse report(
+        Map<int, int>? bins, {
+        int dailyLoad = 3,
+        bool otherGraphs = false,
+        bool emptyCollection = false,
+      }) => GraphsResponse(
+        futureDue: bins == null
+            ? null
+            : GraphsResponse_FutureDue(
+                futureDue: bins,
+                dailyLoad: dailyLoad,
+                haveBacklog: bins.keys.any((day) => day < 0),
+              ),
+        added: otherGraphs ? GraphsResponse_Added(added: {-1: 2}) : null,
+        intervals: otherGraphs
+            ? GraphsResponse_Intervals(intervals: {21: 1})
+            : null,
+        cardCounts: GraphsResponse_CardCounts(
+          includingInactive: GraphsResponse_CardCounts_Counts(
+            newCards: emptyCollection ? 0 : 3,
+          ),
+        ),
+        reviews: emptyCollection
+            ? null
+            : GraphsResponse_ReviewCountsAndTimes(
+                count: {
+                  0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 1),
+                },
+              ),
+      );
+      final requests = <String>[];
+      final searchLinks = <String>[];
+      final filter = Completer<GraphsResponse>();
+      var saves = 0;
+      await tester.pumpWidget(
+        _app(
+          () async => const [DeckPickerDeck(id: 2, name: 'Side')],
+          reportNotice: 'Local',
+          // Deliberate trap: local-only toggle must not save Core preferences.
+          saveGraphPreferences: (_) async {
+            saves++;
+          },
+          onSearch: searchLinks.add,
+          loadReport: (search, days) async {
+            requests.add(search);
+            if (search.contains('tag:fail')) throw StateError('report failed');
+            if (search.contains('tag:none')) return report({}, dailyLoad: 0);
+            if (search.contains('tag:absent')) {
+              return report(null, otherGraphs: true);
+            }
+            if (search.contains('tag:emptycollection')) {
+              return report({}, dailyLoad: 0, emptyCollection: true);
+            }
+            if (search.contains('tag:backlogonly')) return report({-2: 4});
+            if (search.isEmpty) {
+              return report({2: 1, -2: 4, 0: 3}, otherGraphs: true);
+            }
+            return filter.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final future = find.byWidgetPredicate(
+        (widget) =>
+            widget is StatisticsBarChart && widget.title == 'Future due',
+      );
+      final added = find.byWidgetPredicate(
+        (widget) =>
+            widget is StatisticsBarChart && widget.title == 'Cards added',
+      );
+      final intervals = find.byWidgetPredicate(
+        (widget) => widget is StatisticsBarChart && widget.title == 'Intervals',
+      );
+      final toggle = find.widgetWithText(
+        SwitchListTile,
+        'Show future review backlog',
+      );
+      String? trailing(String label) =>
+          (tester
+                      .widget<ListTile>(find.widgetWithText(ListTile, label))
+                      .trailing
+                  as Text)
+              .data;
+
+      void expectBuckets(
+        List<(String, num)> expected,
+        String load,
+        String backlog,
+      ) {
+        final chart = tester.widget<StatisticsBarChart>(future);
+        expect(chart.values.map((entry) => (entry.key, entry.value)), expected);
+        expect(chart.searchGraph, isNull);
+        expect(chart.onSearch, isNull);
+        expect(trailing('Daily load'), load);
+        expect(trailing('Backlog'), backlog);
+        expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+        expect(searchLinks, isEmpty);
+        expect(saves, 0);
+      }
+
+      Future<Finder> reveal(Finder target) async {
+        await tester.ensureVisible(target);
+        // The scroll position changes before the new render geometry is laid
+        // out. Wait for that frame and verify the genuine pointer target.
+        await tester.pumpAndSettle();
+        final visible = target.hitTestable();
+        expect(visible, findsOneWidget);
+        return visible;
+      }
+
+      Future<void> switchBacklog() async {
+        await tester.tap(await reveal(toggle));
+        await tester.pumpAndSettle();
+      }
+
+      expectBuckets([('-2', 4), ('0', 3), ('2', 1)], '3', 'true');
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      expect(added, findsOneWidget);
+      expect(intervals, findsOneWidget);
+      final requestCount = requests.length;
+      await switchBacklog();
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      expectBuckets([('0', 3), ('2', 1)], '3', 'true');
+      expect(added, findsOneWidget);
+      expect(intervals, findsOneWidget);
+      expect(requests, hasLength(requestCount));
+
+      final deckPicker = find.byType(DropdownButtonFormField<String>).first;
+      await tester.tap(await reveal(deckPicker));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Side').last);
+      await tester.pump();
+      expect(future, findsNothing);
+      expect(toggle, findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      expect(requests.last, contains('deck:Side'));
+      filter.complete(report({-1: 1, 0: 2}, dailyLoad: 2));
+      await tester.pumpAndSettle();
+      expectBuckets([('0', 2)], '2', 'true');
+
+      Future<void> search(String term) async {
+        final input = await reveal(find.byType(TextField));
+        await tester.enterText(input, term);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+
+      await search('tag:backlogonly');
+      expect(future, findsNothing);
+      expect(find.text('Future due'), findsOneWidget);
+      expect(find.text('No matching cards.'), findsNothing);
+      await switchBacklog();
+      expectBuckets([('-2', 4)], '3', 'true');
+
+      await search('tag:none');
+      expect(future, findsNothing);
+      expect(find.text('Future due'), findsOneWidget);
+      expect(find.text('No matching cards.'), findsOneWidget);
+      expect(trailing('Daily load'), '0');
+      expect(trailing('Backlog'), 'false');
+
+      await search('tag:emptycollection');
+      expect(future, findsNothing);
+      expect(find.text('Future due'), findsOneWidget);
+      expect(find.text('No matching cards.'), findsOneWidget);
+
+      await search('tag:absent');
+      expect(future, findsNothing);
+      expect(find.text('Future due'), findsNothing);
+      expect(toggle, findsNothing);
+      expect(find.text('Daily load'), findsNothing);
+      expect(added, findsOneWidget);
+      expect(intervals, findsOneWidget);
+
+      await search('tag:fail');
+      expect(future, findsNothing);
+      expect(toggle, findsNothing);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+      expect(saves, 0);
+      expect(searchLinks, isEmpty);
+    },
+  );
+
+  testWidgets(
     'local added chart keeps signed sorted buckets and follows filters',
     (tester) async {
       GraphsResponse report(
@@ -49,7 +237,7 @@ void main() {
         reviews: GraphsResponse_ReviewCountsAndTimes(
           count: {0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 1)},
         ),
-        futureDue: GraphsResponse_FutureDue(futureDue: {2: 100}),
+        // Future due is omitted in this Added-specific fixture.
       );
 
       final requests = <String>[];
@@ -143,26 +331,26 @@ void main() {
   testWidgets(
     'local interval chart keeps real zero buckets and follows filters',
     (tester) async {
-      GraphsResponse report(Map<int, int> bins, {bool hasHistory = false}) =>
-          GraphsResponse(
-            intervals: GraphsResponse_Intervals(intervals: bins),
-            cardCounts: GraphsResponse_CardCounts(
-              includingInactive: GraphsResponse_CardCounts_Counts(
-                young: bins.length,
-                newCards: 1,
-              ),
-            ),
-            reviews: hasHistory
-                ? GraphsResponse_ReviewCountsAndTimes(
-                    count: {
-                      0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 1),
-                    },
-                  )
-                : null,
-            // An omitted Added graph stays absent; unsupported future-due data
-            // must still not surface in the local report.
-            futureDue: GraphsResponse_FutureDue(futureDue: {2: 100}),
-          );
+      GraphsResponse report(
+        Map<int, int> bins, {
+        bool hasHistory = false,
+      }) => GraphsResponse(
+        intervals: GraphsResponse_Intervals(intervals: bins),
+        cardCounts: GraphsResponse_CardCounts(
+          includingInactive: GraphsResponse_CardCounts_Counts(
+            young: bins.length,
+            newCards: 1,
+          ),
+        ),
+        reviews: hasHistory
+            ? GraphsResponse_ReviewCountsAndTimes(
+                count: {
+                  0: GraphsResponse_ReviewCountsAndTimes_Reviews(young: 1),
+                },
+              )
+            : null,
+        // Omitted Added and Future due stay absent in this interval fixture.
+      );
 
       GraphsResponse reportWithoutIntervals() => GraphsResponse(
         cardCounts: GraphsResponse_CardCounts(

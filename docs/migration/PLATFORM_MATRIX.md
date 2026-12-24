@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（317）
+## IMPLEMENTED（318）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -226,6 +226,7 @@
 - [A16-02](areas/A16.md) 今日回答数和正确率 — 本地SQLite可计算摘要；Core路径使用协议响应
 - [A16-03](areas/A16.md) 查看牌数图并按活跃/暂停/搁置卡片分组 — Android图由Core报表；Dart有SQLite牌数投影及Core图数据
 - [A16-04](areas/A16.md) 查看新增卡片图 — Core 原报表路径保留；SQLite 本地按选中的全部卡片 ID、下一学习日边界计算有符号新增日桶，显示排序后的图或明确空态，不提供未支持的图表交互；各端及同集合 Core 对照仍待验。
+- [A16-05](areas/A16.md) 查看未来到期图 — Core 原报表路径保留；SQLite 本地使用实际卡片调度字段计算到期日桶、积压及日负载，提供本地积压显示开关（不写入 Core 偏好）和明确空态；不提供未支持的打印或图表搜索交互，各端及同集合 Core 对照仍待验。
 - [A16-06](areas/A16.md) 查看间隔分布图 — 本地 SQLite 按所选卡的 Review/Relearn 类型统计原始天数（含非活跃牌与零天），独立于复习历史日期范围；Core 保留原统计协议。仅开放该本地图，不据此开放其他 Core 专属统计或打印；各宿主待验。
 - [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 — 两端均支持Core搜索；SQLite经`statisticsCards(search)`过滤
 - [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — Android通过Intent/Fragment；Dart用Destination和Flutter页面路由
@@ -324,7 +325,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（121）
+## PARTIAL（120）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -388,7 +389,6 @@
 - [A15-08](areas/A15.md) 读取标准遮挡标记的受支持子集 — occlusion_editor.dart:90–175 只接受 rect、ellipse、polygon、text，编号上限 500，c0 只允许文本，未知属性会拒绝，不能推断全部旧格式兼容
 - [A15-13](areas/A15.md) 从相册/文件等入口提供图像并保留图片遮挡新增所需媒体 — collection_card_browser_controller.dart:2937–2962 未使用 retainForImageOcclusion，discardImage 为空。变换暂存清理另走 discardUnusedMask
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — Flutter预览 `maskImage` 只解码并显示首帧；只有 `MaskFrame.render` 拒绝 `frameCount != 1`，且变换输出PNG。图像编解码支持集取决于平台引擎，不能据此认定SVG可读
-- [A16-05](areas/A16.md) 查看未来到期图 — Core提供未来到期预测；本地SQL路径仅覆盖受限摘要
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — FSRS相关统计依赖Core的排程计算
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A16-09](areas/A16.md) 按小时和回答按钮统计 — 本地SQLite统计图仅为部分覆盖；正式按钮与小时字段需要Core

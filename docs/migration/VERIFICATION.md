@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（318）
+## IMPLEMENTED（319）
 - [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
 - [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
 
@@ -228,6 +228,7 @@
 - [A16-04](areas/A16.md) 查看新增卡片图 — [#631 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656488)：真实 SQLite 父子/筛选牌组、原始归属、暂停/搁置、日期范围独立及冷重开数据不变；固定日边界与 int64 极值，Widget 图表排序、筛选、加载、空态和错误路径，原间隔图回归，1405 通过、2 跳过。该次 [Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656455)、[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656680) 和 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656103) 通过；未实测 Web 新增图用户路径或同集合 Core 对照，Apple 未运行完成。
 - [A16-05](areas/A16.md) 查看未来到期图 — [#638 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51630015821/job/159586745042)：固定秒数/日边界、时间戳阈值和 f32 日负载；真实 SQLite 父子/筛选牌组、原始到期日、暂停与搁置、日期范围及冷重开，非法间隔/原始牌组字段拒绝且不改数据；实际 Widget 积压开关、排序桶、筛选、加载、空态及错误与新增/间隔图回归。1410 通过、2 跳过。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51630015821/job/159586745816) 623 通过；[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51630015821/job/159586745395) 和 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51630015821/job/159586745494) 通过；未实测 Web 未来到期图用户路径、同集合 Core 对照，Apple 未运行完成。
 - [A16-06](areas/A16.md) 查看间隔分布图 — [#625 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51437674882/job/158946625071)：真实临时 SQLite 对照长短及零天间隔、复习/重学牌（含暂停与搁置）、牌组筛选、独立历史范围和冷重开数据不变；本地统计视图验证排序桶、筛选、已知空与未提供图区别、加载及错误状态。1400 通过、2 跳过。Web、各设备及实际跨后端同库对照待验。
+- [A16-09](areas/A16.md) 按小时和回答按钮统计 — [#641 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51649304095/job/159650985561)：固定秒级偏移、原始毫秒边界、有符号截断及各类评分，真实临时 SQLite 牌组过滤与冷重开历史不变；真实可存储 ID 0 与负偏移导致小时不可表示时，小时字段省略而其他图表完整 proto/序列化字节保持一致，物理数据冷重开不变；实际 Widget 验证各时间范围、过滤、已知零与不可用区分。1418 通过、2 跳过，先前图表及填空回归通过。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51649304095/job/159650985623) 623 通过，[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51649304095/job/159650985557) 14 Core 与 8 通用验收及 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51649304095/job/159650985548) 三浏览器通过；不代表实际 Core 与 SQLite 逐桶等价、Web 图表或 Apple 宿主验收。
 - [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 — `statistics_graph_search_test.dart`、`statistics_media_repository_test.dart`；未覆盖搜索语法的完整Core兼容性
 - [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — `reviewer_current_card_info_destination_test.dart`、`browser_card_info_destination_test.dart`、`card_info_screen_test.dart`；导航宿主未由单元测试证明
 - [A16-15](areas/A16.md) 查看单卡复习日志及每次回答详情 — `collection_card_info_controller_test.dart`、`packages/anki_backend_storage/test/revlog_storage_test.dart`；未覆盖Core协议实库
@@ -325,7 +326,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（120）
+## PARTIAL（119）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -391,7 +392,6 @@
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — `test/occlusion_editor_test.dart`未覆盖跨平台codec和SVG
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — `statistics_screen_test.dart`只覆盖响应展示
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — `statistics_media_repository_test.dart`、`statistics_graph_search_test.dart`；未验证时区/日界与真库一致
-- [A16-09](areas/A16.md) 按小时和回答按钮统计 — `statistics_screen_test.dart`只覆盖有响应的展示
 - [A16-11](areas/A16.md) 调整并保存统计图偏好 — `statistics_screen_test.dart`、`statistics_media_repository_test.dart`；未验证跨重启持久化
 - [A16-12](areas/A16.md) 打印/导出统计报表为PDF — `statistics_pdf_report_test.dart`、`statistics_print_report_test.dart`、`statistics_print_host_test.dart`；未验证真实系统打印/文件交付
 - [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — `collection_card_info_controller_test.dart`、`card_info_screen_test.dart`；不证明全部Core字段一致

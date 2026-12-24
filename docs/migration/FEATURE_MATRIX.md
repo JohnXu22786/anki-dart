@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 318 · PARTIAL 120 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 319 · PARTIAL 119 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -336,7 +336,7 @@ VERIFIED 0 · IMPLEMENTED 318 · PARTIAL 120 · MISSING 15 · BLOCKED 0 · EXCLU
 | [A16-06](areas/A16.md) | 查看间隔分布图 | IMPLEMENTED |
 | [A16-07](areas/A16.md) | 查看稳定性、难度及可检索性图 | PARTIAL |
 | [A16-08](areas/A16.md) | 每日复习次数及耗时 | PARTIAL |
-| [A16-09](areas/A16.md) | 按小时和回答按钮统计 | PARTIAL |
+| [A16-09](areas/A16.md) | 按小时和回答按钮统计 | IMPLEMENTED |
 | [A16-10](areas/A16.md) | 按牌组搜索并切换时间跨度过滤统计 | IMPLEMENTED |
 | [A16-11](areas/A16.md) | 调整并保存统计图偏好 | PARTIAL |
 | [A16-12](areas/A16.md) | 打印/导出统计报表为PDF | PARTIAL |

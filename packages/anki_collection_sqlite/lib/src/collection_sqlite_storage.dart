@@ -1607,13 +1607,10 @@ final class CollectionSqliteStorage
           node is searchParser.RegexSearch ||
           node is searchParser.WordBoundary,
     );
-    final needsDuplicates = searchNodes.whereType<searchParser.Duplicates>();
-    final duplicatesContext = needsDuplicates.isEmpty
-        ? null
-        : SearchSqlDuplicatesContext([
-            for (final duplicate in needsDuplicates)
-              _simulatorDuplicateSearchMatch(duplicate, normalizeNoteText),
-          ]);
+    final duplicatesContext = resolveDuplicateSearchContext(
+      searchNodes.whereType<searchParser.Duplicates>(),
+      normalizeNoteText: normalizeNoteText,
+    );
     return (
       deckIdsByPreset: deckIdsByPreset,
       deckIdsWithChildren: deckIdsWithChildren,
@@ -1665,7 +1662,25 @@ final class CollectionSqliteStorage
     return ranges;
   }
 
-  SearchSqlDuplicateMatch _simulatorDuplicateSearchMatch(
+  /// Resolves duplicate predicates against the current collection without
+  /// modifying notes or config. Each predicate keeps its original query text
+  /// for SQL compilation; checksum matches are verified against the full
+  /// stripped first field, so collisions do not produce false matches. Hosts
+  /// with a captured search configuration can pass its normalization value.
+  SearchSqlDuplicatesContext? resolveDuplicateSearchContext(
+    Iterable<searchParser.Duplicates> duplicates, {
+    bool? normalizeNoteText,
+  }) {
+    if (duplicates.isEmpty) return null;
+    final normalize = normalizeNoteText ??
+        _readSearchBooleanConfig('normalize_note_text', defaultValue: true);
+    return SearchSqlDuplicatesContext([
+      for (final duplicate in duplicates)
+        _duplicateSearchMatch(duplicate, normalize),
+    ]);
+  }
+
+  SearchSqlDuplicateMatch _duplicateSearchMatch(
     searchParser.Duplicates duplicate,
     bool normalizeNoteText,
   ) {

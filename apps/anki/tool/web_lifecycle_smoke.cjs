@@ -14,8 +14,13 @@ const launchOptions = {
 };
 if (browserType === chromium && executablePath) launchOptions.executablePath = executablePath;
 
+// Keep the real browser wall clock away from the scheduler's 04:00 rollover.
+// Use the same timezone for every fixture and subsequent reload in this run.
+const utcHour = new Date().getUTCHours();
+const smokeTimezone = utcHour >= 8 && utcHour <= 19 ? 'UTC' : 'Etc/GMT+12';
+
 async function flutterContext(browser) {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ timezoneId: smokeTimezone });
   await context.addInitScript(() => {
     window.addEventListener('flutter-first-frame', () => {
       window.flutterFrameReady = true;
@@ -450,6 +455,35 @@ async function exerciseStudyJourney(page) {
   await page.getByText('Journey question', { exact: true }).waitFor();
   await button('Show answer').click();
   await page.getByText('Journey question Revised answer', { exact: true }).waitFor();
+  const beforeGood = await button('Good').evaluate(element => {
+    const now = new Date();
+    const describe = node => ({
+      role: node.getAttribute('role'),
+      label: node.getAttribute('aria-label'),
+      description: node.getAttribute('aria-describedby'),
+      text: node.textContent.trim().slice(0, 500),
+    });
+    const grouping = [];
+    for (let node = element, depth = 0; node && depth < 4; node = node.parentElement, depth++) {
+      grouping.push({
+        ...describe(node),
+        children: [...node.children].slice(0, 16).map(describe),
+      });
+    }
+    return {
+      iso: now.toISOString(),
+      hour: now.getHours(),
+      offset: now.getTimezoneOffset(),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ratingControl: grouping,
+    };
+  });
+  console.log('Journey Good browser clock and rating control:', JSON.stringify(beforeGood));
+  // Allow an hour of elapsed-run slack at either edge of the initial daytime
+  // choice, while still rejecting a clock anywhere near the rollover.
+  if (beforeGood.hour < 7 || beforeGood.hour > 20) {
+    throw new Error('Journey Good expected daytime browser clock: ' + JSON.stringify(beforeGood));
+  }
   await button('Good').click();
   await button('Good').waitFor({ state: 'hidden' });
   await press('Back');

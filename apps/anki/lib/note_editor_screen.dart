@@ -1250,7 +1250,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final number = sameCard ? (next > 1 ? next - 1 : 1) : next;
     final selection = before.selection;
     final prefix = '{{c$number::';
-    final wrapped = prefix + selection.textInside(before.text) + '}}';
+    final wrapped = '$prefix${selection.textInside(before.text)}}}';
     final text = before.text.replaceRange(
       selection.start,
       selection.end,

@@ -136,9 +136,18 @@ void main() {
         expect(saves, 0);
       }
 
+      Future<Finder> reveal(Finder target) async {
+        await tester.ensureVisible(target);
+        // The scroll position changes before the new render geometry is laid
+        // out. Wait for that frame and verify the genuine pointer target.
+        await tester.pumpAndSettle();
+        final visible = target.hitTestable();
+        expect(visible, findsOneWidget);
+        return visible;
+      }
+
       Future<void> switchBacklog() async {
-        await tester.ensureVisible(toggle);
-        await tester.tap(toggle);
+        await tester.tap(await reveal(toggle));
         await tester.pumpAndSettle();
       }
 
@@ -155,8 +164,7 @@ void main() {
       expect(requests, hasLength(requestCount));
 
       final deckPicker = find.byType(DropdownButtonFormField<String>).first;
-      await tester.ensureVisible(deckPicker);
-      await tester.tap(deckPicker);
+      await tester.tap(await reveal(deckPicker));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Side').last);
       await tester.pump();
@@ -169,8 +177,7 @@ void main() {
       expectBuckets([('0', 2)], '2', 'true');
 
       Future<void> search(String term) async {
-        final input = find.byType(TextField);
-        await tester.ensureVisible(input);
+        final input = await reveal(find.byType(TextField));
         await tester.enterText(input, term);
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pumpAndSettle();

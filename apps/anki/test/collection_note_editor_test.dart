@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
 import 'dart:math' as math;
@@ -11,6 +12,7 @@ import 'dart:typed_data';
 import 'package:anki_app/statistics_media_repository.dart';
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_card_browser_controller.dart';
+import 'package:anki_app/note_editor_screen.dart' show NoteEditorContent;
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/import_file.dart';
@@ -33,6 +35,9 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart' show Locale;
+// ignore: implementation_imports
+import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 
 void main() {
   test('legacy deck mid parses exact numeric Int64 JSON tokens', () {
@@ -96,6 +101,348 @@ void main() {
     SharedPreferencesAsyncPlatform.instance = null;
     await directory.delete(recursive: true);
   });
+
+  test('synthetic legacy field locale metadata is projected without rewriting bytes', () async {
+    final storage = runtime.storage!;
+    final types = await storage.getNotetypesByIds(
+      await storage.getAllNotetypeIds(),
+    );
+    final basic = types.firstWhere((type) => type.name == 'Basic');
+    final cloze = types.firstWhere((type) => type.name == 'Cloze');
+    final id = basic.id.value;
+    final path = '${directory.path}/collection.anki2';
+    final first = basic.fields[0].config.deepCopy()
+      ..other = utf8.encode(
+        '{"ad-hint-locale":"en-US","unrelated":9007199254740995}',
+      );
+    final second = basic.fields[1].config.deepCopy()
+      ..other = utf8.encode('{"ad-hint-locale":"zh-Hant-TW"}');
+    // Use a fresh field identity rather than cloning another field's ID.
+    final existingIds = {first.id, second.id};
+    expect(existingIds, hasLength(2));
+    var thirdId = Int64.ONE;
+    while (existingIds.contains(thirdId)) {
+      thirdId += Int64.ONE;
+    }
+    final third = NoteField.newField(
+      'Extra',
+      randomU64: () => BigInt.from(thirdId.toInt()),
+    ).config;
+    expect({first.id, second.id, third.id}, hasLength(3));
+    final invalid = cloze.fields.first.config.deepCopy()
+      ..other = utf8.encode('{"ad-hint-locale":"en-US-u-ca-gregory"}');
+    await runtime.close();
+    final seed = sqlite.sqlite3.open(path);
+    try {
+      registerUnicaseCollation(seed);
+      for (final (ord, config) in [(0, first), (1, second)]) {
+        seed.execute('UPDATE fields SET config=? WHERE ntid=? AND ord=?', [
+          Uint8List.fromList(config.writeToBuffer()),
+          id.toInt(),
+          ord,
+        ]);
+      }
+      seed.execute(
+        'INSERT INTO fields (ntid,ord,name,config) VALUES (?,?,?,?)',
+        [id.toInt(), 2, 'Extra', Uint8List.fromList(third.writeToBuffer())],
+      );
+      seed.execute('UPDATE fields SET config=? WHERE ntid=? AND ord=0', [
+        Uint8List.fromList(invalid.writeToBuffer()),
+        cloze.id.value.toInt(),
+      ]);
+    } finally {
+      seed.close();
+    }
+    Future<void> reopen() async {
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+    }
+
+    Map<String, Object> physical() {
+      final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
+      try {
+        registerUnicaseCollation(db);
+        return {
+          for (final (table, order) in [
+            ('notes', 'id'),
+            ('cards', 'id'),
+            ('revlog', 'id'),
+            ('graves', 'oid,type'),
+            ('fields', 'ntid,ord'),
+            ('templates', 'ntid,ord'),
+            ('notetypes', 'id'),
+          ])
+            table: [
+              for (final row in db.select(
+                'SELECT * FROM $table ORDER BY $order',
+              ))
+                row.values.toList(),
+            ],
+        };
+      } finally {
+        db.close();
+      }
+    }
+
+    await reopen();
+    final live = runtime.storage!;
+    final note = Note(notetypeId: id, fields: ['Front', '背面', 'Extra']);
+    // A fresh real deck has no remembered note type overriding curModel.
+    final deck = live.decks.addDeck(
+      Deck(
+        name: 'Locale fixture',
+        kind: NormalDeckKind(deck_proto.Deck_Normal(configId: Int64.ONE)),
+      ),
+    );
+    await live.selectDeck(deck.id);
+    await live.addNoteToDeck(note, deck.id);
+    final control = Note(
+      notetypeId: cloze.id.value,
+      fields: [
+        for (var i = 0; i < cloze.fields.length; i++)
+          if (i == 0) '{{c1::Control}}' else 'Keep',
+      ],
+    );
+    await live.addNoteToDeck(control, deck.id);
+    await live.writeCollectionConfigInt64('curModel', id);
+    expect(live.readCollectionConfigInt64('curModel'), id);
+    await runtime.flushPendingWrites();
+    final controlCardIds = await live.allCardIdsOfNoteInTemplateOrder(
+      control.id,
+    );
+    expect(controlCardIds, isNotEmpty);
+    Future<void> verifyFieldConfigs() async {
+      final types = await runtime.storage!.getNotetypesByIds([
+        basic.id,
+        cloze.id,
+      ]);
+      final basicFields = types
+          .singleWhere((type) => type.id.value == id)
+          .fields;
+      expect(basicFields.map((field) => field.name), [
+        'Front',
+        'Back',
+        'Extra',
+      ]);
+      expect(basicFields.map((field) => field.config.id), [
+        first.id,
+        second.id,
+        third.id,
+      ]);
+      expect(basicFields.map((field) => field.config.writeToBuffer()), [
+        first.writeToBuffer(),
+        second.writeToBuffer(),
+        third.writeToBuffer(),
+      ]);
+      final clozeFields = types
+          .singleWhere((type) => type.id.value == cloze.id.value)
+          .fields;
+      expect(clozeFields.first.config.writeToBuffer(), invalid.writeToBuffer());
+    }
+
+    Map<String, Object> controlRows() {
+      final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
+      try {
+        registerUnicaseCollation(db);
+        return {
+          'note': db
+              .select('SELECT * FROM notes WHERE id=?', [control.id.toInt()])
+              .map((row) => row.values.toList())
+              .toList(),
+          'cards': db
+              .select('SELECT * FROM cards WHERE nid=? ORDER BY id', [
+                control.id.toInt(),
+              ])
+              .map((row) => row.values.toList())
+              .toList(),
+        };
+      } finally {
+        db.close();
+      }
+    }
+
+    await verifyFieldConfigs();
+    final unchangedControl = controlRows();
+    expect(unchangedControl['note'], hasLength(1));
+    expect(unchangedControl['cards'], hasLength(controlCardIds.length));
+    final before = physical();
+    final controller = CollectionCardBrowserController(runtime);
+    const expected = [
+      Locale('en', 'US'),
+      Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'TW',
+      ),
+      null,
+    ];
+    final content = await controller.loadNote(note.id);
+    expect(content.fieldInputLocales, expected);
+    expect(content.values, ['Front', '背面', 'Extra']);
+    final draft = await controller.loadNewNote();
+    expect(draft.notetypeId, id);
+    expect(draft.content.fieldInputLocales, expected);
+    expect(draft.content.fieldInputIds, [first.id, second.id, third.id]);
+    expect(await controller.refreshDraftFieldInputLocales(draft), expected);
+    final swappedIds = draft.copyWith(
+      deckId: draft.deckId,
+      deckName: draft.deckName,
+      refreshedContent: NoteEditorContent(
+        labels: draft.content.labels,
+        values: draft.content.values,
+        fieldInputIds: [second.id, first.id, third.id],
+        fieldInputLifecycle: draft.content.fieldInputLifecycle,
+        fieldInputLocales: expected,
+      ),
+    );
+    expect(await controller.refreshDraftFieldInputLocales(swappedIds), isNull);
+    final changed = await controller.changeNewNoteType(
+      draft: draft,
+      notetypeId: cloze.id.value,
+      fields: ['draft', '', ''],
+      tags: const [],
+    );
+    expect(changed.content.fieldInputLocales, [
+      for (final _ in changed.content.labels) null,
+    ]);
+    final restored = await controller.changeNewNoteType(
+      draft: changed,
+      notetypeId: id,
+      fields: changed.content.values,
+      tags: const [],
+    );
+    expect(restored.content.fieldInputLocales, expected);
+    expect(physical(), before);
+    await controller.saveNote(note.id, ['Edited', '漢字', 'Extra'], const []);
+    await runtime.flushPendingWrites();
+    final saved = physical();
+    for (final table in [
+      'fields',
+      'templates',
+      'notetypes',
+      'revlog',
+      'graves',
+    ]) {
+      expect(saved[table], before[table], reason: table);
+    }
+    expect(controlRows(), unchangedControl);
+    await verifyFieldConfigs();
+    await runtime.close();
+    expect(physical(), saved);
+    await reopen();
+    final reopened = CollectionCardBrowserController(runtime);
+    expect(await reopened.refreshDraftFieldInputLocales(draft), isNull);
+    final readback = await reopened.loadNote(note.id);
+    expect(readback.values, ['Edited', '漢字', 'Extra']);
+    expect(readback.fieldInputLocales, expected);
+    final reopenedControl = await reopened.loadNote(control.id);
+    expect(reopenedControl.values, control.fields);
+    expect(reopenedControl.fieldInputLocales, [
+      for (final _ in cloze.fields) null,
+    ]);
+    await verifyFieldConfigs();
+    expect(controlRows(), unchangedControl);
+    expect(physical(), saved);
+  });
+
+  test(
+    'SQLite stock template restore preserves actual field locale metadata',
+    () async {
+      final storage = runtime.storage!;
+      final basic = (await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      )).singleWhere((type) => type.name == 'Basic');
+      final id = basic.id.value;
+      final path = '${directory.path}/collection.anki2';
+      final config = basic.fields.first.config.deepCopy()
+        ..other = utf8.encode('{"ad-hint-locale":"fr-FR"}');
+      await runtime.close();
+      final seed = sqlite.sqlite3.open(path);
+      try {
+        registerUnicaseCollation(seed);
+        seed.execute('UPDATE fields SET config=? WHERE ntid=? AND ord=0', [
+          Uint8List.fromList(config.writeToBuffer()),
+          id.toInt(),
+        ]);
+      } finally {
+        seed.close();
+      }
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      final controller = CollectionCardBrowserController(runtime);
+      final draft = await controller.duplicateDraft(id);
+      const expected = [Locale('fr', 'FR'), null];
+      expect(draft.content.fieldInputLocales, expected);
+      final actualTemplates = await controller.loadNotetypeTemplates(id);
+      expect(actualTemplates.canRestoreStock, isTrue);
+      await controller.restoreNotetypeToStock(id);
+      expect(await controller.refreshDraftFieldInputLocales(draft), expected);
+
+      // A same-profile reselection rotates the common lifecycle even when
+      // the exact storage, note type, field identities and profile survive.
+      final sameStorage = runtime.storage;
+      final originalLifecycle = runtime.pendingCollectionLifecycle;
+      expect(draft.content.fieldInputLifecycle, same(originalLifecycle));
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      // The admitted read yields at SQLite metadata lookup. Invalidate its
+      // token synchronously before the continuation can return old metadata.
+      final inFlight = controller.refreshDraftFieldInputLocales(draft);
+      final switching = runtime.switchProfile(ProfileId.defaultId, () async {
+        entered.complete();
+        await release.future;
+      });
+      try {
+        await entered.future.timeout(const Duration(seconds: 10));
+        expect(await inFlight, isNull);
+        expect(runtime.storage, same(sameStorage));
+        expect(runtime.openProfileId, ProfileId.defaultId);
+        expect(runtime.sqliteViewTransitionPending, isTrue);
+        expect(
+          runtime.pendingCollectionLifecycle,
+          isNot(same(originalLifecycle)),
+        );
+        expect(await controller.refreshDraftFieldInputLocales(draft), isNull);
+      } finally {
+        release.complete();
+        await switching.timeout(const Duration(seconds: 10));
+      }
+      expect(runtime.storage, same(sameStorage));
+      expect(runtime.openProfileId, ProfileId.defaultId);
+      expect(runtime.sqliteViewReady, isTrue);
+      expect(runtime.sqliteViewTransitionPending, isFalse);
+      expect(await controller.refreshDraftFieldInputLocales(draft), isNull);
+      final fresh = await controller.duplicateDraft(id);
+      expect(fresh.content.fieldInputIds, draft.content.fieldInputIds);
+      expect(
+        fresh.content.fieldInputLifecycle,
+        same(runtime.pendingCollectionLifecycle),
+      );
+      expect(await controller.refreshDraftFieldInputLocales(fresh), expected);
+      await runtime.flushPendingWrites();
+      final after = (await runtime.storage!.getNotetypesByIds([basic.id]))
+          .single;
+      expect(after.fields.first.config.writeToBuffer(), config.writeToBuffer());
+      expect(
+        after.fields[1].config.writeToBuffer(),
+        basic.fields[1].config.writeToBuffer(),
+      );
+      final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
+      try {
+        registerUnicaseCollation(db);
+        expect(db.select('SELECT id FROM notes'), isEmpty);
+        expect(db.select('SELECT id FROM cards'), isEmpty);
+      } finally {
+        db.close();
+      }
+    },
+  );
 
   test(
     'SQLite report reads both template sides and CSS from storage',

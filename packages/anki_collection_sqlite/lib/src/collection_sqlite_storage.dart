@@ -875,6 +875,15 @@ typedef EditorMediaBeforeNoteWrite =
       bool normalizeNoteText,
     );
 
+typedef StatisticsScheduledCard = ({
+  int type,
+  int queue,
+  int interval,
+  int due,
+  int originalDue,
+  Int64 originalDeckId,
+});
+
 final class CollectionSqliteStorage
     implements CollectionOpenDatabase, CollectionSchemaMigrationDatabase {
   static const _validFsrsParameterCounts = {0, 17, 19, 21};
@@ -951,25 +960,7 @@ final class CollectionSqliteStorage
   Future<Map<Int64, ({int type, int queue, int interval})>> statisticsCards(
     String search,
   ) async {
-    Set<BigInt>? ids;
-    if (search.trim().isNotEmpty) {
-      final nodes = searchParser.parse(search);
-      final ctx = await _fsrsSimulatorSearchContext([search]);
-      final plan = compileSearchSqlWithSort(
-        nodes.length == 1 ? nodes.single : searchParser.GroupNode(nodes),
-        timing: _filteredSearchTiming(),
-        currentDeckName: ctx.currentDeckName,
-        deckIdsByPreset: ctx.deckIdsByPreset,
-        deckIdsWithChildren: ctx.deckIdsWithChildren,
-        regexFieldsByNotetype: ctx.regexFieldsByNotetype,
-        normalizeNoteText: ctx.normalizeNoteText,
-        textSearchContext: ctx.textSearchContext,
-        fieldSearchContext: ctx.fieldSearchContext,
-        duplicatesContext: ctx.duplicatesContext,
-        sortOrder: const SearchSqlSortOrder.none(),
-      );
-      ids = (await executeSearchPlan(plan)).toSet();
-    }
+    final ids = search.trim().isEmpty ? null : await _statisticsCardIds(search);
     final result = <Int64, ({int type, int queue, int interval})>{};
     for (final row in _database.select('SELECT id,type,queue,ivl FROM cards')) {
       final id = _readInt64(row['id']);
@@ -982,6 +973,53 @@ final class CollectionSqliteStorage
       }
     }
     return result;
+  }
+
+  /// The same selected-card projection, including the scheduling fields needed
+  /// by statistics graphs. All chart inputs come from one selected-card scan.
+  Future<Map<Int64, StatisticsScheduledCard>> statisticsCardsWithSchedule(
+    String search, {
+    DateTime? now,
+  }) async {
+    final ids = search.trim().isEmpty
+        ? null
+        : await _statisticsCardIds(search, now: now);
+    final result = <Int64, StatisticsScheduledCard>{};
+    for (final row in _database.select(
+      'SELECT id,type,queue,ivl,due,odue,odid FROM cards ORDER BY id',
+    )) {
+      final id = _readInt64(row['id']);
+      if (ids == null || ids.contains(BigInt.parse(id.toString()))) {
+        result[id] = (
+          type: row['type'] as int,
+          queue: row['queue'] as int,
+          interval: _requiredUnsigned(row['ivl'], 32, 'ivl'),
+          due: _optionalInt32(row['due']) ?? 0,
+          originalDue: _optionalInt32(row['odue']) ?? 0,
+          originalDeckId: _readInt64(row['odid']),
+        );
+      }
+    }
+    return result;
+  }
+
+  Future<Set<BigInt>> _statisticsCardIds(String search, {DateTime? now}) async {
+    final nodes = searchParser.parse(search);
+    final ctx = await _fsrsSimulatorSearchContext([search]);
+    final plan = compileSearchSqlWithSort(
+      nodes.length == 1 ? nodes.single : searchParser.GroupNode(nodes),
+      timing: _filteredSearchTiming(now: now),
+      currentDeckName: ctx.currentDeckName,
+      deckIdsByPreset: ctx.deckIdsByPreset,
+      deckIdsWithChildren: ctx.deckIdsWithChildren,
+      regexFieldsByNotetype: ctx.regexFieldsByNotetype,
+      normalizeNoteText: ctx.normalizeNoteText,
+      textSearchContext: ctx.textSearchContext,
+      fieldSearchContext: ctx.fieldSearchContext,
+      duplicatesContext: ctx.duplicatesContext,
+      sortOrder: const SearchSqlSortOrder.none(),
+    );
+    return (await executeSearchPlan(plan)).toSet();
   }
 
   /// Returns whether a Core search matches at least one card in this

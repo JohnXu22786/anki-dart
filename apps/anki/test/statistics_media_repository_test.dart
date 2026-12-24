@@ -38,6 +38,287 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test('future due uses the strict epoch threshold and f32 daily load', () {
+    const cutoff = 1000172801;
+    const today = 5;
+    StatisticsScheduledCard card(int due) => (
+      type: 2,
+      queue: 2,
+      interval: 10,
+      due: due,
+      originalDue: 0,
+      originalDeckId: Int64.ZERO,
+    );
+    final report = localStatisticsReport(
+      [],
+      now: DateTime.utc(2026),
+      days: 7,
+      nextDayAt: cutoff,
+      daysElapsed: today,
+      scheduledCards: {
+        Int64(1): card(1000000000),
+        Int64(2): card(1000000001),
+        Int64(3): card(cutoff - 86400),
+        Int64(4): card(cutoff - 86399),
+        Int64(5): card(cutoff + 86399),
+        Int64(6): card(cutoff + 86400),
+      },
+    );
+    expect(report.hasFutureDue(), isTrue);
+    expect(report.futureDue.futureDue, {
+      999999995: 1,
+      -2: 1,
+      -1: 1,
+      0: 2,
+      1: 1,
+    });
+    expect(report.futureDue.haveBacklog, isTrue);
+    // Ten f32 additions of f32(1/10) cross one; the corresponding f64
+    // accumulation is 0.9999999999999999 and would truncate to zero.
+    final rounding = localStatisticsReport(
+      [],
+      now: DateTime.utc(2026),
+      days: 0,
+      nextDayAt: cutoff,
+      daysElapsed: today,
+      scheduledCards: {
+        for (var index = 1; index <= 10; index++) Int64(index): card(today + 1),
+      },
+    );
+    expect(rounding.futureDue.dailyLoad, 1);
+    expect(rounding.futureDue.futureDue, {1: 10});
+    expect(rounding.futureDue.haveBacklog, isFalse);
+    final unknown = localStatisticsReport([], now: DateTime.utc(2026), days: 0);
+    expect(unknown.hasFutureDue(), isFalse);
+  });
+
+  test(
+    'SQLite future due uses actual selected scheduling and survives reopen',
+    () async {
+      final directory = Directory.systemTemp.createTempSync('anki-future-due-');
+      final filename = '${directory.path}/collection.anki2';
+      late Database db;
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => filename,
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (path) => db = sqlite3.open(path),
+        ),
+      );
+      final repository = CollectionStatisticsMediaProvider(runtime);
+      Future<void> open() async {
+        await runtime.openOrCreate(
+          ProfileId.defaultId,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+      }
+
+      Map<String, Object> snapshot(Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid, type'),
+          ('decks', 'id'),
+          ('config', 'key'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      Map<String, Object> coldSnapshot() {
+        final connection = sqlite3.open(filename, mode: OpenMode.readOnly);
+        try {
+          registerUnicaseCollation(connection);
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      try {
+        await open();
+        final storage = runtime.storage!;
+        // A deterministic relative collection age, not a change during search.
+        db.execute('UPDATE col SET crt=crt-?', [5 * Duration.secondsPerDay]);
+        final timing = storage.timingTodayForNow();
+        final today = timing.daysElapsed;
+        final cutoff = timing.nextDayAt;
+        expect(today, greaterThanOrEqualTo(2));
+        final parent = await storage.getOrCreateNormalDeck('Forecast parent');
+        final child = await storage.getOrCreateNormalDeck(
+          'Forecast parent::Child',
+        );
+        final other = await storage.getOrCreateNormalDeck('Forecast other');
+        final filtered = storage.decks.addDeck(
+          models.Deck(
+            name: 'Forecast filtered',
+            kind: models.DeckKind.filtered(decks_proto.Deck_Filtered()),
+          ),
+        );
+        final types = await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        );
+        final basic = types.firstWhere((type) => type.name == 'Basic');
+        var seed = 100;
+        for (final (type, queue, due, ivl, deck, odid, odue) in [
+          (0, 0, today - 4, 0, parent.id, Int64.ZERO, 0),
+          (0, -2, today + 3, 1, child.id, Int64.ZERO, 0),
+          (2, -1, today - 3, 1, other.id, Int64.ZERO, 0),
+          (2, 2, today - 1, 2, parent.id, Int64.ZERO, 0),
+          (1, 1, cutoff - 86399, 0, child.id, Int64.ZERO, 0),
+          (3, 1, cutoff - 86401, 4, child.id, Int64.ZERO, 0),
+          (2, -2, today - 2, 1, parent.id, Int64.ZERO, 0),
+          (3, -3, today, 2, child.id, Int64.ZERO, 0),
+          (2, -2, today + 2, 4, child.id, Int64.ZERO, 0),
+          (2, 2, cutoff + 86400, 2, filtered.id, child.id, today + 1),
+          (2, 2, today + 7, 0, filtered.id, parent.id, 0),
+          (2, 2, today + 1, 1, other.id, Int64.ZERO, today + 9),
+        ]) {
+          final note =
+              models.Note.newNote(basic, randomU64: () => BigInt.from(seed++))
+                ..setField(0, 'Forecast fixture $seed')
+                ..setField(1, 'Answer')
+                ..prepareForUpdate(basic, normalizeText: false);
+          await storage.addNote(note);
+          final id = await storage.addCard(
+            models.Card.newCard(
+              noteId: note.id,
+              templateIdx: 0,
+              deckId: deck,
+              due: 0,
+            ),
+          );
+          db.execute(
+            'UPDATE cards SET type=?,queue=?,due=?,ivl=?,odid=?,odue=? WHERE id=?',
+            [type, queue, due, ivl, odid.toInt(), odue, id.toInt()],
+          );
+        }
+        await runtime.flushPendingWrites();
+        final before = snapshot(db);
+
+        // Malformed SQLite values must not become plausible scheduling input.
+        // Restore the disposable row before continuing the persistence checks.
+        final malformedCard = db
+            .select('SELECT id,ivl,odid FROM cards ORDER BY id LIMIT 1')
+            .single;
+        final malformedId = malformedCard['id'];
+        try {
+          for (final (value, kind) in [
+            (1.5, 'real'),
+            ('bad interval', 'text'),
+          ]) {
+            db.execute('UPDATE cards SET ivl=? WHERE id=?', [
+              value,
+              malformedId,
+            ]);
+            expect(
+              db.select('SELECT typeof(ivl) AS kind FROM cards WHERE id=?', [
+                malformedId,
+              ]).single['kind'],
+              kind,
+            );
+            final malformed = snapshot(db);
+            await expectLater(
+              repository.loadStatisticsReport(),
+              throwsFormatException,
+            );
+            expect(snapshot(db), malformed);
+          }
+        } finally {
+          db.execute('UPDATE cards SET ivl=? WHERE id=?', [
+            malformedCard['ivl'],
+            malformedId,
+          ]);
+        }
+        expect(snapshot(db), before);
+
+        // The older public projection did not read original deck IDs. Even a
+        // malformed original deck field must not change its valid old output.
+        final legacy = await storage.statisticsCards('');
+        try {
+          db.execute('UPDATE cards SET odid=? WHERE id=?', [
+            'bad original deck',
+            malformedId,
+          ]);
+          expect(await storage.statisticsCards(''), legacy);
+          final malformed = snapshot(db);
+          await expectLater(
+            repository.loadStatisticsReport(),
+            throwsFormatException,
+          );
+          expect(snapshot(db), malformed);
+        } finally {
+          db.execute('UPDATE cards SET odid=? WHERE id=?', [
+            malformedCard['odid'],
+            malformedId,
+          ]);
+        }
+        expect(snapshot(db), before);
+
+        Future<void> query(
+          String search,
+          int days,
+          Map<int, int> bins,
+          int load,
+          bool backlog,
+        ) async {
+          final report = await repository.loadStatisticsReport(
+            search: search,
+            days: days,
+          );
+          expect(report.hasFutureDue(), isTrue);
+          expect(report.futureDue.futureDue, bins, reason: search);
+          expect(report.futureDue.dailyLoad, load, reason: search);
+          expect(report.futureDue.haveBacklog, backlog, reason: search);
+          expect(report.reviews.count, isEmpty);
+          expect(snapshot(db), before);
+        }
+
+        Future<void> check() async {
+          final current = runtime.storage!.timingTodayForNow();
+          expect(current.daysElapsed, today);
+          expect(current.nextDayAt, cutoff);
+          final all = {-today: 1, -1: 2, 0: 1, 1: 2, 2: 1};
+          await query('', 7, all, 6, true);
+          await query('', 0, all, 6, true);
+          await query(
+            'deck:"Forecast parent"',
+            7,
+            {-today: 1, -1: 2, 0: 1, 1: 1, 2: 1},
+            5,
+            true,
+          );
+          await query(
+            'deck:"Forecast parent::Child"',
+            7,
+            {-1: 1, 0: 1, 1: 1, 2: 1},
+            2,
+            true,
+          );
+          await query('deck:filtered', 7, {-today: 1, 1: 1}, 1, true);
+          await query('deck:"Forecast other"', 7, {1: 1}, 1, false);
+          await query('is:buried', 7, {2: 1}, 1, false);
+          await query('deck:Missing', 7, {}, 0, false);
+        }
+
+        await check();
+        await runtime.close();
+        expect(coldSnapshot(), before);
+        await open();
+        await check();
+        await runtime.close();
+        expect(coldSnapshot(), before);
+      } finally {
+        await runtime.close();
+        directory.deleteSync(recursive: true);
+      }
+    },
+  );
+
   test(
     'added buckets use signed fixed-second cutoff and precise int64 IDs',
     () {

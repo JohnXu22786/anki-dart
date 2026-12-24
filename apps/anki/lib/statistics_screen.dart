@@ -6,6 +6,7 @@
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show
         GraphsResponse,
+        GraphsResponse_FutureDue,
         GraphPreferences,
         GraphPreferences_Weekday,
         GraphsResponse_Hours_Hour,
@@ -66,6 +67,8 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   int _days = 31;
   bool _printing = false;
   bool _exporting = false;
+  // Match Core's default; the SQLite graph preference is local to this view.
+  bool _showLocalFutureBacklog = true;
 
   @override
   void initState() {
@@ -489,7 +492,9 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
           if (widget.reportNotice != null &&
               empty &&
               report.reviews.count.isEmpty) {
-            return Text(strings.localNoCards);
+            return report.hasFutureDue()
+                ? _localFutureDueGraph(strings, report.futureDue)
+                : Text(strings.localNoCards);
           }
           final totalToday = report.today.answerCount;
           final accuracy = totalToday == 0
@@ -630,6 +635,8 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                       title: strings.statisticsAddedGraph,
                       values: _numericBars(report.added.added),
                     ),
+                if (report.hasFutureDue())
+                  _localFutureDueGraph(strings, report.futureDue),
                 if (report.hasIntervals())
                   if (report.intervals.intervals.isEmpty)
                     Card(
@@ -662,6 +669,61 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
       const SizedBox(height: 12),
     ],
   );
+
+  Widget _localFutureDueGraph(
+    AppLocalizations strings,
+    GraphsResponse_FutureDue future,
+  ) {
+    final visible = _numericBars(
+      _showLocalFutureBacklog
+          ? future.futureDue
+          : Map<int, int>.fromEntries(
+              future.futureDue.entries.where((entry) => entry.key >= 0),
+            ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (visible.isNotEmpty)
+          StatisticsBarChart(
+            title: strings.statisticsFutureDueGraph,
+            values: visible,
+          )
+        else
+          Card(
+            child: Column(
+              children: [
+                ListTile(title: Text(strings.statisticsFutureDueGraph)),
+                // An empty visible map may merely hide existing backlog.
+                if (future.futureDue.isEmpty)
+                  ListTile(title: Text(strings.localNoCards)),
+              ],
+            ),
+          ),
+        Card(
+          child: Column(
+            children: [
+              SwitchListTile(
+                title: Text(strings.statisticsShowFutureBacklog),
+                value: _showLocalFutureBacklog,
+                onChanged: (value) => setState(() {
+                  _showLocalFutureBacklog = value;
+                }),
+              ),
+              ListTile(
+                title: Text(strings.statisticsGraphDailyLoad),
+                trailing: Text('${future.dailyLoad}'),
+              ),
+              ListTile(
+                title: Text(strings.statisticsGraphBacklog),
+                trailing: Text('${future.haveBacklog}'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _deckSection(AppLocalizations strings) => FutureBuilder(
     future: _decks,

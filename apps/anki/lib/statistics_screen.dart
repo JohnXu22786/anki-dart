@@ -615,12 +615,29 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                         ),
                     ],
                   ),
+                if (report.hasAdded())
+                  if (report.added.added.isEmpty)
+                    Card(
+                      child: Column(
+                        children: [
+                          ListTile(title: Text(strings.statisticsAddedGraph)),
+                          ListTile(title: Text(strings.localNoCards)),
+                        ],
+                      ),
+                    )
+                  else
+                    StatisticsBarChart(
+                      title: strings.statisticsAddedGraph,
+                      values: _numericBars(report.added.added),
+                    ),
                 if (report.hasIntervals())
                   if (report.intervals.intervals.isEmpty)
                     Card(
                       child: Column(
                         children: [
-                          ListTile(title: Text(strings.statisticsIntervalsGraph)),
+                          ListTile(
+                            title: Text(strings.statisticsIntervalsGraph),
+                          ),
                           ListTile(title: Text(strings.localNoCards)),
                         ],
                       ),

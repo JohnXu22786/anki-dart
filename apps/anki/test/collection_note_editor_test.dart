@@ -65,6 +65,7 @@ void main() {
 
   late io.Directory directory;
   late CollectionRuntime runtime;
+  late sqlite.Database liveDb;
   late SharedPreferencesAsync preferences;
   var flushFails = false;
   var flushCalls = 0;
@@ -79,7 +80,10 @@ void main() {
     runtime = CollectionRuntime(
       locationForProfile: (_) async => '${directory.path}/collection.anki2',
       createDriver: () async => CollectionSqliteDriver(
-        openDatabase: sqlite.sqlite3.open,
+        openDatabase: (filename) {
+          liveDb = sqlite.sqlite3.open(filename);
+          return liveDb;
+        },
         mediaStorage: DirectoryCollectionMediaStorage(
           io.Directory("${directory.path}/media")..createSync(),
         ),
@@ -101,6 +105,33 @@ void main() {
     SharedPreferencesAsyncPlatform.instance = null;
     await directory.delete(recursive: true);
   });
+
+  Map<String, Object> physical(sqlite.Database db) => {
+    for (final (table, order) in [
+      ('notes', 'id'),
+      ('cards', 'id'),
+      ('revlog', 'id'),
+      ('graves', 'oid,type'),
+      ('fields', 'ntid,ord'),
+      ('templates', 'ntid,ord'),
+      ('notetypes', 'id'),
+    ])
+      table: [
+        for (final row in db.select('SELECT * FROM $table ORDER BY $order'))
+          row.values.toList(),
+      ],
+  };
+
+  Map<String, Object> coldPhysical(String path) {
+    expect(runtime.storage, isNull);
+    final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
+    try {
+      registerUnicaseCollation(db);
+      return physical(db);
+    } finally {
+      db.close();
+    }
+  }
 
   test('synthetic legacy field locale metadata is projected without rewriting bytes', () async {
     final storage = runtime.storage!;
@@ -161,32 +192,6 @@ void main() {
       );
     }
 
-    Map<String, Object> physical() {
-      final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
-      try {
-        registerUnicaseCollation(db);
-        return {
-          for (final (table, order) in [
-            ('notes', 'id'),
-            ('cards', 'id'),
-            ('revlog', 'id'),
-            ('graves', 'oid,type'),
-            ('fields', 'ntid,ord'),
-            ('templates', 'ntid,ord'),
-            ('notetypes', 'id'),
-          ])
-            table: [
-              for (final row in db.select(
-                'SELECT * FROM $table ORDER BY $order',
-              ))
-                row.values.toList(),
-            ],
-        };
-      } finally {
-        db.close();
-      }
-    }
-
     await reopen();
     final live = runtime.storage!;
     final note = Note(notetypeId: id, fields: ['Front', '背面', 'Extra']);
@@ -243,32 +248,24 @@ void main() {
       expect(clozeFields.first.config.writeToBuffer(), invalid.writeToBuffer());
     }
 
-    Map<String, Object> controlRows() {
-      final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
-      try {
-        registerUnicaseCollation(db);
-        return {
-          'note': db
-              .select('SELECT * FROM notes WHERE id=?', [control.id.toInt()])
-              .map((row) => row.values.toList())
-              .toList(),
-          'cards': db
-              .select('SELECT * FROM cards WHERE nid=? ORDER BY id', [
-                control.id.toInt(),
-              ])
-              .map((row) => row.values.toList())
-              .toList(),
-        };
-      } finally {
-        db.close();
-      }
-    }
+    Map<String, Object> controlRows() => {
+      'note': liveDb
+          .select('SELECT * FROM notes WHERE id=?', [control.id.toInt()])
+          .map((row) => row.values.toList())
+          .toList(),
+      'cards': liveDb
+          .select('SELECT * FROM cards WHERE nid=? ORDER BY id', [
+            control.id.toInt(),
+          ])
+          .map((row) => row.values.toList())
+          .toList(),
+    };
 
     await verifyFieldConfigs();
     final unchangedControl = controlRows();
     expect(unchangedControl['note'], hasLength(1));
     expect(unchangedControl['cards'], hasLength(controlCardIds.length));
-    final before = physical();
+    final before = physical(liveDb);
     final controller = CollectionCardBrowserController(runtime);
     const expected = [
       Locale('en', 'US'),
@@ -315,10 +312,10 @@ void main() {
       tags: const [],
     );
     expect(restored.content.fieldInputLocales, expected);
-    expect(physical(), before);
+    expect(physical(liveDb), before);
     await controller.saveNote(note.id, ['Edited', '漢字', 'Extra'], const []);
     await runtime.flushPendingWrites();
-    final saved = physical();
+    final saved = physical(liveDb);
     for (final table in [
       'fields',
       'templates',
@@ -331,7 +328,7 @@ void main() {
     expect(controlRows(), unchangedControl);
     await verifyFieldConfigs();
     await runtime.close();
-    expect(physical(), saved);
+    expect(coldPhysical(path), saved);
     await reopen();
     final reopened = CollectionCardBrowserController(runtime);
     expect(await reopened.refreshDraftFieldInputLocales(draft), isNull);
@@ -345,7 +342,7 @@ void main() {
     ]);
     await verifyFieldConfigs();
     expect(controlRows(), unchangedControl);
-    expect(physical(), saved);
+    expect(physical(liveDb), saved);
   });
 
   test(
@@ -433,14 +430,38 @@ void main() {
         after.fields[1].config.writeToBuffer(),
         basic.fields[1].config.writeToBuffer(),
       );
-      final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
-      try {
-        registerUnicaseCollation(db);
-        expect(db.select('SELECT id FROM notes'), isEmpty);
-        expect(db.select('SELECT id FROM cards'), isEmpty);
-      } finally {
-        db.close();
-      }
+      expect(liveDb.select('SELECT id FROM notes'), isEmpty);
+      expect(liveDb.select('SELECT id FROM cards'), isEmpty);
+      expect(liveDb.select('SELECT * FROM revlog'), isEmpty);
+      expect(liveDb.select('SELECT * FROM graves'), isEmpty);
+      final saved = physical(liveDb);
+      final fieldBytes = liveDb
+          .select('SELECT config FROM fields WHERE ntid=? ORDER BY ord', [
+            id.toInt(),
+          ])
+          .map((row) => row['config'])
+          .toList();
+      expect(fieldBytes, [
+        config.writeToBuffer(),
+        basic.fields[1].config.writeToBuffer(),
+      ]);
+      await runtime.close();
+      expect(coldPhysical(path), saved);
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      final reopened = CollectionCardBrowserController(runtime);
+      expect(await reopened.refreshDraftFieldInputLocales(fresh), isNull);
+      final reopenedDraft = await reopened.duplicateDraft(id);
+      expect(reopenedDraft.content.fieldInputIds, fresh.content.fieldInputIds);
+      expect(reopenedDraft.content.fieldInputLocales, expected);
+      expect(
+        await reopened.refreshDraftFieldInputLocales(reopenedDraft),
+        expected,
+      );
+      expect(physical(liveDb), saved);
     },
   );
 

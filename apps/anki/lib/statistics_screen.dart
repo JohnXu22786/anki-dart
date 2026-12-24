@@ -489,7 +489,12 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
           final empty =
               all.newCards + all.learn + all.relearn + all.young + all.mature ==
               0;
+          final localHoursUnavailable =
+              widget.reportNotice != null &&
+              !report.hasHours() &&
+              report.hasButtons();
           final hasAnswerActivity =
+              localHoursUnavailable ||
               (report.hasHours() &&
                   report.hours.allTime.any((hour) => hour.total > 0)) ||
               (report.hasButtons() &&
@@ -650,7 +655,18 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                 if (report.hasFutureDue())
                   _localFutureDueGraph(strings, report.futureDue),
                 if (report.hasHours())
-                  ..._hourCharts(strings, report, _localAnswerChart),
+                  ..._hourCharts(strings, report, _localAnswerChart)
+                else if (localHoursUnavailable)
+                  Card(
+                    child: ListTile(
+                      title: Text(strings.statisticsHoursGraph),
+                      // Translation follow-up is deferred; distinguish an
+                      // unavailable graph from a known-zero graph.
+                      subtitle: const Text(
+                        'Hourly answers unavailable for this history',
+                      ),
+                    ),
+                  ),
                 if (report.hasButtons())
                   ..._buttonCharts(strings, report, _localAnswerChart),
                 if (report.hasIntervals())

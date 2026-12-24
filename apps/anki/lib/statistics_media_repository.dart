@@ -635,9 +635,13 @@ bool _isRemoteMedia(String name) =>
 /// true retention. Stability, ease, difficulty and retrievability require Core.
 final class CollectionStatisticsMediaProvider
     implements StatisticsMediaProvider {
-  const CollectionStatisticsMediaProvider(this._collections);
+  const CollectionStatisticsMediaProvider(
+    this._collections, {
+    int Function(DateTime)? localOffsetSecondsForNow,
+  }) : _localOffsetSecondsForNow = localOffsetSecondsForNow;
 
   final CollectionRuntime _collections;
+  final int Function(DateTime)? _localOffsetSecondsForNow;
 
   @override
   bool get isCoreStatisticsAvailable => _collections.coreOwnsCollection;
@@ -718,6 +722,7 @@ final class CollectionStatisticsMediaProvider
         days: days,
         nextDayAt: timing.nextDayAt,
         daysElapsed: timing.daysElapsed,
+        localOffsetSeconds: _localOffsetSecondsForNow?.call(now),
       );
     }
     final bytes = await _call(
@@ -1212,6 +1217,7 @@ GraphsResponse localStatisticsReport(
     ('year', cutoff - 365 * Duration.secondsPerDay, cutoff),
     ('allTime', 0, cutoff),
   ];
+  var hoursAvailable = true;
   final hourPeriods = [
     for (var index = 0; index < 4; index++)
       List.generate(24, (_) => GraphsResponse_Hours_Hour()),
@@ -1246,17 +1252,17 @@ GraphsResponse localStatisticsReport(
           kind != RevlogReviewKind.filtered &&
           kind != RevlogReviewKind.manual &&
           kind != RevlogReviewKind.rescheduled;
-      // Rust's signed remainder can produce a negative array index for
-      // malformed/pre-epoch local timestamps. Reject that input explicitly.
-      if (hourly && (hour < 0 || hour >= 24)) {
-        throw const FormatException('Invalid local revlog hour');
-      }
+      // Rust's signed remainder can produce a negative index for a
+      // pre-epoch local timestamp. Only Hours becomes unavailable; the
+      // independent buttons and existing graphs still use the same history.
+      final canCountHour = hourly && hour >= 0 && hour < 24;
+      if (hourly && !canCountHour) hoursAvailable = false;
       for (final (index, periodDays) in [(0, 30), (1, 90), (2, 365), (3, 0)]) {
         if (periodDays != 0 &&
             stamp < rolloverSeconds - BigInt.from(periodDays * 86400)) {
           continue;
         }
-        if (hourly) {
+        if (canCountHour) {
           final bucket = hourPeriods[index][hour];
           bucket.total++;
           if (button > 1) {
@@ -1364,12 +1370,14 @@ GraphsResponse localStatisticsReport(
       includingInactive: all,
     ),
     today: summary,
-    hours: GraphsResponse_Hours(
-      oneMonth: hourPeriods[0],
-      threeMonths: hourPeriods[1],
-      oneYear: hourPeriods[2],
-      allTime: hourPeriods[3],
-    ),
+    hours: hoursAvailable
+        ? GraphsResponse_Hours(
+            oneMonth: hourPeriods[0],
+            threeMonths: hourPeriods[1],
+            oneYear: hourPeriods[2],
+            allTime: hourPeriods[3],
+          )
+        : null,
     buttons: GraphsResponse_Buttons(
       oneMonth: buttonPeriods[0],
       threeMonths: buttonPeriods[1],

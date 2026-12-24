@@ -39,7 +39,12 @@ void main() {
   testWidgets(
     'local answer charts show all periods and follow the active filter',
     (tester) async {
-      GraphsResponse report({bool known = true, int total = 2}) {
+      GraphsResponse report({
+        bool known = true,
+        bool hoursKnown = true,
+        int total = 2,
+        bool emptyCollection = false,
+      }) {
         // Distinct positive counts expose any swapped or duplicated period.
         // Known-zero data must still display all periods as zero.
         int countFor(int period) => total == 0 ? 0 : total + period;
@@ -60,12 +65,18 @@ void main() {
             );
         return GraphsResponse(
           cardCounts: GraphsResponse_CardCounts(
-            includingInactive: GraphsResponse_CardCounts_Counts(newCards: 1),
+            includingInactive: GraphsResponse_CardCounts_Counts(
+              newCards: emptyCollection ? 0 : 1,
+            ),
           ),
-          added: GraphsResponse_Added(added: {-1: 1}),
-          intervals: GraphsResponse_Intervals(intervals: {21: 1}),
-          futureDue: GraphsResponse_FutureDue(futureDue: {1: 1}),
-          hours: known
+          added: GraphsResponse_Added(added: emptyCollection ? {} : {-1: 1}),
+          intervals: GraphsResponse_Intervals(
+            intervals: emptyCollection ? {} : {21: 1},
+          ),
+          futureDue: GraphsResponse_FutureDue(
+            futureDue: emptyCollection ? {} : {1: 1},
+          ),
+          hours: known && hoursKnown
               ? GraphsResponse_Hours(
                   oneMonth: hours(0),
                   threeMonths: hours(1),
@@ -96,6 +107,12 @@ void main() {
             requests.add(search);
             if (search.contains('tag:fail')) throw StateError('failed');
             if (search.contains('tag:absent')) return report(known: false);
+            if (search.contains('tag:hoursmissingempty')) {
+              return report(hoursKnown: false, total: 0, emptyCollection: true);
+            }
+            if (search.contains('tag:hoursmissing')) {
+              return report(hoursKnown: false);
+            }
             if (search.contains('tag:zero')) return report(total: 0);
             if (search.isEmpty) return report();
             return pending.future;
@@ -193,11 +210,54 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      const unavailable = 'Hourly answers unavailable for this history';
       await search('tag:zero');
       expectCharts(0);
+      expect(find.text(unavailable), findsNothing);
+
+      await search('tag:hoursmissing');
+      expect(charts('Answers by hour'), isEmpty);
+      expect(find.text('Answers by hour'), findsOneWidget);
+      expect(find.text(unavailable), findsOneWidget);
+      final availableButtons = charts('Answer buttons');
+      expect(availableButtons, hasLength(4));
+      for (var period = 0; period < 4; period++) {
+        expect(availableButtons[period].values.map((entry) => entry.value), [
+          0,
+          0,
+          2 + period,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+        ]);
+      }
+      expect(find.text('Answers today'), findsOneWidget);
+      expect(charts('Cards added'), hasLength(1));
+      expect(charts('Intervals'), hasLength(1));
+      expect(charts('Future due'), hasLength(1));
+
+      // Even with no matching cards and no rated button count, explicitly
+      // unavailable Hours must not take the generic empty-report path.
+      await search('tag:hoursmissingempty');
+      expect(find.text(unavailable), findsOneWidget);
+      expect(charts('Answers by hour'), isEmpty);
+      expect(charts('Answer buttons'), hasLength(4));
+      for (final chart in charts('Answer buttons')) {
+        expect(chart.values.map((entry) => entry.value), List.filled(12, 0));
+      }
+      expect(find.text('Answers today'), findsOneWidget);
+      expect(find.text('Future due'), findsOneWidget);
+
       await search('tag:absent');
       expect(charts('Answers by hour'), isEmpty);
       expect(charts('Answer buttons'), isEmpty);
+      expect(find.text(unavailable), findsNothing);
       await search('tag:fail');
       expect(charts('Answers by hour'), isEmpty);
       expect(find.text('Try again'), findsOneWidget);

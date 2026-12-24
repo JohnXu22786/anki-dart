@@ -38,6 +38,526 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test('hourly answers use raw bounds and the current offset', () {
+    const cutoff = 86400 * 1000;
+    models.RevlogEntry event(int millis, int button) => models.RevlogEntry(
+      id: models.RevlogId(Int64(millis)),
+      buttonChosen: button,
+    );
+    final report = localStatisticsReport(
+      [
+        event((cutoff - 8 * 86400) * 1000 - 1, 1),
+        event((cutoff - 8 * 86400) * 1000, 0),
+        event(cutoff * 1000, 5),
+        event(cutoff * 1000 + 1, 4),
+      ],
+      now: DateTime.utc(2026),
+      days: 7,
+      nextDayAt: cutoff,
+      localOffsetSeconds: -1800,
+    );
+    expect(report.hours.oneMonth[23].total, 3);
+    expect(report.hours.oneMonth[23].correct, 2);
+    expect(report.buttons.oneMonth.learning, [0, 0, 0, 1]);
+    expect(report.today.answerCount, 0);
+    // An included event at UTC 23:45 crosses midnight with +00:30.
+    final positive = localStatisticsReport(
+      [event((cutoff - 900) * 1000, 3)],
+      now: DateTime.utc(2026),
+      days: 7,
+      nextDayAt: cutoff,
+      localOffsetSeconds: 1800,
+    );
+    expect(positive.hours.oneMonth.map((hour) => hour.total), [
+      1,
+      ...List.filled(23, 0),
+    ]);
+    expect(positive.hours.oneMonth.map((hour) => hour.correct), [
+      1,
+      ...List.filled(23, 0),
+    ]);
+    expect(positive.buttons.oneMonth.learning, [0, 0, 1, 0]);
+
+    // The raw all-time bound admits stamp zero. Signed integer division
+    // truncates -1 second toward zero, not to the previous hour.
+    final nearEpoch = localStatisticsReport(
+      [event(0, 2)],
+      now: DateTime.utc(2026),
+      days: 0,
+      nextDayAt: cutoff,
+      localOffsetSeconds: -1,
+    );
+    expect(nearEpoch.hours.allTime.map((hour) => hour.total), [
+      1,
+      ...List.filled(23, 0),
+    ]);
+    expect(nearEpoch.hours.allTime.map((hour) => hour.correct), [
+      1,
+      ...List.filled(23, 0),
+    ]);
+    expect(nearEpoch.buttons.allTime.learning, [0, 1, 0, 0]);
+
+    final zero = localStatisticsReport(
+      [event(-1, 1)],
+      now: DateTime.utc(2026),
+      days: 0,
+      nextDayAt: cutoff,
+      localOffsetSeconds: 1800,
+    );
+    expect(zero.hasHours(), isTrue);
+    expect(zero.hasButtons(), isTrue);
+    expect(zero.hours.allTime.map((hour) => hour.total), List.filled(24, 0));
+    expect(zero.buttons.allTime.learning, [0, 0, 0, 0]);
+    final epochBaseline = localStatisticsReport(
+      [event(0, 1)],
+      now: DateTime.utc(2026),
+      days: 0,
+      nextDayAt: cutoff,
+      localOffsetSeconds: 0,
+    );
+    expect(epochBaseline.hasHours(), isTrue);
+    expect(epochBaseline.hours.allTime[0].total, 1);
+    final baselineBytes = epochBaseline.writeToBuffer();
+    final withoutHours = GraphsResponse.fromBuffer(baselineBytes)..clearHours();
+    expect(epochBaseline.hasHours(), isTrue);
+    expect(epochBaseline.writeToBuffer(), baselineBytes);
+    expect(withoutHours.hasHours(), isFalse);
+    for (final offset in [-3600, -3601]) {
+      final invalidHour = localStatisticsReport(
+        [event(0, 1)],
+        now: DateTime.utc(2026),
+        days: 0,
+        nextDayAt: cutoff,
+        localOffsetSeconds: offset,
+      );
+      expect(invalidHour.hasHours(), isFalse);
+      expect(invalidHour.hasButtons(), isTrue);
+      expect(invalidHour.buttons.allTime.learning, [1, 0, 0, 0]);
+      expect(invalidHour, withoutHours);
+      expect(invalidHour.writeToBuffer(), withoutHours.writeToBuffer());
+    }
+    // Filtered history is deliberately ineligible for Hours, even when its
+    // local timestamp would have a negative hour. Buttons still count it.
+    final ineligible = localStatisticsReport(
+      [
+        models.RevlogEntry(
+          id: const models.RevlogId(Int64.ZERO),
+          buttonChosen: 2,
+          reviewKind: models.RevlogReviewKind.filtered,
+        ),
+      ],
+      now: DateTime.utc(2026),
+      days: 0,
+      nextDayAt: cutoff,
+      localOffsetSeconds: -3600,
+    );
+    expect(ineligible.hasHours(), isTrue);
+    expect(
+      ineligible.hours.allTime.map((hour) => hour.total),
+      List.filled(24, 0),
+    );
+    expect(ineligible.buttons.allTime.learning, [0, 1, 0, 0]);
+  });
+
+  test('SQLite unavailable Hours preserves other graphs on reopen', () async {
+    final directory = Directory.systemTemp.createTempSync('anki-hours-offset-');
+    final filename = '${directory.path}/collection.anki2';
+    late Database db;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => filename,
+      createDriver: () async => CollectionSqliteDriver(
+        openDatabase: (path) => db = sqlite3.open(path),
+      ),
+    );
+    var offset = 0;
+    final repository = CollectionStatisticsMediaProvider(
+      runtime,
+      localOffsetSecondsForNow: (_) => offset,
+    );
+    Future<void> open() async {
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+    }
+
+    Map<String, Object> snapshot(Database connection) => {
+      for (final (table, order) in [
+        ('notes', 'id'),
+        ('cards', 'id'),
+        ('revlog', 'id'),
+        ('graves', 'oid, type'),
+        ('decks', 'id'),
+        ('config', 'key'),
+      ])
+        table: [
+          for (final row in connection.select(
+            'SELECT * FROM $table ORDER BY $order',
+          ))
+            row.values.toList(),
+        ],
+    };
+    Map<String, Object> coldSnapshot() {
+      final connection = sqlite3.open(filename, mode: OpenMode.readOnly);
+      try {
+        registerUnicaseCollation(connection);
+        return snapshot(connection);
+      } finally {
+        connection.close();
+      }
+    }
+
+    try {
+      await open();
+      final storage = runtime.storage!;
+      final now = DateTime.now();
+      final timing = storage.timingTodayForNow(now: now);
+      final cutoff = timing.nextDayAt;
+      final types = await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      );
+      final basic = types.firstWhere((type) => type.name == 'Basic');
+      final note = models.Note.newNote(basic, randomU64: () => BigInt.from(123))
+        ..setField(0, 'Hourly offset fixture')
+        ..setField(1, 'Answer')
+        ..prepareForUpdate(basic, normalizeText: false);
+      await storage.addNote(note);
+      final card = await storage.addCard(
+        models.Card.newCard(
+          noteId: note.id,
+          templateIdx: 0,
+          deckId: Int64.ONE,
+          due: 0,
+        ),
+      );
+      db.execute('UPDATE cards SET type=?,queue=?,due=?,ivl=? WHERE id=?', [
+        2,
+        2,
+        timing.daysElapsed + 2,
+        10,
+        card.toInt(),
+      ]);
+      // The real SQLite int64 ID permits zero. A second rated entry belongs
+      // to the current rollover day rather than the epoch.
+      for (final (id, kind, button, last) in [
+        (0, 0, 1, -60),
+        (now.millisecondsSinceEpoch, 1, 3, 20),
+      ]) {
+        db.execute(
+          'INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (?,?,?,?,?,?,?,?,?)',
+          [id, card.toInt(), 0, button, 1, last, 2500, 100, kind],
+        );
+      }
+      await runtime.flushPendingWrites();
+      final before = snapshot(db);
+      expect(db.select('SELECT id FROM revlog ORDER BY id').first['id'], 0);
+
+      Future<void> check() async {
+        expect(runtime.storage!.timingTodayForNow().nextDayAt, cutoff);
+        offset = 0;
+        final valid = await repository.loadStatisticsReport(days: 0);
+        expect(valid.hasHours(), isTrue);
+        expect(
+          valid.hours.allTime.map((hour) => hour.total).reduce((a, b) => a + b),
+          2,
+        );
+        expect(valid.buttons.allTime.learning, [1, 0, 0, 0]);
+        expect(valid.buttons.allTime.young, [0, 0, 1, 0]);
+        expect(valid.buttons.allTime.mature, [0, 0, 0, 0]);
+        expect(valid.today.answerCount, 1);
+        expect(valid.today.correctCount, 1);
+        expect(valid.cardCounts.includingInactive.young, 1);
+        expect(valid.futureDue.futureDue, {2: 1});
+        expect(snapshot(db), before);
+        final validBytes = valid.writeToBuffer();
+        final withoutHours = GraphsResponse.fromBuffer(validBytes)
+          ..clearHours();
+        expect(valid.hasHours(), isTrue);
+        expect(valid.writeToBuffer(), validBytes);
+        expect(withoutHours.hasHours(), isFalse);
+        offset = -3600;
+        final invalid = await repository.loadStatisticsReport(days: 0);
+        expect(invalid.hasHours(), isFalse);
+        expect(invalid, withoutHours);
+        expect(invalid.writeToBuffer(), withoutHours.writeToBuffer());
+        expect(snapshot(db), before);
+
+        final recent = await repository.loadStatisticsReport(days: 7);
+        expect(recent.hasHours(), isTrue);
+        expect(
+          recent.hours.allTime
+              .map((hour) => hour.total)
+              .reduce((a, b) => a + b),
+          1,
+        );
+        expect(recent.buttons.allTime.learning, [0, 0, 0, 0]);
+        expect(recent.buttons.allTime.young, [0, 0, 1, 0]);
+        expect(recent.today.answerCount, 1);
+        expect(recent.futureDue.futureDue, {2: 1});
+        expect(snapshot(db), before);
+      }
+
+      await check();
+      await runtime.close();
+      expect(coldSnapshot(), before);
+      await open();
+      await check();
+      await runtime.close();
+      expect(coldSnapshot(), before);
+    } finally {
+      await runtime.close();
+      directory.deleteSync(recursive: true);
+    }
+  });
+
+  test(
+    'SQLite answer graphs preserve exact review history on reopen',
+    () async {
+      final directory = Directory.systemTemp.createTempSync('anki-answers-');
+      final filename = '${directory.path}/collection.anki2';
+      late Database db;
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => filename,
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (path) => db = sqlite3.open(path),
+        ),
+      );
+      final repository = CollectionStatisticsMediaProvider(runtime);
+      Future<void> open() async {
+        await runtime.openOrCreate(
+          ProfileId.defaultId,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+      }
+
+      Map<String, Object> snapshot(Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid, type'),
+          ('decks', 'id'),
+          ('config', 'key'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      Map<String, Object> coldSnapshot() {
+        final connection = sqlite3.open(filename, mode: OpenMode.readOnly);
+        try {
+          registerUnicaseCollation(connection);
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      try {
+        await open();
+        final storage = runtime.storage!;
+        final cutoff = storage.timingTodayForNow().nextDayAt;
+        final offset = DateTime.now().timeZoneOffset.inSeconds;
+        final parent = await storage.getOrCreateNormalDeck('Answers parent');
+        final child = await storage.getOrCreateNormalDeck(
+          'Answers parent::Child',
+        );
+        final other = await storage.getOrCreateNormalDeck('Answers other');
+        final filtered = storage.decks.addDeck(
+          models.Deck(
+            name: 'Answers filtered',
+            kind: models.DeckKind.filtered(decks_proto.Deck_Filtered()),
+          ),
+        );
+        final types = await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        );
+        final basic = types.firstWhere((type) => type.name == 'Basic');
+        final ids = <Int64>[];
+        for (final deck in [parent.id, child.id, filtered.id, other.id]) {
+          final note =
+              models.Note.newNote(
+                  basic,
+                  randomU64: () => BigInt.from(100 + ids.length),
+                )
+                ..setField(0, 'Answers fixture ${ids.length}')
+                ..setField(1, 'Answer')
+                ..prepareForUpdate(basic, normalizeText: false);
+          await storage.addNote(note);
+          ids.add(
+            await storage.addCard(
+              models.Card.newCard(
+                noteId: note.id,
+                templateIdx: 0,
+                deckId: deck,
+                due: 0,
+              ),
+            ),
+          );
+        }
+        db.execute('UPDATE cards SET odid=? WHERE id=?', [
+          child.id.toInt(),
+          ids[2].toInt(),
+        ]);
+        final events = <(int, int, int, int, int, int)>[
+          // deck index, days before cutoff, millisecond delta, kind, button, lastIvl
+          (0, 0, 1, 0, 0, -60),
+          (0, 0, 2, 0, 5, -60),
+          (0, 8, 0, 0, 1, -60),
+          (0, 8, -1, 0, 2, -60),
+          (1, 30, 0, 1, 2, 20),
+          (1, 30, -1, 1, 3, 21),
+          (1, 90, 0, 2, 4, -60),
+          (1, 90, -1, 1, 1, -60),
+          (2, 365, 0, 3, 3, 21),
+          (2, 365, -1, 1, 4, 21),
+          (2, 1, 0, 4, 1, 21),
+          (2, 1, 1, 5, 2, 21),
+          (3, 2, 0, 1, 3, 20),
+        ];
+        for (final (deck, day, delta, kind, button, last) in events) {
+          db.execute(
+            'INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (?,?,?,?,?,?,?,?,?)',
+            [
+              (cutoff - day * 86400) * 1000 + delta,
+              ids[deck].toInt(),
+              0,
+              button,
+              1,
+              last,
+              2500,
+              100,
+              kind,
+            ],
+          );
+        }
+        await runtime.flushPendingWrites();
+        final before = snapshot(db);
+        final baseHour = ((cutoff + offset) ~/ 3600) % 24;
+        final previousHour = ((cutoff - 1 + offset) ~/ 3600) % 24;
+        Future<void> query(
+          String search,
+          int days,
+          List<(int, int, int, int)> totals,
+          List<List<int>> expectedButtons,
+        ) async {
+          final report = await repository.loadStatisticsReport(
+            search: search,
+            days: days,
+          );
+          final hours = [
+            report.hours.oneMonth,
+            report.hours.threeMonths,
+            report.hours.oneYear,
+            report.hours.allTime,
+          ];
+          final buttons = [
+            report.buttons.oneMonth,
+            report.buttons.threeMonths,
+            report.buttons.oneYear,
+            report.buttons.allTime,
+          ];
+          expect(report.hasHours(), isTrue);
+          expect(report.hasButtons(), isTrue);
+          for (var period = 0; period < 4; period++) {
+            final (base, correct, previous, previousCorrect) = totals[period];
+            expect(hours[period].map((hour) => hour.total), [
+              for (var i = 0; i < 24; i++)
+                (i == baseHour ? base : 0) + (i == previousHour ? previous : 0),
+            ], reason: search);
+            expect(hours[period].map((hour) => hour.correct), [
+              for (var i = 0; i < 24; i++)
+                (i == baseHour ? correct : 0) +
+                    (i == previousHour ? previousCorrect : 0),
+            ], reason: search);
+            expect(
+              [
+                ...buttons[period].learning,
+                ...buttons[period].young,
+                ...buttons[period].mature,
+              ],
+              expectedButtons[period],
+              reason: search,
+            );
+          }
+          expect(snapshot(db), before);
+        }
+
+        const zero = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        Future<void> check() async {
+          expect(runtime.storage!.timingTodayForNow().nextDayAt, cutoff);
+          await query(
+            'deck:"Answers parent"',
+            7,
+            List.filled(4, (3, 1, 0, 0)),
+            List.filled(4, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+          );
+          await query(
+            'deck:"Answers parent"',
+            31,
+            [(4, 2, 1, 1), (4, 2, 2, 2), (4, 2, 2, 2), (4, 2, 2, 2)],
+            [
+              [1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+              [1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
+              [1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
+              [1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
+            ],
+          );
+          await query(
+            'deck:"Answers other"',
+            0,
+            List.filled(4, (1, 1, 0, 0)),
+            List.filled(4, [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]),
+          );
+          await query(
+            'deck:filtered',
+            0,
+            [(0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 1, 1)],
+            [
+              zero,
+              zero,
+              [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+            ],
+          );
+          await query(
+            '',
+            0,
+            [(5, 3, 1, 1), (6, 4, 2, 2), (6, 4, 3, 2), (6, 4, 4, 3)],
+            [
+              [1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0],
+              [1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 1, 0],
+              [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0],
+              [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1],
+            ],
+          );
+          await query(
+            'deck:Missing',
+            0,
+            List.filled(4, (0, 0, 0, 0)),
+            List.filled(4, zero),
+          );
+        }
+
+        await check();
+        await runtime.close();
+        expect(coldSnapshot(), before);
+        await open();
+        await check();
+        await runtime.close();
+        expect(coldSnapshot(), before);
+      } finally {
+        await runtime.close();
+        directory.deleteSync(recursive: true);
+      }
+    },
+  );
+
   test('future due uses the strict epoch threshold and f32 daily load', () {
     const cutoff = 1000172801;
     const today = 5;

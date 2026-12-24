@@ -22,6 +22,10 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse_Added,
         GraphsResponse_FutureDue,
         GraphsResponse_Intervals,
+        GraphsResponse_Hours,
+        GraphsResponse_Hours_Hour,
+        GraphsResponse_Buttons,
+        GraphsResponse_Buttons_ButtonCounts,
         GraphsResponse_CardCounts_Counts,
         GraphsResponse_CardCounts,
         GraphsResponse_ReviewCountsAndTimes,
@@ -627,13 +631,17 @@ bool _isRemoteMedia(String name) =>
     RegExp(r'^(?:[a-z][a-z0-9+.-]*:|//)', caseSensitive: false).hasMatch(name);
 
 /// SQLite computes today's summary, card counts, review counts and times,
-/// added cards, intervals, future due and true retention. Stability, ease,
-/// difficulty, hours, answer buttons and retrievability require Core.
+/// added cards, intervals, future due, hourly answers, answer buttons and
+/// true retention. Stability, ease, difficulty and retrievability require Core.
 final class CollectionStatisticsMediaProvider
     implements StatisticsMediaProvider {
-  const CollectionStatisticsMediaProvider(this._collections);
+  const CollectionStatisticsMediaProvider(
+    this._collections, {
+    this._localOffsetSecondsForNow,
+  });
 
   final CollectionRuntime _collections;
+  final int Function(DateTime)? _localOffsetSecondsForNow;
 
   @override
   bool get isCoreStatisticsAvailable => _collections.coreOwnsCollection;
@@ -714,6 +722,7 @@ final class CollectionStatisticsMediaProvider
         days: days,
         nextDayAt: timing.nextDayAt,
         daysElapsed: timing.daysElapsed,
+        localOffsetSeconds: _localOffsetSecondsForNow?.call(now),
       );
     }
     final bytes = await _call(
@@ -1094,6 +1103,7 @@ GraphsResponse localStatisticsReport(
   Map<Int64, ({int type, int queue, int interval})> cards = const {},
   Map<Int64, StatisticsScheduledCard>? scheduledCards,
   int? daysElapsed,
+  int? localOffsetSeconds,
 }) {
   // Only actual selected scheduling data can establish known future due.
   // Legacy/pure callers without it keep that graph absent.
@@ -1207,8 +1217,74 @@ GraphsResponse localStatisticsReport(
     ('year', cutoff - 365 * Duration.secondsPerDay, cutoff),
     ('allTime', 0, cutoff),
   ];
+  var hoursAvailable = true;
+  final hourPeriods = [
+    for (var index = 0; index < 4; index++)
+      List.generate(24, (_) => GraphsResponse_Hours_Hour()),
+  ];
+  final buttonPeriods = [
+    for (var index = 0; index < 4; index++)
+      GraphsResponse_Buttons_ButtonCounts(
+        learning: List.filled(4, 0),
+        young: List.filled(4, 0),
+        mature: List.filled(4, 0),
+      ),
+  ];
+  final reviewStartMillis =
+      BigInt.from(days > 0 ? cutoff - (days + 1) * Duration.secondsPerDay : 0) *
+      millisecondsPerSecond;
+  final currentOffset = BigInt.from(
+    localOffsetSeconds ?? local.timeZoneOffset.inSeconds,
+  );
   for (final entry in entries) {
     if (filter && !cards.containsKey(entry.cardId)) continue;
+    // Core's graph query applies an inclusive raw millisecond lower bound,
+    // but no upper bound. Do not inherit today's summary filters.
+    final idMillis = BigInt.parse(entry.id.value.toString());
+    if (idMillis >= reviewStartMillis) {
+      final stamp = idMillis ~/ millisecondsPerSecond;
+      final hour = ((stamp + currentOffset) ~/ BigInt.from(3600))
+          .remainder(BigInt.from(24))
+          .toInt();
+      final kind = entry.reviewKind;
+      final button = entry.buttonChosen;
+      final hourly =
+          kind != RevlogReviewKind.filtered &&
+          kind != RevlogReviewKind.manual &&
+          kind != RevlogReviewKind.rescheduled;
+      // Rust's signed remainder can produce a negative index for a
+      // pre-epoch local timestamp. Only Hours becomes unavailable; the
+      // independent buttons and existing graphs still use the same history.
+      final canCountHour = hourly && hour >= 0 && hour < 24;
+      if (hourly && !canCountHour) hoursAvailable = false;
+      for (final (index, periodDays) in [(0, 30), (1, 90), (2, 365), (3, 0)]) {
+        if (periodDays != 0 &&
+            stamp < rolloverSeconds - BigInt.from(periodDays * 86400)) {
+          continue;
+        }
+        if (canCountHour) {
+          final bucket = hourPeriods[index][hour];
+          bucket.total++;
+          if (button > 1) {
+            bucket.correct++;
+          }
+        }
+        if (button >= 1 && button <= 4) {
+          final counts = buttonPeriods[index];
+          final values = switch (kind) {
+            RevlogReviewKind.learning ||
+            RevlogReviewKind.relearning ||
+            RevlogReviewKind.filtered => counts.learning,
+            RevlogReviewKind.review =>
+              entry.lastInterval < 21 ? counts.young : counts.mature,
+            RevlogReviewKind.manual || RevlogReviewKind.rescheduled => null,
+          };
+          if (values != null) {
+            values[button - 1]++;
+          }
+        }
+      }
+    }
     final seconds = entry.id.value.toInt() ~/ 1000 - cutoff;
     if (seconds >= 0 ||
         (days > 0 && seconds < -(days + 1) * Duration.secondsPerDay)) {
@@ -1294,6 +1370,20 @@ GraphsResponse localStatisticsReport(
       includingInactive: all,
     ),
     today: summary,
+    hours: hoursAvailable
+        ? GraphsResponse_Hours(
+            oneMonth: hourPeriods[0],
+            threeMonths: hourPeriods[1],
+            oneYear: hourPeriods[2],
+            allTime: hourPeriods[3],
+          )
+        : null,
+    buttons: GraphsResponse_Buttons(
+      oneMonth: buttonPeriods[0],
+      threeMonths: buttonPeriods[1],
+      oneYear: buttonPeriods[2],
+      allTime: buttonPeriods[3],
+    ),
     added: GraphsResponse_Added(added: added),
     futureDue: scheduledCards != null && daysElapsed != null
         ? _localFutureDue(scheduledCards, cutoff, daysElapsed)

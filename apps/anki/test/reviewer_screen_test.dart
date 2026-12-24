@@ -284,6 +284,290 @@ void main() {
     expect(tester.takeException(), isNull);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
+  testWidgets(
+    'pending whiteboard blocks real mutation menus and pinned shortcuts until manual review is safe',
+    (tester) async {
+      _setAsyncPreferences({
+        controlsKey: <String>[
+          'review.Q=FLAG_MENU',
+          'review.B=BURY_MENU',
+          'review.C=SUSPEND_MENU',
+          'review.F=TOGGLE_FLAG_RED',
+          'review.V=BURY_CARD',
+          'review.N=SUSPEND_NOTE',
+          'review.X=USER_ACTION_1',
+          'slot.USER_ACTION_1=SUSPEND_CARD',
+          'pin.USER_ACTION_1=true',
+          'pin.FLAG_MENU=true',
+          'pin.BURY_MENU=true',
+          'pin.SUSPEND_MENU=true',
+        ],
+      });
+      final tools = find.byKey(const Key('review-tools'));
+      final pinned = find.byTooltip('Quick actions');
+      Finder item(ViewerCommand command) => find.byWidgetPredicate(
+        (widget) =>
+            widget is PopupMenuItem<ViewerCommand> && widget.value == command,
+      );
+      Future<(ReviewSessionControllerAdapter, _FakeReviewScheduler)> open(
+        String profile,
+        Completer<bool?> held, {
+        VoidCallback? statistics,
+      }) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        final scheduler = _FakeReviewScheduler([
+          for (final id in [41, 42, 43, 44])
+            _state(id, queue: ReviewQueueKind.review),
+        ]);
+        final controller = ReviewSessionControllerAdapter(scheduler);
+        await tester.pumpWidget(
+          _app(
+            ReviewerScreen(
+              controller: controller,
+              profileId: profile,
+              selectedStudyDeckId: Int64(96),
+              whiteboardPreferences: ReviewerWhiteboardPreferences(
+                read: (_) => held.future,
+                write: (_, _) async {},
+              ),
+              onOpenStatistics: statistics,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return (controller, scheduler);
+      }
+
+      void noMutation(_FakeReviewScheduler scheduler) {
+        expect(scheduler.setFlags, isEmpty);
+        expect(scheduler.toggledFlags, isEmpty);
+        expect(scheduler.buriedCards, isEmpty);
+        expect(scheduler.suspendedCards, isEmpty);
+        expect(scheduler.suspendedNotes, isEmpty);
+        expect(scheduler.answers, isEmpty);
+      }
+
+      Future<void> blockedKeys() async {
+        for (final key in [
+          LogicalKeyboardKey.keyQ,
+          LogicalKeyboardKey.keyB,
+          LogicalKeyboardKey.keyC,
+          LogicalKeyboardKey.keyF,
+          LogicalKeyboardKey.keyV,
+          LogicalKeyboardKey.keyN,
+          LogicalKeyboardKey.keyX,
+        ]) {
+          await tester.sendKeyEvent(key);
+          await tester.pump();
+          expect(find.byType(SimpleDialog), findsNothing);
+        }
+      }
+
+      final held = Completer<bool?>();
+      final (controller, scheduler) = await open('pending', held);
+      expect(
+        tester.widget<PopupMenuButton<ViewerCommand>>(tools).enabled,
+        isFalse,
+      );
+      await tester.tap(tools);
+      await tester.pump();
+      expect(item(ViewerCommand.TOGGLE_FLAG_RED), findsNothing);
+      await blockedKeys();
+      expect(controller.current?.schedulingSnapshot, Int64(41));
+      noMutation(scheduler);
+      await tester.tap(pinned);
+      await tester.pumpAndSettle();
+      for (final command in [
+        ViewerCommand.FLAG_MENU,
+        ViewerCommand.BURY_MENU,
+        ViewerCommand.SUSPEND_MENU,
+        ViewerCommand.USER_ACTION_1,
+      ]) {
+        expect(
+          tester.widget<PopupMenuItem<ViewerCommand>>(item(command)).enabled,
+          isFalse,
+        );
+      }
+      await tester.tapAt(const Offset(1, 1));
+      await tester.pumpAndSettle();
+      noMutation(scheduler);
+      held.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+      expect(
+        tester.widget<PopupMenuButton<ViewerCommand>>(tools).enabled,
+        isFalse,
+      );
+      await blockedKeys();
+      noMutation(scheduler);
+      await tester.tap(find.byTooltip('Hide whiteboard'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<PopupMenuButton<ViewerCommand>>(tools).enabled,
+        isTrue,
+      );
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Red flag'));
+      await tester.tap(find.text('Red flag'));
+      await tester.pumpAndSettle();
+      expect(scheduler.toggledFlags, [(Int64(41), PreviewerFlag.red)]);
+      await tester.tap(pinned);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<PopupMenuItem<ViewerCommand>>(
+              item(ViewerCommand.USER_ACTION_1),
+            )
+            .enabled,
+        isTrue,
+      );
+      await tester.tap(item(ViewerCommand.USER_ACTION_1));
+      await tester.pumpAndSettle();
+      expect(scheduler.suspendedCards, [Int64(41)]);
+      expect(controller.current?.schedulingSnapshot, Int64(42));
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bury card'));
+      await tester.pumpAndSettle();
+      expect(scheduler.buriedCards, [Int64(42)]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Suspend note'));
+      await tester.pumpAndSettle();
+      expect(scheduler.suspendedNotes, [Int64(43)]);
+
+      // Safe navigation remains in the real review-tools popup even while
+      // direct mutations are filtered. Timeout releases manual operations.
+      final hung = Completer<bool?>();
+      var statisticsCalls = 0;
+      final (timed, timedScheduler) = await open(
+        'timeout-menus',
+        hung,
+        statistics: () => statisticsCalls++,
+      );
+      expect(
+        tester.widget<PopupMenuButton<ViewerCommand>>(tools).enabled,
+        isTrue,
+      );
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      expect(item(ViewerCommand.STATISTICS), findsOneWidget);
+      expect(item(ViewerCommand.TOGGLE_FLAG_RED), findsNothing);
+      for (final command in [
+        ViewerCommand.FLAG_MENU,
+        ViewerCommand.BURY_MENU,
+        ViewerCommand.SUSPEND_MENU,
+      ]) {
+        expect(item(command), findsNothing);
+      }
+      await tester.tap(item(ViewerCommand.STATISTICS));
+      await tester.pumpAndSettle();
+      expect(statisticsCalls, 1);
+      noMutation(timedScheduler);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsOneWidget);
+      await tester.tap(find.text('Bury card'));
+      await tester.pumpAndSettle();
+      expect(timedScheduler.buriedCards, [Int64(41)]);
+      expect(timed.current?.schedulingSnapshot, Int64(42));
+      hung.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewerWhiteboard), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'opened review choices cannot mutate after board intent or owner changes',
+    (tester) async {
+      _setAsyncPreferences({
+        controlsKey: <String>['review.Q=FLAG_MENU', 'review.B=BURY_MENU'],
+      });
+      final scheduler = _FakeReviewScheduler([
+        _state(41, queue: ReviewQueueKind.review),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      ReviewerWhiteboardPreferences hidden() => ReviewerWhiteboardPreferences(
+        read: (_) async => false,
+        write: (_, _) async {},
+      );
+      var preferences = hidden();
+      var profile = 'menu-owner';
+      late StateSetter update;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: StatefulBuilder(
+            builder: (_, setState) {
+              update = setState;
+              return ReviewerScreen(
+                controller: controller,
+                profileId: profile,
+                selectedStudyDeckId: Int64(96),
+                whiteboardPreferences: preferences,
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final state = tester.state(find.byType(ReviewerScreen));
+      final card = controller.current?.card;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsOneWidget);
+      update(() => preferences = hidden());
+      await tester.pumpAndSettle();
+      expect(
+        tester.state(find.byType(ReviewerScreen, skipOffstage: false)),
+        same(state),
+      );
+      expect(controller.current?.card, same(card));
+      await tester.tap(find.text('Red flag'));
+      await tester.pumpAndSettle();
+      expect(scheduler.setFlags, isEmpty);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsOneWidget);
+      update(() => profile = 'other-menu-owner');
+      await tester.pumpAndSettle();
+      expect(controller.current?.card, same(card));
+      await tester.tap(find.text('Bury card'));
+      await tester.pumpAndSettle();
+      expect(scheduler.buriedCards, isEmpty);
+
+      final tools = find.byKey(const Key('review-tools'));
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      update(() => profile = 'menu-owner');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Red flag'));
+      await tester.tap(find.text('Red flag'));
+      await tester.pumpAndSettle();
+      expect(scheduler.toggledFlags, isEmpty);
+      expect(controller.current?.card, same(card));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Red flag'));
+      await tester.pumpAndSettle();
+      expect(scheduler.setFlags, [(Int64(41), PreviewerFlag.red)]);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('same mounted owner change cannot reuse old whiteboard intent', (
     tester,
   ) async {

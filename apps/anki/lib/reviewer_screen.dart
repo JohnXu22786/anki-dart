@@ -176,7 +176,9 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   _ReviewerInputBindings? _inputBindings;
   Object? _menuCard;
   ReviewSessionPhase? _menuPhase;
+  int? _menuBoardIntent;
   void _captureMenu() {
+    _menuBoardIntent = _boardVisibilityIntent;
     _menuCard = widget.controller.current?.card;
     _menuPhase = widget.controller.phase;
   }
@@ -184,13 +186,25 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   bool _allowedWhileDrawing(ViewerCommand command) {
     if (_invalidControllerReplacement) return false;
     if (_boardVisibilityWaiting &&
-        const {
-          ViewerCommand.SHOW_ANSWER,
-          ViewerCommand.ANSWER_AGAIN,
-          ViewerCommand.ANSWER_HARD,
-          ViewerCommand.ANSWER_GOOD,
-          ViewerCommand.ANSWER_EASY,
-        }.contains(command)) {
+        (reviewerFlagCommandOperation(command) != null ||
+            const {
+              ViewerCommand.SHOW_ANSWER,
+              ViewerCommand.ANSWER_AGAIN,
+              ViewerCommand.ANSWER_HARD,
+              ViewerCommand.ANSWER_GOOD,
+              ViewerCommand.ANSWER_EASY,
+              ViewerCommand.FLAG_MENU,
+              ViewerCommand.BURY_MENU,
+              ViewerCommand.SUSPEND_MENU,
+              ViewerCommand.BURY_CARD,
+              ViewerCommand.BURY_NOTE,
+              ViewerCommand.SUSPEND_CARD,
+              ViewerCommand.SUSPEND_NOTE,
+              ViewerCommand.MARK,
+              ViewerCommand.RESET_PROGRESS,
+              ViewerCommand.DELETE,
+              ViewerCommand.RESCHEDULE_NOTE,
+            }.contains(command))) {
       return false;
     }
     return !_drawing ||
@@ -236,6 +250,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   bool _available(ViewerCommand command) {
     final controller = widget.controller;
     if (_drawing ||
+        !_allowedWhileDrawing(command) ||
         controller.isBusy ||
         controller.current == null ||
         (controller is ReviewSessionControllerAdapter &&
@@ -341,10 +356,11 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   Future<void> _chooseAction(ViewerCommand command) async {
     final bindings = _inputBindings;
-    if (bindings == null || _choosingAction) return;
+    if (bindings == null || _choosingAction || !_available(command)) return;
     final controller = widget.controller;
     final card = controller.current?.card;
     final phase = controller.phase;
+    final boardIntent = _boardVisibilityIntent;
     final labels = controlLabels(AppLocalizations.of(context)!);
     final choices = switch (command) {
       ViewerCommand.FLAG_MENU => [
@@ -390,7 +406,10 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         !identical(bindings, _inputBindings) ||
         !identical(card, controller.current?.card) ||
         controller.phase != phase ||
-        !_available(command)) {
+        boardIntent != _boardVisibilityIntent ||
+        !_available(command) ||
+        !choices.contains(selected) ||
+        !_allowedWhileDrawing(selected)) {
       return;
     }
     // Menu color choices set the flag. Direct shortcuts still toggle it.
@@ -1497,7 +1516,9 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                   enabled:
                       voiceControlsAvailable &&
                       !_reviewBlocked(controller) &&
-                      !_drawing,
+                      !_invalidControllerReplacement &&
+                      !_drawing &&
+                      (!_boardVisibilityWaiting || _tools.any(_available)),
                   icon: const Icon(Icons.more_horiz),
                   itemBuilder: (_) => [
                     for (final action in _tools)
@@ -1507,7 +1528,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                           child: Text(controlLabels(strings)[action]!),
                         ),
                     for (final action in ViewerCommand.values)
-                      if (reviewerFlagCommandOperation(action) != null)
+                      if (reviewerFlagCommandOperation(action) != null &&
+                          _allowedWhileDrawing(action))
                         PopupMenuItem(
                           value: action,
                           child: Text(controlLabels(strings)[action]!),
@@ -1516,6 +1538,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                   onSelected: (action) {
                     if (!_drawing &&
                         !_reviewBlocked(controller) &&
+                        _allowedWhileDrawing(action) &&
+                        _menuBoardIntent == _boardVisibilityIntent &&
                         _menuPhase == controller.phase &&
                         identical(_menuCard, controller.current?.card) &&
                         !_dispatchFlag(action, controller)) {
@@ -1560,7 +1584,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                         ),
                     ],
                     onSelected: (action) {
-                      if (_menuPhase == controller.phase &&
+                      if (_menuBoardIntent == _boardVisibilityIntent &&
+                          _menuPhase == controller.phase &&
                           identical(_menuCard, controller.current?.card)) {
                         bindings._executeCommand(action, controller);
                       }

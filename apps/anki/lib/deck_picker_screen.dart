@@ -531,6 +531,14 @@ abstract interface class DeckPickerDescriptionProvider {
   });
 }
 
+/// Optional read-only preset membership capability, separate from saving.
+abstract interface class DeckPickerPresetAssociationProvider {
+  DeckPresetAssociationSource capturePresetAssociation(
+    DeckPickerDeck deck, {
+    required String? visibleProfileId,
+  });
+}
+
 /// Collection-backed daily limit editing for normal decks and their presets.
 abstract interface class DeckPickerOptionsProvider {
   Future<DeckOptionsValues> loadDeckOptions(DeckPickerDeck deck);
@@ -3849,6 +3857,25 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final owner = widget.repository;
     final reviewerId = _reviewerDeckId.value;
     final provider = widget.repository as DeckPickerOptionsProvider;
+    final profile = widget.profileId;
+    bool routeCurrent() =>
+        mounted &&
+        identical(owner, widget.repository) &&
+        widget.profileId == profile &&
+        identical(session, _reviewerSession) &&
+        reviewerId == _reviewerDeckId.value;
+    final association = owner is DeckPickerPresetAssociationProvider
+        ? (owner as DeckPickerPresetAssociationProvider)
+              .capturePresetAssociation(deck, visibleProfileId: profile)
+        : null;
+    bool optionsCurrent() =>
+        routeCurrent() && (association?.isCurrent() ?? true);
+    void requireOptionsOwner() {
+      if (!optionsCurrent()) {
+        throw StateError('Options collection changed');
+      }
+    }
+
     final fsrsOptimizer =
         widget.repository is DeckPickerFsrsOptimizationProvider
         ? widget.repository as DeckPickerFsrsOptimizationProvider
@@ -3875,13 +3902,28 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     var undoGenerationBeforeOptimization =
         undoHistory?.collectionUndoGeneration;
     try {
+      requireOptionsOwner();
       final limits = await provider.loadDeckOptions(deck);
-      if (!mounted ||
-          !identical(owner, widget.repository) ||
-          !identical(session, _reviewerSession) ||
-          reviewerId != _reviewerDeckId.value) {
-        return;
-      }
+      if (!optionsCurrent()) return;
+      final presetAssociation = association == null
+          ? null
+          : DeckPresetAssociationSource(
+              isCurrent: optionsCurrent,
+              available: association.available,
+              changes: association.changes,
+              load: () async {
+                requireOptionsOwner();
+                final snapshot = await association.load();
+                if (!optionsCurrent() ||
+                    limits.presetId == null ||
+                    snapshot.presetId != limits.presetId ||
+                    snapshot.selectedDeckId !=
+                        (deck.exactId ?? Int64(deck.id))) {
+                  throw StateError('Options preset changed');
+                }
+                return snapshot;
+              },
+            );
       final fsrsHealthCheckEnabled =
           canComputeCurrentPresetFsrs && fsrsHealthCheckProvider != null
           ? fsrsHealthCheckProvider.fsrsHealthCheckEnabled
@@ -3891,6 +3933,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         barrierDismissible: false,
         builder: (_) => DeckOptionsEditor(
           deckName: deck.name,
+          presetAssociation: presetAssociation,
           initialNewPerDay: limits.newPerDay,
           initialReviewsPerDay: limits.reviewsPerDay,
           initialAutoAdvance: limits.autoAdvance,
@@ -4035,8 +4078,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                           shouldAbort: shouldAbort,
                         )
               : null,
-          onFsrsHealthCheckChanged: canComputeCurrentPresetFsrs
-              ? fsrsHealthCheckProvider?.saveFsrsHealthCheckEnabled
+          onFsrsHealthCheckChanged:
+              canComputeCurrentPresetFsrs && fsrsHealthCheckProvider != null
+              ? (enabled) async {
+                  requireOptionsOwner();
+                  await fsrsHealthCheckProvider.saveFsrsHealthCheckEnabled(
+                    enabled,
+                  );
+                }
               : null,
           onSave:
               (
@@ -4077,6 +4126,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 leechThreshold,
                 leechAction,
               }) async {
+                requireOptionsOwner();
                 try {
                   await provider.saveDeckOptions(
                     deck,
@@ -4172,6 +4222,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   required onProgress,
                   required shouldAbort,
                 }) async {
+                  requireOptionsOwner();
                   undoGenerationBeforeOptimization =
                       undoHistory?.collectionUndoGeneration;
                   try {
@@ -4282,6 +4333,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   required void Function(FsrsTrainingProgress) onProgress,
                   required bool Function() shouldAbort,
                 }) {
+                  requireOptionsOwner();
                   undoGenerationBeforeOptimization =
                       undoHistory?.collectionUndoGeneration;
                   return _runFsrsOptimization(

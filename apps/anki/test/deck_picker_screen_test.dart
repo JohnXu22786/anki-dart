@@ -7,10 +7,21 @@ import 'package:desktop_drop/desktop_drop.dart';
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' as io;
 import 'dart:typed_data';
 import 'dart:ui' show Tristate;
 
 import 'package:anki_app/deck_picker_screen.dart';
+import 'package:anki_app/app_collection_callbacks.dart';
+import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/deck_picker_repository.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
+import 'package:anki_backend_models/anki_backend_models.dart' as models;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as deck_proto;
+import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+import 'package:sqlite3/sqlite3.dart' as sqlite;
+// ignore: implementation_imports
+import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 import 'package:anki_app/deck_shortcut_host.dart';
 import 'package:anki_app/text_export_delivery.dart';
 import 'package:anki_app/import_file.dart';
@@ -34,6 +45,7 @@ import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
         CollectionApkgImportRejectedException,
+        CollectionSqliteDriver,
         CollectionCsvImportCommittedFlushException,
         CsvDestinationError,
         DatabaseCheckProgress,
@@ -52,6 +64,625 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  testWidgets(
+    'normal Options displays the exact preset and associated decks without writes',
+    (tester) async {
+      final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final directory = io.Directory.systemTemp.createTempSync(
+        'anki-preset-members-',
+      );
+      final first = ProfileId.defaultId;
+      final second = const ProfileId('preset-other');
+      String file(ProfileId profile) =>
+          '${directory.path}/${profile.value}.anki2';
+      late sqlite.Database db;
+      final runtime = CollectionRuntime(
+        locationForProfile: (profile) async => file(profile),
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (path) => db = sqlite.sqlite3.open(path),
+        ),
+      );
+      final repository = CollectionDeckPickerRepository(runtime);
+      var safelyClosed = false;
+      addTearDown(() {
+        SharedPreferencesAsyncPlatform.instance = previousPreferences;
+        if (safelyClosed) directory.deleteSync(recursive: true);
+      });
+      Future<void> open(ProfileId profile) async {
+        await runtime.switchProfile(profile, () async {});
+        await runtime.openOrCreate(
+          profile,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+      }
+
+      Map<String, Object> snapshot(sqlite.Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type'),
+          ('decks', 'id'),
+          ('deck_config', 'id'),
+          ('config', 'key'),
+          ('notetypes', 'id'),
+          ('fields', 'ntid,ord'),
+          ('templates', 'ntid,ord'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      Map<String, Object> cold(ProfileId profile) {
+        final connection = sqlite.sqlite3.open(
+          file(profile),
+          mode: sqlite.OpenMode.readOnly,
+        );
+        try {
+          registerUnicaseCollation(connection);
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      late Int64 rootId;
+      late Int64 childId;
+      late Int64 separateId;
+      late Int64 decoyId;
+      final presetId = Int64.parseInt('9007199254740995');
+      final decoyPresetId = Int64.parseInt('9007199254740996');
+      late List<int> decoyConfigBytes;
+      late Map<String, Object> before;
+      try {
+        await tester.runAsync(() async {
+          await open(first);
+          final storage = runtime.storage!;
+          storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+            models.DeckConfig(
+              id: presetId,
+              name: 'Preset "A" special',
+              inner: models.DeckConfig.defaults().inner..newPerDay = 37,
+            ),
+          );
+          storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+            models.DeckConfig(
+              id: decoyPresetId,
+              name: 'Preset "A" special decoy',
+              inner: models.DeckConfig.defaults().inner..newPerDay = 91,
+            ),
+          );
+          final config = storage.deckConfigs.getDeckConfig(presetId)!;
+          final decoy = storage.deckConfigs.getDeckConfig(decoyPresetId)!;
+          expect(config.id, presetId);
+          expect(decoy.id, decoyPresetId);
+          expect(config.id, isNot(decoy.id));
+          decoyConfigBytes = decoy.toProto().writeToBuffer();
+          final root = await storage.getOrCreateNormalDeck('Options root');
+          final child = await storage.getOrCreateNormalDeck(
+            'Options root::Child "A"',
+          );
+          final separate = await storage.getOrCreateNormalDeck(
+            'Separate::Child "A"',
+          );
+          final unrelated = await storage.getOrCreateNormalDeck(
+            'Options root::Decoy',
+          );
+          rootId = root.id;
+          childId = child.id;
+          separateId = separate.id;
+          decoyId = unrelated.id;
+          for (final (deck, id) in [
+            (root, presetId),
+            (child, presetId),
+            (separate, presetId),
+            (unrelated, decoy.id),
+          ]) {
+            storage.decks.updateDeck(
+              models.Deck(
+                id: deck.id,
+                name: deck.name,
+                mtimeSecs: deck.mtimeSecs,
+                usn: deck.usn,
+                common: deck.common,
+                kind: models.DeckKind.normal(
+                  (deck.kind as models.NormalDeckKind).value.deepCopy()
+                    ..configId = id,
+                ),
+              ),
+            );
+          }
+          final filtered = storage.decks.addDeck(
+            models.Deck(
+              name: 'Filtered original member',
+              kind: models.DeckKind.filtered(deck_proto.Deck_Filtered()),
+            ),
+          );
+          final types = await storage.getNotetypesByIds(
+            await storage.getAllNotetypeIds(),
+          );
+          final basic = types.firstWhere((type) => type.name == 'Basic');
+          final note = models.Note.newNote(basic, randomU64: () => BigInt.one)
+            ..setField(0, 'Fixture')
+            ..setField(1, 'Answer')
+            ..prepareForUpdate(basic, normalizeText: false);
+          await storage.addNote(note);
+          final card = await storage.addCard(
+            models.Card.newCard(
+              noteId: note.id,
+              templateIdx: 0,
+              deckId: filtered.id,
+              due: 0,
+            ),
+          );
+          db.execute('UPDATE cards SET odid=? WHERE id=?', [
+            childId.toInt(),
+            card.toInt(),
+          ]);
+          await runtime.flushPendingWrites();
+          before = snapshot(db);
+          await runtime.close();
+          expect(cold(first), before);
+          await open(first);
+          expect(snapshot(db), before);
+        });
+
+        Future<void> mountPicker({ProfileId? profile}) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('en'),
+              home: DeckPickerScreen(
+                repository: repository,
+                profileId: (profile ?? first).value,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> showOptions({
+          bool settle = true,
+          String deckName = 'Options root',
+        }) async {
+          await tester.tap(find.byTooltip('More actions for $deckName'));
+          await tester.pumpAndSettle();
+          await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+          await tester.pumpAndSettle();
+          final item = find.text('Deck options');
+          await tester.ensureVisible(item);
+          await tester.tap(item);
+          if (settle) {
+            await tester.pumpAndSettle();
+          } else {
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 300));
+          }
+        }
+
+        await mountPicker();
+        final source = repository.capturePresetAssociation(
+          DeckPickerDeck(
+            id: rootId.toInt(),
+            exactId: rootId,
+            name: 'Options root',
+          ),
+          visibleProfileId: first.value,
+        );
+        final actual = await source.load();
+        expect(actual.presetId, presetId);
+        expect(actual.decks.map((member) => member.id).toSet(), {
+          rootId,
+          childId,
+          separateId,
+        });
+        expect(actual.selectedDeckId, rootId);
+        await showOptions();
+        final panel = find.byKey(const ValueKey('deck-preset-association'));
+        expect(panel, findsOneWidget);
+        expect(find.text('Current preset: Preset "A" special'), findsOneWidget);
+        expect(find.text('Associated normal decks: 3'), findsOneWidget);
+        await tester.tap(find.text('Current preset: Preset "A" special'));
+        await tester.pumpAndSettle();
+        for (final (id, name) in [
+          (rootId, 'Options root'),
+          (childId, 'Options root::Child "A"'),
+          (separateId, 'Separate::Child "A"'),
+        ]) {
+          final row = find.byKey(ValueKey('deck-preset-member-$id'));
+          expect(row, findsOneWidget);
+          expect(
+            tester.widget<ListTile>(row).title,
+            isA<Text>().having((text) => text.data, 'name', name),
+          );
+          expect(tester.widget<ListTile>(row).selected, id == rootId);
+        }
+        expect(
+          find.byKey(ValueKey('deck-preset-member-$decoyId')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: panel,
+            matching: find.text('Filtered original member'),
+          ),
+          findsNothing,
+        );
+        expect(find.text('Current deck'), findsOneWidget);
+        expect(snapshot(db), before);
+        await tester.tap(find.text('Current preset: Preset "A" special'));
+        await tester.pumpAndSettle();
+        final input = find.byKey(const ValueKey('deck-new-limit'));
+        await tester.ensureVisible(input);
+        expect(tester.widget<TextField>(input).controller!.text, '37');
+        await tester.enterText(input, '38');
+        await tester.ensureVisible(
+          find.text('Current preset: Preset "A" special'),
+        );
+        await tester.tap(find.text('Current preset: Preset "A" special'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(input).controller!.text, '38');
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        // An edited field would require normal discard confirmation. Do not save.
+        final discard = find.text('Discard');
+        expect(discard, findsOneWidget);
+        await tester.tap(discard);
+        await tester.pumpAndSettle();
+        expect(find.byType(DeckOptionsEditor), findsNothing);
+        expect(snapshot(db), before);
+        // Ordinary edited Save still targets the exact original preset, and
+        // preserves other note/card data and every deck's preset association.
+        await showOptions();
+        await tester.ensureVisible(input);
+        await tester.enterText(input, '38');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DeckOptionsEditor), findsOneWidget);
+        expect(tester.widget<TextField>(input).controller!.text, '38');
+        expect(
+          tester
+              .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+              .onPressed,
+          isNull,
+        );
+        final storage = runtime.storage!;
+        expect(
+          storage.deckConfigs.getDeckConfig(presetId)!.inner.newPerDay,
+          38,
+        );
+        expect(
+          storage.deckConfigs
+              .getDeckConfig(decoyPresetId)!
+              .toProto()
+              .writeToBuffer(),
+          decoyConfigBytes,
+        );
+        for (final id in [rootId, childId, separateId]) {
+          expect(storage.decks.getDeck(id)!.configId, presetId);
+        }
+        expect(storage.decks.getDeck(decoyId)!.configId, decoyPresetId);
+        final saved = snapshot(db);
+        for (final table in [
+          'notes',
+          'cards',
+          'revlog',
+          'graves',
+          'notetypes',
+          'fields',
+          'templates',
+        ]) {
+          expect(saved[table], before[table], reason: table);
+        }
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DeckOptionsEditor), findsNothing);
+        expect(find.text('Discard'), findsNothing);
+
+        // Already-displayed association and dirty Save must become unavailable
+        // at the synchronous same-profile lifecycle transition (same storage).
+        await showOptions();
+        expect(panel, findsOneWidget);
+        await tester.ensureVisible(input);
+        await tester.enterText(input, '99');
+        final save = find.widgetWithText(FilledButton, 'Save');
+        final staleSave = tester.widget<FilledButton>(save).onPressed!;
+        final original = repository.capturePresetAssociation(
+          DeckPickerDeck(
+            id: rootId.toInt(),
+            exactId: rootId,
+            name: 'Options root',
+          ),
+          visibleProfileId: first.value,
+        );
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        final switching = runtime.switchProfile(first, () async {
+          entered.complete();
+          await release.future;
+        });
+        try {
+          await entered.future.timeout(const Duration(seconds: 10));
+          await tester.pumpAndSettle();
+          expect(runtime.storage, same(storage));
+          expect(original.isCurrent(), isFalse);
+          expect(panel, findsNothing);
+          expect(find.text('Preset association unavailable'), findsOneWidget);
+          expect(find.text('Current preset: Preset "A" special'), findsNothing);
+          expect(tester.widget<FilledButton>(save).onPressed, isNull);
+          staleSave();
+          await tester.pumpAndSettle();
+          expect(snapshot(db), saved);
+        } finally {
+          release.complete();
+          await switching.timeout(const Duration(seconds: 10));
+        }
+        await tester.pumpAndSettle();
+        expect(runtime.storage, same(storage));
+        expect(original.isCurrent(), isFalse);
+        expect(tester.widget<FilledButton>(save).onPressed, isNull);
+        expect(snapshot(db), saved);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Discard'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DeckOptionsEditor), findsNothing);
+
+        // Hold the real SQLite lifecycle lease in the widget's own async zone.
+        // The panel can open but its membership read queues behind that lease.
+        final held = Completer<void>();
+        final enteredLoad = Completer<void>();
+        final blocking = runtime.withCapturedSqliteCollection(first, storage, (
+          _,
+        ) async {
+          enteredLoad.complete();
+          await held.future;
+        });
+        Future<void>? switched;
+        try {
+          await enteredLoad.future.timeout(const Duration(seconds: 10));
+          await showOptions(settle: false);
+          expect(find.text('Loading preset association'), findsOneWidget);
+          switched = runtime.switchProfile(first, () async {});
+          await tester.pump();
+          expect(find.text('Current preset: Preset "A" special'), findsNothing);
+          expect(find.text('Preset association unavailable'), findsOneWidget);
+        } finally {
+          if (!held.isCompleted) held.complete();
+          await blocking.timeout(const Duration(seconds: 10));
+          await switched?.timeout(const Duration(seconds: 10));
+        }
+        await tester.pumpAndSettle();
+        expect(panel, findsNothing);
+        expect(find.text('Preset association unavailable'), findsOneWidget);
+        expect(snapshot(db), saved);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        // A newly opened normal Options gets the new valid lease and exact
+        // same preset; no stale result can repopulate the invalidated dialog.
+        await showOptions();
+        expect(panel, findsOneWidget);
+        expect(find.text('Current preset: Preset "A" special'), findsOneWidget);
+        expect(find.text('Associated normal decks: 3'), findsOneWidget);
+        await tester.ensureVisible(input);
+        await tester.enterText(input, '101');
+        final wrongProfileSave = tester.widget<FilledButton>(save).onPressed!;
+        late Map<String, Object> otherBefore;
+        final otherPresetId = Int64.parseInt('9007199254740997');
+        // No held fake-zone future remains. Open the independent physical
+        // collection in runAsync, then inspect the original still-mounted dialog.
+        await tester.runAsync(() async {
+          await open(second);
+          final otherStorage = runtime.storage!;
+          otherStorage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+            models.DeckConfig(
+              id: otherPresetId,
+              name: 'B private preset',
+              inner: models.DeckConfig.defaults().inner..newPerDay = 61,
+            ),
+          );
+          otherStorage.decks.addOrUpdateDeckWithExistingId(
+            models.Deck(
+              id: rootId,
+              name: 'B-only root',
+              kind: models.DeckKind.normal(
+                deck_proto.Deck_Normal(configId: otherPresetId),
+              ),
+            ),
+          );
+          final sibling = await otherStorage.getOrCreateNormalDeck(
+            'B-only sibling',
+          );
+          otherStorage.decks.updateDeck(
+            models.Deck(
+              id: sibling.id,
+              name: sibling.name,
+              mtimeSecs: sibling.mtimeSecs,
+              usn: sibling.usn,
+              common: sibling.common,
+              kind: models.DeckKind.normal(
+                (sibling.kind as models.NormalDeckKind).value.deepCopy()
+                  ..configId = otherPresetId,
+              ),
+            ),
+          );
+          await runtime.flushPendingWrites();
+          expect(otherStorage.decks.getDeck(rootId)!.configId, otherPresetId);
+          expect(otherPresetId, isNot(presetId));
+          otherBefore = snapshot(db);
+          expect(cold(first), saved);
+        });
+        await tester.pumpAndSettle();
+        expect(panel, findsNothing);
+        expect(find.text('Preset association unavailable'), findsOneWidget);
+        expect(find.text('Current preset: Preset "A" special'), findsNothing);
+        expect(tester.widget<FilledButton>(save).onPressed, isNull);
+        wrongProfileSave();
+        await tester.pumpAndSettle();
+        expect(snapshot(db), otherBefore);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Discard'));
+        await tester.pumpAndSettle();
+
+        // B has settled but the same mounted Deck Picker still has A props.
+        // The reused exact ID exists in B, so owner identity must be checked
+        // from the visible profile before opening an ordinary writable route.
+        expect(runtime.openProfileId, second);
+        expect(
+          tester
+              .widget<DeckPickerScreen>(find.byType(DeckPickerScreen))
+              .profileId,
+          first.value,
+        );
+        final mountedPicker = tester.state(find.byType(DeckPickerScreen));
+        final oldDeck = DeckPickerDeck(
+          id: rootId.toInt(),
+          exactId: rootId,
+          name: 'Options root',
+        );
+        final wrongOwner = repository.capturePresetAssociation(
+          oldDeck,
+          visibleProfileId: first.value,
+        );
+        expect(wrongOwner.isCurrent(), isFalse);
+        await expectLater(wrongOwner.load(), throwsStateError);
+        final missingOwner = repository.capturePresetAssociation(
+          oldDeck,
+          visibleProfileId: null,
+        );
+        expect(missingOwner.isCurrent(), isFalse);
+        expect(find.byTooltip('More actions for Options root'), findsOneWidget);
+        await showOptions();
+        expect(find.byType(DeckOptionsEditor), findsNothing);
+        expect(find.text('B private preset'), findsNothing);
+        expect(find.text('B-only sibling'), findsNothing);
+        expect(snapshot(db), otherBefore);
+
+        // Update the visible profile in-place, rather than replacing the
+        // repository; the exact reused deck ID now resolves legitimately.
+        await mountPicker(profile: second);
+        expect(
+          tester.state(find.byType(DeckPickerScreen)),
+          same(mountedPicker),
+        );
+        expect(
+          tester
+              .widget<DeckPickerScreen>(find.byType(DeckPickerScreen))
+              .profileId,
+          second.value,
+        );
+        await showOptions(deckName: 'B-only root');
+        expect(find.text('Current preset: B private preset'), findsOneWidget);
+        expect(find.text('Associated normal decks: 2'), findsOneWidget);
+        expect(find.byKey(ValueKey(otherPresetId)), findsOneWidget);
+        await tester.tap(find.text('Current preset: B private preset'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(ValueKey('deck-preset-member-$rootId')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: panel, matching: find.text('B-only sibling')),
+          findsOneWidget,
+        );
+        expect(find.text('Current preset: Preset "A" special'), findsNothing);
+        expect(snapshot(db), otherBefore);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DeckOptionsEditor), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await runtime.flushPendingWrites();
+          await runtime.close().timeout(const Duration(seconds: 10));
+          expect(cold(first), saved);
+          await open(first);
+          expect(snapshot(db), saved);
+          final again = repository.capturePresetAssociation(
+            DeckPickerDeck(
+              id: rootId.toInt(),
+              exactId: rootId,
+              name: 'Options root',
+            ),
+            visibleProfileId: first.value,
+          );
+          expect((await again.load()).presetId, presetId);
+          await runtime.close().timeout(const Duration(seconds: 10));
+          safelyClosed = true;
+          expect(cold(first), saved);
+        });
+      } finally {
+        // Never close or delete under a mounted reader, even after assertion
+        // failure. If bounded close is unconfirmed, keep the disposable file.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        if (!safelyClosed) {
+          await tester.runAsync(() async {
+            await runtime.close().timeout(const Duration(seconds: 10));
+            safelyClosed = true;
+          });
+        }
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'preset association error retries, mismatched empty result and unavailable stay distinct',
+    (tester) async {
+      final repo = _PresetAssociationTestRepository();
+      await tester.pumpWidget(_app(repo));
+      await tester.pumpAndSettle();
+      Future<void> open() async {
+        await tester.tap(find.byTooltip('More actions for Preset test'));
+        await tester.pumpAndSettle();
+        await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Deck options'));
+        await tester.pumpAndSettle();
+      }
+
+      repo.current = false;
+      await open();
+      expect(find.byType(DeckOptionsEditor), findsNothing);
+      expect(repo.dailyLimitLoads, isEmpty);
+      expect(repo.associationLoads, 0);
+      repo.current = true;
+      await open();
+      final error = find.text('Preset association could not be loaded');
+      final retry = find.text('Try again');
+      expect(error, findsOneWidget);
+      expect(repo.associationLoads, 1);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(error, findsOneWidget);
+      expect(find.text('Associated normal decks: 0'), findsNothing);
+      expect(repo.associationLoads, 2);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(find.text('Associated normal decks: 1'), findsOneWidget);
+      expect(repo.associationLoads, 3);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      repo.available = false;
+      await open();
+      expect(find.byType(DeckOptionsEditor), findsOneWidget);
+      expect(find.text('Preset association unavailable'), findsOneWidget);
+      expect(retry, findsNothing);
+      expect(repo.associationLoads, 3);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+    },
+  );
+
   for (final width in [350.0, 980.0]) {
     testWidgets('scheduled APKG needs explicit consent at width $width', (tester) async {
       await tester.binding.setSurfaceSize(Size(width, 600));
@@ -4883,6 +5514,49 @@ final class _DelayedLocalCsvRepository extends _DeckRepository
     );
     return submitted == null ? null : '1 new, 0 updated';
   }
+}
+
+class _PresetAssociationTestRepository extends _DeckRepository
+    implements DeckPickerPresetAssociationProvider {
+  _PresetAssociationTestRepository()
+    : super([const DeckPickerDeck(id: 42, name: 'Preset test')]);
+  final presetId = Int64.parseInt('9007199254740995');
+  bool current = true;
+  bool available = true;
+  int associationLoads = 0;
+
+  @override
+  Future<DeckOptionsValues> loadDeckOptions(DeckPickerDeck deck) async {
+    final source = await super.loadDeckOptions(deck);
+    return DeckOptionsValues(
+      presetId: presetId,
+      newPerDay: source.newPerDay,
+      reviewsPerDay: source.reviewsPerDay,
+      autoAdvance: source.autoAdvance,
+    );
+  }
+
+  @override
+  DeckPresetAssociationSource capturePresetAssociation(
+    DeckPickerDeck deck, {
+    required String? visibleProfileId,
+  }) => DeckPresetAssociationSource(
+    isCurrent: () => current,
+    available: available,
+    changes: const Stream<Object>.empty(),
+    load: () async {
+      associationLoads++;
+      if (associationLoads == 1) throw StateError('Controlled read failure');
+      return DeckPresetAssociation(
+        presetId: presetId,
+        presetName: 'Retry preset',
+        selectedDeckId: Int64(42),
+        decks: associationLoads == 2
+            ? []
+            : [(id: Int64(42), name: 'Preset test')],
+      );
+    },
+  );
 }
 
 class _DeckRepository

@@ -1672,7 +1672,8 @@ final class CollectionSqliteStorage
     bool? normalizeNoteText,
   }) {
     if (duplicates.isEmpty) return null;
-    final normalize = normalizeNoteText ??
+    final normalize =
+        normalizeNoteText ??
         _readSearchBooleanConfig('normalize_note_text', defaultValue: true);
     return SearchSqlDuplicatesContext([
       for (final duplicate in duplicates)

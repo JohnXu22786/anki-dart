@@ -20,6 +20,321 @@ import 'package:flutter/services.dart' show Clipboard, LogicalKeyboardKey, Syste
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'cloze popup and toolbar use live fields, selection and one undo',
+    (tester) async {
+      final port = _FakeNoteEditorPort(cloze: true);
+      var cancelled = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NoteEditorScreen(
+            noteId: Int64(7),
+            port: port,
+            onCancel: () => cancelled = true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder field(int index) => find.byKey(Key('note-field-$index'));
+      TextEditingController input(int index) =>
+          tester.widget<TextField>(field(index)).controller!;
+      Future<void> setValue(int index, TextEditingValue value) async {
+        await tester.ensureVisible(field(index));
+        await tester.tap(field(index));
+        await tester.pump();
+        input(index).value = value;
+        await tester.pump();
+      }
+
+      Future<void> action(String label) async {
+        await tester.tap(find.byTooltip('Change selected text'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      const same = 'Cloze deletion (same card)';
+      const next = 'Cloze deletion (new card)';
+      expect(find.byKey(const ValueKey('format-cloze-new')), findsNothing);
+      const first = TextEditingValue(
+        text: '猫😀 dog',
+        selection: TextSelection(baseOffset: 3, extentOffset: 0),
+      );
+      await setValue(0, first);
+      await action(same);
+      expect(input(0).text, '{{c1::猫😀}} dog');
+      expect(
+        input(0).selection,
+        const TextSelection(baseOffset: 0, extentOffset: 11),
+      );
+      await action('Undo formatting');
+      expect(input(0).value, first);
+      await action(same);
+      await setValue(
+        1,
+        const TextEditingValue(
+          text: 'second',
+          selection: TextSelection(baseOffset: 0, extentOffset: 6),
+        ),
+      );
+      await action(same);
+      expect(input(1).text, '{{c1::second}}');
+
+      final dog = input(0).text.indexOf('dog');
+      await setValue(
+        0,
+        TextEditingValue(
+          text: input(0).text,
+          selection: TextSelection(baseOffset: dog, extentOffset: dog + 3),
+        ),
+      );
+      await action(next);
+      expect(input(0).text, '{{c1::猫😀}} {{c2::dog}}');
+      await setValue(
+        1,
+        const TextEditingValue(
+          text: '{{c5::max}}',
+          selection: TextSelection.collapsed(offset: 11),
+        ),
+      );
+      await setValue(
+        0,
+        const TextEditingValue(
+          text: 'start',
+          selection: TextSelection.collapsed(offset: 5),
+        ),
+      );
+      await action('Formatting toolbar');
+      final toolbar = find.byKey(const ValueKey('format-cloze-new'));
+      await tester.ensureVisible(toolbar);
+      await tester.tap(toolbar);
+      await tester.pumpAndSettle();
+      expect(input(0).text, 'start{{c6::}}');
+      expect(input(0).selection, const TextSelection.collapsed(offset: 11));
+      expect(find.byKey(const ValueKey('format-cloze-same')), findsOneWidget);
+      await action('Undo formatting');
+      expect(
+        input(0).value,
+        const TextEditingValue(
+          text: 'start',
+          selection: TextSelection.collapsed(offset: 5),
+        ),
+      );
+
+      await setValue(
+        1,
+        const TextEditingValue(
+          text: '',
+          selection: TextSelection.collapsed(offset: 0),
+        ),
+      );
+      await setValue(
+        0,
+        const TextEditingValue(
+          text: '<b>word</b>',
+          selection: TextSelection(baseOffset: 3, extentOffset: 7),
+        ),
+      );
+      await action(next);
+      expect(input(0).text, '<b>{{c1::word}}</b>');
+      await action('Undo formatting');
+      expect(input(0).text, '<b>word</b>');
+
+      // Both old spans must survive a new wrapper in separated ordinary text,
+      // including a shift of the old span to the right.
+      const separated = '{{c2::before}} left } word { right {{c4::after}}';
+      final wordStart = separated.indexOf('word');
+      final separatedValue = TextEditingValue(
+        text: separated,
+        selection: TextSelection(
+          baseOffset: wordStart,
+          extentOffset: wordStart + 4,
+        ),
+      );
+      await setValue(0, separatedValue);
+      await action(next);
+      expect(
+        input(0).text,
+        '{{c2::before}} left } {{c5::word}} { right {{c4::after}}',
+      );
+      await action('Undo formatting');
+      expect(input(0).value, separatedValue);
+      for (final (text, start, end) in [
+        ('word}', 0, 5),
+        ('{word', 0, 5),
+        ('{plain', 1, 1),
+        ('plain}', 5, 5),
+        ('a{word', 2, 6),
+        ('word} tail', 0, 4),
+        ('{{c1::word}}', 6, 10),
+        ('{{c1::{{c2::word}} hint}}', 11, 15),
+        ('<b>a</b><i>b</i>', 3, 12),
+        ('&#65', 2, 4),
+        ('<img src="name.png">', 10, 14),
+        ('a &amp; b', 4, 4),
+        (r'\(x+y\)', 3, 3),
+        ('[sound:a.mp3]', 1, 4),
+        ('😀', 1, 1),
+        ('{{c2147483647::x}} plain', 18, 23),
+        ('{{c2147483648::x}} plain', 18, 23),
+        ('{{c2::broken', 7, 10),
+      ]) {
+        final value = TextEditingValue(
+          text: text,
+          selection: TextSelection(baseOffset: start, extentOffset: end),
+        );
+        await setValue(0, value);
+        await tester.ensureVisible(toolbar);
+        await tester.tap(toolbar);
+        await tester.pumpAndSettle();
+        expect(input(0).value, value, reason: text);
+        expect(port.savedFields, isNull);
+      }
+      final composing = const TextEditingValue(
+        text: 'plain',
+        selection: TextSelection(baseOffset: 0, extentOffset: 3),
+        composing: TextRange(start: 0, end: 3),
+      );
+      await setValue(0, composing);
+      expect(input(0).value.composing, composing.composing);
+      await tester.ensureVisible(toolbar);
+      await tester.tap(toolbar);
+      await tester.pumpAndSettle();
+      expect(input(0).text, composing.text);
+      expect(port.savedFields, isNull);
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      expect(cancelled, isTrue);
+      expect(port.savedFields, isNull);
+    },
+  );
+
+  testWidgets('a stale cloze popup cannot change a replacement note', (
+    tester,
+  ) async {
+    const label = 'Cloze deletion (new card)';
+    final port = _FakeNoteEditorPort(cloze: true);
+    var activeNote = Int64(7);
+    late StateSetter changeNote;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            changeNote = setState;
+            return NoteEditorScreen(noteId: activeNote, port: port);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final editor = find.byType(NoteEditorScreen);
+    final state = tester.state(editor);
+    final field = find.byKey(const Key('note-field-0'));
+    TextEditingController input() =>
+        tester.widget<TextField>(field).controller!;
+    final original = input();
+    await tester.tap(field);
+    original.value = const TextEditingValue(
+      text: 'old selected',
+      selection: TextSelection(baseOffset: 0, extentOffset: 3),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Change selected text'));
+    await tester.pumpAndSettle();
+    expect(find.text(label), findsOneWidget);
+
+    changeNote(() => activeNote = Int64(8));
+    await tester.pumpAndSettle();
+    expect(tester.state(editor), same(state));
+    expect(input(), isNot(same(original)));
+    expect(find.text(label), findsOneWidget);
+    final replacement = input();
+    const replacementValue = TextEditingValue(
+      text: 'new selected',
+      selection: TextSelection(baseOffset: 0, extentOffset: 3),
+    );
+    replacement.value = replacementValue;
+    await tester.pump();
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+    expect(replacement.value, replacementValue);
+    expect(port.savedFields, isNull);
+    expect(tester.takeException(), isNull);
+
+    // A newly opened menu is bound to the replacement editor normally.
+    await tester.tap(field);
+    replacement.value = replacementValue;
+    await tester.pump();
+    await tester.tap(find.byTooltip('Change selected text'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+    expect(replacement.text, '{{c1::new}} selected');
+    expect(port.savedFields, isNull);
+  });
+
+  testWidgets('cloze controls follow real type flags and are absent for IO', (
+    tester,
+  ) async {
+    const label = 'Cloze deletion (new card)';
+    final port = _FakeNewNoteEditorPort();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NoteEditorScreen.newNote(newNotePort: port),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> openMenu() async {
+      await tester.tap(find.byTooltip('Change selected text'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> dismissMenu() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+
+    await openMenu();
+    expect(find.text(label), findsNothing);
+    await dismissMenu();
+    await tester.tap(find.byKey(const Key('note-editor-select-note-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cloze').last);
+    await tester.pumpAndSettle();
+    await openMenu();
+    expect(find.text(label), findsOneWidget);
+    await dismissMenu();
+    await tester.tap(find.byKey(const Key('note-editor-select-note-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Basic').last);
+    await tester.pumpAndSettle();
+    await openMenu();
+    expect(find.text(label), findsNothing);
+    await dismissMenu();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        key: const ValueKey('image-occlusion-fixture'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NoteEditorScreen(
+          noteId: Int64(7),
+          port: _FakeNoteEditorPort(cloze: true, imageOcclusion: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openMenu();
+    expect(find.text(label), findsNothing);
+    expect(find.byKey(const ValueKey('format-cloze-new')), findsNothing);
+  });
+
   test('CF_HTML excludes private metadata and surrounding Unicode text', () {
     const prefix = 'Version:1.0\r\nStartFragment:0000000000\r\nEndFragment:0000000000\r\n'
         'SourceURL:https://private.invalid/\r\n<html>前文';
@@ -1835,6 +2150,10 @@ final class _FakeNoteEditorImagePicker implements NoteEditorImagePicker {
 }
 
 final class _FakeNoteEditorPort implements NoteEditorPort {
+  _FakeNoteEditorPort({this.cloze = false, this.imageOcclusion = false});
+
+  final bool cloze;
+  final bool imageOcclusion;
   bool failLoad = false;
   bool failSave = false;
   Completer<void>? pendingSave;
@@ -1849,6 +2168,9 @@ final class _FakeNoteEditorPort implements NoteEditorPort {
     return NoteEditorContent(
       labels: const ['Front', 'Back'],
       values: const ['front value', 'back value'],
+      isCloze: cloze,
+      isImageOcclusion: imageOcclusion,
+      imageFieldIndex: imageOcclusion ? 1 : null,
       tags: tags,
       availableTags: const [
         'selected',
@@ -2002,6 +2324,7 @@ final class _FakeNewNoteEditorPort
       content: NoteEditorContent(
         labels: labels,
         values: nextFields,
+        isCloze: notetypeId == Int64.parseInt('9007199254740993'),
         tags: tags,
         availableTags: const ['selected', 'Science::Chemistry'],
       ),

@@ -117,7 +117,11 @@ void main() {
     );
     expect(epochBaseline.hasHours(), isTrue);
     expect(epochBaseline.hours.allTime[0].total, 1);
-    final withoutHours = epochBaseline.deepCopy()..clearHours();
+    final baselineBytes = epochBaseline.writeToBuffer();
+    final withoutHours = GraphsResponse.fromBuffer(baselineBytes)..clearHours();
+    expect(epochBaseline.hasHours(), isTrue);
+    expect(epochBaseline.writeToBuffer(), baselineBytes);
+    expect(withoutHours.hasHours(), isFalse);
     for (final offset in [-3600, -3601]) {
       final invalidHour = localStatisticsReport(
         [event(0, 1)],
@@ -130,6 +134,7 @@ void main() {
       expect(invalidHour.hasButtons(), isTrue);
       expect(invalidHour.buttons.allTime.learning, [1, 0, 0, 0]);
       expect(invalidHour, withoutHours);
+      expect(invalidHour.writeToBuffer(), withoutHours.writeToBuffer());
     }
     // Filtered history is deliberately ineligible for Hours, even when its
     // local timestamp would have a negative hour. Buttons still count it.
@@ -265,7 +270,12 @@ void main() {
         expect(valid.cardCounts.includingInactive.young, 1);
         expect(valid.futureDue.futureDue, {2: 1});
         expect(snapshot(db), before);
-        final withoutHours = valid.deepCopy()..clearHours();
+        final validBytes = valid.writeToBuffer();
+        final withoutHours = GraphsResponse.fromBuffer(validBytes)
+          ..clearHours();
+        expect(valid.hasHours(), isTrue);
+        expect(valid.writeToBuffer(), validBytes);
+        expect(withoutHours.hasHours(), isFalse);
         offset = -3600;
         final invalid = await repository.loadStatisticsReport(days: 0);
         expect(invalid.hasHours(), isFalse);

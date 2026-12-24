@@ -366,7 +366,7 @@
 - [A11-24](areas/A11.md) 导出选择范围 — 静态范围核对，未运行
 - [A12-09](areas/A12.md) 添加笔记时保留设为 sticky 的字段，并允许切换字段 sticky 状态 — note_editor_screen_test.dart sticky fields carry only within the same collection
 - [A12-11](areas/A12.md) 从剪贴板粘贴图像或HTML中图像并写入媒体字段 — `note_editor_media_markup_test.dart`、`note_editor_screen_test.dart`；markup测试不覆盖真实剪贴板图像URI及系统权限
-- [A12-14](areas/A12.md) 在字段选中文本后插入 cloze 标记并检查生成卡片 — `note_editor_screen_test.dart`、`core_collection_note_editor_test.dart`；测试局部字段/保存逻辑，不证明缺少入口的运行覆盖
+- [A12-14](areas/A12.md) 在字段选中文本后插入 cloze 标记并检查生成卡片 — [#639 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51635331713/job/159604485789)：实际共享编辑器菜单/工具栏、同号/递增、Unicode、撤销、安全选区及旧菜单拒绝、类型切换与图像遮挡排除；真实临时 SQLite 保存多处填空生成卡片序号 0/1，保存前与取消不写入，冷重开数据不变。1414 通过、2 跳过。[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51635331713/job/159604485804)、[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51635331713/job/159604485970) 与 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51635331713/job/159604485856) 通过；Android 通用验收不证明本操作，未实测 Core/Web 填空用户路径或各设备；嵌套及快捷键待验。
 - [A12-15](areas/A12.md) 为编辑操作提供撤销并在保存或切换字段后维持正确状态 — `note_editor_screen_test.dart` undo行为；没有证明Android与Dart撤销栈/生命周期等价
 - [A12-16](areas/A12.md) 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 — `core_collection_note_editor_test.dart`；单元验证未说明绘制遮挡编辑器完整链路
 - [A12-17](areas/A12.md) 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 — `note_editor_screen_test.dart`和媒体测试；未测真实导航守卫/进程恢复

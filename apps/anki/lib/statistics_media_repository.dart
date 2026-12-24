@@ -637,8 +637,8 @@ final class CollectionStatisticsMediaProvider
     implements StatisticsMediaProvider {
   const CollectionStatisticsMediaProvider(
     this._collections, {
-    int Function(DateTime)? localOffsetSecondsForNow,
-  }) : _localOffsetSecondsForNow = localOffsetSecondsForNow;
+    this._localOffsetSecondsForNow,
+  });
 
   final CollectionRuntime _collections;
   final int Function(DateTime)? _localOffsetSecondsForNow;

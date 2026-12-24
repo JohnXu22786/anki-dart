@@ -652,6 +652,162 @@ void main() {
   }
 
   const saveKey = Key('note-editor-save');
+
+  testWidgets(
+    'real Cloze editor makes same and different card ordinals across reopen',
+    (tester) async {
+      final picker = _DelayedPicker();
+      Map<String, List<List<Object?>>> snapshot(Database connection) => {
+        for (final table in ['notes', 'cards', 'revlog'])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY id',
+            ))
+              row.values.toList(),
+          ],
+      };
+      try {
+        final type = await realStep(tester, 'load actual Cloze type', () async {
+          final storage = runtime.storage!;
+          final types = await storage.getNotetypesByIds(
+            await storage.getAllNotetypeIds(),
+          );
+          return types.singleWhere(
+            (type) => type.isCloze && !type.isImageOcclusion,
+          );
+        });
+        await mountEditor(tester, picker);
+        await tapReady(
+          tester,
+          find.byKey(const Key('note-editor-select-note-type')),
+          'choose note type',
+        );
+        await tapReady(tester, find.text(type.name).last, 'actual Cloze type');
+        await reach(
+          tester,
+          'Cloze fields loaded',
+          () =>
+              fieldWidget(tester, 0)?.enabled == true &&
+              fieldWidget(tester, 0)?.decoration?.labelText ==
+                  type.fields.first.name,
+        );
+        final before = snapshot(writer);
+        await enterField(tester, 0, 'one two three');
+
+        Future<void> cloze(String selected, {required bool same}) async {
+          final input = fieldWidget(tester, 0)!.controller!;
+          final start = input.text.indexOf(selected);
+          expect(start, greaterThanOrEqualTo(0));
+          input.selection = TextSelection(
+            baseOffset: start,
+            extentOffset: start + selected.length,
+          );
+          await tester.pump();
+          await tapReady(
+            tester,
+            find.byTooltip('Change selected text'),
+            'format menu',
+          );
+          await tapReady(
+            tester,
+            find.text(
+              same ? 'Cloze deletion (same card)' : 'Cloze deletion (new card)',
+            ),
+            'actual Cloze action',
+          );
+        }
+
+        await cloze('one', same: true);
+        await cloze('two', same: true);
+        await cloze('three', same: false);
+        const expected = '{{c1::one}} {{c1::two}} {{c2::three}}';
+        expect(fieldWidget(tester, 0)!.controller!.text, expected);
+        expect(
+          snapshot(writer),
+          before,
+          reason: 'editing clozes never writes before Save',
+        );
+
+        await tapReady(
+          tester,
+          find.byKey(saveKey),
+          'save actual Cloze',
+          revealInEditorForm: true,
+        );
+        await reach(
+          tester,
+          'saved and cleared editor',
+          () =>
+              writer.select('SELECT count(*) FROM notes').single.columnAt(0) ==
+                  1 &&
+              fieldWidget(tester, 0)?.enabled == true &&
+              fieldWidget(tester, 0)?.controller?.text == '',
+        );
+        final note = writer.select('SELECT id,mid,flds FROM notes').single;
+        expect(note['mid'], type.id.value.toInt());
+        expect(note['flds'], [expected, ''].join('\u001f'));
+        final cards = writer.select(
+          'SELECT id,nid,ord FROM cards ORDER BY ord',
+        );
+        expect(cards.map((row) => row['ord']), [0, 1]);
+        expect(cards.map((row) => row['nid']), everyElement(note['id']));
+        expect(writer.select('SELECT * FROM revlog'), isEmpty);
+        final noteId = Int64(note['id'] as int);
+        final loaded = await realStep(
+          tester,
+          'real existing Cloze flag',
+          () => controller.loadNote(noteId),
+        );
+        expect(loaded.isCloze, isTrue);
+        expect(loaded.isImageOcclusion, isFalse);
+        final saved = snapshot(writer);
+
+        await enterField(tester, 0, 'cancel me');
+        await cloze('cancel', same: false);
+        expect(fieldWidget(tester, 0)!.controller!.text, '{{c1::cancel}} me');
+        expect(snapshot(writer), saved);
+        await tapReady(
+          tester,
+          find.byTooltip('Cancel'),
+          'cancel unsaved Cloze',
+        );
+        await reach(
+          tester,
+          'returned after cancel',
+          () =>
+              find
+                      .text('Open editor fixture')
+                      .hitTestable()
+                      .evaluate()
+                      .length ==
+                  1 &&
+              field(0).evaluate().isEmpty,
+        );
+        expect(snapshot(writer), saved);
+
+        await closeWidgetFixture(tester, picker);
+        final cold = await realStep(
+          tester,
+          'cold physical Cloze rows',
+          () async {
+            final readOnly = sqlite3.open(aFile(), mode: OpenMode.readOnly);
+            try {
+              return snapshot(readOnly);
+            } finally {
+              readOnly.close();
+            }
+          },
+        );
+        expect(cold, saved);
+        await realStep(tester, 'reopen Cloze collection', () => open(profileA));
+        closedAfterWidget = false;
+        expect(snapshot(writer), saved);
+      } finally {
+        await closeWidgetFixture(tester, picker);
+      }
+    },
+  );
+
   const markup = '<img src="draft &amp; proof.png">';
 
   testWidgets(

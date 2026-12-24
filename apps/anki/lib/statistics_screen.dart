@@ -489,9 +489,19 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
           final empty =
               all.newCards + all.learn + all.relearn + all.young + all.mature ==
               0;
+          final hasAnswerActivity =
+              (report.hasHours() &&
+                  report.hours.allTime.any((hour) => hour.total > 0)) ||
+              (report.hasButtons() &&
+                  [
+                    ...report.buttons.allTime.learning,
+                    ...report.buttons.allTime.young,
+                    ...report.buttons.allTime.mature,
+                  ].any((count) => count > 0));
           if (widget.reportNotice != null &&
               empty &&
-              report.reviews.count.isEmpty) {
+              report.reviews.count.isEmpty &&
+              !hasAnswerActivity) {
             return report.hasFutureDue()
                 ? _localFutureDueGraph(strings, report.futureDue)
                 : Text(strings.localNoCards);
@@ -571,7 +581,9 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                   ],
                 ),
               ),
-              if (widget.reportNotice != null && reviewDays.isEmpty)
+              if (widget.reportNotice != null &&
+                  reviewDays.isEmpty &&
+                  !hasAnswerActivity)
                 Text(strings.localNoReviews),
               if (reviewDays.isNotEmpty) ...[
                 Padding(
@@ -637,6 +649,10 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                     ),
                 if (report.hasFutureDue())
                   _localFutureDueGraph(strings, report.futureDue),
+                if (report.hasHours())
+                  ..._hourCharts(strings, report, _localAnswerChart),
+                if (report.hasButtons())
+                  ..._buttonCharts(strings, report, _localAnswerChart),
                 if (report.hasIntervals())
                   if (report.intervals.intervals.isEmpty)
                     Card(
@@ -824,6 +840,80 @@ List<MapEntry<String, num>> _numericBars(Map<int, int> data) {
   return [for (final entry in entries) MapEntry('${entry.key}', entry.value)];
 }
 
+typedef _StatisticChartBuilder = StatisticsBarChart Function(
+  String title,
+  List<MapEntry<String, num>> values,
+);
+
+List<Widget> _hourCharts(
+  AppLocalizations strings,
+  GraphsResponse report,
+  _StatisticChartBuilder chart,
+) {
+  final widgets = <Widget>[];
+  final hours = report.hours;
+  final hourSeries = <(String, List<GraphsResponse_Hours_Hour>)>[
+    (strings.statisticsPeriodMonth, hours.oneMonth),
+    (strings.statisticsPeriodThreeMonths, hours.threeMonths),
+    (strings.statisticsPeriodYear, hours.oneYear),
+    (strings.statisticsPeriodAllTime, hours.allTime),
+  ];
+  for (final (period, values) in hourSeries) {
+    widgets.addAll([
+      chart(
+        '${strings.statisticsHoursGraph} · $period · ${strings.statisticsHoursTotal}',
+        [
+          for (var index = 0; index < values.length; index++)
+            MapEntry('$index', values[index].total),
+        ],
+      ),
+      chart(
+        '${strings.statisticsHoursGraph} · $period · ${strings.statisticsHoursCorrect}',
+        [
+          for (var index = 0; index < values.length; index++)
+            MapEntry('$index', values[index].correct),
+        ],
+      ),
+    ]);
+  }
+  return widgets;
+}
+
+List<Widget> _buttonCharts(
+  AppLocalizations strings,
+  GraphsResponse report,
+  _StatisticChartBuilder chart,
+) {
+  final widgets = <Widget>[];
+  final buttonPeriods = <(String, GraphsResponse_Buttons_ButtonCounts)>[
+    (strings.statisticsPeriodMonth, report.buttons.oneMonth),
+    (strings.statisticsPeriodThreeMonths, report.buttons.threeMonths),
+    (strings.statisticsPeriodYear, report.buttons.oneYear),
+    (strings.statisticsPeriodAllTime, report.buttons.allTime),
+  ];
+  for (final (period, counts) in buttonPeriods) {
+    final buttonValues = <MapEntry<String, num>>[];
+    for (final (name, values) in [
+      (strings.statisticsTypeLearning, counts.learning),
+      (strings.statisticsTypeYoung, counts.young),
+      (strings.statisticsTypeMature, counts.mature),
+    ]) {
+      for (var index = 0; index < values.length; index++) {
+        buttonValues.add(MapEntry('$name-${index + 1}', values[index]));
+      }
+    }
+    widgets.add(
+      chart('${strings.statisticsEaseGraph} · $period', buttonValues),
+    );
+  }
+  return widgets;
+}
+
+StatisticsBarChart _localAnswerChart(
+  String title,
+  List<MapEntry<String, num>> values,
+) => StatisticsBarChart(title: title, values: values);
+
 List<Widget> _graphWidgets(
   AppLocalizations strings,
   GraphsResponse report,
@@ -924,31 +1014,7 @@ List<Widget> _graphWidgets(
     ),
   ];
 
-  final hours = report.hours;
-  final hourSeries = <(String, List<GraphsResponse_Hours_Hour>)>[
-    (strings.statisticsPeriodMonth, hours.oneMonth),
-    (strings.statisticsPeriodThreeMonths, hours.threeMonths),
-    (strings.statisticsPeriodYear, hours.oneYear),
-    (strings.statisticsPeriodAllTime, hours.allTime),
-  ];
-  for (final (period, values) in hourSeries) {
-    widgets.addAll([
-      chart(
-        '${strings.statisticsHoursGraph} · $period · ${strings.statisticsHoursTotal}',
-        [
-          for (var index = 0; index < values.length; index++)
-            MapEntry('$index', values[index].total),
-        ],
-      ),
-      chart(
-        '${strings.statisticsHoursGraph} · $period · ${strings.statisticsHoursCorrect}',
-        [
-          for (var index = 0; index < values.length; index++)
-            MapEntry('$index', values[index].correct),
-        ],
-      ),
-    ]);
-  }
+  widgets.addAll(_hourCharts(strings, report, chart));
 
   final reviewTypes =
       <(String, int Function(GraphsResponse_ReviewCountsAndTimes_Reviews))>[
@@ -980,27 +1046,7 @@ List<Widget> _graphWidgets(
     );
   }
 
-  final buttonPeriods = <(String, GraphsResponse_Buttons_ButtonCounts)>[
-    (strings.statisticsPeriodMonth, report.buttons.oneMonth),
-    (strings.statisticsPeriodThreeMonths, report.buttons.threeMonths),
-    (strings.statisticsPeriodYear, report.buttons.oneYear),
-    (strings.statisticsPeriodAllTime, report.buttons.allTime),
-  ];
-  for (final (period, counts) in buttonPeriods) {
-    final buttonValues = <MapEntry<String, num>>[];
-    for (final (name, values) in [
-      (strings.statisticsTypeLearning, counts.learning),
-      (strings.statisticsTypeYoung, counts.young),
-      (strings.statisticsTypeMature, counts.mature),
-    ]) {
-      for (var index = 0; index < values.length; index++) {
-        buttonValues.add(MapEntry('$name-${index + 1}', values[index]));
-      }
-    }
-    widgets.add(
-      chart('${strings.statisticsEaseGraph} · $period', buttonValues),
-    );
-  }
+  widgets.addAll(_buttonCharts(strings, report, chart));
 
   final retention = report.trueRetention;
   final retentionPeriods =

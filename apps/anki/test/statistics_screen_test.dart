@@ -25,13 +25,185 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse_CardCounts_Counts,
         GraphsResponse_ReviewCountsAndTimes,
         GraphsResponse_ReviewCountsAndTimes_Reviews,
-        GraphsResponse_FutureDue;
+        GraphsResponse_FutureDue,
+        GraphsResponse_Hours,
+        GraphsResponse_Hours_Hour,
+        GraphsResponse_Buttons,
+        GraphsResponse_Buttons_ButtonCounts;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'local answer charts show all periods and follow the active filter',
+    (tester) async {
+      GraphsResponse report({bool known = true, int total = 2}) {
+        // Distinct positive counts expose any swapped or duplicated period.
+        // Known-zero data must still display all periods as zero.
+        int countFor(int period) => total == 0 ? 0 : total + period;
+        List<GraphsResponse_Hours_Hour> hours(int period) => [
+          for (var i = 0; i < 24; i++)
+            GraphsResponse_Hours_Hour(
+              total: i == 23 ? countFor(period) : 0,
+              correct: i == 23 && countFor(period) > 0
+                  ? countFor(period) - 1
+                  : 0,
+            ),
+        ];
+        GraphsResponse_Buttons_ButtonCounts buttons(int period) =>
+            GraphsResponse_Buttons_ButtonCounts(
+              learning: [0, 0, countFor(period), 0],
+              young: [0, 0, 0, 0],
+              mature: [0, 0, 0, 0],
+            );
+        return GraphsResponse(
+          cardCounts: GraphsResponse_CardCounts(
+            includingInactive: GraphsResponse_CardCounts_Counts(newCards: 1),
+          ),
+          added: GraphsResponse_Added(added: {-1: 1}),
+          intervals: GraphsResponse_Intervals(intervals: {21: 1}),
+          futureDue: GraphsResponse_FutureDue(futureDue: {1: 1}),
+          hours: known
+              ? GraphsResponse_Hours(
+                  oneMonth: hours(0),
+                  threeMonths: hours(1),
+                  oneYear: hours(2),
+                  allTime: hours(3),
+                )
+              : null,
+          buttons: known
+              ? GraphsResponse_Buttons(
+                  oneMonth: buttons(0),
+                  threeMonths: buttons(1),
+                  oneYear: buttons(2),
+                  allTime: buttons(3),
+                )
+              : null,
+        );
+      }
+
+      final requests = <String>[];
+      final links = <String>[];
+      final pending = Completer<GraphsResponse>();
+      await tester.pumpWidget(
+        _app(
+          () async => const [DeckPickerDeck(id: 2, name: 'Side')],
+          reportNotice: 'Local',
+          onSearch: links.add,
+          loadReport: (search, days) async {
+            requests.add(search);
+            if (search.contains('tag:fail')) throw StateError('failed');
+            if (search.contains('tag:absent')) return report(known: false);
+            if (search.contains('tag:zero')) return report(total: 0);
+            if (search.isEmpty) return report();
+            return pending.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      List<StatisticsBarChart> charts(String prefix) => tester
+          .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
+          .where((chart) => chart.title.startsWith(prefix))
+          .toList();
+      void expectCharts(int total) {
+        final hours = charts('Answers by hour');
+        final buttons = charts('Answer buttons');
+        expect(hours, hasLength(8));
+        expect(buttons, hasLength(4));
+        const periods = ['Month', '3 months', 'Year', 'All time'];
+        expect(hours.map((chart) => chart.title), [
+          for (final period in periods) ...[
+            'Answers by hour · $period · Total',
+            'Answers by hour · $period · Correct',
+          ],
+        ]);
+        expect(buttons.map((chart) => chart.title), [
+          for (final period in periods) 'Answer buttons · $period',
+        ]);
+        for (var i = 0; i < hours.length; i++) {
+          final period = i ~/ 2;
+          final count = total == 0 ? 0 : total + period;
+          final expected = i.isEven
+              ? count
+              : count > 0
+              ? count - 1
+              : 0;
+          expect(hours[i].values.map((entry) => entry.key), [
+            for (var hour = 0; hour < 24; hour++) '$hour',
+          ]);
+          expect(hours[i].values.map((entry) => entry.value), [
+            for (var hour = 0; hour < 24; hour++) hour == 23 ? expected : 0,
+          ]);
+        }
+        for (var period = 0; period < buttons.length; period++) {
+          final count = total == 0 ? 0 : total + period;
+          final chart = buttons[period];
+          expect(chart.values.map((entry) => entry.key), [
+            for (final name in ['Learning', 'Young', 'Mature'])
+              for (var button = 1; button <= 4; button++) '$name-$button',
+          ]);
+          expect(chart.values.map((entry) => entry.value), [
+            0,
+            0,
+            count,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+          ]);
+        }
+        for (final chart in [...hours, ...buttons]) {
+          expect(chart.searchGraph, isNull);
+          expect(chart.onSearch, isNull);
+        }
+        expect(charts('Cards added'), hasLength(1));
+        expect(charts('Intervals'), hasLength(1));
+        expect(charts('Future due'), hasLength(1));
+        expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+        expect(links, isEmpty);
+      }
+
+      expectCharts(2);
+      final selector = find.byType(DropdownButtonFormField<String>).first;
+      await tester.ensureVisible(selector);
+      await tester.pumpAndSettle();
+      await tester.tap(selector.hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Side').last);
+      await tester.pump();
+      expect(charts('Answers by hour'), isEmpty);
+      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      expect(requests.last, contains('deck:Side'));
+      pending.complete(report(total: 4));
+      await tester.pumpAndSettle();
+      expectCharts(4);
+      Future<void> search(String term) async {
+        final field = find.byType(TextField);
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        await tester.enterText(field.hitTestable(), term);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+
+      await search('tag:zero');
+      expectCharts(0);
+      await search('tag:absent');
+      expect(charts('Answers by hour'), isEmpty);
+      expect(charts('Answer buttons'), isEmpty);
+      await search('tag:fail');
+      expect(charts('Answers by hour'), isEmpty);
+      expect(find.text('Try again'), findsOneWidget);
+    },
+  );
+
   testWidgets(
     'local future due shows daily load, toggles backlog and follows filters',
     (tester) async {

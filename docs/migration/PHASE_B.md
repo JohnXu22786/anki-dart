@@ -298,7 +298,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A10-21](areas/A10.md) 本地浏览器 preset: · IMPLEMENTED · [#620](https://github.com/JohnXu22786/anki-dart/pull/620) 建两个预设，比较普通及筛选牌组原始 did 的命中；Cards/Notes、未知及带引号名称、空预设、否定/分组和冷重开已在 Linux SQLite 实测；仍待 Web 等宿主及 Core 对照。
 - [ ] [A10-22](areas/A10.md) 本地浏览器 dupe: · PARTIAL · 为同一类型制作两个首字段相同的笔记，比较重复结果
 - [ ] [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: · PARTIAL · 跨两种字段顺序搜索同名字段并与所有字段通配比较
-- [ ] [A10-24](areas/A10.md) 本地浏览器 deck:current · PARTIAL · 选中非默认牌组后核验父子路径
+- [ ] [A10-24](areas/A10.md) 本地浏览器 deck:current · IMPLEMENTED · [#628](https://github.com/JohnXu22786/anki-dart/pull/628) 选中非默认牌组后核验父子路径；本地 Cards/Notes 的实际父子、独立筛选、引号/否定/分组、筛选牌原始归属、切换和改名及冷重开已验，仍待 Web 等宿主及 Core 对照。
 - [ ] [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 · PARTIAL · 配置忽略重音并排除某字段后比较匹配 ID
 - [ ] [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 · IMPLEMENTED · 用实际活动集合验证查询、卡/笔记行模式和错误/空结果呈现
 - [ ] [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 · IMPLEMENTED · 分别以实际标签、旗标、状态和笔记类型验证选中/清除及搜索条件组合

@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（316）
+## IMPLEMENTED（317）
 - [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
 - [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
 
@@ -157,6 +157,7 @@
 - [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — `card_browser_screen_test.dart`和preview/controller测试为局部替身；不覆盖Android系统返回或持久写入
 - [A10-21](areas/A10.md) 本地浏览器 preset: — [实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51375980774/job/158732951517)：真实 SQLite 中两种预设，普通及筛选牌组原始 did，Cards/Notes 精确命中；引号、未知/空预设、否定/分组及冷重开后数据不变。未实测 Web 的 preset: 用户路径或各端对照。
 - [A10-22](areas/A10.md) 本地浏览器 dupe: — [#630 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51487919178/job/159116220613)：真实 SQLite 首字段匹配、HTML/媒体文件名、规范化开关、校验和碰撞排除、异类型/非首字段排除、Cards/Notes、复合语法、修改后刷新、冷重开及表和媒体不变；1402 通过、2 跳过。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51487919178/job/159116220360) 623 通过（含 FSRS 重复查询）；未实测 Web 的 dupe: 用户路径或各端/Core 对照。
+- [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — [#636 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51604967171/job/159502732864)：两种真实笔记类型的同名字段异序、错误字段排除、Cards/Notes、通配/空/未知/正则/去组合符、否定分组、牌组筛选、编辑刷新及冷重开，查询不改数据；同一资料库关闭重开后拒绝旧查询结果。1407 通过、2 跳过。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51604967171/job/159502732905) 623 通过（含 FSRS 命名字段及禁用规范化）；[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51604967171/job/159502732375) 与 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51604967171/job/159502732707) 通过，未实测 Web 命名字段用户路径或各端/Core 对照。
 - [A10-24](areas/A10.md) 本地浏览器 deck:current — [#628 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51459603285/job/159021285915)：真实 SQLite 父/子牌组、相似名称排除、筛选牌组原始 odid，Cards/Notes 精确命中，独立浏览器筛选、同查询切换当前牌组、改名并复用旧名、缺失当前牌组回退及冷重开后笔记/卡片/复习记录不变；1401 通过、2 跳过。尚未实测 Web 的 deck:current 用户路径或各端/Core 对照。
 - [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 — `test/browser_search_state_effects_test.dart`、`test/browser_search_string_test.dart`验证查询/状态逻辑，不覆盖设备上的集合连接
 - [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — `test/browser_filter_update_test.dart`、`browser_filter_setters_test.dart`、`browser_flag_filter_query_test.dart`、`browser_tag_filter_search_plan_test.dart`；未证明真实Core结果
@@ -323,7 +324,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（122）
+## PARTIAL（121）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -350,13 +351,12 @@
 - [A09-05](areas/A09.md) 导出白板图片 — 无白板文件交付专用测试；历史测试不验证PNG编码和平台文件对话框
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — `test/tts_voice_filter_projection_test.dart`、`test/tts_voice_playback_effects_test.dart`验证投影/效果，不证实平台语音可用
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — `anki_search_parser/test/parser_test.dart`；`anki_search_sql/test/sql_compiler_test.dart`；仅测AST/SQL生成
-- [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — `parser_test.dart`、`sql_compiler_test.dart`；未验证collection真实字段/隐藏字段映射
+- [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — `parser_test.dart`、`sql_compiler_test.dart`；本地命名字段真实查询见 A10-23；隐藏字段、所有转义及跨端对照仍待验
 - [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — SQL `sql_compiler_test.dart` 有deck IDs及host expansion例；parser测试有限定符例；UI mock不证实真实牌组列表
 - [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — parser/compiler测试含部分regex及word boundary编译；尚不能证明真实集合执行一致
 - [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — `sql_compiler_test.dart`覆盖ID列表及重复搜索解析计划；本地真实重复查询见 A10-22；其他 ID/custom data 及完整对照仍待验
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — parser/compiler有host-resolve用例；尚无全量错误UI链测试
-- [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — screen测试覆盖交互mock；未证实每种生成语法均为有效Core语法
-- [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — 静态检查默认参数与分支，尚未运行集合对照
+- [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — screen测试覆盖交互mock；本地命名字段真实查询见 A10-23；未证实每种生成语法均为有效Core语法或完整插入到提交路径
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — 静态检查默认参数与分支，尚未运行集合对照
 - [A11-12](areas/A11.md) 删除选中卡片所属笔记 — 直接菜单路径静态核查，未执行删除
 - [A11-21](areas/A11.md) 批量改期 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行

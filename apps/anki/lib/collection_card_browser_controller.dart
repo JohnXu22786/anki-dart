@@ -1229,6 +1229,9 @@ final class CollectionCardBrowserController
     final presetDecks = storage.resolveDeckPresetSearchIds(
       _collectionCardBrowserPresetNames(root),
     );
+    final duplicatesContext = storage.resolveDuplicateSearchContext(
+      _collectionCardBrowserDuplicateSearches(root),
+    );
     final sortOrder = _compileSortOrder(sortType);
     final plan = compileSearchSqlWithSort(
       root,
@@ -1242,6 +1245,7 @@ final class CollectionCardBrowserController
         nextDayAt: BigInt.from(timing.nextDayAt),
       ),
       currentDeckName: currentDeckName,
+      duplicatesContext: duplicatesContext,
       deckIdsWithChildren: deckIdsWithChildren,
       deckIdsByPreset: {
         for (final entry in presetDecks.entries)
@@ -1365,9 +1369,11 @@ final class CollectionCardBrowserController
     }
     _lastSnapshot = snapshot;
     _cachedDeck = selector;
-    // The current deck ID or name can change outside this controller without
-    // changing the Browser request. Keep these local searches fresh.
-    _cachedRequest = usesCurrentDeck ? null : request;
+    // The current deck ID/name or duplicate first fields can change outside
+    // this controller without changing its request. Keep these searches fresh.
+    _cachedRequest = usesCurrentDeck || duplicatesContext != null
+        ? null
+        : request;
     return snapshot;
   }
 
@@ -6067,6 +6073,21 @@ bool _collectionCardBrowserUsesCurrentDeck(Node node) => switch (node) {
   Search(value: Deck(name: 'current')) => true,
   _ => false,
 };
+
+Iterable<Duplicates> _collectionCardBrowserDuplicateSearches(Node node) sync* {
+  switch (node) {
+    case GroupNode(:final nodes):
+      for (final child in nodes) {
+        yield* _collectionCardBrowserDuplicateSearches(child);
+      }
+    case NegatedNode(node: final child):
+      yield* _collectionCardBrowserDuplicateSearches(child);
+    case Search(value: final Duplicates duplicate):
+      yield duplicate;
+    default:
+      break;
+  }
+}
 
 Iterable<String> _collectionCardBrowserPresetNames(Node node) sync* {
   switch (node) {

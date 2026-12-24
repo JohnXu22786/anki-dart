@@ -117,8 +117,9 @@ String expandMediaFields(String template, Map<String, String> fields) {
   final sections = RegExp(r'\{\{\s*([#^/])([^{}]+)\}\}');
   for (final match in sections.allMatches(template)) {
     final field = match[2]!.trim();
-    if (stack.isEmpty)
+    if (stack.isEmpty) {
       unconditional.write(template.substring(cursor, match.start));
+    }
     if (match[1] == '/') {
       if (stack.isEmpty || stack.removeLast() != field) return '';
       if (stack.isEmpty) unconditional.write('{{unresolved:section}}');

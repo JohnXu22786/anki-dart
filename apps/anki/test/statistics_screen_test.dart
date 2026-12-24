@@ -63,8 +63,9 @@ void main() {
             requests.add(search);
             if (search.contains('tag:fail')) throw StateError('report failed');
             if (search.contains('tag:none')) return report({});
-            if (search.contains('tag:absent'))
+            if (search.contains('tag:absent')) {
               return report(null, withIntervals: true);
+            }
             if (search.isEmpty) {
               return report({2: 1, 0: 3, -40: 1, -1: 2}, withIntervals: true);
             }
@@ -182,8 +183,9 @@ void main() {
           loadReport: (search, days) async {
             requests.add(search);
             if (search.contains('tag:fail')) throw StateError('report failed');
-            if (search.contains('tag:none'))
+            if (search.contains('tag:none')) {
               return report({}, hasHistory: true);
+            }
             if (search.contains('tag:absent')) return reportWithoutIntervals();
             if (search.isEmpty) return report({21: 2, 0: 1, 1: 3});
             return filter.future;

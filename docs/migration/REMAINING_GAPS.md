@@ -32,7 +32,7 @@
 - [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 — 对目标平台逐键连接手柄验证A/B/X/Y及其余键；明确哪些键无映射，必要时补平台映射与测试
 - [A08-18](areas/A08.md) 录音与保存按键 — 从实际按键和工具栏分别核验录音与保存按键
 - [A08-19](areas/A08.md) 白板命令 — 从实际按键和工具栏分别核验白板命令
-- [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — 切换父子牌组及重启后验证可见状态隔离与恢复
+- [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — 切换父子牌组及重启后验证可见状态隔离与恢复；[#643](https://github.com/JohnXu22786/anki-dart/pull/643) 已接入按资料库和所选学习牌组保存可见状态，本地 SQLite 父子/过滤牌组、冷重开及恢复等待期间误操作保护已实测。仍待实际 Core/Web、各设备/进程重启验收；白板启用与可见状态的独立语义及其他白板操作另验。
 - [A09-05](areas/A09.md) 导出白板图片 — 核对文件类型、颜色、背景和保存取消，记录格式差异是否接受
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — 接入选择和试听，验证无声音及切换引擎的错误处理 Deferred: the local voice picker candidate can preview a fallback voice if the selected voice disappears and does not yet prove that closing or replacing the review route stops its own playback without affecting an unrelated route. Resume with exact voice identity, isolated preview/stop, actual picker/search/copy, unavailable/error states and platform capability tests.
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — 对空集合、全字段内容及字段可见性，在Core与SQLite结果集逐一对齐

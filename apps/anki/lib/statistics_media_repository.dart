@@ -20,6 +20,7 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse,
         GraphsResponse_Today,
         GraphsResponse_Added,
+        GraphsResponse_FutureDue,
         GraphsResponse_Intervals,
         GraphsResponse_CardCounts_Counts,
         GraphsResponse_CardCounts,
@@ -626,7 +627,7 @@ bool _isRemoteMedia(String name) =>
     RegExp(r'^(?:[a-z][a-z0-9+.-]*:|//)', caseSensitive: false).hasMatch(name);
 
 /// SQLite computes today's summary, card counts, review counts and times,
-/// added cards, intervals, and true retention. Future due, stability, ease,
+/// added cards, intervals, future due and true retention. Stability, ease,
 /// difficulty, hours, answer buttons and retrievability require Core.
 final class CollectionStatisticsMediaProvider
     implements StatisticsMediaProvider {
@@ -680,16 +681,39 @@ final class CollectionStatisticsMediaProvider
       if (storage == null || !_collections.isInitialized) {
         throw UnsupportedError('No active collection is available.');
       }
-      final cards = await storage.statisticsCards(search);
+      final profile = _collections.openProfileId;
+      final lifecycle = _collections.pendingCollectionLifecycle;
+      void requireCurrentOwner() {
+        if (profile == null ||
+            !_collections.isInitialized ||
+            _collections.coreOwnsCollection ||
+            !identical(_collections.storage, storage) ||
+            _collections.openProfileId != profile ||
+            !identical(_collections.pendingCollectionLifecycle, lifecycle) ||
+            _collections.sqliteViewTransitionPending) {
+          throw StateError('Statistics collection was superseded');
+        }
+      }
+
+      requireCurrentOwner();
       final now = DateTime.now();
-      final nextRollover = storage.timingTodayForNow(now: now).nextDayAt;
+      final timing = storage.timingTodayForNow(now: now);
+      late final Map<Int64, StatisticsScheduledCard> cards;
+      try {
+        cards = await storage.statisticsCardsWithSchedule(search, now: now);
+      } catch (_) {
+        requireCurrentOwner();
+        rethrow;
+      }
+      requireCurrentOwner();
       return localStatisticsReport(
         storage.revlog.getAllRevlogEntriesInCardOrder(),
-        cards: cards,
+        scheduledCards: cards,
         filter: search.trim().isNotEmpty,
         now: now,
         days: days,
-        nextDayAt: nextRollover,
+        nextDayAt: timing.nextDayAt,
+        daysElapsed: timing.daysElapsed,
       );
     }
     final bytes = await _call(
@@ -1011,6 +1035,54 @@ final class CollectionStatisticsMediaProvider
   }
 }
 
+// Mirrors the pinned Core graph. Due is signed i32, while timestamp offset
+// calculation is signed i64 and days_elapsed is cast to i32 by Core.
+GraphsResponse_FutureDue _localFutureDue(
+  Map<Int64, StatisticsScheduledCard> cards,
+  int cutoff,
+  int daysElapsed,
+) {
+  final buckets = <int, int>{};
+  var haveBacklog = false;
+  final float32 = Float32List(1);
+  double f32(double value) {
+    float32[0] = value;
+    return float32[0];
+  }
+
+  var dailyLoad = 0.0;
+  final daySeconds = BigInt.from(Duration.secondsPerDay);
+  final nextDayStart = BigInt.from(cutoff);
+  final today = BigInt.from(daysElapsed).toSigned(32);
+  // Core iterates the selected cards in ID order, which also makes the
+  // rounding of its single-precision accumulation deterministic.
+  final ids = cards.keys.toList()..sort();
+  for (final id in ids) {
+    final card = cards[id]!;
+    if (card.type == 0 || card.queue == -1) continue;
+    // Core is_filtered uses odid > 0, including a filtered card with odue=0.
+    final due = card.originalDeckId > Int64.ZERO ? card.originalDue : card.due;
+    final rawDue = BigInt.from(due);
+    final relative = due > 1000000000
+        ? (rawDue - nextDayStart) ~/ daySeconds
+        : rawDue - today;
+    final day = relative.toSigned(32).toInt();
+    final interval = card.interval < 1 ? 1 : card.interval;
+    final reciprocal = f32(1.0 / f32(interval.toDouble()));
+    dailyLoad = f32(dailyLoad + reciprocal);
+    if (day <= 0 && (card.queue == -2 || card.queue == -3)) continue;
+    haveBacklog = haveBacklog || day < 0;
+    buckets.update(day, (count) => count + 1, ifAbsent: () => 1);
+  }
+  // Rust's f32→u32 cast truncates and saturates.
+  final load = dailyLoad >= 4294967295 ? 4294967295 : dailyLoad.truncate();
+  return GraphsResponse_FutureDue(
+    futureDue: buckets,
+    haveBacklog: haveBacklog,
+    dailyLoad: load,
+  );
+}
+
 /// Local calendar dates use UTC date components to avoid DST rounding.
 GraphsResponse localStatisticsReport(
   Iterable<RevlogEntry> entries, {
@@ -1020,7 +1092,21 @@ GraphsResponse localStatisticsReport(
   int? nextDayAt,
   bool filter = false,
   Map<Int64, ({int type, int queue, int interval})> cards = const {},
+  Map<Int64, StatisticsScheduledCard>? scheduledCards,
+  int? daysElapsed,
 }) {
+  // Only actual selected scheduling data can establish known future due.
+  // Legacy/pure callers without it keep that graph absent.
+  if (scheduledCards != null) {
+    cards = {
+      for (final entry in scheduledCards.entries)
+        entry.key: (
+          type: entry.value.type,
+          queue: entry.value.queue,
+          interval: entry.value.interval,
+        ),
+    };
+  }
   final active = GraphsResponse_CardCounts_Counts();
   final all = GraphsResponse_CardCounts_Counts();
   final intervals = <int, int>{};
@@ -1209,6 +1295,9 @@ GraphsResponse localStatisticsReport(
     ),
     today: summary,
     added: GraphsResponse_Added(added: added),
+    futureDue: scheduledCards != null && daysElapsed != null
+        ? _localFutureDue(scheduledCards, cutoff, daysElapsed)
+        : null,
     intervals: GraphsResponse_Intervals(intervals: intervals),
     reviews: GraphsResponse_ReviewCountsAndTimes(count: counts, time: times),
     trueRetention: GraphsResponse_TrueRetentionStats(

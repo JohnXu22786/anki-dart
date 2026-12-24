@@ -452,7 +452,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A16-01](areas/A16.md) 打开集合统计页并加载报表 · IMPLEMENTED · 在 Android 与各 Dart 平台以实际集合核对报表打开、返回及刷新
 - [ ] [A16-02](areas/A16.md) 今日回答数和正确率 · IMPLEMENTED · 用同一集合与跨日边界对照Android、Core及SQLite摘要
 - [ ] [A16-03](areas/A16.md) 查看牌数图并按活跃/暂停/搁置卡片分组 · IMPLEMENTED · 覆盖新卡、学习中、暂停、搁置和分隔非活跃卡偏好
-- [ ] [A16-04](areas/A16.md) 查看新增卡片图 · PARTIAL · SQLite端改由Core取数或明确提示缺图；验证新增区间和筛选牌组
+- [ ] [A16-04](areas/A16.md) 查看新增卡片图 · IMPLEMENTED · [#631](https://github.com/JohnXu22786/anki-dart/pull/631) 验证新增区间和筛选牌组；本地 SQLite 已实现实际新增日桶，Linux 测试覆盖跨日边界、筛选牌组与原始归属、非活跃卡、日期范围独立以及冷重开，仍需各端与同一集合 Core 对照。
 - [ ] [A16-05](areas/A16.md) 查看未来到期图 · PARTIAL · 建立本地等价计算或对不支持路径显示明确限制，并核对学习/复习队列
 - [ ] [A16-06](areas/A16.md) 查看间隔分布图 · IMPLEMENTED · [#625](https://github.com/JohnXu22786/anki-dart/pull/625) Core 不可用时现有本地间隔图已接通；长短、零天、筛选及冷重开已实测，仍需在 Web 等宿主和同集合 Core 对照中核验桶边界，保留错误与空态验收。
 - [ ] [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 · PARTIAL · Core不可用时明确逐图缺失；以不同FSRS参数核对值与空数据处理

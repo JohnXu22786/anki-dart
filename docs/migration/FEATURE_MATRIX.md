@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 315 · PARTIAL 123 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 316 · PARTIAL 122 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -331,7 +331,7 @@ VERIFIED 0 · IMPLEMENTED 315 · PARTIAL 123 · MISSING 15 · BLOCKED 0 · EXCLU
 | [A16-01](areas/A16.md) | 打开集合统计页并加载报表 | IMPLEMENTED |
 | [A16-02](areas/A16.md) | 今日回答数和正确率 | IMPLEMENTED |
 | [A16-03](areas/A16.md) | 查看牌数图并按活跃/暂停/搁置卡片分组 | IMPLEMENTED |
-| [A16-04](areas/A16.md) | 查看新增卡片图 | PARTIAL |
+| [A16-04](areas/A16.md) | 查看新增卡片图 | IMPLEMENTED |
 | [A16-05](areas/A16.md) | 查看未来到期图 | PARTIAL |
 | [A16-06](areas/A16.md) | 查看间隔分布图 | IMPLEMENTED |
 | [A16-07](areas/A16.md) | 查看稳定性、难度及可检索性图 | PARTIAL |

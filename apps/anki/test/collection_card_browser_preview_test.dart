@@ -474,6 +474,279 @@ void main() {
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
+  test(
+    'local Browser searches duplicate first fields without mutating SQLite',
+    () async {
+      final otherType = (await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      )).firstWhere((type) => type.isCloze && !type.isImageOcclusion);
+      final target = await storage.getOrCreateNormalDeck('Duplicate target');
+      final outside = await storage.getOrCreateNormalDeck('Duplicate outside');
+      var guidSeed = 100;
+      Future<(Int64, List<Int64>)> addFixture(
+        models.Notetype type,
+        String front,
+        String back,
+        Int64 deck, {
+        int siblingCount = 1,
+      }) async {
+        final note = models.Note.newNote(
+          type,
+          randomU64: () => BigInt.from(guidSeed++),
+        );
+        note
+          ..setField(0, front)
+          ..setField(1, back)
+          ..prepareForUpdate(type, normalizeText: false);
+        await storage.addNote(note);
+        final cards = <Int64>[];
+        for (var ordinal = 0; ordinal < siblingCount; ordinal++) {
+          cards.add(
+            await storage.addCard(
+              models.Card.newCard(
+                noteId: note.id,
+                templateIdx: 0,
+                deckId: deck,
+                due: ordinal,
+              ),
+            ),
+          );
+        }
+        return (note.id, cards);
+      }
+
+      const composed = 'café, fruit';
+      const decomposed = 'cafe\u0301, fruit';
+      final (first, firstCards) = await addFixture(
+        basicNotetype,
+        '<b>$composed</b>',
+        'first back',
+        target.id,
+        siblingCount: 2,
+      );
+      final (second, secondCards) = await addFixture(
+        basicNotetype,
+        composed,
+        'other back',
+        outside.id,
+      );
+      final (raw, rawCards) = await addFixture(
+        basicNotetype,
+        decomposed,
+        'raw unicode',
+        target.id,
+      );
+      final (different, differentCards) = await addFixture(
+        basicNotetype,
+        'different',
+        composed,
+        target.id,
+      );
+      final (foreign, foreignCards) = await addFixture(
+        otherType,
+        composed,
+        'other note type',
+        target.id,
+      );
+      final (mediaA, mediaACards) = await addFixture(
+        basicNotetype,
+        '<img src="dupe-a.png">',
+        '',
+        target.id,
+      );
+      final (mediaB, mediaBCards) = await addFixture(
+        basicNotetype,
+        '<img src="dupe-b.png">',
+        '',
+        target.id,
+      );
+      media.files['dupe-a.png'] = [1, 2, 3];
+      media.files['dupe-b.png'] = [4, 5, 6];
+
+      // A deliberately colliding checksum is insufficient for equality.
+      // Only this disposable fixture is corrupted; production reads nothing
+      // but the stored notetype, checksum and full stripped first field.
+      final checksum = database.select(
+        'SELECT csum FROM notes WHERE id=?',
+        [first.toInt()],
+      ).single['csum'];
+      database.execute('UPDATE notes SET csum=? WHERE id=?', [
+        checksum,
+        different.toInt(),
+      ]);
+      expect((await storage.getNote(raw))!.fields.first, decomposed);
+      await storage.writeCollectionConfig('normalize_note_text', true);
+      await runtime.flushPendingWrites();
+
+      Map<String, List<List<Object?>>> snapshot() => {
+        for (final table in [
+          'notes', 'cards', 'revlog', 'graves', 'decks', 'config',
+        ])
+          table: [
+            for (final row in database.select(
+              'SELECT * FROM $table ORDER BY ${table == 'graves' ? 'oid, type, usn' : table == 'config' ? 'key' : 'id'}',
+            ))
+              row.values.toList(growable: false),
+          ],
+      };
+      final mediaBaseline = {
+        for (final entry in media.files.entries)
+          entry.key: List<int>.of(entry.value),
+      };
+      final knownCards = [
+        ...cardIds,
+        ...firstCards,
+        ...secondCards,
+        ...rawCards,
+        ...differentCards,
+        ...foreignCards,
+        ...mediaACards,
+        ...mediaBCards,
+      ];
+      final knownNotes = [
+        ...noteIds,
+        first,
+        second,
+        raw,
+        different,
+        foreign,
+        mediaA,
+        mediaB,
+      ];
+      final mid = basicNotetype.id.value;
+      String dupe(String text) => '"dupe:$mid,$text"';
+      final composedQuery = dupe(composed);
+      final decomposedQuery = dupe(decomposed);
+      final aQuery = dupe('<img src=\\"dupe-a.png\\">');
+      final bQuery = dupe('<img src=\\"dupe-b.png\\">');
+
+      Future<CollectionCardBrowserController> browser() async {
+        final controller = CollectionCardBrowserController(
+          runtime,
+          preferences: preferences,
+        );
+        await controller.load();
+        await controller.selectBrowserDeck(null);
+        await controller.updateMode(BrowserColumnMode.cards);
+        return controller;
+      }
+
+      void ids(
+        CardBrowserSnapshot result,
+        List<Int64> expected,
+        String reason,
+      ) => expect(
+        result.rows.map((row) => row.id.bigValue),
+        unorderedEquals(expected.map((id) => BigInt.parse(id.toString()))),
+        reason: reason,
+      );
+
+      Future<void> query(
+        CollectionCardBrowserController controller,
+        String search,
+        List<Int64> expected,
+      ) async {
+        final before = snapshot();
+        ids(await controller.search(search), expected, search);
+        expect(snapshot(), before);
+        expect(media.files, mediaBaseline);
+        expect(media.moved, isEmpty);
+      }
+
+      final controller = await browser();
+      final matches = [...firstCards, ...secondCards];
+      await query(controller, composedQuery, matches);
+      await query(controller, decomposedQuery, matches);
+      await query(controller, aQuery, mediaACards);
+      await query(controller, bQuery, mediaBCards);
+      await query(controller, 'dupe:9223372036854775000,missing', []);
+      await query(controller, 'dupe:$mid,missing', []);
+      await query(
+        controller,
+        '(($composedQuery OR $aQuery) -$bQuery)',
+        [...matches, ...mediaACards],
+      );
+      await query(
+        controller,
+        '-$composedQuery',
+        knownCards.where((id) => !matches.contains(id)).toList(),
+      );
+      await query(controller, composedQuery, matches);
+      ids(
+        await controller.selectBrowserDeck(target.id),
+        firstCards,
+        'independent Browser deck intersection',
+      );
+      ids(
+        await controller.selectBrowserDeck(outside.id),
+        secondCards,
+        'outside deck intersection',
+      );
+      ids(await controller.selectBrowserDeck(null), matches, 'all decks');
+
+      await controller.updateMode(BrowserColumnMode.notes);
+      await query(controller, composedQuery, [first, second]);
+      await query(controller, '($composedQuery OR $aQuery)', [
+        first, second, mediaA,
+      ]);
+      await query(
+        controller,
+        '-$composedQuery',
+        knownNotes.where((id) => id != first && id != second).toList(),
+      );
+
+      await storage.writeCollectionConfig('normalize_note_text', false);
+      await query(controller, decomposedQuery, [raw]);
+      await query(controller, composedQuery, [first, second]);
+      await storage.writeCollectionConfig('normalize_note_text', true);
+      await query(controller, decomposedQuery, [first, second]);
+
+      // The real storage edit is independent of this browser. Its next
+      // unchanged mode or selector request must resolve fresh note IDs.
+      final edited = (await storage.getNote(second))!..setField(0, 'edited');
+      edited.prepareForUpdate(basicNotetype, normalizeText: true);
+      await storage.updateNote(edited);
+      final afterEdit = snapshot();
+      ids(
+        await controller.updateMode(BrowserColumnMode.notes),
+        [first],
+        'unchanged mode refreshes duplicate context after note edit',
+      );
+      expect(snapshot(), afterEdit);
+      ids(
+        await controller.selectBrowserDeck(null),
+        [first],
+        'unchanged browser selector refreshes duplicate context',
+      );
+      expect(snapshot(), afterEdit);
+      await query(controller, composedQuery, [first]);
+      await query(controller, 'dupe:$mid,edited', [second]);
+      await runtime.flushPendingWrites();
+
+      final persisted = snapshot();
+      final oldStorage = storage;
+      await runtime.close();
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      storage = runtime.storage!;
+      expect(storage, isNot(same(oldStorage)));
+      expect(snapshot(), persisted);
+      final reopened = await browser();
+      await query(reopened, composedQuery, firstCards);
+      await query(reopened, decomposedQuery, firstCards);
+      await query(reopened, aQuery, mediaACards);
+      await query(reopened, bQuery, mediaBCards);
+      await query(reopened, 'dupe:$mid,edited', secondCards);
+      await reopened.updateMode(BrowserColumnMode.notes);
+      await query(reopened, composedQuery, [first]);
+      await query(reopened, 'dupe:$mid,edited', [second]);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
   test('empty cards distinguish missing cloze and rendering failure', () async {
     final repository = CollectionDeckPickerRepository(runtime);
     final type = (await storage.getNotetypesByIds(

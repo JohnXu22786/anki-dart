@@ -1033,7 +1033,7 @@ void main() {
       await controller.load();
       await controller.selectBrowserDeck(null);
       await controller.updateMode(BrowserColumnMode.cards);
-      prefs.armed = true;
+      prefs.armed.complete();
       final pending = controller.search('Front:Question*');
       final rejected = expectLater(pending, throwsStateError);
       try {
@@ -3696,13 +3696,13 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
 }
 
 class _FieldSearchColumnBarrier extends SharedPreferencesAsync {
-  bool armed = false;
+  final armed = Completer<void>();
   final entered = Completer<void>();
   final release = Completer<void>();
 
   @override
   Future<String?> getString(String key) async {
-    if (armed && key == 'activeCols' && !entered.isCompleted) {
+    if (armed.isCompleted && key == 'activeCols' && !entered.isCompleted) {
       entered.complete();
       await release.future;
     }

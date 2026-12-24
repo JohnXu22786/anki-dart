@@ -14,6 +14,8 @@ import 'dart:io' as io;
 
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/deck_picker_repository.dart';
+import 'package:anki_app/deck_picker_screen.dart';
 import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
@@ -41,6 +43,939 @@ import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
+  testWidgets('whiteboard visibility belongs to the selected study deck', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    final parent = Int64.parseInt('9007199254740995');
+    final child = Int64.parseInt('9007199254740996');
+    final filtered = Int64.parseInt('9007199254740997');
+    final schedulers = <_FakeReviewScheduler>[];
+    Future<void> open(String profile, Int64? deck, int card) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      final scheduler = _FakeReviewScheduler([
+        _state(card, queue: ReviewQueueKind.newCards),
+      ]);
+      schedulers.add(scheduler);
+      await tester.pumpWidget(
+        _app(
+          ReviewerScreen(
+            controller: ReviewSessionControllerAdapter(scheduler),
+            profileId: profile,
+            selectedStudyDeckId: deck,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    void visible(bool expected) {
+      expect(
+        find.byType(ReviewerWhiteboard),
+        expected ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byTooltip(expected ? 'Hide whiteboard' : 'Whiteboard'),
+        findsOneWidget,
+      );
+    }
+
+    Future<void> toggle(String label) async {
+      await tester.tap(find.byTooltip(label));
+      await tester.pumpAndSettle();
+    }
+
+    await open('profile/a', parent, 41);
+    visible(false);
+    final parentKey = ReviewerWhiteboardPreferences.keyFor((
+      profileId: 'profile/a',
+      selectedDeckId: parent,
+    ));
+    final store = SharedPreferencesAsync();
+    expect(await store.getBool(parentKey), isNull);
+    await toggle('Whiteboard');
+    visible(true);
+    expect(await store.getBool(parentKey), isTrue);
+    await open('profile/a', parent, 42);
+    visible(true);
+    await open('profile/a', child, 42);
+    visible(false);
+    await open('profile/a', filtered, 42);
+    visible(false);
+    await toggle('Whiteboard');
+    await open('profile/b', parent, 42);
+    visible(false);
+    await open('profile/a', null, 42);
+    visible(false);
+    await toggle('Whiteboard');
+    await open('profile/a', parent, 43);
+    visible(true);
+    await toggle('Hide whiteboard');
+    visible(false);
+    await open('profile/a', parent, 44);
+    visible(false);
+    expect(await store.getBool(parentKey), isFalse);
+    await open('profile/a', filtered, 45);
+    visible(true);
+    expect(schedulers.expand((scheduler) => scheduler.answers), isEmpty);
+  });
+
+  testWidgets('whiteboard pauses real auto advance until visibility is known', (
+    tester,
+  ) async {
+    const codec = ReviewerBindingCodec();
+    _setAsyncPreferences({
+      'gestures': true,
+      'binding_SHOW_ANSWER': codec.encode([
+        ReviewerBindingValue.forKeyCode(10),
+        ReviewerBindingValue.forGesture(
+          Gesture.tapCenter,
+          side: ReviewerCardSide.question,
+        ),
+      ]),
+    });
+    final deck = Int64(91);
+    Future<(ReviewSessionControllerAdapter, _FakeReviewScheduler)> open(
+      String profile,
+      Future<bool?> Function(String) read, {
+      int cards = 1,
+    }) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      final scheduler =
+          _FakeReviewScheduler([
+              for (var i = 0; i < cards; i++)
+                _state(41 + i, queue: ReviewQueueKind.newCards),
+            ])
+            ..autoAdvanceSettings = const AutoAdvanceSettings(
+              questionAction: QuestionAction.showAnswer,
+              answerAction: AnswerAction.answerHard,
+              durationToShowQuestionFor: Duration(milliseconds: 10),
+              durationToShowAnswerFor: Duration(milliseconds: 10),
+              waitForAudio: false,
+            );
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      // Enable before start: a new session would ordinarily schedule both
+      // sides automatically as soon as its first card becomes available.
+      await controller.toggleAutoAdvance(
+        activatedMessage: 'enabled',
+        deactivatedMessage: 'disabled',
+      );
+      expect(controller.isAutoAdvanceEnabled, isTrue);
+      await tester.pumpWidget(
+        _app(
+          ReviewerScreen(
+            controller: controller,
+            profileId: profile,
+            selectedStudyDeckId: deck,
+            whiteboardPreferences: ReviewerWhiteboardPreferences(
+              read: read,
+              write: (_, _) async {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (controller, scheduler);
+    }
+
+    Future<void> advanceTimers() async {
+      await tester.pump(const Duration(milliseconds: 40));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 40));
+      await tester.pumpAndSettle();
+    }
+
+    Finder reveal() => find.widgetWithText(FilledButton, 'Show answer');
+    final heldVisible = Completer<bool?>();
+    final (visibleController, visibleScheduler) = await open(
+      'visible',
+      (_) => heldVisible.future,
+    );
+    expect(visibleController.phase, ReviewSessionPhase.question);
+    expect(find.byType(ReviewerWhiteboard), findsNothing);
+    expect(tester.widget<FilledButton>(reveal()).onPressed, isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.tap(find.byKey(const ValueKey('review-scroll')));
+    await advanceTimers();
+    expect(visibleController.phase, ReviewSessionPhase.question);
+    expect(visibleScheduler.answers, isEmpty);
+    heldVisible.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+    await advanceTimers();
+    expect(visibleController.phase, ReviewSessionPhase.question);
+    expect(visibleScheduler.answers, isEmpty);
+    await tester.tap(find.byTooltip('Hide whiteboard'));
+    await tester.pumpAndSettle();
+    await advanceTimers();
+    expect(visibleScheduler.answers, [(Int64(41), ReviewRating.hard)]);
+
+    final heldHidden = Completer<bool?>();
+    final (hiddenController, hiddenScheduler) = await open(
+      'hidden',
+      (_) => heldHidden.future,
+    );
+    await advanceTimers();
+    expect(hiddenController.phase, ReviewSessionPhase.question);
+    expect(hiddenScheduler.answers, isEmpty);
+    heldHidden.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewerWhiteboard), findsNothing);
+    await advanceTimers();
+    expect(hiddenScheduler.answers, [(Int64(41), ReviewRating.hard)]);
+
+    const feedback =
+        'Whiteboard preference unavailable. Automatic advance is paused until you toggle the whiteboard.';
+    final hung = Completer<bool?>();
+    final (timeoutController, timeoutScheduler) = await open(
+      'timeout',
+      (_) => hung.future,
+      cards: 2,
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text(feedback), findsOneWidget);
+    expect(find.byType(ReviewerWhiteboard), findsNothing);
+    expect(timeoutController.phase, ReviewSessionPhase.question);
+    expect(timeoutScheduler.answers, isEmpty);
+    expect(tester.widget<FilledButton>(reveal()).onPressed, isNotNull);
+    await tester.tap(reveal());
+    await tester.pumpAndSettle();
+    expect(timeoutController.phase, ReviewSessionPhase.answer);
+    await advanceTimers();
+    expect(timeoutScheduler.answers, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+    await tester.pumpAndSettle();
+    expect(timeoutScheduler.answers, [(Int64(41), ReviewRating.good)]);
+    hung.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewerWhiteboard), findsNothing);
+    expect(timeoutController.phase, ReviewSessionPhase.question);
+    await tester.tap(find.byTooltip('Whiteboard'));
+    await tester.pumpAndSettle();
+    expect(find.text(feedback), findsNothing);
+    await tester.tap(find.byTooltip('Hide whiteboard'));
+    await tester.pumpAndSettle();
+    await advanceTimers();
+    expect(timeoutScheduler.answers, [
+      (Int64(41), ReviewRating.good),
+      (Int64(42), ReviewRating.hard),
+    ]);
+
+    final (failedController, failedScheduler) = await open('failed', (_) async {
+      throw StateError('preference read failed');
+    });
+    expect(find.text(feedback), findsOneWidget);
+    await advanceTimers();
+    expect(failedController.phase, ReviewSessionPhase.question);
+    expect(failedScheduler.answers, isEmpty);
+    await tester.tap(reveal());
+    await tester.pumpAndSettle();
+    await advanceTimers();
+    expect(failedController.phase, ReviewSessionPhase.answer);
+    expect(failedScheduler.answers, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('review-rating-good')));
+    await tester.pumpAndSettle();
+    expect(failedScheduler.answers, [(Int64(41), ReviewRating.good)]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets(
+    'pending whiteboard blocks real mutation menus and pinned shortcuts until manual review is safe',
+    (tester) async {
+      _setAsyncPreferences({
+        controlsKey: <String>[
+          'review.Q=FLAG_MENU',
+          'review.B=BURY_MENU',
+          'review.C=SUSPEND_MENU',
+          'review.F=TOGGLE_FLAG_RED',
+          'review.V=BURY_CARD',
+          'review.N=SUSPEND_NOTE',
+          'review.X=USER_ACTION_1',
+          'slot.USER_ACTION_1=SUSPEND_CARD',
+          'pin.USER_ACTION_1=true',
+          'pin.FLAG_MENU=true',
+          'pin.BURY_MENU=true',
+          'pin.SUSPEND_MENU=true',
+        ],
+      });
+      final tools = find.byKey(const Key('review-tools'));
+      final pinned = find.byTooltip('Quick actions');
+      Finder item(ViewerCommand command) => find.byWidgetPredicate(
+        (widget) =>
+            widget is PopupMenuItem<ViewerCommand> && widget.value == command,
+      );
+      Future<(ReviewSessionControllerAdapter, _FakeReviewScheduler)> open(
+        String profile,
+        Completer<bool?> held, {
+        VoidCallback? statistics,
+      }) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        final scheduler = _FakeReviewScheduler([
+          for (final id in [41, 42, 43, 44])
+            _state(id, queue: ReviewQueueKind.review),
+        ]);
+        final controller = ReviewSessionControllerAdapter(scheduler);
+        await tester.pumpWidget(
+          _app(
+            ReviewerScreen(
+              controller: controller,
+              profileId: profile,
+              selectedStudyDeckId: Int64(96),
+              whiteboardPreferences: ReviewerWhiteboardPreferences(
+                read: (_) => held.future,
+                write: (_, _) async {},
+              ),
+              onOpenStatistics: statistics,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return (controller, scheduler);
+      }
+
+      void noMutation(_FakeReviewScheduler scheduler) {
+        expect(scheduler.setFlags, isEmpty);
+        expect(scheduler.toggledFlags, isEmpty);
+        expect(scheduler.buriedCards, isEmpty);
+        expect(scheduler.suspendedCards, isEmpty);
+        expect(scheduler.suspendedNotes, isEmpty);
+        expect(scheduler.answers, isEmpty);
+      }
+
+      Future<void> blockedKeys() async {
+        for (final key in [
+          LogicalKeyboardKey.keyQ,
+          LogicalKeyboardKey.keyB,
+          LogicalKeyboardKey.keyC,
+          LogicalKeyboardKey.keyF,
+          LogicalKeyboardKey.keyV,
+          LogicalKeyboardKey.keyN,
+          LogicalKeyboardKey.keyX,
+        ]) {
+          await tester.sendKeyEvent(key);
+          await tester.pump();
+          expect(find.byType(SimpleDialog), findsNothing);
+        }
+      }
+
+      final held = Completer<bool?>();
+      final (controller, scheduler) = await open('pending', held);
+      expect(
+        tester.widget<PopupMenuButton<ViewerCommand>>(tools).enabled,
+        isFalse,
+      );
+      await tester.tap(tools);
+      await tester.pump();
+      expect(item(ViewerCommand.TOGGLE_FLAG_RED), findsNothing);
+      await blockedKeys();
+      expect(controller.current?.schedulingSnapshot, Int64(41));
+      noMutation(scheduler);
+      await tester.tap(pinned);
+      await tester.pumpAndSettle();
+      for (final command in [
+        ViewerCommand.FLAG_MENU,
+        ViewerCommand.BURY_MENU,
+        ViewerCommand.SUSPEND_MENU,
+        ViewerCommand.USER_ACTION_1,
+      ]) {
+        expect(
+          tester.widget<PopupMenuItem<ViewerCommand>>(item(command)).enabled,
+          isFalse,
+        );
+      }
+      await tester.tapAt(const Offset(1, 1));
+      await tester.pumpAndSettle();
+      noMutation(scheduler);
+      held.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+      expect(
+        tester.widget<PopupMenuButton<ViewerCommand>>(tools).enabled,
+        isFalse,
+      );
+      await blockedKeys();
+      noMutation(scheduler);
+      await tester.tap(find.byTooltip('Hide whiteboard'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<PopupMenuButton<ViewerCommand>>(tools).enabled,
+        isTrue,
+      );
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Red flag'));
+      await tester.tap(find.text('Red flag'));
+      await tester.pumpAndSettle();
+      expect(scheduler.toggledFlags, [(Int64(41), PreviewerFlag.red)]);
+      await tester.tap(pinned);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<PopupMenuItem<ViewerCommand>>(
+              item(ViewerCommand.USER_ACTION_1),
+            )
+            .enabled,
+        isTrue,
+      );
+      await tester.tap(item(ViewerCommand.USER_ACTION_1));
+      await tester.pumpAndSettle();
+      expect(scheduler.suspendedCards, [Int64(41)]);
+      expect(controller.current?.schedulingSnapshot, Int64(42));
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bury card'));
+      await tester.pumpAndSettle();
+      expect(scheduler.buriedCards, [Int64(42)]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Suspend note'));
+      await tester.pumpAndSettle();
+      expect(scheduler.suspendedNotes, [Int64(43)]);
+
+      // Safe navigation remains in the real review-tools popup even while
+      // direct mutations are filtered. Timeout releases manual operations.
+      final hung = Completer<bool?>();
+      var statisticsCalls = 0;
+      final (timed, timedScheduler) = await open(
+        'timeout-menus',
+        hung,
+        statistics: () => statisticsCalls++,
+      );
+      expect(
+        tester.widget<PopupMenuButton<ViewerCommand>>(tools).enabled,
+        isTrue,
+      );
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      expect(item(ViewerCommand.STATISTICS), findsOneWidget);
+      expect(item(ViewerCommand.TOGGLE_FLAG_RED), findsNothing);
+      for (final command in [
+        ViewerCommand.FLAG_MENU,
+        ViewerCommand.BURY_MENU,
+        ViewerCommand.SUSPEND_MENU,
+      ]) {
+        expect(item(command), findsNothing);
+      }
+      await tester.tap(item(ViewerCommand.STATISTICS));
+      await tester.pumpAndSettle();
+      expect(statisticsCalls, 1);
+      noMutation(timedScheduler);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsOneWidget);
+      await tester.tap(find.text('Bury card'));
+      await tester.pumpAndSettle();
+      expect(timedScheduler.buriedCards, [Int64(41)]);
+      expect(timed.current?.schedulingSnapshot, Int64(42));
+      hung.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewerWhiteboard), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'opened review choices cannot mutate after board intent or owner changes',
+    (tester) async {
+      _setAsyncPreferences({
+        controlsKey: <String>['review.Q=FLAG_MENU', 'review.B=BURY_MENU'],
+      });
+      final scheduler = _FakeReviewScheduler([
+        _state(41, queue: ReviewQueueKind.review),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      ReviewerWhiteboardPreferences hidden() => ReviewerWhiteboardPreferences(
+        read: (_) async => false,
+        write: (_, _) async {},
+      );
+      var preferences = hidden();
+      var profile = 'menu-owner';
+      late StateSetter update;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: StatefulBuilder(
+            builder: (_, setState) {
+              update = setState;
+              return ReviewerScreen(
+                controller: controller,
+                profileId: profile,
+                selectedStudyDeckId: Int64(96),
+                whiteboardPreferences: preferences,
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final state = tester.state(find.byType(ReviewerScreen));
+      final card = controller.current?.card;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsOneWidget);
+      update(() => preferences = hidden());
+      await tester.pumpAndSettle();
+      expect(
+        tester.state(find.byType(ReviewerScreen, skipOffstage: false)),
+        same(state),
+      );
+      expect(controller.current?.card, same(card));
+      await tester.tap(find.text('Red flag'));
+      await tester.pumpAndSettle();
+      expect(scheduler.setFlags, isEmpty);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsOneWidget);
+      update(() => profile = 'other-menu-owner');
+      await tester.pumpAndSettle();
+      expect(controller.current?.card, same(card));
+      await tester.tap(find.text('Bury card'));
+      await tester.pumpAndSettle();
+      expect(scheduler.buriedCards, isEmpty);
+
+      final tools = find.byKey(const Key('review-tools'));
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      update(() => profile = 'menu-owner');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Red flag'));
+      await tester.tap(find.text('Red flag'));
+      await tester.pumpAndSettle();
+      expect(scheduler.toggledFlags, isEmpty);
+      expect(controller.current?.card, same(card));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Red flag'));
+      await tester.pumpAndSettle();
+      expect(scheduler.setFlags, [(Int64(41), PreviewerFlag.red)]);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('same mounted owner change cannot reuse old whiteboard intent', (
+    tester,
+  ) async {
+    _setAsyncPreferences({});
+    final deck = Int64(92);
+    final first = (profileId: 'owner-one', selectedDeckId: deck);
+    final second = (profileId: 'owner-two', selectedDeckId: deck);
+    final firstKey = ReviewerWhiteboardPreferences.keyFor(first);
+    final secondKey = ReviewerWhiteboardPreferences.keyFor(second);
+    final held = Completer<bool?>();
+    final writes = <(String, bool)>[];
+    final reads = <String>[];
+    final preferences = ReviewerWhiteboardPreferences(
+      read: (key) async {
+        reads.add(key);
+        if (key == firstKey) return held.future;
+        return false;
+      },
+      write: (key, visible) async {
+        writes.add((key, visible));
+      },
+    );
+    final scheduler = _FakeReviewScheduler([
+      _state(41, queue: ReviewQueueKind.newCards),
+    ]);
+    final controller = ReviewSessionControllerAdapter(scheduler);
+    var profile = first.profileId;
+    late StateSetter replaceOwner;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            replaceOwner = setState;
+            return ReviewerScreen(
+              controller: controller,
+              profileId: profile,
+              selectedStudyDeckId: deck,
+              whiteboardPreferences: preferences,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final state = tester.state(find.byType(ReviewerScreen));
+    await tester.tap(find.byTooltip('Whiteboard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+    replaceOwner(() => profile = second.profileId);
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(ReviewerScreen)), same(state));
+    expect(find.byType(ReviewerWhiteboard), findsNothing);
+    expect(reads, [firstKey, secondKey]);
+    held.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewerWhiteboard), findsNothing);
+    expect(writes, [(firstKey, true)]);
+    expect(controller.phase, ReviewSessionPhase.question);
+    expect(scheduler.answers, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'unkeyed replacement controller fails closed without stale board writes',
+    (tester) async {
+      _setAsyncPreferences({});
+      final oldScheduler = _FakeReviewScheduler([
+        _state(41, queue: ReviewQueueKind.newCards),
+      ]);
+      final newScheduler = _FakeReviewScheduler([
+        _state(42, queue: ReviewQueueKind.newCards),
+      ]);
+      final original = ReviewSessionControllerAdapter(oldScheduler);
+      final replacement = ReviewSessionControllerAdapter(newScheduler);
+      var active = original;
+      late StateSetter replaceController;
+      final held = Completer<bool?>();
+      final writes = <(String, bool)>[];
+      final preferences = ReviewerWhiteboardPreferences(
+        read: (_) => held.future,
+        write: (key, visible) async {
+          writes.add((key, visible));
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              replaceController = setState;
+              return ReviewerScreen(
+                controller: active,
+                profileId: 'unkeyed',
+                selectedStudyDeckId: Int64(93),
+                whiteboardPreferences: preferences,
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final state = tester.state(find.byType(ReviewerScreen));
+      replaceController(() => active = replacement);
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(ReviewerScreen)), same(state));
+      expect(
+        find.text('Study session changed. Close and reopen the reviewer.'),
+        findsOneWidget,
+      );
+      expect(newScheduler.currentStateCalls, 0);
+      held.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewerWhiteboard), findsNothing);
+      expect(writes, isEmpty);
+      expect(oldScheduler.answers, isEmpty);
+      expect(newScheduler.answers, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      // The replacement was never bound to this State.
+      replacement.dispose();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'whiteboard ignores stale reads and serializes queued writes across routes',
+    (tester) async {
+      _setAsyncPreferences({});
+      final deck = Int64(9);
+      final owner = (profileId: 'first', selectedDeckId: deck);
+      final key = ReviewerWhiteboardPreferences.keyFor(owner);
+      final oldRead = Completer<bool?>();
+      final pendingWrite = Completer<void>();
+      final values = <String, bool>{};
+      final writes = <(String, bool)>[];
+      var readCalls = 0;
+      var failRead = false;
+      var failWrite = false;
+      final preferences = ReviewerWhiteboardPreferences(
+        read: (name) async {
+          if (failRead) throw StateError('read failure');
+          if (name == key && readCalls++ == 0) return oldRead.future;
+          return values[name];
+        },
+        write: (name, visible) async {
+          writes.add((name, visible));
+          if (name == key && writes.length == 1) await pendingWrite.future;
+          if (failWrite) throw StateError('write failure');
+          values[name] = visible;
+        },
+      );
+      Future<void> open(String profile) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _app(
+            ReviewerScreen(
+              controller: ReviewSessionControllerAdapter(
+                _FakeReviewScheduler([
+                  _state(41, queue: ReviewQueueKind.newCards),
+                ]),
+              ),
+              profileId: profile,
+              selectedStudyDeckId: deck,
+              whiteboardPreferences: preferences,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await open('first');
+      await tester.tap(find.byTooltip('Whiteboard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+      oldRead.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+      expect(writes, [(key, true)]);
+      // Old write stays on first's key. Second profile loads independently.
+      await open('second');
+      expect(find.byType(ReviewerWhiteboard), findsNothing);
+      await open('first');
+      expect(find.byType(ReviewerWhiteboard), findsNothing);
+      pendingWrite.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+      expect(writes, [(key, true)]); // Restore must not write.
+      failWrite = true;
+      await tester.tap(find.byTooltip('Hide whiteboard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewerWhiteboard), findsNothing);
+      failWrite = false;
+      failRead = true;
+      await open('first');
+      expect(find.byType(ReviewerWhiteboard), findsNothing);
+      failRead = false;
+      await tester.tap(find.byTooltip('Whiteboard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+      await tester.tap(find.byTooltip('Hide whiteboard'));
+      await tester.pumpAndSettle();
+      expect(values[key], isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'real Deck Picker uses selected parent visibility across collections',
+    (tester) async {
+      _setAsyncPreferences({});
+      final directory = io.Directory.systemTemp.createTempSync('anki-board-');
+      final first = '${directory.path}/first.anki2';
+      final second = '${directory.path}/second.anki2';
+      late sqlite.Database db;
+      late CollectionRuntime runtime;
+      CollectionRuntime? ownedRuntime;
+      Future<void> open(String profile, String path) async {
+        runtime = CollectionRuntime(
+          locationForProfile: (_) async => path,
+          createDriver: () async => CollectionSqliteDriver(
+            openDatabase: (filename) => db = sqlite.sqlite3.open(filename),
+          ),
+        );
+        ownedRuntime = runtime;
+        final id = ProfileId(profile);
+        await runtime.switchProfile(id, () async {});
+        await runtime.openOrCreate(
+          id,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+        expect(runtime.openProfileId, id);
+      }
+
+      Map<String, Object> snapshot(sqlite.Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      Map<String, Object> physical(String path) {
+        final connection = sqlite.sqlite3.open(
+          path,
+          mode: sqlite.OpenMode.readOnly,
+        );
+        try {
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      Future<void> unmount() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle().timeout(const Duration(seconds: 10));
+      }
+
+      Future<void> closeRuntime() async {
+        final current = ownedRuntime;
+        if (current == null) return;
+        await current.close().timeout(const Duration(seconds: 10));
+        ownedRuntime = null;
+      }
+
+      Future<void> study(
+        String profile,
+        Int64 deck,
+        Int64 card,
+        bool visible,
+      ) async {
+        await unmount();
+        await tester.pumpWidget(
+          _app(
+            DeckPickerScreen(
+              repository: CollectionDeckPickerRepository(runtime),
+              profileId: profile,
+              initialReviewDeckId: deck.toInt(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final screen = tester.widget<ReviewerScreen>(
+          find.byType(ReviewerScreen),
+        );
+        expect(screen.selectedStudyDeckId, deck);
+        expect(screen.profileId, profile);
+        expect(screen.controller.current?.schedulingSnapshot, card);
+        expect(screen.controller.phase, ReviewSessionPhase.question);
+        expect(
+          find.byType(ReviewerWhiteboard),
+          visible ? findsOneWidget : findsNothing,
+        );
+        expect(find.text('Child question'), findsOneWidget);
+      }
+
+      try {
+        await open('first', first);
+        final storage = runtime.storage!;
+        final parent = await storage.getOrCreateNormalDeck('Board parent');
+        final child = await storage.getOrCreateNormalDeck(
+          'Board parent::Child',
+        );
+        final types = await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        );
+        final basic = types.firstWhere((type) => type.name == 'Basic');
+        final note = backend.Note.newNote(basic, randomU64: () => BigInt.one)
+          ..setField(0, 'Child question')
+          ..setField(1, 'Answer')
+          ..prepareForUpdate(basic, normalizeText: false);
+        await storage.addNoteToDeck(note, child.id);
+        await runtime.flushPendingWrites();
+        final row = db.select('SELECT id,did FROM cards').single;
+        final card = Int64.parseInt(row['id'].toString());
+        expect(Int64.parseInt(row['did'].toString()), child.id);
+        final before = snapshot(db);
+        await study('first', parent.id, card, false);
+        await tester.tap(find.byTooltip('Whiteboard'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+        await study('first', child.id, card, false);
+        await study('first', parent.id, card, true);
+        await unmount();
+        expect(snapshot(db), before);
+        await closeRuntime();
+        expect(physical(first), before);
+        io.File(first).copySync(second);
+        await open('second', second);
+        await study('second', parent.id, card, false);
+        await unmount();
+        expect(snapshot(db), before);
+        await closeRuntime();
+        expect(physical(second), before);
+        await open('first', first);
+        await study('first', parent.id, card, true);
+        await unmount();
+        expect(snapshot(db), before);
+
+        // Build a real filtered deck using the Deck Picker repository's actual
+        // creation route. The same real child card moves into it, with its
+        // original deck retained; visibility must use the selected filtered ID.
+        final repository = CollectionDeckPickerRepository(runtime);
+        await repository.buildFilteredDeck(
+          const FilteredDeckRequest(
+            name: 'Board filtered',
+            search1: 'deck:"Board parent::Child"',
+            limit1: '10',
+            order1: 0,
+            search2: '',
+            limit2: '0',
+            order2: 0,
+            secondFilterEnabled: false,
+            shouldReschedule: true,
+            delayAgain: '60',
+            delayHard: '600',
+            delayGood: '0',
+            allowEmpty: false,
+          ),
+        );
+        final filtered = runtime.storage!.decks.getDeckId('Board filtered')!;
+        expect(filtered, isNot(parent.id));
+        expect(filtered, isNot(child.id));
+        final moved = (await runtime.storage!.getCard(card))!;
+        expect(moved.deckId, filtered);
+        expect(moved.originalDeckId, child.id);
+        await runtime.flushPendingWrites();
+        final filteredBefore = snapshot(db);
+        await study('first', filtered, card, false);
+        await tester.tap(find.byTooltip('Whiteboard'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ReviewerWhiteboard), findsOneWidget);
+        await study('first', filtered, card, true);
+        await unmount();
+        expect(snapshot(db), filteredBefore);
+        await closeRuntime();
+        expect(physical(first), filteredBefore);
+        await open('first', first);
+        await study('first', filtered, card, true);
+        await unmount();
+        expect(snapshot(db), filteredBefore);
+        await closeRuntime();
+        expect(physical(first), filteredBefore);
+      } finally {
+        try {
+          await unmount();
+        } finally {
+          await closeRuntime();
+          directory.deleteSync(recursive: true);
+        }
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
   testWidgets('supported final rating can be undone by touch', (tester) async {
     _setAsyncPreferences({});
     final scheduler = _FakeReviewScheduler([

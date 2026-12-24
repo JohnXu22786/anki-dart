@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（318）
+## IMPLEMENTED（319）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -228,6 +228,7 @@
 - [A16-04](areas/A16.md) 查看新增卡片图 — Core 原报表路径保留；SQLite 本地按选中的全部卡片 ID、下一学习日边界计算有符号新增日桶，显示排序后的图或明确空态，不提供未支持的图表交互；各端及同集合 Core 对照仍待验。
 - [A16-05](areas/A16.md) 查看未来到期图 — Core 原报表路径保留；SQLite 本地使用实际卡片调度字段计算到期日桶、积压及日负载，提供本地积压显示开关（不写入 Core 偏好）和明确空态；不提供未支持的打印或图表搜索交互，各端及同集合 Core 对照仍待验。
 - [A16-06](areas/A16.md) 查看间隔分布图 — 本地 SQLite 按所选卡的 Review/Relearn 类型统计原始天数（含非活跃牌与零天），独立于复习历史日期范围；Core 保留原统计协议。仅开放该本地图，不据此开放其他 Core 专属统计或打印；各宿主待验。
+- [A16-09](areas/A16.md) 按小时和回答按钮统计 — 共享统计页使用 Core 报告或本地 SQLite 小时及按钮聚合；后者按当前本地偏移及实际选卡、区分学习/年轻/成熟与各时间范围。异常小时数据明确标为小时图不可用，不影响按钮或原有图表；未实测同一 Core 集合逐桶对照、Web 图表及其他设备。
 - [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 — 两端均支持Core搜索；SQLite经`statisticsCards(search)`过滤
 - [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — Android通过Intent/Fragment；Dart用Destination和Flutter页面路由
 - [A16-15](areas/A16.md) 查看单卡复习日志及每次回答详情 — Core路径请求ReviewLogs；SQLite路径直接读revlog；时间/评分本地化呈现不同
@@ -325,7 +326,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（120）
+## PARTIAL（119）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -391,7 +392,6 @@
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — Flutter预览 `maskImage` 只解码并显示首帧；只有 `MaskFrame.render` 拒绝 `frameCount != 1`，且变换输出PNG。图像编解码支持集取决于平台引擎，不能据此认定SVG可读
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — FSRS相关统计依赖Core的排程计算
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
-- [A16-09](areas/A16.md) 按小时和回答按钮统计 — 本地SQLite统计图仅为部分覆盖；正式按钮与小时字段需要Core
 - [A16-11](areas/A16.md) 调整并保存统计图偏好 — 本地后端没有注入偏好回调
 - [A16-12](areas/A16.md) 打印/导出统计报表为PDF — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — Dart本地可读存储字段；Core路径卡片信息结构与Android显示字段需逐项对照

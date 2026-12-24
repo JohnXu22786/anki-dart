@@ -457,7 +457,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A16-06](areas/A16.md) 查看间隔分布图 · IMPLEMENTED · [#625](https://github.com/JohnXu22786/anki-dart/pull/625) Core 不可用时现有本地间隔图已接通；长短、零天、筛选及冷重开已实测，仍需在 Web 等宿主和同集合 Core 对照中核验桶边界，保留错误与空态验收。
 - [ ] [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 · PARTIAL · Core不可用时明确逐图缺失；以不同FSRS参数核对值与空数据处理
 - [ ] [A16-08](areas/A16.md) 每日复习次数及耗时 · PARTIAL · 跨日、学习日切换、牌组筛选和长区间对照AnkiDroid
-- [ ] [A16-09](areas/A16.md) 按小时和回答按钮统计 · PARTIAL · SQLite模式提示Core专属图缺失；用多时区与不同按钮revlog对照
+- [ ] [A16-09](areas/A16.md) 按小时和回答按钮统计 · IMPLEMENTED · [#641](https://github.com/JohnXu22786/anki-dart/pull/641) 本地 SQLite 已接入小时与答题按钮图，实测 30/90/365 天与全部历史、当前偏移、有符号边界、牌组过滤、异常小时数据只使小时图不可用而保留其余统计；用多时区与不同按钮 revlog 对照同一真实 Core 集合，并验收 Web 等宿主用户路径。
 - [ ] [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 · IMPLEMENTED · 验证子牌组、标签/复杂搜索、空结果及时间跨度边界与Android一致
 - [ ] [A16-11](areas/A16.md) 调整并保存统计图偏好 · PARTIAL · 核对周起始日保存和本地不可用提示
 - [ ] [A16-12](areas/A16.md) 打印/导出统计报表为PDF · PARTIAL · 在Android、桌面和Web验证纸张分页、中文字体、取消及保存目标

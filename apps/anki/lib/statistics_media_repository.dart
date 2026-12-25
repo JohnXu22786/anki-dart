@@ -19,6 +19,14 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsRequest,
         GraphsResponse,
         GraphsResponse_Today,
+        GraphsResponse_Added,
+        GraphsResponse_FutureDue,
+        GraphsResponse_Intervals,
+        GraphsResponse_Eases,
+        GraphsResponse_Hours,
+        GraphsResponse_Hours_Hour,
+        GraphsResponse_Buttons,
+        GraphsResponse_Buttons_ButtonCounts,
         GraphsResponse_CardCounts_Counts,
         GraphsResponse_CardCounts,
         GraphsResponse_ReviewCountsAndTimes,
@@ -115,7 +123,9 @@ String expandMediaFields(String template, Map<String, String> fields) {
   final sections = RegExp(r'\{\{\s*([#^/])([^{}]+)\}\}');
   for (final match in sections.allMatches(template)) {
     final field = match[2]!.trim();
-    if (stack.isEmpty) unconditional.write(template.substring(cursor, match.start));
+    if (stack.isEmpty) {
+      unconditional.write(template.substring(cursor, match.start));
+    }
     if (match[1] == '/') {
       if (stack.isEmpty || stack.removeLast() != field) return '';
       if (stack.isEmpty) unconditional.write('{{unresolved:section}}');
@@ -128,15 +138,18 @@ String expandMediaFields(String template, Map<String, String> fields) {
   unconditional.write(template.substring(cursor));
   template = unconditional.toString();
   if (!_fieldMedia.hasMatch(template)) return '';
-  String expand(String raw) => raw.replaceAllMapped(RegExp(r'\{\{([^{}:]+)\}\}'), (match) {
-    final value = fields[match[1]!.trim()];
-    if (value == null || value.contains(RegExp(r'''[<>"'{}\[\]\r\n]'''))) {
-      return match[0]!;
-    }
-    return value;
-  });
+  String expand(String raw) =>
+      raw.replaceAllMapped(RegExp(r'\{\{([^{}:]+)\}\}'), (match) {
+        final value = fields[match[1]!.trim()];
+        if (value == null || value.contains(RegExp(r'''[<>"'{}\[\]\r\n]'''))) {
+          return match[0]!;
+        }
+        return value;
+      });
   final out = StringBuffer();
-  for (final marker in RegExp(r'\[(?:sound|video):[^\]]+\]').allMatches(template)) {
+  for (final marker in RegExp(
+    r'\[(?:sound|video):[^\]]+\]',
+  ).allMatches(template)) {
     if (marker[0]!.contains('{{')) out.writeln(expand(marker[0]!));
   }
   if (template.contains('<')) {
@@ -145,7 +158,9 @@ String expandMediaFields(String template, Map<String, String> fields) {
       for (final name in ['src', 'href', 'poster']) {
         final raw = node.attributes[name];
         if (raw == null || !raw.contains('{{')) continue;
-        final value = expand(raw).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+        final value = expand(raw)
+            .replaceAll('&', '&amp;')
+            .replaceAll('"', '&quot;');
         out.writeln('<img src="$value">');
       }
     }
@@ -153,26 +168,34 @@ String expandMediaFields(String template, Map<String, String> fields) {
   return out.toString();
 }
 
-
-final _mediaSection = RegExp(r'\{\{\s*([#^/])\s*([A-Za-z][A-Za-z0-9 _-]*)\s*\}\}');
+final _mediaSection = RegExp(
+  r'\{\{\s*([#^/])\s*([A-Za-z][A-Za-z0-9 _-]*)\s*\}\}',
+);
 final _mediaField = RegExp(r'\{\{\s*([A-Za-z][A-Za-z0-9 _-]*)\s*\}\}');
-final _sectionImage = RegExp(r'<img[ \t]+src="([^"<>\r\n]+)"[ \t]*>', caseSensitive: false);
+final _sectionImage = RegExp(
+  r'<img[ \t]+src="([^"<>\r\n]+)"[ \t]*>',
+  caseSensitive: false,
+);
 final _sectionSound = RegExp(r'\[sound:([^\[\]\r\n]+)\]');
 final _sectionText = RegExp(r'[^<>{}\[\]]+');
 final _mediaSectionMarker = RegExp(r'\{\{\s*[#^/]');
 final _mediaBasename = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
 final _safeConditionalText = RegExp(r'^[A-Za-z0-9 _.-]*$');
 const _reservedMediaFields = {
-  'frontside', 'tags', 'type', 'deck', 'subdeck', 'card', 'cardid', 'cardflag',
+  'frontside',
+  'tags',
+  'type',
+  'deck',
+  'subdeck',
+  'card',
+  'cardid',
+  'cardflag',
 };
 
 /// Reports complete image/sound atoms inside fully proven active ordinary
 /// sections. Never evaluate HTML, helpers, filters or script. Even inactive
 /// branches must parse successfully before any new references are returned.
-String expandConditionalMediaFields(
-  String format,
-  Map<String, String> fields,
-) {
+String expandConditionalMediaFields(String format, Map<String, String> fields) {
   if (!_fieldMedia.hasMatch(format) || !_mediaSectionMarker.hasMatch(format)) {
     return '';
   }
@@ -197,7 +220,8 @@ String expandConditionalMediaFields(
         final nonempty = !fieldIsEmpty(fields[name]!);
         sections.add((
           name: name,
-          active: (sections.isEmpty || sections.last.active) &&
+          active:
+              (sections.isEmpty || sections.last.active) &&
               (marker == '#' ? nonempty : !nonempty),
         ));
       }
@@ -241,7 +265,9 @@ String expandConditionalMediaFields(
         return '';
       }
       if (rendered && sections.isNotEmpty && substituted) {
-        result.add(image == null ? '[sound:$basename]' : '<img src="$basename">');
+        result.add(
+          image == null ? '[sound:$basename]' : '<img src="$basename">',
+        );
       }
       cursor = atom.end;
       continue;
@@ -606,13 +632,17 @@ bool _isRemoteMedia(String name) =>
     RegExp(r'^(?:[a-z][a-z0-9+.-]*:|//)', caseSensitive: false).hasMatch(name);
 
 /// SQLite computes today's summary, card counts, review counts and times,
-/// and true retention. Added cards, future due, intervals, stability, ease,
-/// difficulty, hours, answer buttons and retrievability require Core.
+/// added cards, intervals, future due, hourly answers, answer buttons and
+/// true retention and SM-2 ease. Stability, difficulty and retrievability require Core.
 final class CollectionStatisticsMediaProvider
     implements StatisticsMediaProvider {
-  const CollectionStatisticsMediaProvider(this._collections);
+  const CollectionStatisticsMediaProvider(
+    this._collections, {
+    this._localOffsetSecondsForNow,
+  });
 
   final CollectionRuntime _collections;
+  final int Function(DateTime)? _localOffsetSecondsForNow;
 
   @override
   bool get isCoreStatisticsAvailable => _collections.coreOwnsCollection;
@@ -660,16 +690,44 @@ final class CollectionStatisticsMediaProvider
       if (storage == null || !_collections.isInitialized) {
         throw UnsupportedError('No active collection is available.');
       }
-      final cards = await storage.statisticsCards(search);
+      final profile = _collections.openProfileId;
+      final lifecycle = _collections.pendingCollectionLifecycle;
+      final epoch = _collections.sqliteViewEpoch;
+      void requireCurrentOwner() {
+        if (profile == null ||
+            !_collections.isInitialized ||
+            _collections.coreOwnsCollection ||
+            !identical(_collections.storage, storage) ||
+            _collections.openProfileId != profile ||
+            !identical(_collections.pendingCollectionLifecycle, lifecycle) ||
+            !identical(_collections.sqliteViewEpoch, epoch) ||
+            !_collections.sqliteViewReady ||
+            _collections.sqliteViewTransitionPending) {
+          throw StateError('Statistics collection was superseded');
+        }
+      }
+
+      requireCurrentOwner();
       final now = DateTime.now();
-      final nextRollover = storage.timingTodayForNow(now: now).nextDayAt;
+      final timing = storage.timingTodayForNow(now: now);
+      late final StatisticsReportCardData cards;
+      try {
+        cards = await storage.statisticsCardsForReport(search, now: now);
+      } catch (_) {
+        requireCurrentOwner();
+        rethrow;
+      }
+      requireCurrentOwner();
       return localStatisticsReport(
         storage.revlog.getAllRevlogEntriesInCardOrder(),
-        cards: cards,
+        scheduledCards: cards.scheduledCards,
+        easeCards: cards.easeCards,
         filter: search.trim().isNotEmpty,
         now: now,
         days: days,
-        nextDayAt: nextRollover,
+        nextDayAt: timing.nextDayAt,
+        daysElapsed: timing.daysElapsed,
+        localOffsetSeconds: _localOffsetSecondsForNow?.call(now),
       );
     }
     final bytes = await _call(
@@ -716,10 +774,15 @@ final class CollectionStatisticsMediaProvider
       final fields = storage.mediaFieldsByNote();
       final dynamicTypes = {
         for (final type in types)
-          if (type.templates.any((t) => [
-            t.config.qFormat, t.config.aFormat,
-            t.config.qFormatBrowser, t.config.aFormatBrowser,
-          ].any(_fieldMedia.hasMatch))) type.id.value: type,
+          if (type.templates.any(
+            (t) => [
+              t.config.qFormat,
+              t.config.aFormat,
+              t.config.qFormatBrowser,
+              t.config.aFormatBrowser,
+            ].any(_fieldMedia.hasMatch),
+          ))
+            type.id.value: type,
       };
       final expanded = <Int64, Set<String>>{};
       final candidates = <Int64, Note>{};
@@ -735,22 +798,30 @@ final class CollectionStatisticsMediaProvider
               type.fields.length == note.fields.length &&
               type.fields.map((field) => field.name).toSet().length ==
                   type.fields.length &&
-              type.templates.any((template) => [
-                template.config.qFormat,
-                template.config.aFormat,
-                template.config.qFormatBrowser,
-                template.config.aFormatBrowser,
-              ].any(_mediaSectionMarker.hasMatch))) {
+              type.templates.any(
+                (template) => [
+                  template.config.qFormat,
+                  template.config.aFormat,
+                  template.config.qFormatBrowser,
+                  template.config.aFormatBrowser,
+                ].any(_mediaSectionMarker.hasMatch),
+              )) {
             candidates[id] = note;
           }
           final values = {
-            for (var i=0; i<type.fields.length && i<note.fields.length; i++)
+            for (
+              var i = 0;
+              i < type.fields.length && i < note.fields.length;
+              i++
+            )
               type.fields[i].name: note.fields[i],
           };
           for (final t in type.templates) {
             for (final format in [
-              t.config.qFormat, t.config.aFormat,
-              t.config.qFormatBrowser, t.config.aFormatBrowser,
+              t.config.qFormat,
+              t.config.aFormat,
+              t.config.qFormatBrowser,
+              t.config.aFormatBrowser,
             ]) {
               final extra = expandMediaFields(format, values);
               if (extra.isNotEmpty) {
@@ -978,6 +1049,86 @@ final class CollectionStatisticsMediaProvider
   }
 }
 
+// Mirrors the pinned Core graph. Due is signed i32, while timestamp offset
+// calculation is signed i64 and days_elapsed is cast to i32 by Core.
+GraphsResponse_FutureDue _localFutureDue(
+  Map<Int64, StatisticsScheduledCard> cards,
+  int cutoff,
+  int daysElapsed,
+) {
+  final buckets = <int, int>{};
+  var haveBacklog = false;
+  final float32 = Float32List(1);
+  double f32(double value) {
+    float32[0] = value;
+    return float32[0];
+  }
+
+  var dailyLoad = 0.0;
+  final daySeconds = BigInt.from(Duration.secondsPerDay);
+  final nextDayStart = BigInt.from(cutoff);
+  final today = BigInt.from(daysElapsed).toSigned(32);
+  // Core iterates the selected cards in ID order, which also makes the
+  // rounding of its single-precision accumulation deterministic.
+  final ids = cards.keys.toList()..sort();
+  for (final id in ids) {
+    final card = cards[id]!;
+    if (card.type == 0 || card.queue == -1) continue;
+    // Core is_filtered uses odid > 0, including a filtered card with odue=0.
+    final due = card.originalDeckId > Int64.ZERO ? card.originalDue : card.due;
+    final rawDue = BigInt.from(due);
+    final relative = due > 1000000000
+        ? (rawDue - nextDayStart) ~/ daySeconds
+        : rawDue - today;
+    final day = relative.toSigned(32).toInt();
+    final interval = card.interval < 1 ? 1 : card.interval;
+    final reciprocal = f32(1.0 / f32(interval.toDouble()));
+    dailyLoad = f32(dailyLoad + reciprocal);
+    if (day <= 0 && (card.queue == -2 || card.queue == -3)) continue;
+    haveBacklog = haveBacklog || day < 0;
+    buckets.update(day, (count) => count + 1, ifAbsent: () => 1);
+  }
+  // Rust's f32→u32 cast truncates and saturates.
+  final load = dailyLoad >= 4294967295 ? 4294967295 : dailyLoad.truncate();
+  return GraphsResponse_FutureDue(
+    futureDue: buckets,
+    haveBacklog: haveBacklog,
+    dailyLoad: load,
+  );
+}
+
+GraphsResponse_Eases? _localEase(
+  Map<Int64, ({int type, int queue, int interval})> cards,
+  Map<Int64, StatisticsEaseCard>? easeCards,
+) {
+  if (easeCards == null || easeCards.length != cards.length) return null;
+  final values = <int>[];
+  final bins = <int, int>{};
+  for (final entry in cards.entries) {
+    final input = easeCards[entry.key];
+    if (input == null) return null;
+    if (input.hasMemoryState ||
+        (entry.value.type != 2 && entry.value.type != 3)) {
+      continue;
+    }
+    final factor = input.factor;
+    if (factor == null || factor < 0 || factor > 0xffff) return null;
+    values.add(factor);
+    bins.update(factor ~/ 10, (count) => count + 1, ifAbsent: () => 1);
+  }
+  values.sort();
+  final mid = values.length ~/ 2;
+  // Raw u16 factors and their half-integer median are exact f32 values;
+  // quantize the final division to the same f32 precision as Core.
+  final median = values.isEmpty
+      ? 0.0
+      : values.length.isEven
+      ? (values[mid - 1] + values[mid]) / 2
+      : values[mid].toDouble();
+  final average = Float32List(1)..[0] = median / 10;
+  return GraphsResponse_Eases(eases: bins, average: average[0]);
+}
+
 /// Local calendar dates use UTC date components to avoid DST rounding.
 GraphsResponse localStatisticsReport(
   Iterable<RevlogEntry> entries, {
@@ -987,10 +1138,32 @@ GraphsResponse localStatisticsReport(
   int? nextDayAt,
   bool filter = false,
   Map<Int64, ({int type, int queue, int interval})> cards = const {},
+  Map<Int64, StatisticsScheduledCard>? scheduledCards,
+  Map<Int64, StatisticsEaseCard>? easeCards,
+  int? daysElapsed,
+  int? localOffsetSeconds,
 }) {
+  // Only actual selected scheduling data can establish known future due.
+  // Legacy/pure callers without it keep that graph absent.
+  if (scheduledCards != null) {
+    cards = {
+      for (final entry in scheduledCards.entries)
+        entry.key: (
+          type: entry.value.type,
+          queue: entry.value.queue,
+          interval: entry.value.interval,
+        ),
+    };
+  }
   final active = GraphsResponse_CardCounts_Counts();
   final all = GraphsResponse_CardCounts_Counts();
+  final intervals = <int, int>{};
   for (final card in cards.values) {
+    // Core's interval histogram includes all selected review/relearn cards,
+    // even if suspended or buried, and does not use the revlog date window.
+    if (card.type == 2 || card.type == 3) {
+      intervals.update(card.interval, (count) => count + 1, ifAbsent: () => 1);
+    }
     void count(GraphsResponse_CardCounts_Counts counts) {
       switch (card.type) {
         case 0:
@@ -1022,39 +1195,149 @@ GraphsResponse localStatisticsReport(
   // Today includes the exact lower boundary, whereas the graph truncates
   // signed seconds toward zero and puts that second in the prior bucket.
   final local = now.toLocal();
-  final wall = DateTime.utc(local.year, local.month, local.day)
-      .add(rollover)
-      .subtract(local.timeZoneOffset);
-  final cutoff = nextDayAt ??
+  final wall = DateTime.utc(
+    local.year,
+    local.month,
+    local.day,
+  ).add(rollover).subtract(local.timeZoneOffset);
+  final cutoff =
+      nextDayAt ??
       (wall.isAfter(now) ? wall : wall.add(const Duration(days: 1)))
-          .millisecondsSinceEpoch ~/ 1000;
+              .millisecondsSinceEpoch ~/
+          1000;
+  // The added-card graph counts all selected cards, regardless of card state
+  // or review date window. Card IDs encode milliseconds since the epoch.
+  final added = <int, int>{};
+  final secondsPerDay = BigInt.from(Duration.secondsPerDay);
+  final millisecondsPerSecond = BigInt.from(1000);
+  final rolloverSeconds = BigInt.from(cutoff);
+  final minDay = BigInt.from(-2147483648);
+  final maxDay = BigInt.from(2147483647);
+  for (final id in cards.keys) {
+    final seconds = BigInt.parse(id.toString()) ~/ millisecondsPerSecond;
+    final offset = seconds - rolloverSeconds;
+    // Integer division truncates toward zero, already ceil for negatives.
+    // Positive non-integral offsets need one additional bucket.
+    var day = offset ~/ secondsPerDay;
+    if (offset > BigInt.zero &&
+        offset.remainder(secondsPerDay) != BigInt.zero) {
+      day += BigInt.one;
+    }
+    // Mirror the pinned Core floating-point-to-i32 saturating cast.
+    if (day < minDay) day = minDay;
+    if (day > maxDay) day = maxDay;
+    final bucket = day.toInt();
+    added.update(bucket, (count) => count + 1, ifAbsent: () => 1);
+  }
   final counts = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
   final times = <int, GraphsResponse_ReviewCountsAndTimes_Reviews>{};
-  final retentionPeriods = <String, GraphsResponse_TrueRetentionStats_TrueRetention>{
-    for (final name in ['today', 'yesterday', 'week', 'month', 'year', 'allTime'])
-      name: GraphsResponse_TrueRetentionStats_TrueRetention(),
-  };
+  final retentionPeriods =
+      <String, GraphsResponse_TrueRetentionStats_TrueRetention>{
+        for (final name in [
+          'today',
+          'yesterday',
+          'week',
+          'month',
+          'year',
+          'allTime',
+        ])
+          name: GraphsResponse_TrueRetentionStats_TrueRetention(),
+      };
   final retentionRanges = <(String, int, int)>[
     ('today', cutoff - Duration.secondsPerDay, cutoff),
-    ('yesterday', cutoff - 2 * Duration.secondsPerDay, cutoff - Duration.secondsPerDay),
+    (
+      'yesterday',
+      cutoff - 2 * Duration.secondsPerDay,
+      cutoff - Duration.secondsPerDay,
+    ),
     ('week', cutoff - 7 * Duration.secondsPerDay, cutoff),
     ('month', cutoff - 30 * Duration.secondsPerDay, cutoff),
     ('year', cutoff - 365 * Duration.secondsPerDay, cutoff),
     ('allTime', 0, cutoff),
   ];
+  var hoursAvailable = true;
+  final hourPeriods = [
+    for (var index = 0; index < 4; index++)
+      List.generate(24, (_) => GraphsResponse_Hours_Hour()),
+  ];
+  final buttonPeriods = [
+    for (var index = 0; index < 4; index++)
+      GraphsResponse_Buttons_ButtonCounts(
+        learning: List.filled(4, 0),
+        young: List.filled(4, 0),
+        mature: List.filled(4, 0),
+      ),
+  ];
+  final reviewStartMillis =
+      BigInt.from(days > 0 ? cutoff - (days + 1) * Duration.secondsPerDay : 0) *
+      millisecondsPerSecond;
+  final currentOffset = BigInt.from(
+    localOffsetSeconds ?? local.timeZoneOffset.inSeconds,
+  );
   for (final entry in entries) {
     if (filter && !cards.containsKey(entry.cardId)) continue;
-    final seconds = entry.id.value.toInt() ~/ 1000 - cutoff;
-    if (seconds >= 0 ||
-        (days > 0 && seconds < -(days + 1) * Duration.secondsPerDay)) {
-      continue;
+    // Core's graph query applies an inclusive raw millisecond lower bound,
+    // but no upper bound. Do not inherit today's summary filters.
+    final idMillis = BigInt.parse(entry.id.value.toString());
+    if (idMillis >= reviewStartMillis) {
+      final stamp = idMillis ~/ millisecondsPerSecond;
+      final hour = ((stamp + currentOffset) ~/ BigInt.from(3600))
+          .remainder(BigInt.from(24))
+          .toInt();
+      final kind = entry.reviewKind;
+      final button = entry.buttonChosen;
+      final hourly =
+          kind != RevlogReviewKind.filtered &&
+          kind != RevlogReviewKind.manual &&
+          kind != RevlogReviewKind.rescheduled;
+      // Rust's signed remainder can produce a negative index for a
+      // pre-epoch local timestamp. Only Hours becomes unavailable; the
+      // independent buttons and existing graphs still use the same history.
+      final canCountHour = hourly && hour >= 0 && hour < 24;
+      if (hourly && !canCountHour) hoursAvailable = false;
+      for (final (index, periodDays) in [(0, 30), (1, 90), (2, 365), (3, 0)]) {
+        if (periodDays != 0 &&
+            stamp < rolloverSeconds - BigInt.from(periodDays * 86400)) {
+          continue;
+        }
+        if (canCountHour) {
+          final bucket = hourPeriods[index][hour];
+          bucket.total++;
+          if (button > 1) {
+            bucket.correct++;
+          }
+        }
+        if (button >= 1 && button <= 4) {
+          final counts = buttonPeriods[index];
+          final values = switch (kind) {
+            RevlogReviewKind.learning ||
+            RevlogReviewKind.relearning ||
+            RevlogReviewKind.filtered => counts.learning,
+            RevlogReviewKind.review =>
+              entry.lastInterval < 21 ? counts.young : counts.mature,
+            RevlogReviewKind.manual || RevlogReviewKind.rescheduled => null,
+          };
+          if (values != null) {
+            values[button - 1]++;
+          }
+        }
+      }
     }
-    final reviewSeconds = seconds + cutoff;
-    final intervalEligible = entry.reviewKind == RevlogReviewKind.review ||
-        entry.lastInterval <= -Duration.secondsPerDay || entry.lastInterval >= 1;
-    if (entry.hasRatingAndAffectsScheduling && intervalEligible) {
+    // Retention shares Core's raw inclusive revlog bound, not the
+    // second-truncated summary bound. Keep the other graphs unchanged.
+    final reviewSeconds = idMillis ~/ millisecondsPerSecond;
+    final intervalEligible =
+        entry.reviewKind == RevlogReviewKind.review ||
+        entry.lastInterval <= -Duration.secondsPerDay ||
+        entry.lastInterval >= 1;
+    if (idMillis >= reviewStartMillis &&
+        entry.hasRatingAndAffectsScheduling &&
+        intervalEligible) {
       for (final (name, start, end) in retentionRanges) {
-        if (reviewSeconds < start || reviewSeconds >= end) continue;
+        if (reviewSeconds < BigInt.from(start) ||
+            reviewSeconds >= BigInt.from(end)) {
+          continue;
+        }
         final period = retentionPeriods[name]!;
         final young = entry.lastInterval < 21;
         if (entry.buttonChosen == 1) {
@@ -1069,6 +1352,11 @@ GraphsResponse localStatisticsReport(
           period.maturePassed++;
         }
       }
+    }
+    final seconds = entry.id.value.toInt() ~/ 1000 - cutoff;
+    if (seconds >= 0 ||
+        (days > 0 && seconds < -(days + 1) * Duration.secondsPerDay)) {
+      continue;
     }
     final offset = seconds ~/ Duration.secondsPerDay;
     final today = seconds >= -Duration.secondsPerDay;
@@ -1127,6 +1415,26 @@ GraphsResponse localStatisticsReport(
       includingInactive: all,
     ),
     today: summary,
+    hours: hoursAvailable
+        ? GraphsResponse_Hours(
+            oneMonth: hourPeriods[0],
+            threeMonths: hourPeriods[1],
+            oneYear: hourPeriods[2],
+            allTime: hourPeriods[3],
+          )
+        : null,
+    buttons: GraphsResponse_Buttons(
+      oneMonth: buttonPeriods[0],
+      threeMonths: buttonPeriods[1],
+      oneYear: buttonPeriods[2],
+      allTime: buttonPeriods[3],
+    ),
+    added: GraphsResponse_Added(added: added),
+    eases: _localEase(cards, easeCards),
+    futureDue: scheduledCards != null && daysElapsed != null
+        ? _localFutureDue(scheduledCards, cutoff, daysElapsed)
+        : null,
+    intervals: GraphsResponse_Intervals(intervals: intervals),
     reviews: GraphsResponse_ReviewCountsAndTimes(count: counts, time: times),
     trueRetention: GraphsResponse_TrueRetentionStats(
       today: retentionPeriods['today'],

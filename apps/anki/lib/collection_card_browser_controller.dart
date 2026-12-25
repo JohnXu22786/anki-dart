@@ -12,6 +12,7 @@ import 'app_collection_callbacks.dart';
 import 'text_export_delivery.dart';
 
 import 'dart:typed_data';
+import 'dart:ui' show Locale;
 
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
@@ -86,6 +87,7 @@ final class CollectionCardBrowserController
         MaskPort,
         CardBrowserNewNoteEditorController,
         CardTemplateEditorPort,
+        DraftFieldInputLocalePort,
         TemplateDeckPort,
         CardBrowserNoteUpdateUndoController,
         CardBrowserCollectionUndoController,
@@ -1181,6 +1183,11 @@ final class CollectionCardBrowserController
     int? issued,
   }) async {
     final generation = issued ?? ++_searchGeneration;
+    final localStorage = collections.coreOwnsCollection
+        ? null
+        : collections.storage;
+    final localProfile = collections.openProfileId;
+    final localLifecycle = collections.pendingCollectionLifecycle;
     if (issued == null) _cachedRequest = null;
     // Direct refreshes must observe sort writes already in flight.
     await _browserWriteTail;
@@ -1217,9 +1224,49 @@ final class CollectionCardBrowserController
       request,
       selectedDeckId,
     );
+    final usesCurrentDeck = _collectionCardBrowserUsesCurrentDeck(root);
+    // Browser's deck selector is an independent filter; `deck:current`
+    // instead resolves the collection's actual selected deck at search time.
+    final currentDeck = usesCurrentDeck
+        ? storage.decks.getDeck(storage.currentDeckId)
+        : null;
+    final currentDeckName = usesCurrentDeck
+        ? (currentDeck?.name ?? 'Default').replaceAll('::', '\x1f')
+        : null;
     final presetDecks = storage.resolveDeckPresetSearchIds(
       _collectionCardBrowserPresetNames(root),
     );
+    final duplicatesContext = storage.resolveDuplicateSearchContext(
+      _collectionCardBrowserDuplicateSearches(root),
+    );
+    final needsFieldCatalog = _collectionCardBrowserNeedsFieldCatalog(root);
+    void requireCurrentFieldSearch() {
+      if (generation != _searchGeneration ||
+          _mode != mode ||
+          _sortType != sortType ||
+          !identical(localStorage, storage) ||
+          !identical(collections.storage, storage) ||
+          localProfile == null ||
+          collections.openProfileId != localProfile ||
+          !identical(collections.pendingCollectionLifecycle, localLifecycle) ||
+          collections.sqliteViewTransitionPending) {
+        throw StateError('Browser search was superseded');
+      }
+    }
+
+    SearchSqlFieldContext? fieldSearchContext;
+    if (needsFieldCatalog) {
+      requireCurrentFieldSearch();
+      try {
+        fieldSearchContext = await storage.resolveFieldSearchContext();
+      } catch (_) {
+        // If the owner closed during the catalog read, reject as superseded
+        // rather than exposing a closed-connection error.
+        requireCurrentFieldSearch();
+        rethrow;
+      }
+      requireCurrentFieldSearch();
+    }
     final sortOrder = _compileSortOrder(sortType);
     final plan = compileSearchSqlWithSort(
       root,
@@ -1232,6 +1279,9 @@ final class CollectionCardBrowserController
         learnAheadSecs: learnAheadSecs is int ? learnAheadSecs : 1200,
         nextDayAt: BigInt.from(timing.nextDayAt),
       ),
+      currentDeckName: currentDeckName,
+      duplicatesContext: duplicatesContext,
+      fieldSearchContext: fieldSearchContext,
       deckIdsWithChildren: deckIdsWithChildren,
       deckIdsByPreset: {
         for (final entry in presetDecks.entries)
@@ -1353,9 +1403,15 @@ final class CollectionCardBrowserController
         _sortType != sortType) {
       throw StateError('Browser search was superseded');
     }
+    if (needsFieldCatalog) requireCurrentFieldSearch();
     _lastSnapshot = snapshot;
     _cachedDeck = selector;
-    _cachedRequest = request;
+    // Current deck, duplicate first fields and named-field catalogs can
+    // change outside this controller. Keep these local searches fresh.
+    _cachedRequest =
+        usesCurrentDeck || duplicatesContext != null || needsFieldCatalog
+        ? null
+        : request;
     return snapshot;
   }
 
@@ -2777,10 +2833,17 @@ final class CollectionCardBrowserController
       return NoteEditorContent(
         owner: owner,
         labels: notetype.fields.map((field) => field.name).toList(),
+        fieldInputLocales: [
+          for (final field in notetype.fields)
+            noteFieldInputLocale(field.config.other),
+        ],
         values: note.fields,
         tags: note.tags,
         availableTags: availableTags.vals,
         notetypeId: note.notetypeId,
+        isCloze:
+            notetype.config.kind ==
+            notetypes_proto.Notetype_Config_Kind.KIND_CLOZE,
         isImageOcclusion: imageFieldIndex != null,
         imageFieldIndex: imageFieldIndex,
         noteTypes: _sortedCoreNoteTypes(
@@ -2807,9 +2870,13 @@ final class CollectionCardBrowserController
       noteTypes: _sortedNewNoteTypes(
         await storage.getNotetypesByIds(await storage.getAllNotetypeIds()),
       ),
+      isCloze: notetype.single.isCloze,
       isImageOcclusion: notetype.single.isImageOcclusion,
       imageFieldIndex: _imageIndex(notetype.single),
       labels: fields.map((field) => field.name).toList(growable: false),
+      fieldInputLocales: [
+        for (final field in fields) noteFieldInputLocale(field.config.other),
+      ],
       values: note.fields,
       tags: note.tags,
       availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
@@ -3649,8 +3716,74 @@ final class CollectionCardBrowserController
     }
   }
 
+  @override
+  Future<List<Locale?>?> refreshDraftFieldInputLocales(
+    NewNoteEditorDraft draft,
+  ) async {
+    final owner = draft.owner;
+    final profile = collections.openProfileId;
+    final lifecycle = draft.content.fieldInputLifecycle;
+    final core = collections.coreOwnsCollection;
+    final ids = draft.content.fieldInputIds;
+    bool isCurrent() =>
+        owner != null &&
+        profile != null &&
+        lifecycle != null &&
+        identical(owner, _draftOwner) &&
+        collections.openProfileId == profile &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        collections.coreOwnsCollection == core &&
+        (core ||
+            (collections.sqliteViewReady &&
+                !collections.sqliteViewTransitionPending));
+    if (!isCurrent() ||
+        ids == null ||
+        ids.any((id) => id == Int64.ZERO) ||
+        ids.toSet().length != ids.length) {
+      return null;
+    }
+    final List<(Int64, String, List<int>)> fields;
+    if (core) {
+      final current = await _core.getNotetype(draft.notetypeId);
+      if (current.id != draft.notetypeId) return null;
+      fields = [
+        for (final field in current.fields)
+          (field.config.id, field.name, field.config.other),
+      ];
+    } else {
+      final storage = _storage;
+      final types = await storage.getNotetypesByIds([
+        models.NotetypeId(draft.notetypeId),
+      ]);
+      if (types.length != 1 || types.single.id.value != draft.notetypeId) {
+        return null;
+      }
+      fields = [
+        for (final field in types.single.fields)
+          (field.config.id, field.name, field.config.other),
+      ];
+    }
+    if (!isCurrent() ||
+        !listEquals(ids, fields.map((field) => field.$1).toList()) ||
+        !listEquals(
+          draft.content.labels,
+          fields.map((field) => field.$2).toList(),
+        )) {
+      return null;
+    }
+    return [for (final field in fields) noteFieldInputLocale(field.$3)];
+  }
+
+  Object? _captureFieldInputLifecycle() =>
+      collections.coreOwnsCollection ||
+          (collections.sqliteViewReady &&
+              !collections.sqliteViewTransitionPending)
+      ? collections.pendingCollectionLifecycle
+      : null;
+
   Future<NewNoteEditorDraft> _newDraft(Int64? sourceType) async {
     final owner = _draftOwner;
+    final fieldInputLifecycle = _captureFieldInputLifecycle();
     if (collections.coreOwnsCollection) {
       final requestedDeckId = selectedNewNoteDeckId?.call() ?? Int64.ZERO;
       final defaults = await _core.defaultsForAdding();
@@ -3692,8 +3825,17 @@ final class CollectionCardBrowserController
         ),
         content: NoteEditorContent(
           labels: notetype.fields.map((field) => field.name).toList(),
+          fieldInputLocales: [
+            for (final field in notetype.fields)
+              noteFieldInputLocale(field.config.other),
+          ],
+          fieldInputIds: [for (final field in notetype.fields) field.config.id],
+          fieldInputLifecycle: fieldInputLifecycle,
           values: note.fields,
           availableTags: tags.vals,
+          isCloze:
+              notetype.config.kind ==
+              notetypes_proto.Notetype_Config_Kind.KIND_CLOZE,
           isImageOcclusion: imageFieldIndex != null,
           imageFieldIndex: imageFieldIndex,
         ),
@@ -3767,9 +3909,16 @@ final class CollectionCardBrowserController
       note: note,
       noteTypes: sortedTypes,
       content: NoteEditorContent(
+        isCloze: notetype.isCloze,
         isImageOcclusion: notetype.isImageOcclusion,
         imageFieldIndex: _imageIndex(notetype),
         labels: notetype.fields.map((field) => field.name).toList(),
+        fieldInputLocales: [
+          for (final field in notetype.fields)
+            noteFieldInputLocale(field.config.other),
+        ],
+        fieldInputIds: [for (final field in notetype.fields) field.config.id],
+        fieldInputLifecycle: fieldInputLifecycle,
         values: note.fields,
         availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
       ),
@@ -3813,9 +3962,102 @@ final class CollectionCardBrowserController
         ],
       );
     }
-    final notetypes = await _storage.getNotetypesByIds([
+    final storage = _storage;
+    final profile = collections.openProfileId;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.sqliteViewEpoch;
+    bool currentOwner() =>
+        profile != null &&
+        collections.openProfileId == profile &&
+        !collections.coreOwnsCollection &&
+        identical(collections.storage, storage) &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.sqliteViewEpoch, epoch) &&
+        collections.sqliteViewReady &&
+        !collections.sqliteViewTransitionPending;
+    void requireOwner() {
+      if (!currentOwner()) throw StateError('Template collection changed');
+    }
+
+    CardTemplateEditorDocument documentFor(models.Notetype notetype) {
+      final expectedBytes = List<int>.unmodifiable(
+        notetype.toProto().writeToBuffer(),
+      );
+      final ordinal = notetype.config.sortFieldIdx;
+      final validFields =
+          notetype.fields.isNotEmpty &&
+          ordinal >= 0 &&
+          ordinal < notetype.fields.length &&
+          notetype.fields.indexed.every((entry) => entry.$2.ord == entry.$1);
+      final sortField = validFields
+          ? _SqliteTemplateSortFieldPort(
+              currentOrdinal: ordinal,
+              fields: [
+                for (final (index, field) in notetype.fields.indexed)
+                  (ordinal: index, name: field.name),
+              ],
+              current: currentOwner,
+              change: (newOrdinal, verifyRoute) async {
+                void verify() {
+                  verifyRoute();
+                  requireOwner();
+                }
+
+                verify();
+                final saved = await collections.withCapturedSqliteCollection(
+                  profile!,
+                  storage,
+                  (owner) async {
+                    verify();
+                    return owner.updateNotetypeSortField(
+                      expected: models.Notetype.fromProto(
+                        notetypes_proto.Notetype.fromBuffer(expectedBytes),
+                      ),
+                      newOrdinal: newOrdinal,
+                      verifyOwner: verify,
+                    );
+                  },
+                );
+                verify();
+                _sqliteTemplateNotetypeSnapshots[notetypeId] =
+                    models.Notetype.fromProto(saved.toProto().deepCopy());
+                if (newOrdinal != ordinal) {
+                  ++_searchGeneration;
+                  _cachedRequest = null;
+                }
+                return documentFor(saved);
+              },
+            )
+          : null;
+      return CardTemplateEditorDocument(
+        notetypeId: notetype.id.value,
+        isCloze: notetype.isCloze,
+        notetypeName: notetype.name,
+        styling: notetype.config.css,
+        fieldNames: notetype.fields.map((field) => field.name).toList(),
+        sortField: sortField,
+        canManageTemplates: !notetype.isCloze,
+        canRestoreStock: _stockFor(notetype) != null,
+        templates: [
+          for (final (index, template) in notetype.templates.indexed)
+            CardTemplateEditorTemplate(
+              name: template.name,
+              question: template.config.qFormat,
+              deck: template.config.targetDeckId,
+              browserQ: template.config.qFormatBrowser,
+              browserA: template.config.aFormatBrowser,
+              answer: template.config.aFormat,
+              sourceOrdinal: index,
+            ),
+        ],
+      );
+    }
+
+    requireOwner();
+    final notetypes = await storage.getNotetypesByIds([
       models.NotetypeId(notetypeId),
     ]);
+    requireOwner();
     if (notetypes.isEmpty) {
       throw StateError('Note type $notetypeId does not exist.');
     }
@@ -3823,27 +4065,7 @@ final class CollectionCardBrowserController
     _sqliteTemplateNotetypeSnapshots[notetypeId] = models.Notetype.fromProto(
       notetype.toProto().deepCopy(),
     );
-    return CardTemplateEditorDocument(
-      notetypeId: notetype.id.value,
-      isCloze: notetype.isCloze,
-      notetypeName: notetype.name,
-      styling: notetype.config.css,
-      fieldNames: notetype.fields.map((field) => field.name).toList(),
-      canManageTemplates: !notetype.isCloze,
-      canRestoreStock: _stockFor(notetype) != null,
-      templates: [
-        for (final (index, template) in notetype.templates.indexed)
-          CardTemplateEditorTemplate(
-            name: template.name,
-            question: template.config.qFormat,
-            deck: template.config.targetDeckId,
-            browserQ: template.config.qFormatBrowser,
-            browserA: template.config.aFormatBrowser,
-            answer: template.config.aFormat,
-            sourceOrdinal: index,
-          ),
-      ],
-    );
+    return documentFor(notetype);
   }
 
   @override
@@ -4252,6 +4474,7 @@ final class CollectionCardBrowserController
     required List<String> tags,
   }) async {
     final owner = draft.owner ?? _draftOwner;
+    final fieldInputLifecycle = _captureFieldInputLifecycle();
     _checkDraftOwner(owner);
     if (collections.coreOwnsCollection) {
       if (notetypeId == draft.notetypeId) return draft;
@@ -4284,9 +4507,18 @@ final class CollectionCardBrowserController
         ),
         content: NoteEditorContent(
           labels: notetype.fields.map((field) => field.name).toList(),
+          fieldInputLocales: [
+            for (final field in notetype.fields)
+              noteFieldInputLocale(field.config.other),
+          ],
+          fieldInputIds: [for (final field in notetype.fields) field.config.id],
+          fieldInputLifecycle: fieldInputLifecycle,
           values: note.fields,
           tags: tags,
           availableTags: availableTags.vals,
+          isCloze:
+              notetype.config.kind ==
+              notetypes_proto.Notetype_Config_Kind.KIND_CLOZE,
           isImageOcclusion: imageFieldIndex != null,
           imageFieldIndex: imageFieldIndex,
         ),
@@ -4312,6 +4544,7 @@ final class CollectionCardBrowserController
     void Function()? beforeEditorDefaults,
   }) async {
     if (notetypeId == draft.notetypeId) return draft;
+    final fieldInputLifecycle = _captureFieldInputLifecycle();
     models.Deck withDefault(models.Deck deck) {
       final common =
           deck_proto.Deck_Common.fromBuffer(deck.common.writeToBuffer())
@@ -4393,9 +4626,16 @@ final class CollectionCardBrowserController
         await storage.getNotetypesByIds(await storage.getAllNotetypeIds()),
       ),
       content: NoteEditorContent(
+        isCloze: notetype.isCloze,
         isImageOcclusion: notetype.isImageOcclusion,
         imageFieldIndex: _imageIndex(notetype),
         labels: notetype.fields.map((field) => field.name).toList(),
+        fieldInputLocales: [
+          for (final field in notetype.fields)
+            noteFieldInputLocale(field.config.other),
+        ],
+        fieldInputIds: [for (final field in notetype.fields) field.config.id],
+        fieldInputLifecycle: fieldInputLifecycle,
         values: note.fields,
         tags: tags,
         availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
@@ -6049,6 +6289,41 @@ Node collectionCardBrowserSearchNode(String query, Int64 selectedDeckId) {
   ]);
 }
 
+bool _collectionCardBrowserUsesCurrentDeck(Node node) => switch (node) {
+  GroupNode(:final nodes) => nodes.any(_collectionCardBrowserUsesCurrentDeck),
+  NegatedNode(node: final child) => _collectionCardBrowserUsesCurrentDeck(child),
+  Search(value: Deck(name: 'current')) => true,
+  _ => false,
+};
+
+bool _collectionCardBrowserNeedsFieldCatalog(Node node) => switch (node) {
+  GroupNode(:final nodes) => nodes.any(_collectionCardBrowserNeedsFieldCatalog),
+  NegatedNode(node: final child) => _collectionCardBrowserNeedsFieldCatalog(
+    child,
+  ),
+  Search(value: SingleFieldSearch(:final field)) => !(const {
+    '*',
+    '_*',
+    '*_',
+  }).contains(field),
+  _ => false,
+};
+
+Iterable<Duplicates> _collectionCardBrowserDuplicateSearches(Node node) sync* {
+  switch (node) {
+    case GroupNode(:final nodes):
+      for (final child in nodes) {
+        yield* _collectionCardBrowserDuplicateSearches(child);
+      }
+    case NegatedNode(node: final child):
+      yield* _collectionCardBrowserDuplicateSearches(child);
+    case Search(value: final Duplicates duplicate):
+      yield duplicate;
+    default:
+      break;
+  }
+}
+
 Iterable<String> _collectionCardBrowserPresetNames(Node node) sync* {
   switch (node) {
     case GroupNode(:final nodes):
@@ -6137,6 +6412,35 @@ BrowserSearchRequest _withDeckFilters(
     cardStateCodes: request.filters.cardStateCodes,
   ),
 );
+
+final class _SqliteTemplateSortFieldPort implements CardTemplateSortFieldPort {
+  _SqliteTemplateSortFieldPort({
+    required this.currentOrdinal,
+    required List<({int ordinal, String name})> fields,
+    required this.current,
+    required this.change,
+  }) : fields = List.unmodifiable(fields);
+
+  @override
+  final int currentOrdinal;
+  @override
+  final List<({int ordinal, String name})> fields;
+  final bool Function() current;
+  final Future<CardTemplateEditorDocument> Function(
+    int ordinal,
+    VoidCallback verifyRoute,
+  )
+  change;
+
+  @override
+  bool get isCurrent => current();
+
+  @override
+  Future<CardTemplateEditorDocument> changeSortField(
+    int ordinal,
+    VoidCallback verifyRoute,
+  ) => change(ordinal, verifyRoute);
+}
 
 Int64 _toInt64(Object id) => Int64.parseInt(id.toString());
 

@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（312）
+## IMPLEMENTED（321）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -156,6 +156,9 @@
 - [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 — 平台偏好存储和对话框不同
 - [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — Android Fragment导航/生命周期与Flutter Navigator不同
 - [A10-21](areas/A10.md) 本地浏览器 preset: — 共享本地 SQLite 预设解析已接入，按当前或原始牌组匹配；Core 仍走 searchCards / searchNotes。真实 Linux SQLite 验证通过，未实测 Web 的 preset: 用户路径。
+- [A10-22](areas/A10.md) 本地浏览器 dupe: — 本地 SQLite Browser 与 FSRS 共享重复查询解析，按笔记类型、首字段校验和及完整去 HTML（保留媒体文件名）文本匹配，遵循集合规范化设置；Core 仍走 searchCards / searchNotes，各端待验。
+- [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — 本地 SQLite Browser 与 FSRS 共享笔记类型字段名称/序号上下文，按实际笔记类型及字段匹配，命名字段查询不复用旧结果，旧资料库请求失效；Core 仍走 searchCards / searchNotes，各端待验。
+- [A10-24](areas/A10.md) 本地浏览器 deck:current — 本地 SQLite 按资料库实际当前牌组原生名称匹配父子及原始牌组（缺失时 Default）；浏览器下拉筛选独立，当前牌组敏感查询不复用旧结果。Core 仍走 searchCards / searchNotes；各端待验。
 - [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 — Android Fragment/ViewModel；Dart以Flutter状态和异步请求代替。Core与SQLite分支需分别确认
 - [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — 筛选选项由当前集合提供；Flutter表单多选投影与原生Chip/菜单交互不同
 - [A11-03](areas/A11.md) 选择牌组范围并与用户查询组合 — Android目的地由Intent传值；Flutter由screen/controller state保存当前范围
@@ -222,10 +225,16 @@
 - [A16-01](areas/A16.md) 打开集合统计页并加载报表 — Android页内WebView报告；Dart Flutter图表页
 - [A16-02](areas/A16.md) 今日回答数和正确率 — 本地SQLite可计算摘要；Core路径使用协议响应
 - [A16-03](areas/A16.md) 查看牌数图并按活跃/暂停/搁置卡片分组 — Android图由Core报表；Dart有SQLite牌数投影及Core图数据
+- [A16-04](areas/A16.md) 查看新增卡片图 — Core 原报表路径保留；SQLite 本地按选中的全部卡片 ID、下一学习日边界计算有符号新增日桶，显示排序后的图或明确空态，不提供未支持的图表交互；各端及同集合 Core 对照仍待验。
+- [A16-05](areas/A16.md) 查看未来到期图 — Core 原报表路径保留；SQLite 本地使用实际卡片调度字段计算到期日桶、积压及日负载，提供本地积压显示开关（不写入 Core 偏好）和明确空态；不提供未支持的打印或图表搜索交互，各端及同集合 Core 对照仍待验。
+- [A16-06](areas/A16.md) 查看间隔分布图 — 本地 SQLite 按所选卡的 Review/Relearn 类型统计原始天数（含非活跃牌与零天），独立于复习历史日期范围；Core 保留原统计协议。仅开放该本地图，不据此开放其他 Core 专属统计或打印；各宿主待验。
+- [A16-09](areas/A16.md) 按小时和回答按钮统计 — 共享统计页使用 Core 报告或本地 SQLite 小时及按钮聚合；后者按当前本地偏移及实际选卡、区分学习/年轻/成熟与各时间范围。异常小时数据明确标为小时图不可用，不影响按钮或原有图表；未实测同一 Core 集合逐桶对照、Web 图表及其他设备。
 - [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 — 两端均支持Core搜索；SQLite经`statisticsCards(search)`过滤
 - [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — Android通过Intent/Fragment；Dart用Destination和Flutter页面路由
 - [A16-15](areas/A16.md) 查看单卡复习日志及每次回答详情 — Core路径请求ReviewLogs；SQLite路径直接读revlog；时间/评分本地化呈现不同
 - [A16-16](areas/A16.md) 仅卡片模式单选可查看卡片信息 — 共享界面多选或笔记模式不进入此页面
+- [A16-18](areas/A16.md) 记忆保持率 — 保留 Core 原 trueRetention 统计及图表；本地 SQLite 显示六时间段的四桶保持率，All time 限于所选报告历史，明确缺能力与零值，不据此开放图表跳转、打印或 PDF。Linux、Android、macOS 通用验收及 Web 三浏览器基线不是保持率图表逐端测试；iOS 未运行。
+- [A16-19](areas/A16.md) 易度分布 — Core 原报告保留，本地 SQLite 按实际选中 Review/Relearn 卡（含非活跃）及实际记忆状态统计原始 SM-2 易度；不依赖复习历史范围。异常有效因数仅省略易度而保留其他图；本地图不据此开放难度、跳转或打印。实际 Web、同集合 Core 逐桶与各设备待验。
 - [A16-21](areas/A16.md) 查看上一张卡片信息 — 没有上一张卡时不可用
 - [A16-22](areas/A16.md) 统计图跳转搜索结果 — 依赖页面提供导航回调和可点击数据
 - [A17-01](areas/A17.md) 从文件选择器选择 APKG 并开始导入 — Android接收系统文件/Intent；Web用浏览器选文件；共同导入流程依赖宿主适配器
@@ -319,14 +328,14 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（125）
+## PARTIAL（119）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
 - [A02-03](areas/A02.md) 选项页显示正常、空队列及祝贺状态 — 原生分别渲染 Empty/Congrats；Dart状态和空队列反馈由牌组屏/学习入口组合
 - [A02-04](areas/A02.md) 祝贺页继续自定义学习或返回牌组 — 原生祝贺按钮可直接启动自定义学习；Dart从牌组菜单进入，祝贺页布局未一一对应
 - [A03-11](areas/A03.md) 创建预设、另存为新预设、重命名和删除预设 — 仅定位到当前预设编辑，未见创建、复制、改名、删除入口
-- [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — 当前预设可读，未定位切换和列出关联牌组的控件。训练查询不能代替切换
+- [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — Flutter 普通牌组选项在本地 SQLite 显示当前预设、精确关联普通牌组和数量，过滤牌组排除；Core 关联列表明确不可用，预设切换未实现。实际关联列表证据限 Linux Flutter SQLite 与 Widget，其他宿主待验。
 - [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — SQLite 不支持的带记忆状态卡会触发 BrowserSchedulingLimit.fsrs，不能泛化为 Core 一律拒绝
 - [A05-15](areas/A05.md) 浏览器批量手动评分限制 — SQLite 不支持时报告 FSRS 限制。RESCHEDULE_NOTE 是改期命令，不能证明改评分
 - [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 稳定度、难度及可提取性等图表要求 Core，本地统计覆盖有限
@@ -337,24 +346,21 @@
 - [A08-08](areas/A08.md) 用户快捷键绑定、默认值及冲突处理 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入
 - [A08-10](areas/A08.md) 九个用户动作槽位可被配置为工具栏动作并绑定快捷键 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入
 - [A08-11](areas/A08.md) 四点/九点屏幕点击、双击和摇动等手势识别 — reviewer_screen.dart:1502 同时出现多个指针会抑制本次操作，未看到摇动传感器接入，不能按枚举推定支持
-- [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入
+- [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 — 共享复习快捷键可手动捕获未按修饰键的 Space、Enter、Numpad Enter 与 Numpad 1–7，保留已有 A–Z、1–7、F5、手势及序列化绑定；未新增全局键盘钩子或实现全部组合键。Linux/Android 通用验收、Web 三浏览器基线不等于目标设备实际硬件快捷键验收；Apple 两项排队未运行。
 - [A08-15](areas/A08.md) 鼠标滚轮/按键及方向键操作复习器 — reviewer_screen.dart:1492 记录滚动方向，未见滚轮独立命令分发
 - [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 — reviewer_command_defaults.dart:65–90 答案面 Y/X/B/A 对应 Again/Hard/Good/Easy，设置页无完整手柄改绑
 - [A08-18](areas/A08.md) 录音与保存按键 — 共享控制器，设备事件需实测
 - [A08-19](areas/A08.md) 白板命令 — 共享控制器，设备事件需实测
-- [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — Flutter 未见按父牌组持久化
+- [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — 共享 Reviewer 按资料库和所选学习牌组的精确 ID 保存可见状态（不是当前卡的牌组或最上层父级）；本地 SQLite 已验证父子/过滤牌组及冷重开。恢复未决时暂停自动复习，限制会改变复习记录或卡片的相关操作；读取失败或超时后手动复习可用，自动复习待明确白板操作恢复。实际 Core/Web 和设备、进程重启及独立启用状态仍待验。
 - [A09-05](areas/A09.md) 导出白板图片 — Dart 输出 PNG，上游输出 JPEG
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — 语音合成可用不代表有声音选择界面
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — 本地查询未传入文本上下文，字段和重音差异见 A10-25
-- [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — 未知键转单字段后受本地上下文限制，见 A10-23
-- [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — 当前牌组特殊值缺少本地上下文，见 A10-24
+- [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — 本地命名字段上下文已接入，见 A10-23；未知限定符、转义及各端对照仍待验
+- [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — 本地当前牌组特殊值已接入，见 A10-24；其余指定牌组/笔记类型语义及跨端一致性仍待验
 - [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — SQLite 未提供 regexFieldsByNotetype，通用 n.flds 匹配可能包含应隐藏字段
-- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 重复搜索需要宿主按笔记类型/字段解析；SQLite不可独立替代Core host逻辑
+- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 本地重复查询已接入共享解析，见 A10-22；其余搜索及 Core/SQLite 对照仍待验
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 本地预设对应牌组 ID 已接入，见 A10-21；全量转义和错误反馈仍待验证
-- [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 字段构造器已接入，SQLite 编译命名字段受限，见 A10-23
-- [A10-22](areas/A10.md) 本地浏览器 dupe: — SQLite 缺少 duplicatesContext 时抛 ArgumentError。Core 走 searchCards / searchNotes
-- [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — SQLite 缺少 fieldSearchContext 时，非全字段特例会抛 ArgumentError。Core 走 searchCards / searchNotes
-- [A10-24](areas/A10.md) 本地浏览器 deck:current — SQLite 缺少 currentDeckName 时回退 Default。Core 走 searchCards / searchNotes
+- [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 字段构造器与本地命名字段上下文已接入，见 A10-23；仍待所有生成选项及各端对照
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — SQLite 缺少 textSearchContext 时默认不忽略重音，字段可见性也需对照。Core 走 searchCards / searchNotes
 - [A11-12](areas/A11.md) 删除选中卡片所属笔记 — 绕过 _batch 确认，存在误删同笔记其他卡片的风险
 - [A11-21](areas/A11.md) 批量改期 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照
@@ -363,7 +369,7 @@
 - [A11-24](areas/A11.md) 导出选择范围 — 本入口导出 JSON 笔记，不能代替选卡导出
 - [A12-09](areas/A12.md) 添加笔记时保留设为 sticky 的字段，并允许切换字段 sticky 状态 — AnkiDroid同时保存sticky字段内容和旋转状态；Dart草稿持有sticky索引，需区分跨笔记生命周期持久策略
 - [A12-11](areas/A12.md) 从剪贴板粘贴图像或HTML中图像并写入媒体字段 — Android URI权限与剪贴板图片编码由系统API处理；Dart图像选择器/剪贴板适配随平台变化
-- [A12-14](areas/A12.md) 在字段选中文本后插入 cloze 标记并检查生成卡片 — 共享编辑器可手写标记并经 validateNewNote 检查
+- [A12-14](areas/A12.md) 在字段选中文本后插入 cloze 标记并检查生成卡片 — 共享编辑器按真实笔记类型（排除图像遮挡）提供同号/递增填空按钮及撤销；本地 SQLite 已实测安全选区与实际卡片生成，Core 类型映射已接入但实际 Core/Web 填空操作仍待验。嵌套/不安全标记与原生快捷键尚不完整。
 - [A12-15](areas/A12.md) 为编辑操作提供撤销并在保存或切换字段后维持正确状态 — Android系统输入法撤销/编辑器状态与Dart自建每字段撤销快照不同
 - [A12-16](areas/A12.md) 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 — AnkiDroid包含专门遮挡编辑/Activity集成；Dart通用笔记编辑screen对IO字段按Core映射处理
 - [A12-17](areas/A12.md) 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 — 普通字段未保存变更未见同样的退出确认
@@ -376,7 +382,10 @@
 - [A13-10](areas/A13.md) 删除模板并确认损失 — 共享对话框列出模板名，未见同等孤儿卡数量预检
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — 共享 Flutter 编辑器通过当前集合的模板编辑端口保存与读回。Linux Flutter 文件 SQLite 的改名、关库重开及卡片/复习记录不变已验；Core、Web 持久化和 Android、iOS、Windows、macOS 的实际用户操作未据此验证。
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen.dart:983–984 插入控件受 canManageTemplates 限制
+- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 共享 Flutter 管理类型入口支持原生 Core 复制；新类型取得新 ID，Core 后续默认类型移至副本而当前草稿不变。重命名与本地 SQLite/Web 复制尚未接入，其他设备待验。
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — Android支持多选、逐个删除并聚合异常；Dart无批量管理页
+- [A13-25](areas/A13.md) 修改排序字段 — 本地 SQLite 排序字段入口已接入共享 Flutter 编辑器，Core 路径未启用。Linux 14 项 Core 与 8 项通用验收、Web 三浏览器基线、Android/Windows 绿色并不构成本功能 Core/Web/设备验证；Apple 两项排队未验证。
+- [A13-26](areas/A13.md) 字段语言提示 — Flutter 普通 TextField.hintLocales 接收可表示的 BCP47 提示；不强制 IME 或改写 metadata。实际验证限 Linux Flutter 文件 SQLite 与 Widget；Android 8 项通用验收、Linux/Core 14+8 和 Web 三浏览器基线不是本功能设备/Core/Web 验证。iOS 未运行。
 - [A14-06](areas/A14.md) 应用字段过滤器：text、cloze、cloze-only、hint — browser_card_template_renderer.dart:550–553 本地拒绝 MathJax 填空及图片遮挡，Core 路径独立
 - [A14-07](areas/A14.md) 输入答案过滤及比对 — 消费 type:nosuggest 标记不证明本地过滤器能生成该标记
 - [A14-13](areas/A14.md) 卡片脚本与 AnkiDroidJsAPI 方法可调用性 — Android卡片脚本可请求丰富的native API；Dart预览只能显示答案/播放音频，以上方法在此沙箱不可用
@@ -385,18 +394,12 @@
 - [A15-08](areas/A15.md) 读取标准遮挡标记的受支持子集 — occlusion_editor.dart:90–175 只接受 rect、ellipse、polygon、text，编号上限 500，c0 只允许文本，未知属性会拒绝，不能推断全部旧格式兼容
 - [A15-13](areas/A15.md) 从相册/文件等入口提供图像并保留图片遮挡新增所需媒体 — collection_card_browser_controller.dart:2937–2962 未使用 retainForImageOcclusion，discardImage 为空。变换暂存清理另走 discardUnusedMask
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — Flutter预览 `maskImage` 只解码并显示首帧；只有 `MaskFrame.render` 拒绝 `frameCount != 1`，且变换输出PNG。图像编解码支持集取决于平台引擎，不能据此认定SVG可读
-- [A16-04](areas/A16.md) 查看新增卡片图 — 依赖Core的新增图，SQLite本地报表无此图数据
-- [A16-05](areas/A16.md) 查看未来到期图 — Core提供未来到期预测；本地SQL路径仅覆盖受限摘要
-- [A16-06](areas/A16.md) 查看间隔分布图 — 间隔图由Core统计协议提供
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — FSRS相关统计依赖Core的排程计算
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
-- [A16-09](areas/A16.md) 按小时和回答按钮统计 — 本地SQLite统计图仅为部分覆盖；正式按钮与小时字段需要Core
 - [A16-11](areas/A16.md) 调整并保存统计图偏好 — 本地后端没有注入偏好回调
 - [A16-12](areas/A16.md) 打印/导出统计报表为PDF — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — Dart本地可读存储字段；Core路径卡片信息结构与Android显示字段需逐项对照
 - [A16-17](areas/A16.md) 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 — Core图完整；SQLite确有图表缺口，不能把未覆盖解释为等价
-- [A16-18](areas/A16.md) 记忆保持率 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
-- [A16-19](areas/A16.md) 易度分布 — 需要 Core，本地未生成
 - [A16-20](areas/A16.md) 复习日历 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — Android 模拟器、Linux、Windows 的 Core 真实牌组菜单已验证取消、默认不带和明确带调度，测试替代系统选择器；本地 SQLite 遇到含调度的包另行确认，既有切库拒绝测试仍保留。
 - [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — 本地快照只接受 schema 18，旧容器识别不等于旧库可导入
@@ -447,15 +450,12 @@
 - [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — Flutter 控件的受控历史恢复与搜索竞态已测；真实后端和设备上的查询、选择及持久化仍待验收。
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — Android日志与Dart错误通道、用户反馈方式不同
 
-## MISSING（16）
+## MISSING（13）
 
-- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — Android可复制及改名；Dart页面当前未提供对应生产port能力
 - [A13-21](areas/A13.md) 新增字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-22](areas/A13.md) 删除字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-23](areas/A13.md) 改字段名 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-24](areas/A13.md) 重排字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
-- [A13-25](areas/A13.md) 修改排序字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
-- [A13-26](areas/A13.md) 字段语言提示 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A14-17](areas/A14.md) 卡片脚本 API · 握手及计数 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A14-18](areas/A14.md) 卡片脚本 API · 评分前操作 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A14-19](areas/A14.md) 卡片脚本 API · 卡片和牌组数据 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用

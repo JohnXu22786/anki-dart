@@ -163,7 +163,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A13-13](areas/A13.md) 填空类型约束字段、模板结构及卡片生成 · IMPLEMENTED · 覆盖非法模板限制、无cloze标记及多个序号在Core实际生成的卡片数
 - [ ] [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 · PARTIAL · 核验填空类型的插入限制，确认允许的字段与光标位置
 - [ ] [A13-15](areas/A13.md) 模板保存时检测并发变更 · IMPLEMENTED · 从另一个入口修改后保存旧草稿，验证安全拒绝
-- [ ] [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 · MISSING · 增加生产port及界面操作，并验证重复名称、模板字段复制和已有笔记不变 In progress: Core copy first. Validate a fresh ID, duplicate names, copied definitions, and unchanged source notes after reopen; rename and other backends remain separate.
+- [ ] [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 · PARTIAL · [#621](https://github.com/JohnXu22786/anki-dart/pull/621) 原生 Core 复制已接入且实测；增加重命名及本地 SQLite/Web 生产 port 和界面操作，保留重复名称检查、模板字段复制及旧笔记不变的验收条件，验证各宿主冷重开。
 - [ ] [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 · PARTIAL · 若要保持功能一致，提供多选和部分失败反馈并验证部分删除情况
 - [ ] [A13-18](areas/A13.md) 为模板设置目标牌组覆盖 · IMPLEMENTED · Core/SQLite验证选定牌组覆盖、重载和无效牌组拒绝
 - [ ] [A13-19](areas/A13.md) 编辑浏览器正反面模板呈现 · IMPLEMENTED · 修改两面并检查浏览器预览和学习卡面分别生效
@@ -172,8 +172,8 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A13-22](areas/A13.md) 删除字段 · MISSING · 禁止删最后一个字段，提示数据损失并验证模板引用
 - [ ] [A13-23](areas/A13.md) 改字段名 · MISSING · 检查所有模板引用和笔记数据
 - [ ] [A13-24](areas/A13.md) 重排字段 · MISSING · 验证字段值随顺序迁移，保留排序依据
-- [ ] [A13-25](areas/A13.md) 修改排序字段 · MISSING · 修改后验证已有笔记排序和浏览器显示 Deferred: no writable Anki test checkout. Resume with owner-bound sort-field edits, reopened browser order, and preservation of existing field data.
-- [ ] [A13-26](areas/A13.md) 字段语言提示 · MISSING · 按字段切换输入语言，检查重开后生效
+- [ ] [A13-25](areas/A13.md) 修改排序字段 · PARTIAL · [#650 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51729164795/job/159913880121)（1441 通过、2 跳过）：四项真实文件 SQLite/Widget 测试覆盖修改排序字段后派生 sfld、浏览器排序与冷重开、保留草稿及原字段数据、精确 Undo/Redo、畸形和过期元数据拒绝、同资料库生命周期替换及未确认持久化不可重放。 修改后验证已有笔记排序和浏览器显示；仍需 Core、Web 和目标设备上的同等操作、持久化及排序验证。
+- [ ] [A13-26](areas/A13.md) 字段语言提示 · PARTIAL · [#645 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51666734053/job/159708918289)（1432 通过、2 跳过）：本地 SQLite 旧版字段 metadata 读取投影和普通编辑器输入提示、焦点/类型切换与模板恢复已实测，未改写原字段配置。仍需字段语言提示配置及持久写入入口、实际 AnkiDroid 导入与重开、Core/Web 和目标设备输入法行为验收；不得以共享 Widget 测试替代实际 IME。
 
 ### S06 牌组、配置、排程、筛选与 FSRS
 
@@ -217,7 +217,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A03-09](areas/A03.md) 运行 FSRS 模拟、历史评估/健康检查并显示结果 · IMPLEMENTED · 用真实集合覆盖样本不足、中断、成功结果及 FSRS 健康检查开关
 - [ ] [A03-10](areas/A03.md) 恢复字段默认值、区分预设默认与当前牌组覆写 · IMPLEMENTED · 验证重置单字段、重置全预设、保存牌组覆写的实际差异，并与 Android 行为比对
 - [ ] [A03-11](areas/A03.md) 创建预设、另存为新预设、重命名和删除预设 · PARTIAL · 补齐生命周期菜单并验证取消与删除时关联牌组处理
-- [ ] [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 · PARTIAL · 核验关联牌组列表是否准确、切换后 deck config id 保存且筛选牌组不误入
+- [ ] [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 · PARTIAL · [#646 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51721265244/job/159888248158)（1437 通过、2 跳过）：真实 SQLite 普通牌组选项显示当前预设和准确关联牌组列表/数量，宽 ID、名称、父子牌组、过滤牌组排除、当前牌组标记；取消及只读列表数据不变，原选项保存后仍可用且只更新原预设；同资料库生命周期及跨资料库过期操作拒绝，冷重开验证；实际 Widget 错误重试/异常空结果/不可用区分。仍需实现切换预设、保存精确 deck config id 并验证筛选牌组不误入、原生 Core 关联列表及各端真实操作；未实测 Web 该功能或 Apple 宿主。
 - [ ] [A03-13](areas/A03.md) 生成当前预设的 FSRS 训练筛选提示，排除暂停卡 · IMPLEMENTED · 使用含引号、反斜杠及暂停对象的真实集合验证结果
 - [ ] [A03-14](areas/A03.md) 对预设 FSRS 参数执行优化后保存配置并处理不可用/无效目标 · IMPLEMENTED · 需对筛选牌组、缺失配置、保存失败与优化中断做集合级验证
 - [ ] [A03-15](areas/A03.md) 筛选牌组构建选项：搜索条件、顺序、限制、延迟、重建/清空 · IMPLEMENTED · 与上游每个字段逐项对照并用真实集合验证构建、重建和清空结果
@@ -296,9 +296,9 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 · PARTIAL · 逐项验字段、精确/空/非空/regex选项生成的查询，插入后提交并与Android对照
 - [ ] [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 · IMPLEMENTED · 对空结果、查询错误、预览后返回、编辑后刷新及批量操作做平台集成验收
 - [ ] [A10-21](areas/A10.md) 本地浏览器 preset: · IMPLEMENTED · [#620](https://github.com/JohnXu22786/anki-dart/pull/620) 建两个预设，比较普通及筛选牌组原始 did 的命中；Cards/Notes、未知及带引号名称、空预设、否定/分组和冷重开已在 Linux SQLite 实测；仍待 Web 等宿主及 Core 对照。
-- [ ] [A10-22](areas/A10.md) 本地浏览器 dupe: · PARTIAL · 为同一类型制作两个首字段相同的笔记，比较重复结果
-- [ ] [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: · PARTIAL · 跨两种字段顺序搜索同名字段并与所有字段通配比较
-- [ ] [A10-24](areas/A10.md) 本地浏览器 deck:current · PARTIAL · 选中非默认牌组后核验父子路径
+- [ ] [A10-22](areas/A10.md) 本地浏览器 dupe: · IMPLEMENTED · [#630](https://github.com/JohnXu22786/anki-dart/pull/630) 为同一类型制作两个首字段相同的笔记，比较重复结果；Linux SQLite 已验 HTML/媒体文件名、规范化开关、校验和碰撞排除、异类型及非首字段排除、Cards/Notes、引号/否定/分组、修改后刷新及冷重开不变；仍待 Web 等宿主和 Core 逐项对照。
+- [ ] [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: · IMPLEMENTED · [#636](https://github.com/JohnXu22786/anki-dart/pull/636) 跨两种字段顺序搜索同名字段并与所有字段通配比较；Linux SQLite 已验 Cards/Notes、同名不同序号、大小写/通配、未知字段、空/非空、正则/去组合符、否定分组、牌组筛选、编辑后刷新、旧资料库响应拒绝与冷重开；仍待 Web 等宿主及 Core 对照。
+- [ ] [A10-24](areas/A10.md) 本地浏览器 deck:current · IMPLEMENTED · [#628](https://github.com/JohnXu22786/anki-dart/pull/628) 选中非默认牌组后核验父子路径；本地 Cards/Notes 的实际父子、独立筛选、引号/否定/分组、筛选牌原始归属、切换和改名及冷重开已验，仍待 Web 等宿主及 Core 对照。
 - [ ] [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 · PARTIAL · 配置忽略重音并排除某字段后比较匹配 ID
 - [ ] [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 · IMPLEMENTED · 用实际活动集合验证查询、卡/笔记行模式和错误/空结果呈现
 - [ ] [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 · IMPLEMENTED · 分别以实际标签、旗标、状态和笔记类型验证选中/清除及搜索条件组合
@@ -337,7 +337,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A12-11](areas/A12.md) 从剪贴板粘贴图像或HTML中图像并写入媒体字段 · PARTIAL · 分别验证HTML `<img>`、剪贴板bitmap、URI受限、媒体重名和取消粘贴的端到端结果
 - [ ] [A12-12](areas/A12.md) 选择图片插入字段并在保存时物化媒体文件/引用 · IMPLEMENTED · 验证媒体写入、重名、取消/失败清理及笔记撤销后无孤儿媒体
 - [ ] [A12-13](areas/A12.md) 对所选文本应用粗体、斜体、下划线等格式 · IMPLEMENTED · 真机验证多行/跨已有HTML标签选择，确认插入标记有效且光标位置正确
-- [ ] [A12-14](areas/A12.md) 在字段选中文本后插入 cloze 标记并检查生成卡片 · PARTIAL · 提供同号和递增编号操作，验证多处挖空生成卡片
+- [ ] [A12-14](areas/A12.md) 在字段选中文本后插入 cloze 标记并检查生成卡片 · PARTIAL · 提供同号和递增编号操作，验证多处挖空生成卡片；[#639](https://github.com/JohnXu22786/anki-dart/pull/639) 共享编辑器已接入菜单及工具栏安全选区操作，Linux SQLite 实测保存生成两种序号、取消与冷重开；仍待嵌套/更多标记兼容、原生快捷键与非填空类型警告，以及实际 Core/Web 等宿主验收。
 - [ ] [A12-15](areas/A12.md) 为编辑操作提供撤销并在保存或切换字段后维持正确状态 · PARTIAL · 验证连续格式化、键入后撤销、字段切换、保存后撤销状态清空和系统返回未保存提示
 - [ ] [A12-16](areas/A12.md) 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 · PARTIAL · 逐项确认遮挡画布入口、字段映射、编辑旧IO笔记及生成卡片行为；确认缺失入口前不判MISSING
 - [ ] [A12-17](areas/A12.md) 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 · PARTIAL · 编辑后分别用系统返回和取消，核验提示与暂存图片清理
@@ -375,7 +375,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A07-13](areas/A07.md) 离开卡片编辑器返回时恢复当前题面、队列和计时 · IMPLEMENTED · 验证编辑返回及进程重建分别恢复卡面、输入状态、答案计时与队列位置
 - [ ] [A07-14](areas/A07.md) 结束复习、重新载入下一卡或从错误状态重试 · IMPLEMENTED · 注入队列为空、collection切换、服务失败及页面dispose竞态，确认不会提交旧卡或泄漏计时器
 - [ ] [A07-15](areas/A07.md) 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 · PARTIAL · 明确支持的链接协议与目标行为，逐类验证外部链接、卡内锚点及未知scheme的处理策略。音频播放细节归 A09
-- [ ] [A07-16](areas/A07.md) 恢复复习检查点 · PARTIAL · 补问题面恢复并验证切换配置后旧检查点失效
+- [ ] [A07-16](areas/A07.md) 恢复复习检查点 · PARTIAL · 补问题面恢复并验证切换配置后旧检查点失效 Deferred: the question-side restoration candidate does not yet prove that stale runtime checkpoints are rejected after a profile or backend replacement, including switching away and back to the same profile. A legitimate persisted checkpoint must still resume on a normal cold start; an interrupted grade must not be submitted twice. Resume with actual question and answer restoration, owner-switch/replacement, normal cold reopen and in-flight grade cases; confirm queue and review-log persistence on the disposable collection.
 - [ ] [A07-17](areas/A07.md) 重做上一步 · IMPLEMENTED · 撤销后重做并检查队列位置
 - [ ] [A07-18](areas/A07.md) 重置进度 · IMPLEMENTED · 验证确认、取消和不支持的卡片提示
 - [ ] [A07-19](areas/A07.md) 改到期日 · PARTIAL · 覆盖 FSRS、筛选和埋藏卡，不支持时数据不得变化
@@ -397,7 +397,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A08-11](areas/A08.md) 四点/九点屏幕点击、双击和摇动等手势识别 · PARTIAL · 对照触摸区域、双击开关、灵敏度并做设备事件验收；逐项标记无平台采集的手势为不可用
 - [ ] [A08-12](areas/A08.md) 左右/上下滑动依据方向与灵敏度触发映射命令 · IMPLEMENTED · 实机测四方向阈值、滚动冲突、选中文字状态及偏好极值
 - [ ] [A08-13](areas/A08.md) 设置复习手势启用、九点角触控和滑动灵敏度 · IMPLEMENTED · 核验持久化、默认值/范围、重启后生效及关闭手势后的命令抑制
-- [ ] [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 · PARTIAL · 验证导入绑定与手动改绑分别可用，补齐缺失输入项及冲突提示
+- [ ] [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 · PARTIAL · [#653 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51793264949/job/160119320033)（1454 通过、2 跳过）：十项实际测试覆盖新增快捷键的 Android 编码映射、实际设置捕获与冲突替换、持久化/恢复默认、失败重试和四种跨页面排队保存边界、过期弹层/资料库拒绝、白板和编辑焦点保护；真实 SQLite 小键盘快捷键仅一次 Easy 评分及冷重开。 验证导入绑定与手动改绑分别可用，补齐缺失输入项及冲突提示；仍需完整导入/手动组合键、手势、冲突提示及各目标设备实际硬件输入验收。
 - [ ] [A08-15](areas/A08.md) 鼠标滚轮/按键及方向键操作复习器 · PARTIAL · 桌面逐项核验方向键、滚轮、鼠标按钮及浏览器保留键，记录默认绑定
 - [ ] [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 · PARTIAL · 对目标平台逐键连接手柄验证A/B/X/Y及其余键；明确哪些键无映射，必要时补平台映射与测试
 - [ ] [A08-17](areas/A08.md) 预览器左右滑动、前后切换和键盘导航 · IMPLEMENTED · 验证边界禁用、滑动方向、实体按钮和返回浏览器焦点
@@ -407,7 +407,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A08-21](areas/A08.md) 新增及改期 · IMPLEMENTED · 从实际按键和工具栏分别核验新增及改期
 - [ ] [A08-22](areas/A08.md) 上一张卡信息 · IMPLEMENTED · 从实际按键和工具栏分别核验上一张卡信息
 - [ ] [A08-23](areas/A08.md) 自动推进开关 · IMPLEMENTED · 从实际按键和工具栏分别核验自动推进开关
-- [ ] [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 · PARTIAL · 切换父子牌组及重启后验证可见状态隔离与恢复
+- [ ] [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 · PARTIAL · 切换父子牌组及重启后验证可见状态隔离与恢复；[#643](https://github.com/JohnXu22786/anki-dart/pull/643) 已接入按资料库和所选学习牌组保存可见状态，本地 SQLite 父子/过滤牌组、冷重开及恢复等待期间误操作保护已实测。仍待实际 Core/Web、各设备/进程重启验收；白板启用与可见状态的独立语义及其他白板操作另验。
 - [ ] [A09-02](areas/A09.md) 白板触控笔画输入、绘制与撤销历史 · IMPLEMENTED · Android设备验证触控/手写笔坐标、旋转与缩放
 - [ ] [A09-03](areas/A09.md) 白板选择画笔颜色/粗细等工具状态 · IMPLEMENTED · 对照上游工具选项验证颜色预览、选中态及可访问性
 - [ ] [A09-04](areas/A09.md) 清除白板、切换橡皮擦及绘图中命令限制 · IMPLEMENTED · 验证有/无笔画、绘画中点按答案和擦除的完整状态矩阵
@@ -421,7 +421,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A09-12](areas/A09.md) 请求麦克风权限、拒绝时保持安全状态 · IMPLEMENTED · Android/iOS拒绝、永久拒绝、撤销权限后验证提示和恢复路径
 - [ ] [A09-13](areas/A09.md) 录音回放、重新录制/丢弃及卡片更换时清理 · IMPLEMENTED · 验证录音可回放、重录替换、换卡/离开复习时释放资源且不误播旧卡
 - [ ] [A09-14](areas/A09.md) 按卡片 TTS 标记解析文本与语言并合并播放 · IMPLEMENTED · 用Android/iOS引擎验证多段顺序、语言标签、空文本及不可用引擎
-- [ ] [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 · PARTIAL · 接入选择和试听，验证无声音及切换引擎的错误处理
+- [ ] [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 · PARTIAL · 接入选择和试听，验证无声音及切换引擎的错误处理 Deferred: the local voice picker candidate can preview a fallback voice if the selected voice disappears and does not yet prove that closing or replacing the review route stops its own playback without affecting an unrelated route. Resume with exact voice identity, isolated preview/stop, actual picker/search/copy, unavailable/error states and platform capability tests.
 - [ ] [A09-16](areas/A09.md) 录音资源停止和释放 · IMPLEMENTED · 验证切后台、来电和离开复习器时停止播放及文件清理
 - [ ] [A14-01](areas/A14.md) 学习正面由当前卡片模板生成并显示 · IMPLEMENTED · 在 Android、iOS、Web 实测 front template、字体和纵向滚动
 - [ ] [A14-02](areas/A14.md) 显示答案面并切换正反面 · IMPLEMENTED · 核实答案面脚本链接与连续翻面在各宿主的行为
@@ -452,12 +452,12 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A16-01](areas/A16.md) 打开集合统计页并加载报表 · IMPLEMENTED · 在 Android 与各 Dart 平台以实际集合核对报表打开、返回及刷新
 - [ ] [A16-02](areas/A16.md) 今日回答数和正确率 · IMPLEMENTED · 用同一集合与跨日边界对照Android、Core及SQLite摘要
 - [ ] [A16-03](areas/A16.md) 查看牌数图并按活跃/暂停/搁置卡片分组 · IMPLEMENTED · 覆盖新卡、学习中、暂停、搁置和分隔非活跃卡偏好
-- [ ] [A16-04](areas/A16.md) 查看新增卡片图 · PARTIAL · SQLite端改由Core取数或明确提示缺图；验证新增区间和筛选牌组
-- [ ] [A16-05](areas/A16.md) 查看未来到期图 · PARTIAL · 建立本地等价计算或对不支持路径显示明确限制，并核对学习/复习队列
-- [ ] [A16-06](areas/A16.md) 查看间隔分布图 · PARTIAL · Core不可用时给出限制或本地实现；用长短间隔卡片核对桶边界
+- [ ] [A16-04](areas/A16.md) 查看新增卡片图 · IMPLEMENTED · [#631](https://github.com/JohnXu22786/anki-dart/pull/631) 验证新增区间和筛选牌组；本地 SQLite 已实现实际新增日桶，Linux 测试覆盖跨日边界、筛选牌组与原始归属、非活跃卡、日期范围独立以及冷重开，仍需各端与同一集合 Core 对照。
+- [ ] [A16-05](areas/A16.md) 查看未来到期图 · IMPLEMENTED · [#638](https://github.com/JohnXu22786/anki-dart/pull/638) 建立本地等价计算或对不支持路径显示明确限制，并核对学习/复习队列；Linux SQLite 已验学习/复习及筛选队列原始到期日、跨日秒数、非活跃卡、积压、日期范围独立及重开，仍待各端和同一集合 Core 对照。
+- [ ] [A16-06](areas/A16.md) 查看间隔分布图 · IMPLEMENTED · [#625](https://github.com/JohnXu22786/anki-dart/pull/625) Core 不可用时现有本地间隔图已接通；长短、零天、筛选及冷重开已实测，仍需在 Web 等宿主和同集合 Core 对照中核验桶边界，保留错误与空态验收。
 - [ ] [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 · PARTIAL · Core不可用时明确逐图缺失；以不同FSRS参数核对值与空数据处理
 - [ ] [A16-08](areas/A16.md) 每日复习次数及耗时 · PARTIAL · 跨日、学习日切换、牌组筛选和长区间对照AnkiDroid
-- [ ] [A16-09](areas/A16.md) 按小时和回答按钮统计 · PARTIAL · SQLite模式提示Core专属图缺失；用多时区与不同按钮revlog对照
+- [ ] [A16-09](areas/A16.md) 按小时和回答按钮统计 · IMPLEMENTED · [#641](https://github.com/JohnXu22786/anki-dart/pull/641) 本地 SQLite 已接入小时与答题按钮图，实测 30/90/365 天与全部历史、当前偏移、有符号边界、牌组过滤、异常小时数据只使小时图不可用而保留其余统计；用多时区与不同按钮 revlog 对照同一真实 Core 集合，并验收 Web 等宿主用户路径。
 - [ ] [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 · IMPLEMENTED · 验证子牌组、标签/复杂搜索、空结果及时间跨度边界与Android一致
 - [ ] [A16-11](areas/A16.md) 调整并保存统计图偏好 · PARTIAL · 核对周起始日保存和本地不可用提示
 - [ ] [A16-12](areas/A16.md) 打印/导出统计报表为PDF · PARTIAL · 在Android、桌面和Web验证纸张分页、中文字体、取消及保存目标
@@ -466,8 +466,8 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A16-15](areas/A16.md) 查看单卡复习日志及每次回答详情 · IMPLEMENTED · 用学习、复习、重学、过滤牌组样本核对排序、类型、间隔、耗时与时区
 - [ ] [A16-16](areas/A16.md) 仅卡片模式单选可查看卡片信息 · IMPLEMENTED · 分别验证零选、单选、多选和笔记模式
 - [ ] [A16-17](areas/A16.md) 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 · PARTIAL · 以同一集合比较所有图、牌组过滤、天数/日界；给出缺图提示或补全实现后再关闭
-- [ ] [A16-18](areas/A16.md) 记忆保持率 · PARTIAL · 核对相同时间窗、无数据和非零桶值
-- [ ] [A16-19](areas/A16.md) 易度分布 · PARTIAL · 核对相同时间窗、无数据和非零桶值
+- [ ] [A16-18](areas/A16.md) 记忆保持率 · IMPLEMENTED · [#655 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51736380930/job/159936881097)（1444 通过、2 跳过）：三项实际测试验证原始毫秒下界及六时间段、真实文件 SQLite 父/子/过滤/对照牌组各自筛选、31→7→365 天范围、年轻/成熟成功失败四桶、七表与冷重开序列化结果不变、Widget 加载/错误/已知零和缺能力区分。 核对相同时间窗、无数据和非零桶值；仍需同一真实 Core 集合逐桶对照、Web 和各目标设备实际图表验收；iOS 未运行。
+- [ ] [A16-19](areas/A16.md) 易度分布 · IMPLEMENTED · [#649 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51713172436/job/159861906706)（1435 通过、2 跳过）：原始 u16 易度桶和 f32 中位数、真实临时 SQLite 父子/筛选牌组、非活跃卡、按实际卡片记忆状态排除 FSRS、日期范围独立、冷重开数据不变；异常有效易度输入仅令该图不可用，其他图表完整 proto/序列化字节不变，同资料库生命周期过期查询拒绝，Widget 核验筛选、已知空、不可用与加载/错误。仍需同一真实 Core 集合逐桶对照、相同时间窗/无数据/非零桶值及 Web 和各目标宿主实际图表验收；Apple 未运行完成；FSRS 难度统计另见 A16-07，不据此开放图表跳转、打印或 PDF。
 - [ ] [A16-20](areas/A16.md) 复习日历 · PARTIAL · 核对相同时间窗、无数据和非零桶值
 - [ ] [A16-21](areas/A16.md) 查看上一张卡片信息 · IMPLEMENTED · 验证首张、撤销后和切换牌组后目标 ID
 - [ ] [A16-22](areas/A16.md) 统计图跳转搜索结果 · IMPLEMENTED · 核验牌组、时间和分桶条件合并后的命中数
@@ -480,7 +480,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A22-04](areas/A22.md) 配置点按/角落手势、滑动灵敏度及双击超时 · IMPLEMENTED · 设备实测四点/九点、边界灵敏度、双击超时及屏幕阅读器冲突
 - [ ] [A22-05](areas/A22.md) 显示或隐藏复习器音频播放按钮 · IMPLEMENTED · 分别在 Core/SQLite collection 实测偏好存储、重载后的控件和媒体播放；确认切换 collection 不串值
 - [ ] [A22-06](areas/A22.md) 设置复习页垂直居中和屏幕常亮 · IMPLEMENTED · Android熄屏/旋转实测；逐平台确认 wakelock 插件支持与失败退化行为
-- [ ] [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 · PARTIAL · 覆盖上述上下限、重启回读及窄屏大字体布局，确保合法原值可保留
+- [ ] [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 · PARTIAL · 覆盖上述上下限、重启回读及窄屏大字体布局，确保合法原值可保留 Deferred: [#627](https://github.com/JohnXu22786/anki-dart/pull/627) candidate settings tests passed XML endpoints, cancel/apply, exact non-step values and reload. [Latest reviewer test](https://github.com/JohnXu22786/anki-dart/actions/runs/51437683119/job/158946653410) still failed: at maximum zoom the image drag hit the answer control despite horizontal scroll range; at minimum zoom the measured image scale was not the requested factor. Resume with a reachable image viewport, actual 3×/0.5× visual scaling, horizontal movement, and exactly one grading action under narrow-screen large system font. No closure.
 - [ ] [A22-08](areas/A22.md) 导入显示偏好并预览兼容键 · PARTIAL · 导入各项原生上下限并回读，核验预览和实际值一致、未知项及取消不改原值
 - [ ] [A22-09](areas/A22.md) 配置卡片浏览器字体大小及媒体文件名显示 · IMPLEMENTED · 在浏览器页验证字体边界、文件名开关、刷新及持久化，并核对桌面/移动布局
 - [ ] [A22-10](areas/A22.md) 设置学习日切换、提前学习/折叠时间及复习时间限制 · PARTIAL · 对照 XML 默认值/范围及 Core 默认值；实测跨日切换、超时结束与调度效果

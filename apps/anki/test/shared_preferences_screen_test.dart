@@ -147,87 +147,98 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  test('XML display percentages accept exact endpoints and unrounded values', () {
-    for (final (key, min, max) in [
-      ('cardZoom', 10, 300),
-      ('imageZoom', 50, 300),
-      ('answerButtonSize', 10, 200),
-      ('answerBtnSize', 10, 200),
-    ]) {
-      for (final value in [min, min + 1, max - 1, max]) {
-        expect(
-          parseDisplayPreferences('<map><int name="$key" value="$value"/></map>'),
-          {key: value},
-        );
+  test(
+    'XML display percentages accept exact endpoints and unrounded values',
+    () {
+      for (final (key, min, max) in [
+        ('cardZoom', 10, 300),
+        ('imageZoom', 50, 300),
+        ('answerButtonSize', 10, 200),
+        ('answerBtnSize', 10, 200),
+      ]) {
+        for (final value in [min, min + 1, max - 1, max]) {
+          expect(
+            parseDisplayPreferences(
+              '<map><int name="$key" value="$value"/></map>',
+            ),
+            {key: value},
+          );
+        }
+        for (final value in [min - 1, max + 1]) {
+          final inspected = inspectDisplayPreferences(
+            '<map><int name="$key" value="$value"/></map>',
+          );
+          expect(inspected.values, isEmpty);
+          expect(inspected.entries.single.valid, isFalse);
+        }
       }
-      for (final value in [min - 1, max + 1]) {
-        final inspected = inspectDisplayPreferences(
-          '<map><int name="$key" value="$value"/></map>',
-        );
-        expect(inspected.values, isEmpty);
-        expect(inspected.entries.single.valid, isFalse);
-      }
-    }
-  });
+    },
+  );
 
-  testWidgets('all display slider endpoints persist and reload without rounding', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(800, 1200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final store = SharedPreferencesAsync();
-    const ranges = [
-      ('reviewer_card_zoom', 10, 300),
-      ('reviewer_image_zoom', 50, 300),
-      ('reviewer_answer_button_size', 10, 200),
-    ];
-    Future<void> open() async {
-      await tester.pumpWidget(_app(GlobalPreferencesScreen(preferences: SharedPreferencesAsync())));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Reading and display'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Reading and display'));
-      await tester.pumpAndSettle();
-    }
-    Finder slider(String key) => find.descendant(
-      of: find.byKey(ValueKey(key)),
-      matching: find.byType(Slider),
-    );
-    for (final (key, min, _) in ranges) {
-      await store.setInt(key, min);
-      expect(await store.getInt(key), min);
-    }
-    await open();
-    for (final (key, min, max) in ranges) {
-      final finder = slider(key);
-      await tester.ensureVisible(finder);
-      await tester.pumpAndSettle();
-      expect(tester.widget<Slider>(finder).value, min);
-      expect(await store.getInt(key), min);
-      expect(tester.widget<Slider>(finder).min, min);
-      expect(tester.widget<Slider>(finder).max, max);
-      for (final target in [min, max]) {
-        final rect = tester.getRect(finder);
-        await tester.tapAt(Offset(
-          target == min ? rect.left + 1 : rect.right - 1,
-          rect.center.dy,
-        ));
+  testWidgets(
+    'all display slider endpoints persist and reload without rounding',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = SharedPreferencesAsync();
+      const ranges = [
+        ('reviewer_card_zoom', 10, 300),
+        ('reviewer_image_zoom', 50, 300),
+        ('reviewer_answer_button_size', 10, 200),
+      ];
+      Future<void> open() async {
+        await tester.pumpWidget(
+          _app(GlobalPreferencesScreen(preferences: SharedPreferencesAsync())),
+        );
         await tester.pumpAndSettle();
-        expect(await SharedPreferencesAsync().getInt(key), target);
+        await tester.scrollUntilVisible(
+          find.text('Reading and display'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Reading and display'));
+        await tester.pumpAndSettle();
       }
-    }
-    await tester.pumpWidget(const SizedBox.shrink());
-    await open();
-    for (final (key, _, max) in ranges) {
-      await tester.ensureVisible(slider(key));
-      expect(tester.widget<Slider>(slider(key)).value, max);
-    }
-  });
+
+      Finder slider(String key) => find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(Slider),
+      );
+      for (final (key, min, _) in ranges) {
+        await store.setInt(key, min);
+        expect(await store.getInt(key), min);
+      }
+      await open();
+      for (final (key, min, max) in ranges) {
+        final finder = slider(key);
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        expect(tester.widget<Slider>(finder).value, min);
+        expect(await store.getInt(key), min);
+        expect(tester.widget<Slider>(finder).min, min);
+        expect(tester.widget<Slider>(finder).max, max);
+        for (final target in [min, max]) {
+          final rect = tester.getRect(finder);
+          await tester.tapAt(
+            Offset(
+              target == min ? rect.left + 1 : rect.right - 1,
+              rect.center.dy,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(await SharedPreferencesAsync().getInt(key), target);
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await open();
+      for (final (key, _, max) in ranges) {
+        await tester.ensureVisible(slider(key));
+        expect(tester.widget<Slider>(slider(key)).value, max);
+      }
+    },
+  );
 
   test('import preserves an edit made during a preceding write', () async {
     final store = _InterleavedStore();
@@ -504,7 +515,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final preferences = SharedPreferencesAsync();
       await preferences.setInt('reviewer_card_zoom', 175);
-      const xml = '<map>'
+      const xml =
+          '<map>'
           '<int name="cardZoom" value="299"/>'
           '<int name="imageZoom" value="300"/>'
           '<int name="answerButtonSize" value="199"/>'
@@ -558,32 +570,19 @@ void main() {
         of: find.byType(AlertDialog),
         matching: find.byType(ListView),
       );
-      final previewScroll = find.descendant(
-        of: previewList,
-        matching: find.byType(Scrollable),
-      ).first;
+      final previewScroll = find
+          .descendant(of: previewList, matching: find.byType(Scrollable))
+          .first;
       Future<void> expectPreviewEntry(String text) async {
         final entry = find.textContaining(text);
-        await tester.scrollUntilVisible(
-          entry,
-          120,
-          scrollable: previewScroll,
-        );
+        await tester.scrollUntilVisible(entry, 120, scrollable: previewScroll);
         expect(entry, findsOneWidget);
       }
 
-      await expectPreviewEntry(
-        '#1 cardZoom · ${strings.displayImportKeep}',
-      );
-      await expectPreviewEntry(
-        '#2 imageZoom · ${strings.importDeck}',
-      );
-      await expectPreviewEntry(
-        '#3 answerButtonSize · ${strings.importDeck}',
-      );
-      await expectPreviewEntry(
-        '#4 cardZoom · ${strings.displayImportInvalid}',
-      );
+      await expectPreviewEntry('#1 cardZoom · ${strings.displayImportKeep}');
+      await expectPreviewEntry('#2 imageZoom · ${strings.importDeck}');
+      await expectPreviewEntry('#3 answerButtonSize · ${strings.importDeck}');
+      await expectPreviewEntry('#4 cardZoom · ${strings.displayImportInvalid}');
       await expectPreviewEntry(
         '#5 imageZoom · ${strings.displayImportInvalid}',
       );
@@ -594,10 +593,12 @@ void main() {
         '#7 unknownDisplay · ${strings.displayUnknownKeys}',
       );
       await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byType(TextButton),
-        ).first,
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(TextButton),
+            )
+            .first,
       );
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);

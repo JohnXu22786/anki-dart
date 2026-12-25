@@ -25,6 +25,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
         FsrsCurrentPresetParametersResult,
         FsrsLegacyCollectionEvaluationResult;
 import 'package:flutter/material.dart';
+import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter/services.dart';
 import 'package:protobuf/protobuf.dart';
 
@@ -33,8 +34,156 @@ import 'fsrs_simulator_dialog.dart';
 import 'learning_steps.dart';
 import 'deck_options_display_order.dart';
 
+/// Immutable read-only projection, using exact deck and preset identities.
+final class DeckPresetAssociation {
+  DeckPresetAssociation({
+    required this.presetId,
+    required this.presetName,
+    required this.selectedDeckId,
+    required Iterable<({Int64 id, String name})> decks,
+  }) : decks = List.unmodifiable(decks);
+
+  final Int64 presetId;
+  final String presetName;
+  final Int64 selectedDeckId;
+  final List<({Int64 id, String name})> decks;
+}
+
+/// A lease captured before the Options route awaits any collection work.
+final class DeckPresetAssociationSource {
+  const DeckPresetAssociationSource({
+    required this.isCurrent,
+    required this.load,
+    required this.changes,
+    this.available = true,
+  });
+
+  final bool Function() isCurrent;
+  final Future<DeckPresetAssociation> Function() load;
+  final Stream<Object> changes;
+  final bool available;
+}
+
+final class _PresetAssociationPanel extends StatefulWidget {
+  const _PresetAssociationPanel({required this.source});
+
+  final DeckPresetAssociationSource source;
+
+  @override
+  State<_PresetAssociationPanel> createState() =>
+      _PresetAssociationPanelState();
+}
+
+final class _PresetAssociationPanelState
+    extends State<_PresetAssociationPanel> {
+  Future<DeckPresetAssociation>? _result;
+  StreamSubscription<Object>? _changes;
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  void _listen() {
+    _result = widget.source.available && widget.source.isCurrent()
+        ? Future.sync(widget.source.load)
+        : null;
+    _changes = widget.source.changes.listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _PresetAssociationPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.source, widget.source)) {
+      unawaited(_changes?.cancel());
+      _listen();
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_changes?.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<DeckPresetAssociation>(
+    future: _result,
+    builder: (context, snapshot) {
+      final source = widget.source;
+      if (!source.isCurrent() || !source.available) {
+        return const ListTile(title: Text('Preset association unavailable'));
+      }
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const ListTile(
+          title: Text('Loading preset association'),
+          trailing: SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        );
+      }
+      final result = snapshot.data;
+      if (snapshot.hasError ||
+          result == null ||
+          result.decks
+                  .where((deck) => deck.id == result.selectedDeckId)
+                  .length !=
+              1 ||
+          result.decks.map((deck) => deck.id).toSet().length !=
+              result.decks.length) {
+        return ListTile(
+          title: const Text('Preset association could not be loaded'),
+          trailing: TextButton(
+            onPressed: source.isCurrent()
+                ? () {
+                    if (!mounted ||
+                        !identical(widget.source, source) ||
+                        !source.available ||
+                        !source.isCurrent()) {
+                      return;
+                    }
+                    final next = Future<DeckPresetAssociation>.sync(
+                      source.load,
+                    );
+                    setState(() {
+                      _result = next;
+                    });
+                  }
+                : null,
+            child: Text(AppLocalizations.of(context)!.tryAgain),
+          ),
+        );
+      }
+      return Card(
+        key: const ValueKey('deck-preset-association'),
+        child: ExpansionTile(
+          key: ValueKey(result.presetId),
+          title: Text('Current preset: ${result.presetName}'),
+          subtitle: Text('Associated normal decks: ${result.decks.length}'),
+          children: [
+            for (final deck in result.decks)
+              ListTile(
+                key: ValueKey('deck-preset-member-${deck.id}'),
+                title: Text(deck.name),
+                subtitle: deck.id == result.selectedDeckId
+                    ? const Text('Current deck')
+                    : null,
+                selected: deck.id == result.selectedDeckId,
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
 final class DeckOptionsValues {
   const DeckOptionsValues({
+    this.presetId,
     required this.newPerDay,
     required this.reviewsPerDay,
     this.newCardsIgnoreReviewLimit = false,
@@ -110,6 +259,7 @@ final class DeckOptionsValues {
     this.defaultLapseMultiplier = 0,
   });
 
+  final Int64? presetId;
   final int newPerDay;
   final int reviewsPerDay;
   final bool newCardsIgnoreReviewLimit;
@@ -310,6 +460,7 @@ typedef DeckOptionsSaveAndOptimize = Future<void> Function(
 final class DeckOptionsEditor extends StatefulWidget {
   const DeckOptionsEditor({
     required this.deckName,
+    this.presetAssociation,
     required this.initialNewPerDay,
     required this.initialReviewsPerDay,
     required this.initialAutoAdvance,
@@ -406,6 +557,7 @@ final class DeckOptionsEditor extends StatefulWidget {
   });
 
   final String deckName;
+  final DeckPresetAssociationSource? presetAssociation;
   final int initialNewPerDay;
   final int initialReviewsPerDay;
   final DeckAutoAdvanceOptions initialAutoAdvance;
@@ -750,6 +902,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late AnswerAction _answerAction = widget.initialAutoAdvance.answerAction;
   late bool _waitForAudio = widget.initialAutoAdvance.waitForAudio;
   bool _saving = false;
+  StreamSubscription<Object>? _presetOwnerChanges;
+  bool get _optionsOwnerCurrent =>
+      widget.presetAssociation?.isCurrent() ?? true;
   bool _optimizing = false;
   bool _computingParameters = false;
   bool _cancelOptimizationRequested = false;
@@ -1136,6 +1291,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   @override
   void initState() {
     super.initState();
+    _presetOwnerChanges = widget.presetAssociation?.changes.listen((_) {
+      if (mounted) setState(() {});
+    });
     _manualFsrsParameters.addListener(_manualFsrsInputChanged);
     _fsrsParamSearch.addListener(_ignoreBeforeSearchChanged);
     _ignoreBeforeDate.addListener(_ignoreBeforeChanged);
@@ -1374,6 +1532,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
 
   @override
   void dispose() {
+    unawaited(_presetOwnerChanges?.cancel());
     _ignoreBeforeDebounce?.cancel();
     _ignoreBeforeDate.removeListener(_ignoreBeforeChanged);
     _ignoreBeforeDate.dispose();
@@ -1477,7 +1636,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   Future<void> _save({bool optimize = false}) async {
-    if (_evaluatingLegacyParameters) return;
+    if (!_optionsOwnerCurrent || _evaluatingLegacyParameters) return;
     final loadedDailyLimits = _savedDeckDailyLimitOverrides;
     final currentCollectionDay =
         widget.currentCollectionDay?.call() ?? loadedDailyLimits.collectionDay;
@@ -2315,6 +2474,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   Future<void> _optimize() async {
     final optimize = widget.onOptimize;
     if (optimize == null ||
+        !_optionsOwnerCurrent ||
         _saving ||
         _optimizing ||
         _computingParameters ||
@@ -2462,6 +2622,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (widget.presetAssociation case final source?)
+                  _PresetAssociationPanel(source: source),
                 SwitchListTile(
                   key: const ValueKey('deck-fsrs-enabled'),
                   contentPadding: EdgeInsets.zero,
@@ -3013,7 +3175,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     child: TextButton.icon(
                       key: const ValueKey('deck-fsrs-save-optimize-all'),
                       onPressed:
-                          _saving ||
+                          !_optionsOwnerCurrent ||
+                              _saving ||
                               _optimizing ||
                               _computingParameters ||
                               _fsrsHealthCheckDirty ||
@@ -3032,7 +3195,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     child: TextButton.icon(
                       key: const ValueKey('deck-fsrs-optimize-all'),
                       onPressed:
-                          _saving ||
+                          !_optionsOwnerCurrent ||
+                              _saving ||
                               _optimizing ||
                               _computingParameters ||
                               _fsrsHealthCheckDirty ||
@@ -4080,7 +4244,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
             ),
           FilledButton(
             onPressed:
-                _saving ||
+                !_optionsOwnerCurrent ||
+                    _saving ||
                     _optimizing ||
                     _evaluatingLegacyParameters ||
                     !_hasDraftChanges

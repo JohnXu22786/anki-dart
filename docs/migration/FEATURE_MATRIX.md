@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 312 · PARTIAL 125 · MISSING 16 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 321 · PARTIAL 119 · MISSING 13 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -218,9 +218,9 @@ VERIFIED 0 · IMPLEMENTED 312 · PARTIAL 125 · MISSING 16 · BLOCKED 0 · EXCLU
 | [A10-19](areas/A10.md) | 高级字段搜索插入器生成字段查询 | PARTIAL |
 | [A10-20](areas/A10.md) | 浏览器打开、结果操作、预览/编辑及返回路径 | IMPLEMENTED |
 | [A10-21](areas/A10.md) | 本地浏览器 preset: | IMPLEMENTED |
-| [A10-22](areas/A10.md) | 本地浏览器 dupe: | PARTIAL |
-| [A10-23](areas/A10.md) | 本地浏览器 指定字段 Front: | PARTIAL |
-| [A10-24](areas/A10.md) | 本地浏览器 deck:current | PARTIAL |
+| [A10-22](areas/A10.md) | 本地浏览器 dupe: | IMPLEMENTED |
+| [A10-23](areas/A10.md) | 本地浏览器 指定字段 Front: | IMPLEMENTED |
+| [A10-24](areas/A10.md) | 本地浏览器 deck:current | IMPLEMENTED |
 | [A10-25](areas/A10.md) | 本地浏览器 普通文本重音及字段可见性 | PARTIAL |
 | [A11-01](areas/A11.md) | 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 | IMPLEMENTED |
 | [A11-02](areas/A11.md) | 按标签、旗标、卡片状态、笔记类型等过滤结果 | IMPLEMENTED |
@@ -279,7 +279,7 @@ VERIFIED 0 · IMPLEMENTED 312 · PARTIAL 125 · MISSING 16 · BLOCKED 0 · EXCLU
 | [A13-13](areas/A13.md) | 填空类型约束字段、模板结构及卡片生成 | IMPLEMENTED |
 | [A13-14](areas/A13.md) | 模板内插入字段名，并按笔记类型字段生成可选项 | PARTIAL |
 | [A13-15](areas/A13.md) | 模板保存时检测并发变更 | IMPLEMENTED |
-| [A13-16](areas/A13.md) | 复制或重命名笔记类型并处理冲突 | MISSING |
+| [A13-16](areas/A13.md) | 复制或重命名笔记类型并处理冲突 | PARTIAL |
 | [A13-17](areas/A13.md) | 批量删除选中的多个笔记类型 | PARTIAL |
 | [A13-18](areas/A13.md) | 为模板设置目标牌组覆盖 | IMPLEMENTED |
 | [A13-19](areas/A13.md) | 编辑浏览器正反面模板呈现 | IMPLEMENTED |
@@ -288,8 +288,8 @@ VERIFIED 0 · IMPLEMENTED 312 · PARTIAL 125 · MISSING 16 · BLOCKED 0 · EXCLU
 | [A13-22](areas/A13.md) | 删除字段 | MISSING |
 | [A13-23](areas/A13.md) | 改字段名 | MISSING |
 | [A13-24](areas/A13.md) | 重排字段 | MISSING |
-| [A13-25](areas/A13.md) | 修改排序字段 | MISSING |
-| [A13-26](areas/A13.md) | 字段语言提示 | MISSING |
+| [A13-25](areas/A13.md) | 修改排序字段 | PARTIAL |
+| [A13-26](areas/A13.md) | 字段语言提示 | PARTIAL |
 | [A14-01](areas/A14.md) | 学习正面由当前卡片模板生成并显示 | IMPLEMENTED |
 | [A14-02](areas/A14.md) | 显示答案面并切换正反面 | IMPLEMENTED |
 | [A14-03](areas/A14.md) | 浏览器问题列按当前笔记卡片模板生成 | IMPLEMENTED |
@@ -331,12 +331,12 @@ VERIFIED 0 · IMPLEMENTED 312 · PARTIAL 125 · MISSING 16 · BLOCKED 0 · EXCLU
 | [A16-01](areas/A16.md) | 打开集合统计页并加载报表 | IMPLEMENTED |
 | [A16-02](areas/A16.md) | 今日回答数和正确率 | IMPLEMENTED |
 | [A16-03](areas/A16.md) | 查看牌数图并按活跃/暂停/搁置卡片分组 | IMPLEMENTED |
-| [A16-04](areas/A16.md) | 查看新增卡片图 | PARTIAL |
-| [A16-05](areas/A16.md) | 查看未来到期图 | PARTIAL |
-| [A16-06](areas/A16.md) | 查看间隔分布图 | PARTIAL |
+| [A16-04](areas/A16.md) | 查看新增卡片图 | IMPLEMENTED |
+| [A16-05](areas/A16.md) | 查看未来到期图 | IMPLEMENTED |
+| [A16-06](areas/A16.md) | 查看间隔分布图 | IMPLEMENTED |
 | [A16-07](areas/A16.md) | 查看稳定性、难度及可检索性图 | PARTIAL |
 | [A16-08](areas/A16.md) | 每日复习次数及耗时 | PARTIAL |
-| [A16-09](areas/A16.md) | 按小时和回答按钮统计 | PARTIAL |
+| [A16-09](areas/A16.md) | 按小时和回答按钮统计 | IMPLEMENTED |
 | [A16-10](areas/A16.md) | 按牌组搜索并切换时间跨度过滤统计 | IMPLEMENTED |
 | [A16-11](areas/A16.md) | 调整并保存统计图偏好 | PARTIAL |
 | [A16-12](areas/A16.md) | 打印/导出统计报表为PDF | PARTIAL |
@@ -345,8 +345,8 @@ VERIFIED 0 · IMPLEMENTED 312 · PARTIAL 125 · MISSING 16 · BLOCKED 0 · EXCLU
 | [A16-15](areas/A16.md) | 查看单卡复习日志及每次回答详情 | IMPLEMENTED |
 | [A16-16](areas/A16.md) | 仅卡片模式单选可查看卡片信息 | IMPLEMENTED |
 | [A16-17](areas/A16.md) | 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 | PARTIAL |
-| [A16-18](areas/A16.md) | 记忆保持率 | PARTIAL |
-| [A16-19](areas/A16.md) | 易度分布 | PARTIAL |
+| [A16-18](areas/A16.md) | 记忆保持率 | IMPLEMENTED |
+| [A16-19](areas/A16.md) | 易度分布 | IMPLEMENTED |
 | [A16-20](areas/A16.md) | 复习日历 | PARTIAL |
 | [A16-21](areas/A16.md) | 查看上一张卡片信息 | IMPLEMENTED |
 | [A16-22](areas/A16.md) | 统计图跳转搜索结果 | IMPLEMENTED |

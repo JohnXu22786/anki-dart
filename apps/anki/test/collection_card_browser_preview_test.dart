@@ -259,6 +259,812 @@ void main() {
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
+  test(
+    'local Browser resolves current deck independently of its selector after reopen',
+    () async {
+      final parent = await storage.getOrCreateNormalDeck('Study (A)+');
+      final child = await storage.getOrCreateNormalDeck('Study (A)+::Child');
+      final decoy = await storage.getOrCreateNormalDeck('Study (A)+ extra');
+      final filtered = storage.decks.addDeck(
+        models.Deck(
+          name: 'Current deck test filtered',
+          kind: models.DeckKind.filtered(decks_proto.Deck_Filtered()),
+        ),
+      );
+      final first = (await storage.getCard(cardIds.first))!;
+      await storage.updateCard(
+        models.Card.fromProto(first.toProto()..deckId = parent.id),
+      );
+      database.execute('UPDATE cards SET did=?, odid=? WHERE id=?', [
+        BigInt.parse(filtered.id.toString()),
+        BigInt.parse(child.id.toString()),
+        BigInt.parse(cardIds[1].toString()),
+      ]);
+
+      Future<(Int64, Int64)> addFixtureNote(String front, Int64 deck) async {
+        final note = models.Note.newNote(
+          basicNotetype,
+          randomU64: () => BigInt.from(front.length),
+        );
+        note
+          ..setField(0, front)
+          ..setField(1, 'Persisted answer')
+          ..prepareForUpdate(basicNotetype, normalizeText: false);
+        await storage.addNote(note);
+        final cardId = await storage.addCard(
+          models.Card.newCard(
+            noteId: note.id,
+            templateIdx: 0,
+            deckId: deck,
+            due: 0,
+          ),
+        );
+        return (cardId, note.id);
+      }
+
+      final (childCard, childNote) = await addFixtureNote(
+        'Current child fixture',
+        child.id,
+      );
+      final (decoyCard, decoyNote) = await addFixtureNote(
+        'Current decoy fixture other',
+        decoy.id,
+      );
+      await storage.selectDeck(parent.id);
+      await runtime.flushPendingWrites();
+
+      Map<String, List<List<Object?>>> snapshot() => {
+        for (final table in ['cards', 'notes', 'revlog', 'graves'])
+          table: [
+            for (final row in database.select(
+              'SELECT * FROM $table ORDER BY ${table == 'graves' ? 'oid, type, usn' : 'id'}',
+            ))
+              row.values.toList(growable: false),
+          ],
+      };
+      final baseline = snapshot();
+
+      Future<CollectionCardBrowserController> browser() async {
+        final controller = CollectionCardBrowserController(
+          runtime,
+          preferences: preferences,
+        );
+        await controller.load();
+        await controller.selectBrowserDeck(null);
+        await controller.updateMode(BrowserColumnMode.cards);
+        return controller;
+      }
+
+      void ids(
+        CardBrowserSnapshot result,
+        List<Int64> expected, {
+        required String reason,
+      }) {
+        expect(
+          result.rows.map((row) => row.id.bigValue),
+          unorderedEquals(expected.map((id) => BigInt.parse(id.toString()))),
+          reason: reason,
+        );
+      }
+
+      List<Object?> currentConfig() => database
+          .select("SELECT * FROM config WHERE key = 'curDeck'")
+          .single
+          .values
+          .toList();
+
+      Future<void> query(
+        CollectionCardBrowserController controller,
+        String search,
+        List<Int64> expected,
+      ) async {
+        final configBefore = currentConfig();
+        final decksBefore = [
+          for (final row in database.select('SELECT * FROM decks ORDER BY id'))
+            row.values.toList(),
+        ];
+        ids(await controller.search(search), expected, reason: search);
+        expect(currentConfig(), configBefore);
+        expect(
+          database.select('SELECT * FROM decks ORDER BY id')
+              .map((row) => row.values.toList()),
+          decksBefore,
+        );
+        expect(snapshot(), baseline);
+      }
+
+      final parentCards = [cardIds[0], cardIds[1], childCard];
+      final parentNotes = [noteIds.first, childNote];
+      final controller = await browser();
+      const current = 'deck:current';
+
+      expect(storage.currentDeckId, parent.id);
+      await query(controller, current, parentCards);
+      await query(controller, 'deck:"current"', parentCards);
+      await query(
+        controller,
+        '(deck:"current" OR deck:NoSuchDeck) -deck:Default',
+        parentCards,
+      );
+      await query(controller, '-$current', [cardIds.last, decoyCard]);
+      await query(controller, current, parentCards);
+      ids(
+        await controller.selectBrowserDeck(decoy.id),
+        [],
+        reason: 'unrelated Browser selector intersects collection current deck',
+      );
+      expect(storage.currentDeckId, parent.id);
+      ids(
+        await controller.selectBrowserDeck(filtered.id),
+        [cardIds[1]],
+        reason: 'current matches original deck even in a filtered deck',
+      );
+      ids(
+        await controller.selectBrowserDeck(null),
+        parentCards,
+        reason: 'clearing the independent selector restores current results',
+      );
+      expect(storage.currentDeckId, parent.id);
+
+      await controller.updateMode(BrowserColumnMode.notes);
+      await query(controller, current, parentNotes);
+      await query(controller, '-$current', [noteIds.last, decoyNote]);
+      await query(controller, current, parentNotes);
+      await controller.updateMode(BrowserColumnMode.cards);
+      await query(controller, current, parentCards);
+
+      // Keep the request and Browser selection unchanged. The local mode
+      // cache must not reuse the old collection current deck.
+      await storage.selectDeck(child.id);
+      ids(
+        await controller.updateMode(BrowserColumnMode.cards),
+        [cardIds[1], childCard],
+        reason: 'same mode observes current child deck',
+      );
+      await query(controller, current, [cardIds[1], childCard]);
+      await storage.selectDeck(decoy.id);
+      ids(
+        await controller.selectBrowserDeck(null),
+        [decoyCard],
+        reason: 'same Browser selector observes a changed current deck',
+      );
+      await storage.selectDeck(parent.id);
+      ids(
+        await controller.updateMode(BrowserColumnMode.cards),
+        parentCards,
+        reason: 'same mode observes changed collection current deck',
+      );
+
+      // A missing selected deck falls back to Default without repairing or
+      // otherwise mutating the stored selection.
+      final missing = Int64.parseInt('9223372036854775000');
+      expect(storage.decks.getDeck(missing), isNull);
+      await storage.selectDeck(missing);
+      await query(controller, current, [cardIds.last]);
+      expect(storage.currentDeckId, missing);
+
+      // Rename the current deck and reuse its old name for the decoy. A stale
+      // name would select the wrong deck even with the same current deck ID.
+      await storage.selectDeck(parent.id);
+      expect(await storage.renameDeck(parent.id, 'Renamed (B)+'), isTrue);
+      expect(await storage.renameDeck(decoy.id, 'Study (A)+'), isTrue);
+      await query(controller, current, parentCards);
+      await query(controller, '-$current', [cardIds.last, decoyCard]);
+      await runtime.flushPendingWrites();
+      expect(snapshot(), baseline);
+
+      final oldStorage = storage;
+      await runtime.close();
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      storage = runtime.storage!;
+      expect(storage, isNot(same(oldStorage)));
+      expect(storage.currentDeckId, parent.id);
+      expect(snapshot(), baseline);
+      final reopened = await browser();
+      await query(reopened, current, parentCards);
+      await query(reopened, '-$current', [cardIds.last, decoyCard]);
+      await reopened.updateMode(BrowserColumnMode.notes);
+      await query(reopened, 'deck:"current"', parentNotes);
+      await query(reopened, '-$current', [noteIds.last, decoyNote]);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'local Browser searches duplicate first fields without mutating SQLite',
+    () async {
+      final otherType = (await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      )).firstWhere((type) => type.isCloze && !type.isImageOcclusion);
+      final target = await storage.getOrCreateNormalDeck('Duplicate target');
+      final outside = await storage.getOrCreateNormalDeck('Duplicate outside');
+      var guidSeed = 100;
+      Future<(Int64, List<Int64>)> addFixture(
+        models.Notetype type,
+        String front,
+        String back,
+        Int64 deck, {
+        int siblingCount = 1,
+      }) async {
+        final note = models.Note.newNote(
+          type,
+          randomU64: () => BigInt.from(guidSeed++),
+        );
+        note
+          ..setField(0, front)
+          ..setField(1, back)
+          ..prepareForUpdate(type, normalizeText: false);
+        await storage.addNote(note);
+        final cards = <Int64>[];
+        for (var ordinal = 0; ordinal < siblingCount; ordinal++) {
+          cards.add(
+            await storage.addCard(
+              models.Card.newCard(
+                noteId: note.id,
+                templateIdx: 0,
+                deckId: deck,
+                due: ordinal,
+              ),
+            ),
+          );
+        }
+        return (note.id, cards);
+      }
+
+      const composed = 'café, fruit';
+      const decomposed = 'cafe\u0301, fruit';
+      final (first, firstCards) = await addFixture(
+        basicNotetype,
+        '<b>$composed</b>',
+        'first back',
+        target.id,
+        siblingCount: 2,
+      );
+      final (second, secondCards) = await addFixture(
+        basicNotetype,
+        composed,
+        'other back',
+        outside.id,
+      );
+      final (raw, rawCards) = await addFixture(
+        basicNotetype,
+        decomposed,
+        'raw unicode',
+        target.id,
+      );
+      final (different, differentCards) = await addFixture(
+        basicNotetype,
+        'different',
+        composed,
+        target.id,
+      );
+      final (foreign, foreignCards) = await addFixture(
+        otherType,
+        composed,
+        'other note type',
+        target.id,
+      );
+      final (mediaA, mediaACards) = await addFixture(
+        basicNotetype,
+        '<img src="dupe-a.png">',
+        '',
+        target.id,
+      );
+      final (mediaB, mediaBCards) = await addFixture(
+        basicNotetype,
+        '<img src="dupe-b.png">',
+        '',
+        target.id,
+      );
+      media.files['dupe-a.png'] = [1, 2, 3];
+      media.files['dupe-b.png'] = [4, 5, 6];
+
+      // A deliberately colliding checksum is insufficient for equality.
+      // Only this disposable fixture is corrupted; production reads nothing
+      // but the stored notetype, checksum and full stripped first field.
+      final checksum = database.select(
+        'SELECT csum FROM notes WHERE id=?',
+        [first.toInt()],
+      ).single['csum'];
+      database.execute('UPDATE notes SET csum=? WHERE id=?', [
+        checksum,
+        different.toInt(),
+      ]);
+      expect((await storage.getNote(raw))!.fields.first, decomposed);
+      await storage.writeCollectionConfig('normalize_note_text', true);
+      await runtime.flushPendingWrites();
+
+      Map<String, List<List<Object?>>> snapshot() => {
+        for (final table in [
+          'notes', 'cards', 'revlog', 'graves', 'decks', 'config',
+        ])
+          table: [
+            for (final row in database.select(
+              'SELECT * FROM $table ORDER BY ${table == 'graves' ? 'oid, type, usn' : table == 'config' ? 'key' : 'id'}',
+            ))
+              row.values.toList(growable: false),
+          ],
+      };
+      final mediaBaseline = {
+        for (final entry in media.files.entries)
+          entry.key: List<int>.of(entry.value),
+      };
+      final knownCards = [
+        ...cardIds,
+        ...firstCards,
+        ...secondCards,
+        ...rawCards,
+        ...differentCards,
+        ...foreignCards,
+        ...mediaACards,
+        ...mediaBCards,
+      ];
+      final knownNotes = [
+        ...noteIds,
+        first,
+        second,
+        raw,
+        different,
+        foreign,
+        mediaA,
+        mediaB,
+      ];
+      final mid = basicNotetype.id.value;
+      String dupe(String text) => '"dupe:$mid,$text"';
+      final composedQuery = dupe(composed);
+      final decomposedQuery = dupe(decomposed);
+      final aQuery = dupe('<img src=\\"dupe-a.png\\">');
+      final bQuery = dupe('<img src=\\"dupe-b.png\\">');
+
+      Future<CollectionCardBrowserController> browser() async {
+        final controller = CollectionCardBrowserController(
+          runtime,
+          preferences: preferences,
+        );
+        await controller.load();
+        await controller.selectBrowserDeck(null);
+        await controller.updateMode(BrowserColumnMode.cards);
+        return controller;
+      }
+
+      void ids(
+        CardBrowserSnapshot result,
+        List<Int64> expected,
+        String reason,
+      ) => expect(
+        result.rows.map((row) => row.id.bigValue),
+        unorderedEquals(expected.map((id) => BigInt.parse(id.toString()))),
+        reason: reason,
+      );
+
+      Future<void> query(
+        CollectionCardBrowserController controller,
+        String search,
+        List<Int64> expected,
+      ) async {
+        final before = snapshot();
+        ids(await controller.search(search), expected, search);
+        expect(snapshot(), before);
+        expect(media.files, mediaBaseline);
+        expect(media.moved, isEmpty);
+      }
+
+      final controller = await browser();
+      final matches = [...firstCards, ...secondCards];
+      await query(controller, composedQuery, matches);
+      await query(controller, decomposedQuery, matches);
+      await query(controller, aQuery, mediaACards);
+      await query(controller, bQuery, mediaBCards);
+      await query(controller, 'dupe:9223372036854775000,missing', []);
+      await query(controller, 'dupe:$mid,missing', []);
+      await query(
+        controller,
+        '(($composedQuery OR $aQuery) -$bQuery)',
+        [...matches, ...mediaACards],
+      );
+      await query(
+        controller,
+        '-$composedQuery',
+        knownCards.where((id) => !matches.contains(id)).toList(),
+      );
+      await query(controller, composedQuery, matches);
+      ids(
+        await controller.selectBrowserDeck(target.id),
+        firstCards,
+        'independent Browser deck intersection',
+      );
+      ids(
+        await controller.selectBrowserDeck(outside.id),
+        secondCards,
+        'outside deck intersection',
+      );
+      ids(await controller.selectBrowserDeck(null), matches, 'all decks');
+
+      await controller.updateMode(BrowserColumnMode.notes);
+      await query(controller, composedQuery, [first, second]);
+      await query(controller, '($composedQuery OR $aQuery)', [
+        first, second, mediaA,
+      ]);
+      await query(
+        controller,
+        '-$composedQuery',
+        knownNotes.where((id) => id != first && id != second).toList(),
+      );
+
+      await storage.writeCollectionConfig('normalize_note_text', false);
+      await query(controller, decomposedQuery, [raw]);
+      await query(controller, composedQuery, [first, second]);
+      await storage.writeCollectionConfig('normalize_note_text', true);
+      await query(controller, decomposedQuery, [first, second]);
+
+      // The real storage edit is independent of this browser. Its next
+      // unchanged mode or selector request must resolve fresh note IDs.
+      final edited = (await storage.getNote(second))!..setField(0, 'edited');
+      edited.prepareForUpdate(basicNotetype, normalizeText: true);
+      await storage.updateNote(edited);
+      final afterEdit = snapshot();
+      ids(
+        await controller.updateMode(BrowserColumnMode.notes),
+        [first],
+        'unchanged mode refreshes duplicate context after note edit',
+      );
+      expect(snapshot(), afterEdit);
+      ids(
+        await controller.selectBrowserDeck(null),
+        [first],
+        'unchanged browser selector refreshes duplicate context',
+      );
+      expect(snapshot(), afterEdit);
+      await query(controller, composedQuery, [first]);
+      await query(controller, 'dupe:$mid,edited', [second]);
+      await runtime.flushPendingWrites();
+
+      final persisted = snapshot();
+      final oldStorage = storage;
+      await runtime.close();
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      storage = runtime.storage!;
+      expect(storage, isNot(same(oldStorage)));
+      expect(snapshot(), persisted);
+      final reopened = await browser();
+      await query(reopened, composedQuery, firstCards);
+      await query(reopened, decomposedQuery, firstCards);
+      await query(reopened, aQuery, mediaACards);
+      await query(reopened, bQuery, mediaBCards);
+      await query(reopened, 'dupe:$mid,edited', secondCards);
+      await reopened.updateMode(BrowserColumnMode.notes);
+      await query(reopened, composedQuery, [first]);
+      await query(reopened, 'dupe:$mid,edited', [second]);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'local Browser resolves named field ordinals in real SQLite after reopen',
+    () async {
+      final types = await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      );
+      final reversed = types.firstWhere(
+        (type) =>
+            type.templates.length == 2 &&
+            type.fields.length == 2 &&
+            type.fields[0].name == 'Front' &&
+            type.fields[1].name == 'Back',
+      );
+      // No notes of this type exist yet. Exchange field names in the disposable
+      // fixture before inserting notes; both template field names still exist.
+      for (final (ordinal, name) in [
+        (0, '__local_field_fixture_swap__'),
+        (1, 'Front'),
+        (0, 'Back'),
+      ]) {
+        database.execute('UPDATE fields SET name=? WHERE ntid=? AND ord=?', [
+          name,
+          reversed.id.value.toInt(),
+          ordinal,
+        ]);
+      }
+      final swapped = (await storage.getNotetypesByIds([reversed.id])).single;
+      expect(swapped.fields.map((field) => field.name), ['Back', 'Front']);
+      expect(swapped.fields.map((field) => field.ord), [0, 1]);
+
+      final target = await storage.getOrCreateNormalDeck('Field target');
+      final outside = await storage.getOrCreateNormalDeck('Field outside');
+      var guidSeed = 300;
+      Future<(Int64, List<Int64>)> addFixture(
+        models.Notetype type,
+        String front,
+        String back,
+        Int64 deck, {
+        int siblings = 1,
+      }) async {
+        final note = models.Note.newNote(
+          type,
+          randomU64: () => BigInt.from(guidSeed++),
+        );
+        for (var index = 0; index < type.fields.length; index++) {
+          note.setField(
+            index,
+            type.fields[index].name == 'Front' ? front : back,
+          );
+        }
+        note.prepareForUpdate(type, normalizeText: false);
+        await storage.addNote(note);
+        final cards = <Int64>[];
+        for (var index = 0; index < siblings; index++) {
+          cards.add(
+            await storage.addCard(
+              models.Card.newCard(
+                noteId: note.id,
+                templateIdx: 0,
+                deckId: deck,
+                due: index,
+              ),
+            ),
+          );
+        }
+        return (note.id, cards);
+      }
+
+      final (first, firstCards) = await addFixture(
+        basicNotetype,
+        'needle',
+        'alpha',
+        target.id,
+        siblings: 2,
+      );
+      final (second, secondCards) = await addFixture(
+        swapped,
+        'needle',
+        'beta',
+        outside.id,
+      );
+      final (wrongBasic, wrongBasicCards) = await addFixture(
+        basicNotetype,
+        'other',
+        'needle',
+        target.id,
+      );
+      final (wrongSwapped, wrongSwappedCards) = await addFixture(
+        swapped,
+        'other',
+        'needle',
+        outside.id,
+      );
+      final (blank, blankCards) = await addFixture(
+        basicNotetype,
+        '',
+        'needle',
+        target.id,
+      );
+      final (accent, accentCards) = await addFixture(
+        swapped,
+        'Café',
+        'alpha',
+        outside.id,
+      );
+      await runtime.flushPendingWrites();
+
+      Map<String, List<List<Object?>>> snapshot() => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid, type'),
+          ('notetypes', 'id'),
+          ('fields', 'ntid, ord'),
+          ('templates', 'ntid, ord'),
+        ])
+          table: [
+            for (final row in database.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      final knownCards = [
+        ...cardIds,
+        ...firstCards,
+        ...secondCards,
+        ...wrongBasicCards,
+        ...wrongSwappedCards,
+        ...blankCards,
+        ...accentCards,
+      ];
+      final knownNotes = [
+        ...noteIds,
+        first,
+        second,
+        wrongBasic,
+        wrongSwapped,
+        blank,
+        accent,
+      ];
+      final matches = [...firstCards, ...secondCards];
+
+      Future<CollectionCardBrowserController> browser() async {
+        final controller = CollectionCardBrowserController(
+          runtime,
+          preferences: preferences,
+        );
+        await controller.load();
+        await controller.selectBrowserDeck(null);
+        await controller.updateMode(BrowserColumnMode.cards);
+        return controller;
+      }
+
+      void ids(
+        CardBrowserSnapshot result,
+        List<Int64> expected,
+        String reason,
+      ) => expect(
+        result.rows.map((row) => row.id.bigValue),
+        unorderedEquals(expected.map((id) => BigInt.parse(id.toString()))),
+        reason: reason,
+      );
+
+      Future<void> query(
+        CollectionCardBrowserController controller,
+        String search,
+        List<Int64> expected,
+      ) async {
+        final before = snapshot();
+        ids(await controller.search(search), expected, search);
+        expect(snapshot(), before);
+      }
+
+      final controller = await browser();
+      await query(controller, 'Front:needle', matches);
+      await query(controller, 'fRoNt:needle', matches);
+      await query(controller, 'Fro*:need*', matches);
+      await query(controller, '*:needle', [
+        ...matches,
+        ...wrongBasicCards,
+        ...wrongSwappedCards,
+        ...blankCards,
+      ]);
+      await query(controller, 'UnknownField:needle', []);
+      await query(controller, 'Front:', blankCards);
+      await query(
+        controller,
+        '-Front:',
+        knownCards.where((id) => !blankCards.contains(id)).toList(),
+      );
+      await query(controller, r'Front:re:^needle$', matches);
+      await query(controller, 'Front:nc:Cafe', accentCards);
+      await query(
+        controller,
+        '(Front:needle OR Front:nc:Cafe) -Back:alpha',
+        secondCards,
+      );
+      await query(
+        controller,
+        '-Front:needle',
+        knownCards.where((id) => !matches.contains(id)).toList(),
+      );
+      await query(controller, 'Front:needle', matches);
+      ids(
+        await controller.selectBrowserDeck(target.id),
+        firstCards,
+        'target deck',
+      );
+      ids(
+        await controller.selectBrowserDeck(outside.id),
+        secondCards,
+        'outside deck',
+      );
+      ids(await controller.selectBrowserDeck(null), matches, 'all decks');
+
+      await controller.updateMode(BrowserColumnMode.notes);
+      await query(controller, 'Front:needle', [first, second]);
+      await query(controller, 'Front:', [blank]);
+      await query(
+        controller,
+        '-Front:',
+        knownNotes.where((id) => id != blank).toList(),
+      );
+      await query(controller, 'Front:nc:Cafe', [accent]);
+      await query(controller, '(Front:needle OR Front:nc:Cafe) -Back:alpha', [
+        second,
+      ]);
+      await query(controller, '*:needle', [
+        first,
+        second,
+        wrongBasic,
+        wrongSwapped,
+        blank,
+      ]);
+      await query(controller, 'Front:needle', [first, second]);
+
+      final edited = (await storage.getNote(first))!..setField(0, 'edited');
+      edited.prepareForUpdate(basicNotetype, normalizeText: false);
+      await storage.updateNote(edited);
+      final afterEdit = snapshot();
+      ids(await controller.updateMode(BrowserColumnMode.notes), [
+        second,
+      ], 'same mode refreshes named-field search after external edit');
+      expect(snapshot(), afterEdit);
+      ids(await controller.selectBrowserDeck(null), [
+        second,
+      ], 'same selector refreshes named-field search');
+      expect(snapshot(), afterEdit);
+      await query(controller, 'Front:edited', [first]);
+      await runtime.flushPendingWrites();
+      final persisted = snapshot();
+      final oldStorage = storage;
+      await runtime.close();
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      storage = runtime.storage!;
+      expect(storage, isNot(same(oldStorage)));
+      expect(snapshot(), persisted);
+      final reopened = await browser();
+      await query(reopened, 'Front:needle', secondCards);
+      await query(reopened, 'Front:edited', firstCards);
+      await query(reopened, 'Front:', blankCards);
+      await query(reopened, 'Front:nc:Cafe', accentCards);
+      await reopened.updateMode(BrowserColumnMode.notes);
+      await query(reopened, 'Front:needle', [second]);
+      await query(reopened, 'Front:edited', [first]);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'named field search cannot publish rows across a same-profile reopen',
+    () async {
+      final prefs = _FieldSearchColumnBarrier();
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: prefs,
+      );
+      await controller.load();
+      await controller.selectBrowserDeck(null);
+      await controller.updateMode(BrowserColumnMode.cards);
+      prefs.armed.complete();
+      final pending = controller.search('Front:Question*');
+      final rejected = expectLater(pending, throwsStateError);
+      try {
+        // The real catalog/search and row reads are complete; only the column
+        // preference read is paused before snapshot publication.
+        await prefs.entered.future.timeout(const Duration(seconds: 10));
+        final previous = storage;
+        await runtime.close();
+        await runtime.openOrCreate(
+          ProfileId.defaultId,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+        storage = runtime.storage!;
+        expect(storage, isNot(same(previous)));
+        final changed = (await storage.getNote(noteIds.first))!
+          ..setField(0, 'Changed after reopen');
+        changed.prepareForUpdate(basicNotetype, normalizeText: false);
+        await storage.updateNote(changed);
+      } finally {
+        prefs.release.complete();
+      }
+      await rejected;
+      final fresh = await controller.search('Front:Question*');
+      expect(fresh.rows.map((row) => row.id.bigValue), [
+        BigInt.parse(cardIds.last.toString()),
+      ]);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
   test('empty cards distinguish missing cloze and rendering failure', () async {
     final repository = CollectionDeckPickerRepository(runtime);
     final type = (await storage.getNotetypesByIds(
@@ -2887,6 +3693,21 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       expect(controller.collectionUndoGeneration, generation);
     },
   );
+}
+
+class _FieldSearchColumnBarrier extends SharedPreferencesAsync {
+  final armed = Completer<void>();
+  final entered = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<String?> getString(String key) async {
+    if (armed.isCompleted && key == 'activeCols' && !entered.isCompleted) {
+      entered.complete();
+      await release.future;
+    }
+    return super.getString(key);
+  }
 }
 
 class _Images

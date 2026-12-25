@@ -875,6 +875,23 @@ typedef EditorMediaBeforeNoteWrite =
       bool normalizeNoteText,
     );
 
+typedef StatisticsScheduledCard = ({
+  int type,
+  int queue,
+  int interval,
+  int due,
+  int originalDue,
+  Int64 originalDeckId,
+});
+
+/// Raw SM-2 factor and actual decoded per-card FSRS memory presence.
+typedef StatisticsEaseCard = ({int? factor, bool hasMemoryState});
+
+typedef StatisticsReportCardData = ({
+  Map<Int64, StatisticsScheduledCard> scheduledCards,
+  Map<Int64, StatisticsEaseCard> easeCards,
+});
+
 final class CollectionSqliteStorage
     implements CollectionOpenDatabase, CollectionSchemaMigrationDatabase {
   static const _validFsrsParameterCounts = {0, 17, 19, 21};
@@ -951,25 +968,7 @@ final class CollectionSqliteStorage
   Future<Map<Int64, ({int type, int queue, int interval})>> statisticsCards(
     String search,
   ) async {
-    Set<BigInt>? ids;
-    if (search.trim().isNotEmpty) {
-      final nodes = searchParser.parse(search);
-      final ctx = await _fsrsSimulatorSearchContext([search]);
-      final plan = compileSearchSqlWithSort(
-        nodes.length == 1 ? nodes.single : searchParser.GroupNode(nodes),
-        timing: _filteredSearchTiming(),
-        currentDeckName: ctx.currentDeckName,
-        deckIdsByPreset: ctx.deckIdsByPreset,
-        deckIdsWithChildren: ctx.deckIdsWithChildren,
-        regexFieldsByNotetype: ctx.regexFieldsByNotetype,
-        normalizeNoteText: ctx.normalizeNoteText,
-        textSearchContext: ctx.textSearchContext,
-        fieldSearchContext: ctx.fieldSearchContext,
-        duplicatesContext: ctx.duplicatesContext,
-        sortOrder: const SearchSqlSortOrder.none(),
-      );
-      ids = (await executeSearchPlan(plan)).toSet();
-    }
+    final ids = search.trim().isEmpty ? null : await _statisticsCardIds(search);
     final result = <Int64, ({int type, int queue, int interval})>{};
     for (final row in _database.select('SELECT id,type,queue,ivl FROM cards')) {
       final id = _readInt64(row['id']);
@@ -982,6 +981,79 @@ final class CollectionSqliteStorage
       }
     }
     return result;
+  }
+
+  /// The same selected-card projection, including the scheduling fields needed
+  /// by statistics graphs. All chart inputs come from one selected-card scan.
+  Future<Map<Int64, StatisticsScheduledCard>> statisticsCardsWithSchedule(
+    String search, {
+    DateTime? now,
+  }) async => (await _statisticsReportCardData(
+    search,
+    now: now,
+    includeEase: false,
+  )).scheduledCards;
+
+  /// Enrich the existing selected-card scan for the actual statistics report.
+  /// The legacy scheduled projection does not decode or validate ease data.
+  Future<StatisticsReportCardData> statisticsCardsForReport(
+    String search, {
+    DateTime? now,
+  }) => _statisticsReportCardData(search, now: now, includeEase: true);
+
+  Future<StatisticsReportCardData> _statisticsReportCardData(
+    String search, {
+    DateTime? now,
+    required bool includeEase,
+  }) async {
+    final ids = search.trim().isEmpty
+        ? null
+        : await _statisticsCardIds(search, now: now);
+    final result = <Int64, StatisticsScheduledCard>{};
+    final ease = <Int64, StatisticsEaseCard>{};
+    for (final row in _database.select(
+      includeEase
+          ? 'SELECT id,type,queue,ivl,due,odue,odid,factor,data FROM cards ORDER BY id'
+          : 'SELECT id,type,queue,ivl,due,odue,odid FROM cards ORDER BY id',
+    )) {
+      final id = _readInt64(row['id']);
+      if (ids == null || ids.contains(BigInt.parse(id.toString()))) {
+        result[id] = (
+          type: row['type'] as int,
+          queue: row['queue'] as int,
+          interval: _requiredUnsigned(row['ivl'], 32, 'ivl'),
+          due: _optionalInt32(row['due']) ?? 0,
+          originalDue: _optionalInt32(row['odue']) ?? 0,
+          originalDeckId: _readInt64(row['odid']),
+        );
+        if (includeEase) {
+          ease[id] = (
+            factor: _optionalUnsigned(row['factor'], 16),
+            hasMemoryState: _cardData(row['data']).memoryState != null,
+          );
+        }
+      }
+    }
+    return (scheduledCards: result, easeCards: ease);
+  }
+
+  Future<Set<BigInt>> _statisticsCardIds(String search, {DateTime? now}) async {
+    final nodes = searchParser.parse(search);
+    final ctx = await _fsrsSimulatorSearchContext([search]);
+    final plan = compileSearchSqlWithSort(
+      nodes.length == 1 ? nodes.single : searchParser.GroupNode(nodes),
+      timing: _filteredSearchTiming(now: now),
+      currentDeckName: ctx.currentDeckName,
+      deckIdsByPreset: ctx.deckIdsByPreset,
+      deckIdsWithChildren: ctx.deckIdsWithChildren,
+      regexFieldsByNotetype: ctx.regexFieldsByNotetype,
+      normalizeNoteText: ctx.normalizeNoteText,
+      textSearchContext: ctx.textSearchContext,
+      fieldSearchContext: ctx.fieldSearchContext,
+      duplicatesContext: ctx.duplicatesContext,
+      sortOrder: const SearchSqlSortOrder.none(),
+    );
+    return (await executeSearchPlan(plan)).toSet();
   }
 
   /// Returns whether a Core search matches at least one card in this
@@ -1550,19 +1622,7 @@ final class CollectionSqliteStorage
     );
     final fieldSearchContext =
         searchNodes.any((node) => node is searchParser.SingleFieldSearch)
-        ? SearchSqlFieldContext([
-            for (final notetype in notetypes)
-              SearchSqlNotetypeFields(
-                notetypeId: BigInt.parse(notetype.id.value.toString()),
-                fields: [
-                  for (var index = 0; index < notetype.fields.length; index++)
-                    SearchSqlField(
-                      name: notetype.fields[index].name,
-                      ordinal: notetype.fields[index].ord ?? index,
-                    ),
-                ],
-              ),
-          ])
+        ? _fieldSearchContextFromNotetypes(notetypes)
         : null;
     final includedRegexContexts = <RegexNotetypeSearchContext>[];
     final includedTextContexts = <TextNotetypeSearchContext>[];
@@ -1607,13 +1667,10 @@ final class CollectionSqliteStorage
           node is searchParser.RegexSearch ||
           node is searchParser.WordBoundary,
     );
-    final needsDuplicates = searchNodes.whereType<searchParser.Duplicates>();
-    final duplicatesContext = needsDuplicates.isEmpty
-        ? null
-        : SearchSqlDuplicatesContext([
-            for (final duplicate in needsDuplicates)
-              _simulatorDuplicateSearchMatch(duplicate, normalizeNoteText),
-          ]);
+    final duplicatesContext = resolveDuplicateSearchContext(
+      searchNodes.whereType<searchParser.Duplicates>(),
+      normalizeNoteText: normalizeNoteText,
+    );
     return (
       deckIdsByPreset: deckIdsByPreset,
       deckIdsWithChildren: deckIdsWithChildren,
@@ -1633,6 +1690,30 @@ final class CollectionSqliteStorage
       duplicatesContext: duplicatesContext,
     );
   }
+
+  /// Resolves named-field searches against the actual collection catalog.
+  /// Callers should only request this context when a predicate needs it;
+  /// all-field aliases do not need to load note types.
+  Future<SearchSqlFieldContext> resolveFieldSearchContext() async =>
+      _fieldSearchContextFromNotetypes(
+        await getNotetypesByIds(await getAllNotetypeIds()),
+      );
+
+  SearchSqlFieldContext _fieldSearchContextFromNotetypes(
+    Iterable<Notetype> notetypes,
+  ) => SearchSqlFieldContext([
+    for (final notetype in notetypes)
+      SearchSqlNotetypeFields(
+        notetypeId: BigInt.parse(notetype.id.value.toString()),
+        fields: [
+          for (var index = 0; index < notetype.fields.length; index++)
+            SearchSqlField(
+              name: notetype.fields[index].name,
+              ordinal: notetype.fields[index].ord ?? index,
+            ),
+        ],
+      ),
+  ]);
 
   Iterable<searchParser.SearchNode> _searchNodes(searchParser.Node node) sync* {
     switch (node) {
@@ -1665,7 +1746,26 @@ final class CollectionSqliteStorage
     return ranges;
   }
 
-  SearchSqlDuplicateMatch _simulatorDuplicateSearchMatch(
+  /// Resolves duplicate predicates against the current collection without
+  /// modifying notes or config. Each predicate keeps its original query text
+  /// for SQL compilation; checksum matches are verified against the full
+  /// stripped first field, so collisions do not produce false matches. Hosts
+  /// with a captured search configuration can pass its normalization value.
+  SearchSqlDuplicatesContext? resolveDuplicateSearchContext(
+    Iterable<searchParser.Duplicates> duplicates, {
+    bool? normalizeNoteText,
+  }) {
+    if (duplicates.isEmpty) return null;
+    final normalize =
+        normalizeNoteText ??
+        _readSearchBooleanConfig('normalize_note_text', defaultValue: true);
+    return SearchSqlDuplicatesContext([
+      for (final duplicate in duplicates)
+        _duplicateSearchMatch(duplicate, normalize),
+    ]);
+  }
+
+  SearchSqlDuplicateMatch _duplicateSearchMatch(
     searchParser.Duplicates duplicate,
     bool normalizeNoteText,
   ) {
@@ -2933,6 +3033,176 @@ INSERT OR REPLACE INTO cards (
     if (map.length != to ||
         map.any((i) => i < -1 || i >= from || (i >= 0 && !used.add(i))))
       throw StateError('Invalid editor mapping');
+  }
+
+  /// Changes only the stored sort field and its derived per-note sort text.
+  /// A full note-type snapshot and caller lifecycle lease are required.
+  Future<Notetype> updateNotetypeSortField({
+    required Notetype expected,
+    required int newOrdinal,
+    required void Function() verifyOwner,
+  }) async {
+    final expectedBytes = List<int>.unmodifiable(
+      expected.toProto().writeToBuffer(),
+    );
+    final id = expected.id;
+    final sqlId = _toSqlInt64(id.value);
+    Future<Notetype> loadCurrent() async {
+      verifyOwner();
+      final types = await getNotetypesByIds([id]);
+      verifyOwner();
+      if (types.length != 1) throw StateError('Note type no longer exists');
+      return types.single;
+    }
+
+    void validate(Notetype current) {
+      if (!_sameBytes(current.toProto().writeToBuffer(), expectedBytes)) {
+        throw StateError('The note type changed before sort field update');
+      }
+      final width = current.fields.length;
+      if (width == 0 ||
+          current.config.sortFieldIdx >= width ||
+          current.config.sortFieldIdx < 0 ||
+          newOrdinal < 0 ||
+          newOrdinal >= width ||
+          current.fields.indexed.any((entry) => entry.$2.ord != entry.$1)) {
+        throw StateError('Invalid note type field ordinals');
+      }
+    }
+
+    List<({Int64 id, String fields, String sortText})> noteInputs(int width) {
+      final notes = <({Int64 id, String fields, String sortText})>[];
+      for (final row in _database.select(
+        'SELECT id,flds FROM notes WHERE mid=? ORDER BY id',
+        [sqlId],
+      )) {
+        final raw = row['flds'];
+        if (raw is! String) throw const FormatException('Invalid note fields');
+        final fields = raw.split('\x1f');
+        if (fields.length != width) {
+          throw const FormatException(
+            'Note field width does not match note type',
+          );
+        }
+        notes.add((
+          id: _readInt64(row['id']),
+          fields: raw,
+          sortText: stripHtmlPreservingMediaFilenames(fields[newOrdinal]),
+        ));
+      }
+      return notes;
+    }
+
+    void requireOneChange() {
+      if (_database.select('SELECT changes()').single.columnAt(0) != 1) {
+        throw StateError('Sort field update affected an unexpected row count');
+      }
+    }
+
+    void verifyNoteInputs(
+      List<({Int64 id, String fields, String sortText})> inputs,
+      int nowSecs,
+    ) {
+      final count = _database
+          .select('SELECT count(*) FROM notes WHERE mid=?', [sqlId])
+          .single
+          .columnAt(0);
+      if (count != inputs.length) throw StateError('Note membership changed');
+      for (final note in inputs) {
+        // SQLite gives sfld numeric affinity. Compare with that column's
+        // affinity, rather than demanding a numeric-looking string stay TEXT.
+        final rows = _database.select(
+          'SELECT flds,sfld=? AS matches,mod,usn FROM notes WHERE id=? AND mid=?',
+          [note.sortText, _toSqlInt64(note.id), sqlId],
+        );
+        if (rows.length != 1 ||
+            rows.single['flds'] != note.fields ||
+            rows.single['matches'] != 1 ||
+            _readInt64(rows.single['mod']) != Int64(nowSecs) ||
+            rows.single['usn'] != -1) {
+          throw StateError('Sort field derived note values did not match');
+        }
+      }
+    }
+
+    final original = await loadCurrent();
+    validate(original);
+    // A valid same-ordinal request is read-only and must not enter the
+    // journal, which normally increments a step and invalidates Redo.
+    if (newOrdinal == original.config.sortFieldIdx) return original;
+    noteInputs(original.fields.length);
+    verifyOwner();
+
+    late Notetype updated;
+    late List<({Int64 id, String fields, String sortText})> inputs;
+    late int nowSecs;
+    var persistenceUnconfirmed = false;
+    await runUndoableCollectionOperation(
+      label: 'Change sort field',
+      operation: CollectionUndoOperation.custom,
+      advanceCounterOnCommitOnly: true,
+      apply: () async {
+        final live = await loadCurrent();
+        validate(live);
+        // Revalidate every raw input before any write under BEGIN EXCLUSIVE.
+        inputs = noteInputs(live.fields.length);
+        final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+        nowSecs = now ~/ 1000;
+        final schema = editorSchema;
+        final config = live.config.deepCopy()..sortFieldIdx = newOrdinal;
+        updated = Notetype(
+          id: live.id,
+          name: live.name,
+          mtimeSecs: Int64(nowSecs),
+          usn: -1,
+          fields: live.fields,
+          templates: live.templates,
+          config: config,
+        );
+        verifyOwner();
+        _database.execute(
+          'UPDATE notetypes SET mtime_secs=?,usn=-1,config=? WHERE id=?',
+          [nowSecs, Uint8List.fromList(config.writeToBuffer()), sqlId],
+        );
+        requireOneChange();
+        for (final note in inputs) {
+          _database.execute(
+            'UPDATE notes SET sfld=?,mod=?,usn=-1 WHERE id=? AND mid=?',
+            [note.sortText, nowSecs, _toSqlInt64(note.id), sqlId],
+          );
+          requireOneChange();
+        }
+        _advanceEditorSchema(now);
+        if (editorSchema <= schema) {
+          throw StateError('Sort field schema generation did not advance');
+        }
+        final readback = await loadCurrent();
+        if (!_sameBytes(
+          readback.toProto().writeToBuffer(),
+          updated.toProto().writeToBuffer(),
+        )) {
+          throw StateError('Sort field note type did not match before commit');
+        }
+        verifyNoteInputs(inputs, nowSecs);
+      },
+      verifyBeforeCommit: verifyOwner,
+      onPersistenceUnconfirmed: () => persistenceUnconfirmed = true,
+    );
+    if (persistenceUnconfirmed) {
+      throw StateError(
+        'Sort field committed but persistence is unconfirmed; reload before retrying',
+      );
+    }
+    final saved = await loadCurrent();
+    if (!_sameBytes(
+      saved.toProto().writeToBuffer(),
+      updated.toProto().writeToBuffer(),
+    )) {
+      throw StateError('Saved sort field could not be confirmed');
+    }
+    verifyNoteInputs(inputs, nowSecs);
+    verifyOwner();
+    return saved;
   }
 
   Future<void> restructureEditorTemplates(
@@ -6382,9 +6652,10 @@ GROUP BY deck_id
     void Function(CollectionUndoReceipt receipt)? onReceipt,
     void Function()? verifyBeforeCommit,
     void Function()? onPersistenceUnconfirmed,
+    bool advanceCounterOnCommitOnly = false,
   }) async {
     final operationDone = await _acquireCollectionUndoOperation();
-    _collectionUndoStepCounter++;
+    if (!advanceCounterOnCommitOnly) _collectionUndoStepCounter++;
     try {
       await beginExclusive();
       final externalMutationGeneration =
@@ -6421,6 +6692,7 @@ GROUP BY deck_id
         }
         return false;
       }
+      if (advanceCounterOnCommitOnly) _collectionUndoStepCounter++;
       final hasChangeset = changeset?.isNotEmpty == true;
       final capturedChanges = hasChangeset
           ? _collectionUndoChangesFromChangeset(changeset!)

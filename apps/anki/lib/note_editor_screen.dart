@@ -4,7 +4,7 @@
  */
 
 import 'dart:async';
-import 'dart:convert' show HtmlEscape, HtmlEscapeMode, utf8;
+import 'dart:convert' show HtmlEscape, HtmlEscapeMode, jsonDecode, utf8;
 
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:pasteboard/pasteboard.dart' show Pasteboard;
@@ -31,23 +31,73 @@ import 'l10n/app_localizations.dart';
 import 'card_template_editor_screen.dart';
 import 'note_editor_media.dart';
 
+/// Read the AnkiDroid legacy field metadata without modifying its raw bytes.
+/// Only language[-script][-region] can be faithfully conveyed to Flutter's
+/// locale hint. Undetermined languages, variants, extensions and malformed
+/// values remain untouched. A syntactically valid hint does not guarantee
+/// an installed or supporting input method.
+Locale? noteFieldInputLocale(List<int> other) {
+  if (other.isEmpty) return null;
+  try {
+    final metadata = jsonDecode(utf8.decode(other));
+    if (metadata is! Map<String, dynamic>) return null;
+    final tag = metadata['ad-hint-locale'];
+    if (tag is! String) return null;
+    final match = RegExp(
+      r'^([A-Za-z]{2,3})(?:-([A-Za-z]{4}))?(?:-([A-Za-z]{2}|[0-9]{3}))?$',
+    ).firstMatch(tag);
+    if (match == null || match.end != tag.length) return null;
+    final language = match.group(1)!.toLowerCase();
+    if (language == 'und') return null;
+    final script = match.group(2);
+    return Locale.fromSubtags(
+      languageCode: language,
+      scriptCode: script == null
+          ? null
+          : '${script[0].toUpperCase()}${script.substring(1).toLowerCase()}',
+      countryCode: match.group(3)?.toUpperCase(),
+    );
+  } on FormatException {
+    return null;
+  }
+}
+
 /// The fields and tag choices shown for one existing collection note.
 final class NoteEditorContent {
   NoteEditorContent({
     this.owner,
     required List<String> labels,
     required List<String> values,
+    List<Locale?>? fieldInputLocales,
+    List<Int64>? fieldInputIds,
+    this.fieldInputLifecycle,
     List<String> tags = const [],
     List<String> availableTags = const [],
     this.notetypeId,
+    this.isCloze = false,
     this.isImageOcclusion = false,
     this.imageFieldIndex,
     List<NewNoteEditorNoteType> noteTypes = const [],
   }) : labels = List.unmodifiable(labels),
        values = List.unmodifiable(values),
+       fieldInputLocales = fieldInputLocales == null
+           ? null
+           : List.unmodifiable(fieldInputLocales),
+       fieldInputIds = fieldInputIds == null
+           ? null
+           : List.unmodifiable(fieldInputIds),
        tags = List.unmodifiable(tags),
        availableTags = List.unmodifiable(availableTags),
        noteTypes = List.unmodifiable(noteTypes) {
+    if (fieldInputLocales != null &&
+        fieldInputLocales.length != labels.length) {
+      throw ArgumentError('Input locale hints must align with note fields.');
+    }
+    if (fieldInputIds != null && fieldInputIds.length != labels.length) {
+      throw ArgumentError(
+        'Input field identities must align with note fields.',
+      );
+    }
     if (labels.length != values.length) {
       throw ArgumentError(
         'Note field labels and values must have equal length.',
@@ -58,12 +108,42 @@ final class NoteEditorContent {
   final Object? owner;
   final List<String> labels;
   final List<String> values;
+  final List<Locale?>? fieldInputLocales;
+  final List<Int64>? fieldInputIds;
+
+  /// Nonpersistent owner lifecycle captured with the ordered draft field IDs.
+  final Object? fieldInputLifecycle;
   final List<String> tags;
   final List<String> availableTags;
   final Int64? notetypeId;
+  final bool isCloze;
   final bool isImageOcclusion;
   final int? imageFieldIndex;
   final List<NewNoteEditorNoteType> noteTypes;
+
+  NoteEditorContent withFieldInputLocales(List<Locale?>? locales) =>
+      NoteEditorContent(
+        owner: owner,
+        labels: labels,
+        values: values,
+        fieldInputLocales: locales,
+        fieldInputIds: fieldInputIds,
+        fieldInputLifecycle: fieldInputLifecycle,
+        tags: tags,
+        availableTags: availableTags,
+        notetypeId: notetypeId,
+        isCloze: isCloze,
+        isImageOcclusion: isImageOcclusion,
+        imageFieldIndex: imageFieldIndex,
+        noteTypes: noteTypes,
+      );
+}
+
+/// Read-only, owner-bound refresh of an existing draft's locale metadata.
+abstract interface class DraftFieldInputLocalePort {
+  Future<List<Locale?>?> refreshDraftFieldInputLocales(
+    NewNoteEditorDraft draft,
+  );
 }
 
 /// Collection boundary used by the shared editor screen and its widget tests.
@@ -100,11 +180,12 @@ final class NewNoteEditorDraft {
   NewNoteEditorDraft copyWith({
     required Int64 deckId,
     required String deckName,
+    NoteEditorContent? refreshedContent,
   }) => NewNoteEditorDraft(
     notetypeId: notetypeId,
     deckId: deckId,
     deckName: deckName,
-    content: content,
+    content: refreshedContent ?? content,
     noteTypes: noteTypes,
     note: note,
     coreNote: coreNote,
@@ -543,6 +624,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   Int64? get _currentNoteTypeId =>
       _newNoteDraft?.notetypeId ?? _content?.notetypeId;
   int _noteTypeSelectionRevision = 0;
+  int _fieldInputRefreshGeneration = 0;
   bool _committedRetryPending = false;
   bool _committedMediaReviewRequired = false;
   bool _allowPendingRecoveryExit = false;
@@ -667,6 +749,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _fieldFocus.clear();
     _lastField = 0;
     _undoCase.clear();
+    _clozeMenuTarget = null;
     for (final field in _fields) {
       field.dispose();
     }
@@ -769,15 +852,26 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
   }
 
+  List<Locale>? _fieldInputHint(int index) {
+    final content = _content!;
+    if (content.isImageOcclusion || _pendingMask?.index == index) return null;
+    final locale = content.fieldInputLocales?[index];
+    return locale == null ? null : [locale];
+  }
+
   void _duplicate() {
     final source = _content!;
     final seed = NoteEditorContent(
       owner: source.owner,
       labels: source.labels,
       values: [for (final f in _fields) f.text],
+      fieldInputLocales: source.fieldInputLocales,
       tags: _tags,
       availableTags: source.availableTags,
       notetypeId: source.notetypeId,
+      isCloze: source.isCloze,
+      isImageOcclusion: source.isImageOcclusion,
+      imageFieldIndex: source.imageFieldIndex,
       noteTypes: source.noteTypes,
     );
     final media = _draftMedia;
@@ -1014,7 +1108,281 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
   }
 
+  bool get _canInsertCloze =>
+      _content?.isCloze == true &&
+      _content?.isImageOcclusion == false &&
+      _fields.isNotEmpty;
+
+  // Explicit English fallbacks until translation work resumes.
+  static const _clozeNewLabel = 'Cloze deletion (new card)';
+  static const _clozeSameLabel = 'Cloze deletion (same card)';
+  ({int generation, int index, TextEditingController field})? _clozeMenuTarget;
+
+  // Track balanced complete cloze spans without using a regex to infer nesting.
+  // Unknown double-brace structures and malformed IDs are rejected rather
+  // than guessed; wrapping an existing cloze is deliberately not supported.
+  static List<TextRange>? _clozeSpans(String text) {
+    final spans = <TextRange>[];
+    final stack = <int>[];
+    final opener = RegExp(r'\{\{c([0-9]+)::');
+    // A double brace inside protected math/media/HTML is ambiguous to a cloze
+    // scanner. Reject the field rather than treating it as a closing cloze.
+    final tokens = RegExp(r'\{\{|\}\}').allMatches(text).toList();
+    for (final match in _protectedMarkup.allMatches(text)) {
+      final value = match[0]!;
+      if (opener.matchAsPrefix(value)?.end == value.length) continue;
+      if (tokens.any(
+        (token) => token.start < match.end && token.end > match.start,
+      )) {
+        return null;
+      }
+    }
+    if (tokens.isNotEmpty && text.contains('<')) {
+      final document = html.parseFragment(text, generateSpans: true);
+      final nodes = <dom.Node>[document];
+      final textSpans = <TextRange>[];
+      while (nodes.isNotEmpty) {
+        final node = nodes.removeLast();
+        if (node is dom.Element && _clozeRawElements.contains(node.localName)) {
+          continue;
+        }
+        final span = node.sourceSpan;
+        if (node is dom.Text && span != null) {
+          textSpans.add(
+            TextRange(start: span.start.offset, end: span.end.offset),
+          );
+        }
+        nodes.addAll(node.nodes);
+      }
+      if (tokens.any(
+        (token) => !textSpans.any(
+          (span) => span.start <= token.start && token.end <= span.end,
+        ),
+      )) {
+        return null;
+      }
+    }
+    var index = 0;
+    while (index < text.length) {
+      if (text.startsWith('{{', index)) {
+        final match = opener.matchAsPrefix(text, index);
+        final id = match == null ? null : int.tryParse(match.group(1)!);
+        if (match == null || id == null || id < 1 || id > 0x7fffffff) {
+          return null;
+        }
+        stack.add(index);
+        index = match.end;
+      } else if (text.startsWith('}}', index)) {
+        if (stack.isEmpty) return null;
+        spans.add(TextRange(start: stack.removeLast(), end: index + 2));
+        index += 2;
+      } else {
+        index++;
+      }
+    }
+    return stack.isEmpty ? spans : null;
+  }
+
+  static const _clozeRawElements = {
+    'script',
+    'style',
+    'textarea',
+    'title',
+    'xmp',
+    'iframe',
+    'noembed',
+    'noframes',
+    'svg',
+    'math',
+    'plaintext',
+    'option',
+    'select',
+    'template',
+  };
+
+  static bool _splitsSurrogate(String text, int offset) {
+    if (offset <= 0 || offset >= text.length) return false;
+    final previous = text.codeUnitAt(offset - 1);
+    final next = text.codeUnitAt(offset);
+    return previous >= 0xd800 &&
+        previous <= 0xdbff &&
+        next >= 0xdc00 &&
+        next <= 0xdfff;
+  }
+
+  bool _safeClozeSelection(TextEditingValue before, List<TextRange> clozes) {
+    final text = before.text;
+    final selection = before.selection;
+    if (before.composing.isValid ||
+        !selection.isValid ||
+        selection.start < 0 ||
+        selection.end > text.length ||
+        _splitsSurrogate(text, selection.start) ||
+        _splitsSurrogate(text, selection.end)) {
+      return false;
+    }
+    bool overlaps(int start, int end) => selection.isCollapsed
+        ? start < selection.start && selection.start < end
+        : start < selection.end && end > selection.start;
+    if (clozes.any((span) => overlaps(span.start, span.end))) return false;
+    final protected = _protectedMarkup.allMatches(text).toList();
+    if (protected.any((span) => overlaps(span.start, span.end))) return false;
+    // Reject unfinished protected math/media/comment markers, not just
+    // complete spans matched by the existing formatting guard.
+    final markers = RegExp(
+      r'\\[\(\)\[\]]|\[/?(?:latex|\$\$?)\]|\[sound:|<!--|-->',
+      caseSensitive: false,
+    );
+    for (final marker in markers.allMatches(text)) {
+      if (!protected.any(
+        (span) => span.start <= marker.start && span.end >= marker.end,
+      )) {
+        return false;
+      }
+    }
+    for (final ref in RegExp(r'&[a-zA-Z][a-zA-Z0-9]{0,31}').allMatches(text)) {
+      if (overlaps(ref.start, ref.end) &&
+          html.parseFragment(ref[0]!).text != ref[0]) {
+        return false;
+      }
+    }
+    // Reject selected literal braces and hint separators, not just pairs.
+    if (RegExp(r'::|[{}]')
+        .allMatches(text)
+        .any((span) => overlaps(span.start, span.end))) {
+      return false;
+    }
+    // A lone brace adjacent to the insertion can join a new delimiter.
+    // A known existing opener/closer may be adjacent only if post-validation
+    // below confirms both the old and new spans exactly.
+    bool hasUnownedBrace(int offset) {
+      if (offset < 0 || offset >= text.length) return false;
+      final unit = text.codeUnitAt(offset);
+      if (unit != 0x7b && unit != 0x7d) return false;
+      return !clozes.any(
+        (span) =>
+            (span.start <= offset && offset < span.start + 2) ||
+            (span.end - 2 <= offset && offset < span.end),
+      );
+    }
+
+    if (hasUnownedBrace(selection.start - 1) ||
+        hasUnownedBrace(selection.end)) {
+      return false;
+    }
+    if (selection.textInside(text).contains(RegExp('[<>]'))) return false;
+    if (!text.contains('<')) return true;
+    // As in formatting, require a single real source text node. Do not edit
+    // attributes, tags, raw-text elements, or nodes in math/SVG.
+    final document = html.parseFragment(text, generateSpans: true);
+    final pending = <dom.Node>[document];
+    while (pending.isNotEmpty) {
+      final node = pending.removeLast();
+      if (node is dom.Element && _clozeRawElements.contains(node.localName)) {
+        continue;
+      }
+      final span = node.sourceSpan;
+      if (node is dom.Text &&
+          span != null &&
+          span.start.offset <= selection.start &&
+          span.end.offset >= selection.end) {
+        return true;
+      }
+      pending.addAll(node.nodes);
+    }
+    return false;
+  }
+
+  void _insertCloze(int index, {required bool sameCard}) {
+    if (!_canInsertCloze ||
+        _loading ||
+        _saving ||
+        _changingType ||
+        _insertingImage ||
+        _committedRetryPending ||
+        _pendingMask != null ||
+        index < 0 ||
+        index >= _fields.length) {
+      return;
+    }
+    void reject(String message) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+
+    final field = _fields[index];
+    final before = field.value;
+    final values = [for (final controller in _fields) controller.text];
+    final spans = [for (final text in values) _clozeSpans(text)];
+    if (spans.any((value) => value == null)) {
+      reject('Invalid or unsupported cloze markup in a field.');
+      return;
+    }
+    if (!_safeClozeSelection(before, spans[index]!)) {
+      reject(
+        'Cannot add a cloze here. Select plain text or a safe insertion point.',
+      );
+      return;
+    }
+    late final int next;
+    try {
+      next = getNextClozeIndex(values);
+    } on FormatException {
+      reject('Invalid cloze number in a field.');
+      return;
+    }
+    if (next <= 0 || next > 0x7fffffff) {
+      reject('Cloze number is out of range.');
+      return;
+    }
+    final number = sameCard ? (next > 1 ? next - 1 : 1) : next;
+    final selection = before.selection;
+    final prefix = '{{c$number::';
+    final wrapped = '$prefix${selection.textInside(before.text)}}}';
+    final text = before.text.replaceRange(
+      selection.start,
+      selection.end,
+      wrapped,
+    );
+    // The resulting source must have exactly the requested new wrapper and
+    // the same previous spans, shifted only by the inserted delimiters.
+    final delta = wrapped.length - (selection.end - selection.start);
+    final expected = [
+      for (final span in spans[index]!)
+        if (span.end <= selection.start)
+          span
+        else
+          TextRange(start: span.start + delta, end: span.end + delta),
+      TextRange(start: selection.start, end: selection.start + wrapped.length),
+    ];
+    final actual = _clozeSpans(text);
+    if (actual == null ||
+        actual.length != expected.length ||
+        !expected.every(
+          (range) => actual.any(
+            (span) => span.start == range.start && span.end == range.end,
+          ),
+        )) {
+      reject('Cannot add a cloze without changing existing markup.');
+      return;
+    }
+    final nextSelection = selection.isCollapsed
+        ? TextSelection.collapsed(offset: selection.start + prefix.length)
+        : TextSelection(
+            baseOffset: selection.start,
+            extentOffset: selection.start + wrapped.length,
+          );
+    setState(() {
+      _undoCase[index] = (before, text, true);
+      field.value = TextEditingValue(text: text, selection: nextSelection);
+    });
+  }
+
   void _changeCase(int index, String action) {
+    if (action == 'cloze-new' || action == 'cloze-same') {
+      _insertCloze(index, sameCard: action == 'cloze-same');
+      return;
+    }
     final field = _fields[index];
     final before = field.value;
     if (before.composing.isValid) return;
@@ -1625,7 +1993,35 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     !_changingType &&
                     !_insertingImage &&
                     !_committedRetryPending,
+                onOpened: () {
+                  final index = _lastField;
+                  _clozeMenuTarget =
+                      _canInsertCloze && index >= 0 && index < _fields.length
+                      ? (
+                          generation: _generation,
+                          index: index,
+                          field: _fields[index],
+                        )
+                      : null;
+                },
+                onCanceled: () => _clozeMenuTarget = null,
                 onSelected: (value) {
+                  final target = _clozeMenuTarget;
+                  _clozeMenuTarget = null;
+                  if (value == 'cloze-new' || value == 'cloze-same') {
+                    if (!mounted ||
+                        target == null ||
+                        target.generation != _generation ||
+                        target.index != _lastField ||
+                        target.index < 0 ||
+                        target.index >= _fields.length ||
+                        !identical(target.field, _fields[target.index])) {
+                      return;
+                    }
+                    _changeCase(target.index, value);
+                    _focusFor(target.index).requestFocus();
+                    return;
+                  }
                   if (value == 'paste-html') {
                     unawaited(_pasteHtml());
                     return;
@@ -1665,6 +2061,16 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                         '${MaterialLocalizations.of(context).pasteButtonLabel} HTML',
                       ),
                     ),
+                  if (_canInsertCloze) ...[
+                    const PopupMenuItem(
+                      value: 'cloze-new',
+                      child: Text(_clozeNewLabel),
+                    ),
+                    const PopupMenuItem(
+                      value: 'cloze-same',
+                      child: Text(_clozeSameLabel),
+                    ),
+                  ],
                   PopupMenuItem(value: 'upper', child: Text(strings.editUpper)),
                   PopupMenuItem(value: 'lower', child: Text(strings.editLower)),
                   if (_undoCase[_lastField]?.$2 == _fields[_lastField].text)
@@ -1908,6 +2314,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       ('b', strings.editBold, Icons.format_bold),
                       ('i', strings.editItalic, Icons.format_italic),
                       ('u', strings.editUnderline, Icons.format_underline),
+                      if (_canInsertCloze) ...[
+                        ('cloze-new', _clozeNewLabel, Icons.add_box_outlined),
+                        ('cloze-same', _clozeSameLabel, Icons.content_copy),
+                      ],
                       (
                         'undo',
                         _undoCase[_lastField]?.$3 == false
@@ -1950,6 +2360,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       controller: _fields[index],
                       readOnly: _pendingMask?.index == index,
                       focusNode: _focusFor(index),
+                      hintLocales: _fieldInputHint(index),
                       onChanged: (_) => setState(() {
                         _lastField = index;
                         _undoCase.remove(index);
@@ -2438,11 +2849,15 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             owner: refreshedContent?.owner ?? _content!.owner,
             labels: refreshedContent?.labels ?? _content!.labels,
             values: refreshedContent?.values ?? _content!.values,
+            fieldInputLocales: refreshedContent == null
+                ? _content!.fieldInputLocales
+                : refreshedContent.fieldInputLocales,
             tags: refreshedContent?.tags ?? _content!.tags,
             availableTags:
                 refreshedContent?.availableTags ?? _content!.availableTags,
             notetypeId: refreshedContent?.notetypeId ?? _content!.notetypeId,
             noteTypes: refreshedContent?.noteTypes ?? noteTypes,
+            isCloze: refreshedContent?.isCloze ?? _content!.isCloze,
             isImageOcclusion:
                 refreshedContent?.isImageOcclusion ??
                 _content!.isImageOcclusion,
@@ -2471,16 +2886,69 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   Future<void> _openCardTemplateEditor() async {
     final port = widget.port;
-    if (port is! CardTemplateEditorPort || _newNoteDraft == null) return;
+    final draft = _newNoteDraft;
+    if (port is! CardTemplateEditorPort || draft == null) return;
     final templatePort = port as CardTemplateEditorPort;
+    final generation = _generation;
+    final refreshGeneration = ++_fieldInputRefreshGeneration;
+    var attemptedRestore = false;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => CardTemplateEditorScreen(
           port: templatePort,
-          notetypeId: _newNoteDraft!.notetypeId,
+          notetypeId: draft.notetypeId,
+          onRestoreAttempted: (id) {
+            if (id == draft.notetypeId) attemptedRestore = true;
+          },
         ),
       ),
     );
+    bool isCurrent(NewNoteEditorDraft expected) =>
+        mounted &&
+        generation == _generation &&
+        refreshGeneration == _fieldInputRefreshGeneration &&
+        identical(widget.port, port) &&
+        identical(_newNoteDraft, expected) &&
+        !_saving &&
+        !_changingType &&
+        !_insertingImage &&
+        _content != null;
+    if (!attemptedRestore || !isCurrent(draft)) return;
+
+    // A restore can have committed even when its readback failed. Drop stale
+    // hints before a bounded read; never reload the draft or its live fields.
+    NewNoteEditorDraft withHints(
+      NewNoteEditorDraft current,
+      List<Locale?>? hints,
+    ) => current.copyWith(
+      deckId: current.deckId,
+      deckName: current.deckName,
+      refreshedContent: current.content.withFieldInputLocales(hints),
+    );
+    final cleared = withHints(draft, null);
+    setState(() {
+      _newNoteDraft = cleared;
+      _content = _content!.withFieldInputLocales(null);
+    });
+    if (port is! DraftFieldInputLocalePort) return;
+    try {
+      final hints = await (port as DraftFieldInputLocalePort)
+          .refreshDraftFieldInputLocales(draft)
+          .timeout(const Duration(seconds: 2));
+      if (!isCurrent(cleared) ||
+          hints == null ||
+          hints.length != draft.content.labels.length ||
+          !listEquals(_content!.labels, draft.content.labels)) {
+        return;
+      }
+      setState(() {
+        _newNoteDraft = withHints(cleared, hints);
+        _content = _content!.withFieldInputLocales(hints);
+      });
+    } catch (_) {
+      // Metadata is unavailable or belongs to a replaced collection. Manual
+      // note editing remains available, without claiming a stale hint.
+    }
   }
 }
 

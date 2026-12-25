@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（312）
+## IMPLEMENTED（321）
 - [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
 - [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
 
@@ -156,6 +156,9 @@
 - [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 — `card_browser_screen_test.dart`及controller tests检查替身交互；重启持久性/真实存储需核实
 - [A10-20](areas/A10.md) 浏览器打开、结果操作、预览/编辑及返回路径 — `card_browser_screen_test.dart`和preview/controller测试为局部替身；不覆盖Android系统返回或持久写入
 - [A10-21](areas/A10.md) 本地浏览器 preset: — [实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51375980774/job/158732951517)：真实 SQLite 中两种预设，普通及筛选牌组原始 did，Cards/Notes 精确命中；引号、未知/空预设、否定/分组及冷重开后数据不变。未实测 Web 的 preset: 用户路径或各端对照。
+- [A10-22](areas/A10.md) 本地浏览器 dupe: — [#630 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51487919178/job/159116220613)：真实 SQLite 首字段匹配、HTML/媒体文件名、规范化开关、校验和碰撞排除、异类型/非首字段排除、Cards/Notes、复合语法、修改后刷新、冷重开及表和媒体不变；1402 通过、2 跳过。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51487919178/job/159116220360) 623 通过（含 FSRS 重复查询）；未实测 Web 的 dupe: 用户路径或各端/Core 对照。
+- [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — [#636 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51604967171/job/159502732864)：两种真实笔记类型的同名字段异序、错误字段排除、Cards/Notes、通配/空/未知/正则/去组合符、否定分组、牌组筛选、编辑刷新及冷重开，查询不改数据；同一资料库关闭重开后拒绝旧查询结果。1407 通过、2 跳过。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51604967171/job/159502732905) 623 通过（含 FSRS 命名字段及禁用规范化）；[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51604967171/job/159502732375) 与 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51604967171/job/159502732707) 通过，未实测 Web 命名字段用户路径或各端/Core 对照。
+- [A10-24](areas/A10.md) 本地浏览器 deck:current — [#628 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51459603285/job/159021285915)：真实 SQLite 父/子牌组、相似名称排除、筛选牌组原始 odid，Cards/Notes 精确命中，独立浏览器筛选、同查询切换当前牌组、改名并复用旧名、缺失当前牌组回退及冷重开后笔记/卡片/复习记录不变；1401 通过、2 跳过。尚未实测 Web 的 deck:current 用户路径或各端/Core 对照。
 - [A11-01](areas/A11.md) 输入搜索语句并执行浏览器查询，展示卡片/笔记结果 — `test/browser_search_state_effects_test.dart`、`test/browser_search_string_test.dart`验证查询/状态逻辑，不覆盖设备上的集合连接
 - [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — `test/browser_filter_update_test.dart`、`browser_filter_setters_test.dart`、`browser_flag_filter_query_test.dart`、`browser_tag_filter_search_plan_test.dart`；未证明真实Core结果
 - [A11-03](areas/A11.md) 选择牌组范围并与用户查询组合 — `test/browser_selected_deck_update_plan_test.dart`、`browser_has_selected_all_decks_test.dart`；不覆盖Core SQL结果
@@ -222,10 +225,16 @@
 - [A16-01](areas/A16.md) 打开集合统计页并加载报表 — `apps/anki/test/statistics_screen_test.dart`；未覆盖真实 Core/service UI 集成
 - [A16-02](areas/A16.md) 今日回答数和正确率 — `statistics_media_repository_test.dart`；替身数据不能证实Core运行结果
 - [A16-03](areas/A16.md) 查看牌数图并按活跃/暂停/搁置卡片分组 — `statistics_graph_search_test.dart`；需验证卡片分组真实语义和渲染
+- [A16-04](areas/A16.md) 查看新增卡片图 — [#631 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656488)：真实 SQLite 父子/筛选牌组、原始归属、暂停/搁置、日期范围独立及冷重开数据不变；固定日边界与 int64 极值，Widget 图表排序、筛选、加载、空态和错误路径，原间隔图回归，1405 通过、2 跳过。该次 [Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656455)、[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656680) 和 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51590880226/job/159455656103) 通过；未实测 Web 新增图用户路径或同集合 Core 对照，Apple 未运行完成。
+- [A16-05](areas/A16.md) 查看未来到期图 — [#638 实际 Linux Flutter 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51630015821/job/159586745042)：固定秒数/日边界、时间戳阈值和 f32 日负载；真实 SQLite 父子/筛选牌组、原始到期日、暂停与搁置、日期范围及冷重开，非法间隔/原始牌组字段拒绝且不改数据；实际 Widget 积压开关、排序桶、筛选、加载、空态及错误与新增/间隔图回归。1410 通过、2 跳过。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51630015821/job/159586745816) 623 通过；[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51630015821/job/159586745395) 和 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51630015821/job/159586745494) 通过；未实测 Web 未来到期图用户路径、同集合 Core 对照，Apple 未运行完成。
+- [A16-06](areas/A16.md) 查看间隔分布图 — [#625 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51437674882/job/158946625071)：真实临时 SQLite 对照长短及零天间隔、复习/重学牌（含暂停与搁置）、牌组筛选、独立历史范围和冷重开数据不变；本地统计视图验证排序桶、筛选、已知空与未提供图区别、加载及错误状态。1400 通过、2 跳过。Web、各设备及实际跨后端同库对照待验。
+- [A16-09](areas/A16.md) 按小时和回答按钮统计 — [#641 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51649304095/job/159650985561)：固定秒级偏移、原始毫秒边界、有符号截断及各类评分，真实临时 SQLite 牌组过滤与冷重开历史不变；真实可存储 ID 0 与负偏移导致小时不可表示时，小时字段省略而其他图表完整 proto/序列化字节保持一致，物理数据冷重开不变；实际 Widget 验证各时间范围、过滤、已知零与不可用区分。1418 通过、2 跳过，先前图表及填空回归通过。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51649304095/job/159650985623) 623 通过，[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51649304095/job/159650985557) 14 Core 与 8 通用验收及 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51649304095/job/159650985548) 三浏览器通过；不代表实际 Core 与 SQLite 逐桶等价、Web 图表或 Apple 宿主验收。
 - [A16-10](areas/A16.md) 按牌组搜索并切换时间跨度过滤统计 — `statistics_graph_search_test.dart`、`statistics_media_repository_test.dart`；未覆盖搜索语法的完整Core兼容性
 - [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — `reviewer_current_card_info_destination_test.dart`、`browser_card_info_destination_test.dart`、`card_info_screen_test.dart`；导航宿主未由单元测试证明
 - [A16-15](areas/A16.md) 查看单卡复习日志及每次回答详情 — `collection_card_info_controller_test.dart`、`packages/anki_backend_storage/test/revlog_storage_test.dart`；未覆盖Core协议实库
 - [A16-16](areas/A16.md) 仅卡片模式单选可查看卡片信息 — `browser_card_info_destination_test.dart`；未覆盖多选和导航集成
+- [A16-18](areas/A16.md) 记忆保持率 — [#655 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51736380930/job/159936881097)（1444 通过、2 跳过）：三项实际测试验证原始毫秒下界及六时间段、真实文件 SQLite 父/子/过滤/对照牌组各自筛选、31→7→365 天范围、年轻/成熟成功失败四桶、七表与冷重开序列化结果不变、Widget 加载/错误/已知零和缺能力区分。 [SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51736380930/job/159936881303) 624 通过，[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51736380930/job/159936881288) 实际构建、14 Core 与 8 通用验收，[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51736380930/job/159936880776) 三浏览器通过；macOS、Android、Windows 检查通过但并非此图逐端验收。 核对相同时间窗、无数据和非零桶值；仍需同一真实 Core 集合逐桶对照、Web 和各目标设备实际图表验收；iOS 未运行。
+- [A16-19](areas/A16.md) 易度分布 — [#649 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51713172436/job/159861906706)（1435 通过、2 跳过）：原始 u16 易度桶和 f32 中位数、真实临时 SQLite 父子/筛选牌组、非活跃卡、按实际卡片记忆状态排除 FSRS、日期范围独立、冷重开数据不变；异常有效易度输入仅令该图不可用，其他图表完整 proto/序列化字节不变，同资料库生命周期过期查询拒绝，Widget 核验筛选、已知空、不可用与加载/错误。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51713172436/job/159861907017) 624 通过，含实际宽 ID 单次选卡扫描与旧调度投影一致；[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51713172436/job/159861906703) 14 Core 与 8 通用验收，[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51713172436/job/159861906417) 三浏览器通过。仍需同一真实 Core 集合逐桶对照、相同时间窗/无数据/非零桶值及 Web 和各目标宿主实际图表验收；Apple 未运行完成；FSRS 难度统计另见 A16-07，不据此开放图表跳转、打印或 PDF。
 - [A16-21](areas/A16.md) 查看上一张卡片信息 — reviewer_previous_card_info_directive_test.dart 指令测试
 - [A16-22](areas/A16.md) 统计图跳转搜索结果 — statistics_screen_test.dart card count summaries open a matching Card Browser search
 - [A17-01](areas/A17.md) 从文件选择器选择 APKG 并开始导入 — `apps/anki/test/deck_picker_screen_test.dart`、`apps/anki/test/core_collection_flows_test.dart`覆盖局部；未验证系统文件授权与真实Core
@@ -319,14 +328,14 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（125）
+## PARTIAL（119）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-03](areas/A02.md) 选项页显示正常、空队列及祝贺状态 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-04](areas/A02.md) 祝贺页继续自定义学习或返回牌组 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A03-11](areas/A03.md) 创建预设、另存为新预设、重命名和删除预设 — 没有发现覆盖上述四种实际预设生命周期的测试
-- [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — 无该切换操作的实际页面/数据库测试证据
+- [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — [#646 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51721265244/job/159888248158)（1437 通过、2 跳过）：真实 SQLite 普通牌组选项显示当前预设和准确关联牌组列表/数量，宽 ID、名称、父子牌组、过滤牌组排除、当前牌组标记；取消及只读列表数据不变，原选项保存后仍可用且只更新原预设；同资料库生命周期及跨资料库过期操作拒绝，冷重开验证；实际 Widget 错误重试/异常空结果/不可用区分。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51721265244/job/159888248030) 624 通过，[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51721265244/job/159888248105) 14 Core 与 8 通用验收，[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51721265244/job/159888248005) 三浏览器、Android 8 通用验收通过；非本功能跨平台实测。仍需实现切换预设、保存精确 deck config id 并验证筛选牌组不误入、原生 Core 关联列表及各端真实操作；未实测 Web 该功能或 Apple 宿主。
 - [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — 静态追踪；未运行
 - [A05-15](areas/A05.md) 浏览器批量手动评分限制 — 静态追踪；未运行
 - [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 静态检索；未运行
@@ -337,24 +346,21 @@
 - [A08-08](areas/A08.md) 用户快捷键绑定、默认值及冲突处理 — `test/reviewer_binding_map_test.dart`、`test/reviewer_command_defaults_test.dart`、`test/reviewer_key_dispatch_test.dart`
 - [A08-10](areas/A08.md) 九个用户动作槽位可被配置为工具栏动作并绑定快捷键 — `test/reviewer_command_defaults_test.dart`、`test/reviewer_view_action_routing_test.dart`、`apps/anki/test/reviewer_screen_test.dart`覆盖映射/替身，不证明实体按键
 - [A08-11](areas/A08.md) 四点/九点屏幕点击、双击和摇动等手势识别 — `test/gesture_parser_test.dart`解析层覆盖；未证明各设备多指/shake事件被采集
-- [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 — `test/reviewer_binding_map_test.dart`、`test/reviewer_key_dispatch_test.dart`、`test/reviewer_command_defaults_test.dart`覆盖模型/投影
+- [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 — [#653 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51793264949/job/160119320033)（1454 通过、2 跳过）：十项实际测试覆盖新增快捷键的 Android 编码映射、实际设置捕获与冲突替换、持久化/恢复默认、失败重试和四种跨页面排队保存边界、过期弹层/资料库拒绝、白板和编辑焦点保护；真实 SQLite 小键盘快捷键仅一次 Easy 评分及冷重开。 [SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51793264949/job/160119320318) 624 通过；[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51793264949/job/160119320223) 实际构建、14 Core 与 8 通用验收，[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51793264949/job/160119319978) 三浏览器通过。验证导入绑定与手动改绑分别可用，补齐缺失输入项及冲突提示；仍需完整导入/手动组合键、手势、冲突提示及各目标设备实际硬件输入验收。
 - [A08-15](areas/A08.md) 鼠标滚轮/按键及方向键操作复习器 — `test/reviewer_key_dispatch_test.dart`只验证事件投影；无硬件集成证据
 - [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 — `test/reviewer_key_dispatch_test.dart`不能验证真实控制器事件
 - [A08-18](areas/A08.md) 录音与保存按键 — reviewer_screen_test.dart 替身不证明硬件分发
 - [A08-19](areas/A08.md) 白板命令 — reviewer_screen_test.dart 替身不证明硬件分发
-- [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — `test/reviewer_whiteboard_toggle_test.dart`、`apps/anki/test/reviewer_screen_test.dart`；未验证真实宿主注入
+- [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — [#643 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330448)：8 项白板用例通过，实际共享控件验证可见状态、受控启用自动复习读等待/故障、按键/菜单/固定动作、旧回调与同挂载更换资料库/控制器、串行偏好读写；真实临时 SQLite 牌组页以父级、子级、过滤牌组及两个资料库复习同一卡，冷重开核对 notes/cards/revlog/graves 不变。1426 通过、2 跳过。[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330600)、[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330597) 三浏览器及 [Android 通用验收](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330835) 通过；不证明本项 Core/Web/设备、进程重启或描线持久化。
 - [A09-05](areas/A09.md) 导出白板图片 — 无白板文件交付专用测试；历史测试不验证PNG编码和平台文件对话框
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — `test/tts_voice_filter_projection_test.dart`、`test/tts_voice_playback_effects_test.dart`验证投影/效果，不证实平台语音可用
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — `anki_search_parser/test/parser_test.dart`；`anki_search_sql/test/sql_compiler_test.dart`；仅测AST/SQL生成
-- [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — `parser_test.dart`、`sql_compiler_test.dart`；未验证collection真实字段/隐藏字段映射
+- [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — `parser_test.dart`、`sql_compiler_test.dart`；本地命名字段真实查询见 A10-23；隐藏字段、所有转义及跨端对照仍待验
 - [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — SQL `sql_compiler_test.dart` 有deck IDs及host expansion例；parser测试有限定符例；UI mock不证实真实牌组列表
 - [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — parser/compiler测试含部分regex及word boundary编译；尚不能证明真实集合执行一致
-- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — `sql_compiler_test.dart`覆盖ID列表及重复搜索解析计划；真实collection查询未证实
+- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — `sql_compiler_test.dart`覆盖ID列表及重复搜索解析计划；本地真实重复查询见 A10-22；其他 ID/custom data 及完整对照仍待验
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — parser/compiler有host-resolve用例；尚无全量错误UI链测试
-- [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — screen测试覆盖交互mock；未证实每种生成语法均为有效Core语法
-- [A10-22](areas/A10.md) 本地浏览器 dupe: — 静态检查默认参数与分支，尚未运行集合对照
-- [A10-23](areas/A10.md) 本地浏览器 指定字段 Front: — 静态检查默认参数与分支，尚未运行集合对照
-- [A10-24](areas/A10.md) 本地浏览器 deck:current — 静态检查默认参数与分支，尚未运行集合对照
+- [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — screen测试覆盖交互mock；本地命名字段真实查询见 A10-23；未证实每种生成语法均为有效Core语法或完整插入到提交路径
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — 静态检查默认参数与分支，尚未运行集合对照
 - [A11-12](areas/A11.md) 删除选中卡片所属笔记 — 直接菜单路径静态核查，未执行删除
 - [A11-21](areas/A11.md) 批量改期 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
@@ -363,7 +369,7 @@
 - [A11-24](areas/A11.md) 导出选择范围 — 静态范围核对，未运行
 - [A12-09](areas/A12.md) 添加笔记时保留设为 sticky 的字段，并允许切换字段 sticky 状态 — note_editor_screen_test.dart sticky fields carry only within the same collection
 - [A12-11](areas/A12.md) 从剪贴板粘贴图像或HTML中图像并写入媒体字段 — `note_editor_media_markup_test.dart`、`note_editor_screen_test.dart`；markup测试不覆盖真实剪贴板图像URI及系统权限
-- [A12-14](areas/A12.md) 在字段选中文本后插入 cloze 标记并检查生成卡片 — `note_editor_screen_test.dart`、`core_collection_note_editor_test.dart`；测试局部字段/保存逻辑，不证明缺少入口的运行覆盖
+- [A12-14](areas/A12.md) 在字段选中文本后插入 cloze 标记并检查生成卡片 — [#639 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51635331713/job/159604485789)：实际共享编辑器菜单/工具栏、同号/递增、Unicode、撤销、安全选区及旧菜单拒绝、类型切换与图像遮挡排除；真实临时 SQLite 保存多处填空生成卡片序号 0/1，保存前与取消不写入，冷重开数据不变。1414 通过、2 跳过。[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51635331713/job/159604485804)、[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51635331713/job/159604485970) 与 [Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51635331713/job/159604485856) 通过；Android 通用验收不证明本操作，未实测 Core/Web 填空用户路径或各设备；嵌套及快捷键待验。
 - [A12-15](areas/A12.md) 为编辑操作提供撤销并在保存或切换字段后维持正确状态 — `note_editor_screen_test.dart` undo行为；没有证明Android与Dart撤销栈/生命周期等价
 - [A12-16](areas/A12.md) 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 — `core_collection_note_editor_test.dart`；单元验证未说明绘制遮挡编辑器完整链路
 - [A12-17](areas/A12.md) 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 — `note_editor_screen_test.dart`和媒体测试；未测真实导航守卫/进程恢复
@@ -376,7 +382,10 @@
 - [A13-10](areas/A13.md) 删除模板并确认损失 — card_template_editor_screen_test.dart 和 card_template_editor_core_mapping_test.dart，未验证真实集合
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — #579 [Flutter app tests / d5674cf](https://github.com/JohnXu22786/anki-dart/actions/runs/50481313609/job/155763779694) 在 Linux Flutter 上以真实临时 SQLite 文件从 320px 编辑器用 IME Done 改名，保存后关库重开确认新模板名称已保存，序号、卡片与复习记录不变。该作业 1322 项通过、2 项跳过；同作业的增删重排用例不关闭其他审计编号。Core、Web 持久化及各设备未据此验证。
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen_test.dart:384、459 控件交互
+- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — [#621 实际 Linux Flutter Core 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51405447804/job/158835533518)：新 ID、重复名称拒绝、字段/模板/配置一致、原编辑草稿不变，源笔记/卡片/复习记录和独立控制库冷重开不变。Core 的后续默认类型移至新副本；未验证重命名、本地 SQLite/Web 复制和其他设备。
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — 未发现批量删除Dart入口或测试
+- [A13-25](areas/A13.md) 修改排序字段 — [#650 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51729164795/job/159913880121)（1441 通过、2 跳过）：四项真实文件 SQLite/Widget 测试覆盖修改排序字段后派生 sfld、浏览器排序与冷重开、保留草稿及原字段数据、精确 Undo/Redo、畸形和过期元数据拒绝、同资料库生命周期替换及未确认持久化不可重放。 修改后验证已有笔记排序和浏览器显示；仍需 Core、Web 和目标设备上的同等操作、持久化及排序验证。
+- [A13-26](areas/A13.md) 字段语言提示 — [#645 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51666734053/job/159708918289)（1432 通过、2 跳过）；两项实际文件 SQLite 测试验证合成旧版字段 metadata 投影、字段原始字节不改写、恢复模板后的提示及生命周期隔离；四项 Widget/解析测试验证 BCP47、焦点、复制/类型切换、草稿恢复和过期 owner 拒绝。仍需字段语言提示配置及持久写入入口、实际 AnkiDroid 导入与重开、Core/Web 和目标设备输入法行为验收；不得以共享 Widget 测试替代实际 IME。
 - [A14-06](areas/A14.md) 应用字段过滤器：text、cloze、cloze-only、hint — field_filter相关测试仅验证适配器；非Core模板全量测试
 - [A14-07](areas/A14.md) 输入答案过滤及比对 — type_answer_modifiers_test.dart:63–87 标记解析
 - [A14-13](areas/A14.md) 卡片脚本与 AnkiDroidJsAPI 方法可调用性 — `ankidroid_js_api_contract.dart`仅为契约投影；`previewer_javascript.dart` enum和拦截器证明支持面，不等于完整Reviewer API迁移
@@ -385,18 +394,12 @@
 - [A15-08](areas/A15.md) 读取标准遮挡标记的受支持子集 — occlusion_editor_test.dart:182 group identity, flags and unsupported content
 - [A15-13](areas/A15.md) 从相册/文件等入口提供图像并保留图片遮挡新增所需媒体 — `test/note_editor_image_occlusion_to_intent_test.dart`验证Intent字段，不代表图片选择器/URI权限可用
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — `test/occlusion_editor_test.dart`未覆盖跨平台codec和SVG
-- [A16-04](areas/A16.md) 查看新增卡片图 — `statistics_screen_test.dart`图表投影；本地限制由代码路径可确认
-- [A16-05](areas/A16.md) 查看未来到期图 — `statistics_screen_test.dart`；不涵盖调度器/Core预测
-- [A16-06](areas/A16.md) 查看间隔分布图 — `statistics_screen_test.dart`只测视图/映射
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — `statistics_screen_test.dart`只覆盖响应展示
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — `statistics_media_repository_test.dart`、`statistics_graph_search_test.dart`；未验证时区/日界与真库一致
-- [A16-09](areas/A16.md) 按小时和回答按钮统计 — `statistics_screen_test.dart`只覆盖有响应的展示
 - [A16-11](areas/A16.md) 调整并保存统计图偏好 — `statistics_screen_test.dart`、`statistics_media_repository_test.dart`；未验证跨重启持久化
 - [A16-12](areas/A16.md) 打印/导出统计报表为PDF — `statistics_pdf_report_test.dart`、`statistics_print_report_test.dart`、`statistics_print_host_test.dart`；未验证真实系统打印/文件交付
 - [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — `collection_card_info_controller_test.dart`、`card_info_screen_test.dart`；不证明全部Core字段一致
 - [A16-17](areas/A16.md) 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 — `statistics_media_repository_test.dart`测试两类报告局部行为；未证明图集完全对齐
-- [A16-18](areas/A16.md) 记忆保持率 — statistics_screen_test.dart 页面测试，未运行全端
-- [A16-19](areas/A16.md) 易度分布 — statistics_screen_test.dart 页面测试，未运行全端
 - [A16-20](areas/A16.md) 复习日历 — statistics_screen_test.dart 页面测试，未运行全端
 - [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — 提交 `a6f18c0`：[Flutter](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115532624) 验证取消/不带/带调度、切库拒绝以及 SQLite 流式导入切库后两库四表未改。打包的 Core 在 [Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115533259) 和 [Windows](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115533103) 将同一 APKG 分别导入两个临时配置，重开后核对内容、reps/queue；关闭后读取 revlog，选择带调度才保留历史。 提交 `4d6bb2d`：打包的 Core 在 [Android 模拟器](https://github.com/JohnXu22786/anki-dart/actions/runs/50456541164/job/155686263811)、[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/50456541164/job/155686263956) 和 [Windows](https://github.com/JohnXu22786/anki-dart/actions/runs/50456541164/job/155686263899) 从实际牌组菜单导入同一已评分 APKG。只在文件选择器边界提供测试包。分别关闭重开三个临时库：取消后未导入笔记、卡片和复习记录；默认未勾选只导入内容，`reps=0`、新卡队列且无 `revlog`；明确勾选时 `reps`、队列与复习记录和源卡一致。
 - [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — apkg_import_operation_test.dart:25–50 无效类型和模板拒绝
@@ -451,15 +454,12 @@
 - [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — [`4818a28b` Flutter 应用测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50808786326/job/156801248833) 中六条 `card_browser_screen_test.dart` 用例通过：迟到的历史恢复不能覆盖新提交查询、同一界面换控制器后的新选区或已确认换牌组；过期错误不掩盖新查询失败，当前错误仍可见；编辑历史时仅把实际换行平铺为空格，并保留字面反斜杠。测试使用受控控制器，没有验证真实 Core、SQLite 或 Web 的并发和持久化。
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — 可定位错误保存及捕获路径；未核验日志过滤和遥测隐私策略
 
-## MISSING（16）
+## MISSING（13）
 
-- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 未找到Dart类型复制/重命名控制器测试；Android源实现可查 Core-copy work is underway; no Dart copy/rename runtime evidence yet.
 - [A13-21](areas/A13.md) 新增字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-22](areas/A13.md) 删除字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-23](areas/A13.md) 改字段名 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-24](areas/A13.md) 重排字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
-- [A13-25](areas/A13.md) 修改排序字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件 Read-only planning only; no implementation or runtime evidence.
-- [A13-26](areas/A13.md) 字段语言提示 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A14-17](areas/A14.md) 卡片脚本 API · 握手及计数 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-18](areas/A14.md) 卡片脚本 API · 评分前操作 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-19](areas/A14.md) 卡片脚本 API · 卡片和牌组数据 — 静态核对方法名及页面桥接，未执行卡片脚本

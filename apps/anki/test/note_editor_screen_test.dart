@@ -20,6 +20,758 @@ import 'package:flutter/services.dart' show Clipboard, LogicalKeyboardKey, Syste
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('field locale metadata accepts only representable BCP47 hints', () {
+    Locale? hint(Object? value) => noteFieldInputLocale(
+      utf8.encode(jsonEncode({'ad-hint-locale': value})),
+    );
+    expect(hint('en-US'), const Locale('en', 'US'));
+    expect(
+      hint('zh-hant-tw'),
+      const Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'TW',
+      ),
+    );
+    expect(hint('es-419'), const Locale('es', '419'));
+    expect(hint('ja'), const Locale('ja'));
+    for (final value in [
+      null,
+      1,
+      [],
+      {},
+      '',
+      ' en-US',
+      'en-US\n',
+      'en_US',
+      'en-US-u-ca-gregory',
+      'sl-rozaj',
+      'x-private',
+      'en--US',
+      'und',
+      'UND-US',
+      'und-Latn',
+    ]) {
+      expect(hint(value), isNull, reason: '$value');
+    }
+    expect(noteFieldInputLocale([255]), isNull);
+    expect(noteFieldInputLocale(utf8.encode('{bad')), isNull);
+    expect(noteFieldInputLocale(utf8.encode('[]')), isNull);
+    expect(noteFieldInputLocale(utf8.encode('{"unknown":"en-US"}')), isNull);
+    expect(noteFieldInputLocale([]), isNull);
+    final hints = <Locale?>[const Locale('en')];
+    final content = NoteEditorContent(
+      labels: ['Front'],
+      values: [''],
+      fieldInputLocales: hints,
+    );
+    hints[0] = null;
+    expect(content.fieldInputLocales, [const Locale('en')]);
+    expect(() => content.fieldInputLocales!.clear(), throwsUnsupportedError);
+    expect(
+      () => NoteEditorContent(
+        labels: ['Front'],
+        values: [''],
+        fieldInputLocales: [],
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  testWidgets(
+    'ordinary field hints follow focus, duplicate and type switching',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(900, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const front = Locale('en', 'US');
+      const back = Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'TW',
+      );
+      final port = _LocaleManagementNoteEditorPort()
+        .._existing.fieldInputLocales = const [front, back]
+        ..basicInputLocales = const [front, back];
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        NoteEditorScreen(noteId: Int64(7), port: port),
+                  ),
+                ),
+                child: const Text('Open editor'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open editor'));
+      await tester.pumpAndSettle();
+      Finder field(int index) => find.byKey(Key('note-field-$index'));
+      TextField input(int index) => tester.widget<TextField>(field(index));
+      expect(input(0).hintLocales, [front]);
+      expect(input(1).hintLocales, [back]);
+      await tester.tap(field(0));
+      await tester.enterText(field(0), 'English');
+      expect(input(0).focusNode!.hasFocus, isTrue);
+      await tester.ensureVisible(field(1));
+      await tester.tap(field(1));
+      await tester.enterText(field(1), '漢字');
+      expect(input(1).focusNode!.hasFocus, isTrue);
+      expect(input(1).hintLocales, [back]);
+      await tester.tap(find.byTooltip('Change selected text'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Duplicate as new note'));
+      await tester.pumpAndSettle();
+      expect(input(0).hintLocales, [front]);
+      expect(input(1).hintLocales, [back]);
+      expect(input(1).controller!.text, '漢字');
+      await tester.tap(find.byKey(const Key('note-editor-select-note-type')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cloze').last);
+      await tester.pumpAndSettle();
+      expect(input(0).hintLocales, isNull);
+      expect(field(1), findsNothing);
+      await tester.tap(find.byKey(const Key('note-editor-select-note-type')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Basic').last);
+      await tester.pumpAndSettle();
+      expect(input(0).hintLocales, [front]);
+      expect(input(1).hintLocales, [back]);
+      expect(port.addCalls, 0);
+      expect(port.saveCalls, 0);
+      expect(port._existing.savedFields, isNull);
+
+      // Cancel the duplicate by its real visible Back/Cancel control. No save
+      // and no change to the existing note draft may result.
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteEditorScreen), findsOneWidget);
+      expect(
+        find.byKey(const Key('note-editor-select-note-type')),
+        findsNothing,
+      );
+      expect(input(0).controller!.text, 'English');
+      expect(input(1).controller!.text, '漢字');
+      expect(input(0).hintLocales, [front]);
+      expect(input(1).hintLocales, [back]);
+      expect(port.addCalls, 0);
+      expect(port.saveCalls, 0);
+      expect(port._existing.savedFields, isNull);
+
+      Future<void> restore() async {
+        final manage = find.byKey(const Key('note-editor-manage-types'));
+        final label = AppLocalizations.of(tester.element(manage))!
+            .noteEditorRestoreCurrentType;
+        await tester.tap(manage);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      // A real management-menu action and subsequent reload deliberately
+      // remove the two previous hints; the second response changes one.
+      await restore();
+      expect(port.restoreCalls, 1);
+      expect(input(0).hintLocales, isNull);
+      expect(input(1).hintLocales, isNull);
+      await tester.tap(field(0));
+      await tester.pump();
+      expect(input(0).focusNode!.hasFocus, isTrue);
+      await restore();
+      expect(port.restoreCalls, 2);
+      expect(input(0).hintLocales, [const Locale('fr', 'FR')]);
+      expect(input(1).hintLocales, isNull);
+      await tester.ensureVisible(field(1));
+      await tester.tap(field(1));
+      await tester.enterText(field(1), '漢字');
+      expect(input(1).focusNode!.hasFocus, isTrue);
+      await tester.ensureVisible(field(0));
+      await tester.tap(field(0));
+      await tester.enterText(field(0), 'Français');
+      expect(input(0).focusNode!.hasFocus, isTrue);
+      expect(input(0).hintLocales, [const Locale('fr', 'FR')]);
+      expect(port.addCalls, 0);
+      expect(port.saveCalls, 0);
+      await _scrollToEditorSave(tester);
+      await tester.pumpAndSettle();
+      final save = find.byKey(const Key('note-editor-save'));
+      expect(save.hitTestable(), findsOneWidget);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('Open editor'), findsOneWidget);
+      expect(port.addCalls, 0);
+      expect(port.saveCalls, 1);
+      expect(port._existing.savedNoteId, Int64(7));
+      expect(port._existing.savedFields, ['Français', '漢字']);
+      expect(port._existing.savedTags, ['selected']);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NoteEditorScreen(
+            noteId: Int64(8),
+            port: _FakeNoteEditorPort(imageOcclusion: true)
+              ..fieldInputLocales = const [front, back],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(input(0).hintLocales, isNull);
+      expect(input(1).hintLocales, isNull);
+    },
+  );
+
+  testWidgets(
+    'new-note template restore refreshes only locale hints and never saves the draft',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(900, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const original = [Locale('en', 'US'), Locale('zh', 'TW')];
+      const changed = [Locale('fr', 'FR'), null];
+      final port = _LocaleTemplateRestorePort()..basicInputLocales = original;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => NoteEditorScreen.newNote(newNotePort: port),
+                  ),
+                ),
+                child: const Text('Open Add Note'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final entry = find.text('Open Add Note');
+      final templateEntry = find.byKey(
+        const Key('note-editor-edit-card-templates'),
+      );
+      final restore = find.byKey(const Key('card-template-restore-stock'));
+      final back = find.byKey(const Key('card-template-editor-back'));
+      Finder field(int index) => find.byKey(Key('note-field-$index'));
+      TextField input(int index) => tester.widget<TextField>(field(index));
+      Future<void> openTemplates() async {
+        await tester.ensureVisible(templateEntry);
+        await tester.pumpAndSettle();
+        expect(templateEntry.hitTestable(), findsOneWidget);
+        await tester.tap(templateEntry);
+        await tester.pumpAndSettle();
+        expect(restore, findsOneWidget);
+      }
+
+      Future<void> closeTemplates() async {
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> restoreTemplates() async {
+        await tester.ensureVisible(restore);
+        await tester.pumpAndSettle();
+        expect(restore.hitTestable(), findsOneWidget);
+        await tester.tap(restore);
+        await tester.pumpAndSettle();
+      }
+
+      void expectDraft(List<Locale?> hints) {
+        for (var i = 0; i < hints.length; i++) {
+          expect(input(i).hintLocales, hints[i] == null ? null : [hints[i]]);
+        }
+        expect(input(0).controller!.text, 'Unsaved front');
+        expect(input(1).controller!.text, '漢字');
+        expect(
+          find.byKey(const Key('note-editor-tag-Science::Chemistry')),
+          findsOneWidget,
+        );
+        expect(port.addCalls, 0);
+        expect(port.loadedDrafts, 1);
+      }
+
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(field(0));
+      await tester.enterText(field(0), 'Unsaved front');
+      await tester.ensureVisible(field(1));
+      await tester.enterText(field(1), '漢字');
+      await tester.ensureVisible(find.byKey(const Key('note-editor-tags')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('note-editor-tags')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tag-select-Science::Chemistry')));
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expectDraft(original);
+
+      // Visiting templates, including abandoning a dirty restore confirmation,
+      // must neither refresh nor discard the note's current hints.
+      await openTemplates();
+      await closeTemplates();
+      expect(port.refreshCalls, 0);
+      expectDraft(original);
+      await openTemplates();
+      final templateText = find.byKey(const Key('card-template-editor-text'));
+      await tester.ensureVisible(templateText);
+      await tester.enterText(templateText, 'local template edit');
+      await restoreTemplates();
+      final dialog = find.byType(AlertDialog);
+      expect(dialog, findsOneWidget);
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text('Cancel')),
+      );
+      await tester.pumpAndSettle();
+      expect(port.restoreCalls, 0);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('card-template-discard-confirm')));
+      await tester.pumpAndSettle();
+      expect(port.refreshCalls, 0);
+      expectDraft(original);
+
+      // SQLite-like template-only restoration retains actual metadata.
+      await openTemplates();
+      await restoreTemplates();
+      await closeTemplates();
+      expect(port.restoreCalls, 1);
+      expect(port.refreshCalls, 1);
+      expectDraft(original);
+
+      // A Core-like current-type restore returns changed field metadata.
+      port
+        ..changesHints = true
+        ..nextHints = changed;
+      await openTemplates();
+      await restoreTemplates();
+      await closeTemplates();
+      expect(port.restoreCalls, 2);
+      expect(port.refreshCalls, 2);
+      expectDraft(changed);
+
+      // A failed restore with confirmed unchanged metadata retains its hints.
+      port.failRestore = true;
+      await openTemplates();
+      await restoreTemplates();
+      expect(find.textContaining('restore failed'), findsOneWidget);
+      await closeTemplates();
+      expect(port.restoreCalls, 3);
+      expect(port.refreshCalls, 3);
+      expectDraft(changed);
+
+      // Unknown metadata after an attempted restore cannot keep stale hints.
+      port.failRefresh = true;
+      await openTemplates();
+      await restoreTemplates();
+      await closeTemplates();
+      expect(port.restoreCalls, 4);
+      expect(port.refreshCalls, 4);
+      expectDraft(const [null, null]);
+
+      // The immutable draft sent to a subsequent real type selection agrees
+      // with the visible projection; no controller text or tags went missing.
+      await tester.ensureVisible(
+        find.byKey(const Key('note-editor-select-note-type')),
+      );
+      await tester.tap(find.byKey(const Key('note-editor-select-note-type')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cloze').last);
+      await tester.pumpAndSettle();
+      expect(port.draftBeforeTypeChange!.content.fieldInputLocales, isNull);
+      expect(port.fieldsBeforeTypeChange, ['Unsaved front', '漢字']);
+      expect(port.tagsBeforeTypeChange, ['Science::Chemistry']);
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+      expect(port.addCalls, 0);
+
+      // A normal new draft re-reads its own valid current preferences.
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(input(0).hintLocales, [const Locale('fr', 'FR')]);
+      expect(input(1).hintLocales, isNull);
+      expect(port.loadedDrafts, 2);
+      expect(port.addCalls, 0);
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'late template locale refresh cannot edit a replaced new-note owner',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(900, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final old = _LocaleTemplateRestorePort()
+        ..basicInputLocales = const [Locale('en'), Locale('zh')]
+        ..refreshGate = Completer<List<Locale?>?>();
+      final next = _LocaleTemplateRestorePort()
+        ..basicInputLocales = const [Locale('es'), Locale('ja')];
+      final navigator = GlobalKey<NavigatorState>();
+      Widget app(_LocaleTemplateRestorePort port) => MaterialApp(
+        navigatorKey: navigator,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NoteEditorScreen.newNote(newNotePort: port),
+      );
+      await tester.pumpWidget(app(old));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('note-editor-edit-card-templates')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('card-template-restore-stock')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('card-template-editor-back')));
+      await tester.pumpAndSettle();
+      expect(old.refreshCalls, 1);
+      final field = find.byKey(const Key('note-field-0'));
+      expect(tester.widget<TextField>(field).hintLocales, isNull);
+      await tester.pumpWidget(app(next));
+      await tester.pumpAndSettle();
+      await tester.enterText(field, 'successor draft');
+      expect(tester.widget<TextField>(field).hintLocales, [const Locale('es')]);
+      old.refreshGate!.complete(const [Locale('de'), Locale('ru')]);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).hintLocales, [const Locale('es')]);
+      expect(
+        tester.widget<TextField>(field).controller!.text,
+        'successor draft',
+      );
+      expect(old.addCalls, 0);
+      expect(next.addCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'cloze popup and toolbar use live fields, selection and one undo',
+    (tester) async {
+      final port = _FakeNoteEditorPort(cloze: true);
+      var cancelled = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NoteEditorScreen(
+            noteId: Int64(7),
+            port: port,
+            onCancel: () => cancelled = true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder field(int index) => find.byKey(Key('note-field-$index'));
+      TextEditingController input(int index) =>
+          tester.widget<TextField>(field(index)).controller!;
+      Future<void> setValue(int index, TextEditingValue value) async {
+        await tester.ensureVisible(field(index));
+        await tester.tap(field(index));
+        await tester.pump();
+        input(index).value = value;
+        await tester.pump();
+      }
+
+      Future<void> action(String label) async {
+        await tester.tap(find.byTooltip('Change selected text'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      const same = 'Cloze deletion (same card)';
+      const next = 'Cloze deletion (new card)';
+      expect(find.byKey(const ValueKey('format-cloze-new')), findsNothing);
+      const first = TextEditingValue(
+        text: '猫😀 dog',
+        selection: TextSelection(baseOffset: 3, extentOffset: 0),
+      );
+      await setValue(0, first);
+      await action(same);
+      expect(input(0).text, '{{c1::猫😀}} dog');
+      expect(
+        input(0).selection,
+        const TextSelection(baseOffset: 0, extentOffset: 11),
+      );
+      await action('Undo formatting');
+      expect(input(0).value, first);
+      await action(same);
+      await setValue(
+        1,
+        const TextEditingValue(
+          text: 'second',
+          selection: TextSelection(baseOffset: 0, extentOffset: 6),
+        ),
+      );
+      await action(same);
+      expect(input(1).text, '{{c1::second}}');
+
+      final dog = input(0).text.indexOf('dog');
+      await setValue(
+        0,
+        TextEditingValue(
+          text: input(0).text,
+          selection: TextSelection(baseOffset: dog, extentOffset: dog + 3),
+        ),
+      );
+      await action(next);
+      expect(input(0).text, '{{c1::猫😀}} {{c2::dog}}');
+      await setValue(
+        1,
+        const TextEditingValue(
+          text: '{{c5::max}}',
+          selection: TextSelection.collapsed(offset: 11),
+        ),
+      );
+      await setValue(
+        0,
+        const TextEditingValue(
+          text: 'start',
+          selection: TextSelection.collapsed(offset: 5),
+        ),
+      );
+      await action('Formatting toolbar');
+      final toolbar = find.byKey(const ValueKey('format-cloze-new'));
+      await tester.ensureVisible(toolbar);
+      await tester.tap(toolbar);
+      await tester.pumpAndSettle();
+      expect(input(0).text, 'start{{c6::}}');
+      expect(input(0).selection, const TextSelection.collapsed(offset: 11));
+      expect(find.byKey(const ValueKey('format-cloze-same')), findsOneWidget);
+      await action('Undo formatting');
+      expect(
+        input(0).value,
+        const TextEditingValue(
+          text: 'start',
+          selection: TextSelection.collapsed(offset: 5),
+        ),
+      );
+
+      await setValue(
+        1,
+        const TextEditingValue(
+          text: '',
+          selection: TextSelection.collapsed(offset: 0),
+        ),
+      );
+      await setValue(
+        0,
+        const TextEditingValue(
+          text: '<b>word</b>',
+          selection: TextSelection(baseOffset: 3, extentOffset: 7),
+        ),
+      );
+      await action(next);
+      expect(input(0).text, '<b>{{c1::word}}</b>');
+      await action('Undo formatting');
+      expect(input(0).text, '<b>word</b>');
+
+      // Both old spans must survive a new wrapper in separated ordinary text,
+      // including a shift of the old span to the right.
+      const separated = '{{c2::before}} left } word { right {{c4::after}}';
+      final wordStart = separated.indexOf('word');
+      final separatedValue = TextEditingValue(
+        text: separated,
+        selection: TextSelection(
+          baseOffset: wordStart,
+          extentOffset: wordStart + 4,
+        ),
+      );
+      await setValue(0, separatedValue);
+      await action(next);
+      expect(
+        input(0).text,
+        '{{c2::before}} left } {{c5::word}} { right {{c4::after}}',
+      );
+      await action('Undo formatting');
+      expect(input(0).value, separatedValue);
+      for (final (text, start, end) in [
+        ('word}', 0, 5),
+        ('{word', 0, 5),
+        ('{plain', 1, 1),
+        ('plain}', 5, 5),
+        ('a{word', 2, 6),
+        ('word} tail', 0, 4),
+        ('{{c1::word}}', 6, 10),
+        ('{{c1::{{c2::word}} hint}}', 11, 15),
+        ('<b>a</b><i>b</i>', 3, 12),
+        ('&#65', 2, 4),
+        ('<img src="name.png">', 10, 14),
+        ('a &amp; b', 4, 4),
+        (r'\(x+y\)', 3, 3),
+        ('[sound:a.mp3]', 1, 4),
+        ('😀', 1, 1),
+        ('{{c2147483647::x}} plain', 18, 23),
+        ('{{c2147483648::x}} plain', 18, 23),
+        ('{{c2::broken', 7, 10),
+      ]) {
+        final value = TextEditingValue(
+          text: text,
+          selection: TextSelection(baseOffset: start, extentOffset: end),
+        );
+        await setValue(0, value);
+        await tester.ensureVisible(toolbar);
+        await tester.tap(toolbar);
+        await tester.pumpAndSettle();
+        expect(input(0).value, value, reason: text);
+        expect(port.savedFields, isNull);
+      }
+      final composing = const TextEditingValue(
+        text: 'plain',
+        selection: TextSelection(baseOffset: 0, extentOffset: 3),
+        composing: TextRange(start: 0, end: 3),
+      );
+      await setValue(0, composing);
+      expect(input(0).value.composing, composing.composing);
+      await tester.ensureVisible(toolbar);
+      await tester.tap(toolbar);
+      await tester.pumpAndSettle();
+      expect(input(0).text, composing.text);
+      expect(port.savedFields, isNull);
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      expect(cancelled, isTrue);
+      expect(port.savedFields, isNull);
+    },
+  );
+
+  testWidgets('a stale cloze popup cannot change a replacement note', (
+    tester,
+  ) async {
+    const label = 'Cloze deletion (new card)';
+    final port = _FakeNoteEditorPort(cloze: true);
+    var activeNote = Int64(7);
+    late StateSetter changeNote;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            changeNote = setState;
+            return NoteEditorScreen(noteId: activeNote, port: port);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final editor = find.byType(NoteEditorScreen);
+    final state = tester.state(editor);
+    final field = find.byKey(const Key('note-field-0'));
+    TextEditingController input() =>
+        tester.widget<TextField>(field).controller!;
+    final original = input();
+    await tester.tap(field);
+    original.value = const TextEditingValue(
+      text: 'old selected',
+      selection: TextSelection(baseOffset: 0, extentOffset: 3),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Change selected text'));
+    await tester.pumpAndSettle();
+    expect(find.text(label), findsOneWidget);
+
+    changeNote(() => activeNote = Int64(8));
+    await tester.pumpAndSettle();
+    expect(tester.state(editor), same(state));
+    expect(input(), isNot(same(original)));
+    expect(find.text(label), findsOneWidget);
+    final replacement = input();
+    const replacementValue = TextEditingValue(
+      text: 'new selected',
+      selection: TextSelection(baseOffset: 0, extentOffset: 3),
+    );
+    replacement.value = replacementValue;
+    await tester.pump();
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+    expect(replacement.value, replacementValue);
+    expect(port.savedFields, isNull);
+    expect(tester.takeException(), isNull);
+
+    // A newly opened menu is bound to the replacement editor normally.
+    await tester.tap(field);
+    replacement.value = replacementValue;
+    await tester.pump();
+    await tester.tap(find.byTooltip('Change selected text'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+    expect(replacement.text, '{{c1::new}} selected');
+    expect(port.savedFields, isNull);
+  });
+
+  testWidgets('cloze controls follow real type flags and are absent for IO', (
+    tester,
+  ) async {
+    const label = 'Cloze deletion (new card)';
+    final port = _FakeNewNoteEditorPort();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NoteEditorScreen.newNote(newNotePort: port),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> openMenu() async {
+      await tester.tap(find.byTooltip('Change selected text'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> dismissMenu() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+
+    await openMenu();
+    expect(find.text(label), findsNothing);
+    await dismissMenu();
+    await tester.tap(find.byKey(const Key('note-editor-select-note-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cloze').last);
+    await tester.pumpAndSettle();
+    await openMenu();
+    expect(find.text(label), findsOneWidget);
+    await dismissMenu();
+    await tester.tap(find.byKey(const Key('note-editor-select-note-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Basic').last);
+    await tester.pumpAndSettle();
+    await openMenu();
+    expect(find.text(label), findsNothing);
+    await dismissMenu();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        key: const ValueKey('image-occlusion-fixture'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NoteEditorScreen(
+          noteId: Int64(7),
+          port: _FakeNoteEditorPort(cloze: true, imageOcclusion: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openMenu();
+    expect(find.text(label), findsNothing);
+    expect(find.byKey(const ValueKey('format-cloze-new')), findsNothing);
+  });
+
   test('CF_HTML excludes private metadata and surrounding Unicode text', () {
     const prefix = 'Version:1.0\r\nStartFragment:0000000000\r\nEndFragment:0000000000\r\n'
         'SourceURL:https://private.invalid/\r\n<html>前文';
@@ -1835,6 +2587,11 @@ final class _FakeNoteEditorImagePicker implements NoteEditorImagePicker {
 }
 
 final class _FakeNoteEditorPort implements NoteEditorPort {
+  _FakeNoteEditorPort({this.cloze = false, this.imageOcclusion = false});
+
+  final bool cloze;
+  final bool imageOcclusion;
+  List<Locale?>? fieldInputLocales;
   bool failLoad = false;
   bool failSave = false;
   Completer<void>? pendingSave;
@@ -1849,6 +2606,10 @@ final class _FakeNoteEditorPort implements NoteEditorPort {
     return NoteEditorContent(
       labels: const ['Front', 'Back'],
       values: const ['front value', 'back value'],
+      fieldInputLocales: fieldInputLocales,
+      isCloze: cloze,
+      isImageOcclusion: imageOcclusion,
+      imageFieldIndex: imageOcclusion ? 1 : null,
       tags: tags,
       availableTags: const [
         'selected',
@@ -1876,6 +2637,7 @@ final class _FakeNoteEditorPort implements NoteEditorPort {
 final class _FakeNewNoteEditorPort
     implements NewNoteEditorPort, CardTemplateEditorPort {
   final _FakeNoteEditorPort _existing = _FakeNoteEditorPort();
+  List<Locale?>? basicInputLocales;
   Set<int> sticky = {};
   Object owner = Object();
   bool failDraft = false;
@@ -1967,6 +2729,7 @@ final class _FakeNewNoteEditorPort
       content: NoteEditorContent(
         labels: const ['Front', 'Back'],
         values: const ['', ''],
+        fieldInputLocales: basicInputLocales,
         availableTags: const ['selected', 'Science::Chemistry'],
       ),
     );
@@ -2002,6 +2765,8 @@ final class _FakeNewNoteEditorPort
       content: NoteEditorContent(
         labels: labels,
         values: nextFields,
+        fieldInputLocales: labels.length == 2 ? basicInputLocales : null,
+        isCloze: notetypeId == Int64.parseInt('9007199254740993'),
         tags: tags,
         availableTags: const ['selected', 'Science::Chemistry'],
       ),
@@ -2058,6 +2823,128 @@ final class _FakeNewNoteEditorPort
   @override
   Future<void> saveNote(Int64 noteId, List<String> fields, List<String> tags) =>
       _existing.saveNote(noteId, fields, tags);
+}
+
+/// Controlled management port using the existing new/existing note test
+/// harness. Each restore supplies a new metadata response through loadNote.
+final class _LocaleManagementNoteEditorPort extends _FakeNewNoteEditorPort
+    implements NoteTypeManagementPort {
+  int restoreCalls = 0;
+  int saveCalls = 0;
+
+  @override
+  bool get canManageNoteTypes => true;
+
+  @override
+  Future<List<NewNoteEditorNoteType>> loadNoteTypes() async => [
+    NewNoteEditorNoteType(id: Int64(12), name: 'Basic'),
+  ];
+
+  @override
+  Future<void> addStockNoteType({required bool cloze}) =>
+      Future.error(UnsupportedError('Unexpected add'));
+
+  @override
+  Future<void> addImageOcclusionNoteType() =>
+      Future.error(UnsupportedError('Unexpected add'));
+
+  @override
+  Future<void> removeNoteType(Int64 notetypeId) =>
+      Future.error(UnsupportedError('Unexpected remove'));
+
+  @override
+  Future<void> restoreNoteType(Int64 notetypeId) async {
+    expect(notetypeId, Int64(12));
+    restoreCalls++;
+    _existing.fieldInputLocales = restoreCalls == 1
+        ? null
+        : const [Locale('fr', 'FR'), null];
+  }
+
+  @override
+  Future<NoteEditorContent> loadNote(Int64 noteId) async {
+    final source = await super.loadNote(noteId);
+    return NoteEditorContent(
+      notetypeId: Int64(12),
+      labels: source.labels,
+      values: source.values,
+      fieldInputLocales: source.fieldInputLocales,
+      tags: source.tags,
+      availableTags: source.availableTags,
+      noteTypes: await loadNoteTypes(),
+    );
+  }
+
+  @override
+  Future<void> saveNote(Int64 noteId, List<String> fields, List<String> tags) {
+    saveCalls++;
+    return super.saveNote(noteId, fields, tags);
+  }
+}
+
+final class _LocaleTemplateRestorePort extends _FakeNewNoteEditorPort
+    implements DraftFieldInputLocalePort {
+  bool changesHints = false;
+  List<Locale?>? nextHints;
+  bool failRestore = false;
+  bool failRefresh = false;
+  int restoreCalls = 0;
+  int refreshCalls = 0;
+  NewNoteEditorDraft? draftBeforeTypeChange;
+  List<String>? fieldsBeforeTypeChange;
+  List<String>? tagsBeforeTypeChange;
+  Completer<List<Locale?>?>? refreshGate;
+
+  @override
+  bool get canSave => true;
+
+  @override
+  String? get saveUnavailableMessage => null;
+
+  @override
+  Future<CardTemplateEditorDocument> loadNotetypeTemplates(
+    Int64 notetypeId,
+  ) async =>
+      (await super.loadNotetypeTemplates(notetypeId))
+          .copyWith(canRestoreStock: true);
+
+  @override
+  Future<void> restoreNotetypeToStock(Int64 notetypeId) async {
+    expect(notetypeId, Int64(12));
+    restoreCalls++;
+    if (failRestore) throw StateError('restore failed');
+    if (changesHints) basicInputLocales = nextHints;
+  }
+
+  @override
+  Future<List<Locale?>?> refreshDraftFieldInputLocales(
+    NewNoteEditorDraft draft,
+  ) async {
+    expect(draft.owner, same(owner));
+    expect(draft.notetypeId, Int64(12));
+    refreshCalls++;
+    if (failRefresh) throw StateError('metadata unavailable');
+    final gate = refreshGate;
+    return gate == null ? basicInputLocales : await gate.future;
+  }
+
+  @override
+  Future<NewNoteEditorDraft> changeNewNoteType({
+    required NewNoteEditorDraft draft,
+    required Int64 notetypeId,
+    required List<String> fields,
+    required List<String> tags,
+  }) {
+    draftBeforeTypeChange = draft;
+    fieldsBeforeTypeChange = List.of(fields);
+    tagsBeforeTypeChange = List.of(tags);
+    return super.changeNewNoteType(
+      draft: draft,
+      notetypeId: notetypeId,
+      fields: fields,
+      tags: tags,
+    );
+  }
 }
 
 final class _PendingCardTemplateEditorPort implements CardTemplateEditorPort {

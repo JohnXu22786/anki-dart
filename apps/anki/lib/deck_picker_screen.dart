@@ -3007,28 +3007,59 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   Future<void> _openStatistics() {
     final provider = _statisticsMediaProvider;
+    final repository = widget.repository;
+    final localProvider =
+        provider is StatisticsReportSnapshotProvider &&
+            !provider.isCoreStatisticsAvailable
+        ? provider as StatisticsReportSnapshotProvider
+        : null;
+    final localAdmission = localProvider?.captureLocalStatisticsRoute(
+      widget.profileId,
+    );
+    final localSearch = localAdmission?.bindSearch(widget.onStatisticsSearch);
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => StatisticsScreen(
-          loadDecks: widget.repository.loadDecks,
-          reportNotice: provider == null || provider.isCoreStatisticsAvailable
+          loadDecks: localProvider == null
+              ? widget.repository.loadDecks
+              : repository.loadDecks,
+          localAdmission: localAdmission,
+          reportNotice:
+              localProvider == null &&
+                  (provider == null || provider.isCoreStatisticsAvailable)
               ? null
               : AppLocalizations.of(context)!.statisticsLocalLimitations,
           exportDelivery: widget.exportDelivery,
-          printHost: provider?.isCoreStatisticsAvailable != true
+          printHost:
+              localProvider != null ||
+                  provider?.isCoreStatisticsAvailable != true
               ? null
               : MethodChannelStatisticsPrintHost(),
           loadReport: provider == null
               ? null
               : (search, days) =>
                     provider.loadStatisticsReport(search: search, days: days),
-          loadGraphPreferences: provider?.isCoreStatisticsAvailable == true
+          loadReportSnapshot: localProvider == null
+              ? null
+              : (search, days, allCalendarHistory) =>
+                    localProvider.loadStatisticsSnapshot(
+                      search: search,
+                      days: days,
+                      allCalendarHistory: allCalendarHistory,
+                    ),
+          loadGraphPreferences:
+              localProvider == null &&
+                  provider?.isCoreStatisticsAvailable == true
               ? provider?.loadGraphPreferences
               : null,
-          saveGraphPreferences: provider?.isCoreStatisticsAvailable == true
+          saveGraphPreferences:
+              localProvider == null &&
+                  provider?.isCoreStatisticsAvailable == true
               ? provider?.saveGraphPreferences
               : null,
-          onSearch: widget.onStatisticsSearch,
+          onSearch: localAdmission == null
+              ? widget.onStatisticsSearch
+              : localSearch,
         ),
       ),
     );

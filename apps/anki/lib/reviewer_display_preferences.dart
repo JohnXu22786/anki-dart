@@ -15,10 +15,12 @@ final class ReviewerDisplayPreferences {
 
   static const defaultZoom = 100;
   static const defaultButtonSize = 100;
-  static const minimumZoom = 50;
-  static const maximumZoom = 200;
-  static const minimumButtonSize = 80;
-  static const maximumButtonSize = 160;
+  static const minimumCardZoom = 10;
+  static const maximumCardZoom = 300;
+  static const minimumImageZoom = 50;
+  static const maximumImageZoom = 300;
+  static const minimumButtonSize = 10;
+  static const maximumButtonSize = 200;
 
   static const cardZoomKey = 'reviewer_card_zoom';
   static const imageZoomKey = 'reviewer_image_zoom';
@@ -69,8 +71,18 @@ final class ReviewerDisplayPreferences {
     }
 
     return ReviewerDisplayPreferences(
-      cardZoom: bounded(cardZoomKey, defaultZoom, minimumZoom, maximumZoom),
-      imageZoom: bounded(imageZoomKey, defaultZoom, minimumZoom, maximumZoom),
+      cardZoom: bounded(
+        cardZoomKey,
+        defaultZoom,
+        minimumCardZoom,
+        maximumCardZoom,
+      ),
+      imageZoom: bounded(
+        imageZoomKey,
+        defaultZoom,
+        minimumImageZoom,
+        maximumImageZoom,
+      ),
       answerButtonSize: bounded(
         answerButtonSizeKey,
         defaultButtonSize,

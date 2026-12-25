@@ -733,20 +733,20 @@ final class _GlobalPreferencesScreenState
                     (
                       ReviewerDisplayPreferences.cardZoomKey,
                       strings.displayCard,
-                      50,
-                      200,
+                      ReviewerDisplayPreferences.minimumCardZoom,
+                      ReviewerDisplayPreferences.maximumCardZoom,
                     ),
                     (
                       ReviewerDisplayPreferences.imageZoomKey,
                       strings.displayImage,
-                      50,
-                      200,
+                      ReviewerDisplayPreferences.minimumImageZoom,
+                      ReviewerDisplayPreferences.maximumImageZoom,
                     ),
                     (
                       ReviewerDisplayPreferences.answerButtonSizeKey,
                       strings.displayButtons,
-                      80,
-                      160,
+                      ReviewerDisplayPreferences.minimumButtonSize,
+                      ReviewerDisplayPreferences.maximumButtonSize,
                     ),
                   ])
                     Row(

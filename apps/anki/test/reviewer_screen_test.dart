@@ -3461,13 +3461,14 @@ void main() {
     tester,
   ) async {
     _setAsyncPreferences({
-      'reviewer_card_zoom': 200,
-      'reviewer_image_zoom': 200,
-      'reviewer_answer_button_size': 160,
+      'reviewer_card_zoom': 300,
+      'reviewer_image_zoom': 300,
+      'reviewer_answer_button_size': 200,
     });
     tester.view.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
     for (final size in [
+      const Size(320, 640),
       const Size(320, 568),
       const Size(568, 320),
       const Size(768, 768),
@@ -3476,24 +3477,222 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       final scheduler = _FakeReviewScheduler([
-        _state(41, queue: ReviewQueueKind.newCards),
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Question 41</p><img width="180" height="30" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">',
+        ),
       ]);
       final controller = ReviewSessionControllerAdapter(scheduler);
       await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Show answer'));
       expect(
         MediaQuery.textScalerOf(tester.element(find.byType(Html))).scale(14),
-        56,
+        84,
       );
+      final image = find.byType(Image);
+      expect(image, findsOneWidget);
+      final imageAlign = find.ancestor(
+        of: image,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Align && widget.child is Transform,
+        ),
+      );
+      expect(imageAlign, findsOneWidget);
+      // Exclude the outer HTML text-scaling transform while measuring the
+      // actual image wrapper's scale.
+      final imageBox = tester.renderObject<RenderBox>(image);
+      final relative = imageBox.getTransformTo(
+        tester.renderObject<RenderBox>(imageAlign),
+      );
+      final origin = MatrixUtils.transformPoint(relative, Offset.zero);
+      final x = MatrixUtils.transformPoint(relative, const Offset(10, 0));
+      final y = MatrixUtils.transformPoint(relative, const Offset(0, 10));
+      // Matrix4.getMaxScaleOnAxis includes unchanged z=1, so use planar axes.
+      expect((x - origin).distance / 10, closeTo(3, 0.01));
+      expect((y - origin).distance / 10, closeTo(3, 0.01));
+      final rendered = MatrixUtils.transformRect(
+        relative,
+        Offset.zero & imageBox.size,
+      );
+      expect(rendered.width, closeTo(540, 0.01));
+      expect(rendered.height, closeTo(90, 0.01));
+      if (size.width == 320) {
+        final horizontal = find
+            .ancestor(
+              of: image,
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Scrollable &&
+                    widget.axisDirection == AxisDirection.right,
+              ),
+            )
+            .first;
+        final position = tester.state<ScrollableState>(horizontal).position;
+        expect(position.maxScrollExtent, greaterThan(0));
+        // Scroll the card, not the separate answer-button viewport, to the
+        // real horizontal image viewport before selecting a visible drag.
+        await tester.ensureVisible(horizontal);
+        await tester.pumpAndSettle();
+        final cardViewport = find.byKey(const ValueKey('review-scroll'));
+        expect(cardViewport, findsOneWidget);
+        final visible = tester
+            .getRect(horizontal)
+            .intersect(tester.getRect(cardViewport))
+            .intersect(Offset.zero & size);
+        expect(
+          visible.width,
+          greaterThan(24),
+          reason: 'image viewport at $size',
+        );
+        expect(
+          visible.height,
+          greaterThan(4),
+          reason: 'image viewport at $size',
+        );
+        final horizontalBox = tester.renderObject<RenderBox>(horizontal);
+        final reveal = find.widgetWithText(FilledButton, 'Show answer');
+        final revealBox = tester.renderObject<RenderBox>(reveal);
+        bool targetsImage(Offset point) {
+          final path = tester
+              .hitTestOnBinding(point, viewId: tester.view.viewId)
+              .path;
+          return path.any((entry) => identical(entry.target, horizontalBox)) &&
+              !path.any((entry) => identical(entry.target, revealBox));
+        }
+
+        Offset? start;
+        Offset? end;
+        for (final fraction in [0.5, 0.25, 0.75]) {
+          final y = visible.top + visible.height * fraction;
+          final from = Offset(visible.right - 2, y);
+          final to = Offset(visible.left + 2, y);
+          if (targetsImage(from) && targetsImage(to)) {
+            start = from;
+            end = to;
+            break;
+          }
+        }
+        expect(
+          start,
+          isNotNull,
+          reason: 'reachable horizontal image viewport at $size: $visible',
+        );
+        expect(end, isNotNull);
+        final from = start!;
+        final to = end!;
+        expect(visible.contains(from), isTrue);
+        expect(visible.contains(to), isTrue);
+        final before = position.pixels;
+        expect(position.maxScrollExtent, greaterThan(before));
+        await tester.dragFrom(from, to - from);
+        await tester.pumpAndSettle();
+        expect(position.pixels, greaterThan(before));
+        expect(position.pixels, greaterThan(0));
+        expect(controller.phase, ReviewSessionPhase.question);
+        expect(scheduler.answers, isEmpty);
+      }
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Show answer'));
+      final reveal = find.widgetWithText(FilledButton, 'Show answer');
+      await tester.ensureVisible(reveal);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('review-rating-good')),
+      expect(tester.widget<FilledButton>(reveal).onPressed, isNotNull);
+      expect(reveal.hitTestable(), findsOneWidget);
+      await tester.tap(reveal.hitTestable());
+      await tester.pumpAndSettle();
+      expect(controller.phase, ReviewSessionPhase.answer);
+      final good = find.byKey(const ValueKey('review-rating-good'));
+      await tester.ensureVisible(good);
+      await tester.pumpAndSettle();
+      expect(good, findsOneWidget);
+      expect(tester.widget<FilledButton>(good).onPressed, isNotNull);
+      expect(good.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(good.hitTestable());
+      await tester.pumpAndSettle();
+      expect(scheduler.answers, [(Int64(41), ReviewRating.good)]);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
+  testWidgets('Minimum review sizes compose with system scaling', (
+    tester,
+  ) async {
+    _setAsyncPreferences({
+      'reviewer_card_zoom': 10,
+      'reviewer_image_zoom': 50,
+      'reviewer_answer_button_size': 10,
+    });
+    tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final size in [const Size(320, 640)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      final scheduler = _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Question 41</p><img width="40" height="30" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">',
+        ),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      expect(
+        MediaQuery.textScalerOf(tester.element(find.byType(Html))).scale(14),
+        closeTo(2.8, 0.01),
       );
-      expect(find.byKey(const ValueKey('review-rating-good')), findsOneWidget);
+      final image = find.byType(Image);
+      expect(image, findsOneWidget);
+      final imageAlign = find.ancestor(
+        of: image,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Align && widget.child is Transform,
+        ),
+      );
+      expect(imageAlign, findsOneWidget);
+      // Exclude the outer HTML text-scaling transform while measuring the
+      // actual image wrapper's scale.
+      final imageBox = tester.renderObject<RenderBox>(image);
+      final relative = imageBox.getTransformTo(
+        tester.renderObject<RenderBox>(imageAlign),
+      );
+      final origin = MatrixUtils.transformPoint(relative, Offset.zero);
+      final x = MatrixUtils.transformPoint(relative, const Offset(10, 0));
+      final y = MatrixUtils.transformPoint(relative, const Offset(0, 10));
+      // Matrix4.getMaxScaleOnAxis includes unchanged z=1, so use planar axes.
+      expect((x - origin).distance / 10, closeTo(0.5, 0.01));
+      expect((y - origin).distance / 10, closeTo(0.5, 0.01));
+      final rendered = MatrixUtils.transformRect(
+        relative,
+        Offset.zero & imageBox.size,
+      );
+      expect(rendered.width, closeTo(20, 0.01));
+      expect(rendered.height, closeTo(15, 0.01));
+      expect(tester.takeException(), isNull);
+      final reveal = find.widgetWithText(FilledButton, 'Show answer');
+      await tester.ensureVisible(reveal);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(reveal).onPressed, isNotNull);
+      expect(reveal.hitTestable(), findsOneWidget);
+      await tester.tap(reveal.hitTestable());
+      await tester.pumpAndSettle();
+      expect(controller.phase, ReviewSessionPhase.answer);
+      final good = find.byKey(const ValueKey('review-rating-good'));
+      await tester.ensureVisible(good);
+      await tester.pumpAndSettle();
+      expect(good, findsOneWidget);
+      expect(tester.widget<FilledButton>(good).onPressed, isNotNull);
+      expect(good.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(good.hitTestable());
+      await tester.pumpAndSettle();
+      expect(scheduler.answers, [(Int64(41), ReviewRating.good)]);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     }

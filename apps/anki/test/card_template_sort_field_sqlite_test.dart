@@ -4,7 +4,7 @@
  */
 
 import 'dart:async';
-import 'dart:io';
+import 'dart:io' as io;
 import 'dart:typed_data';
 
 import 'package:anki_app/app_collection_callbacks.dart';
@@ -166,7 +166,9 @@ void main() {
       );
       await tester.binding.setSurfaceSize(const Size(600, 820));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final directory = Directory.systemTemp.createTempSync('anki-sort-field-');
+      final directory = io.Directory.systemTemp.createTempSync(
+        'anki-sort-field-',
+      );
       final profile = ProfileId.defaultId;
       final filename = '${directory.path}/collection.anki2';
       late Database db;
@@ -586,7 +588,7 @@ void main() {
   );
 
   test('sort field rejects malformed raw fields, stale full metadata and owner ABA without writes', () async {
-    final directory = Directory.systemTemp.createTempSync(
+    final directory = io.Directory.systemTemp.createTempSync(
       'anki-sort-field-reject-',
     );
     final filename = '${directory.path}/collection.anki2';
@@ -801,7 +803,7 @@ void main() {
       await runtime.close();
       expect(runtime.storage, isNull);
       expect(_coldSnapshot(filename), baseline);
-      File(filename).copySync(otherFile);
+      io.File(filename).copySync(otherFile);
       await runtime.switchProfile(otherProfile, () async {});
       await runtime.openOrCreate(
         otherProfile,
@@ -843,7 +845,9 @@ void main() {
       addTearDown(
         () => SharedPreferencesAsyncPlatform.instance = previousPreferences,
       );
-      final directory = Directory.systemTemp.createTempSync('anki-sort-popup-');
+      final directory = io.Directory.systemTemp.createTempSync(
+        'anki-sort-popup-',
+      );
       final a = ProfileId.defaultId;
       final b = const ProfileId('sort-popup-other');
       String path(ProfileId profile) =>
@@ -912,7 +916,7 @@ void main() {
             await runtime.close();
             closed = true;
             expect(_coldSnapshot(path(a)), initial);
-            File(path(a)).copySync(path(b));
+            io.File(path(a)).copySync(path(b));
             await open(a);
             expect(_physicalSnapshot(db), initial);
             return basic;
@@ -1031,7 +1035,7 @@ void main() {
   test(
     'unconfirmed persistence cannot replay an old sort-field snapshot',
     () async {
-      final directory = Directory.systemTemp.createTempSync(
+      final directory = io.Directory.systemTemp.createTempSync(
         'anki-sort-field-flush-',
       );
       final filename = '${directory.path}/collection.anki2';

@@ -507,9 +507,16 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
               empty &&
               report.reviews.count.isEmpty &&
               !hasAnswerActivity) {
-            return report.hasFutureDue()
-                ? _localFutureDueGraph(strings, report.futureDue)
-                : Text(strings.localNoCards);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                report.hasFutureDue()
+                    ? _localFutureDueGraph(strings, report.futureDue)
+                    : Text(strings.localNoCards),
+                if (report.hasEases() || report.hasFutureDue())
+                  _localEaseGraph(report),
+              ],
+            );
           }
           final totalToday = report.today.answerCount;
           final accuracy = totalToday == 0
@@ -669,6 +676,8 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                   ),
                 if (report.hasButtons())
                   ..._buttonCharts(strings, report, _localAnswerChart),
+                if (report.hasEases() || report.hasFutureDue())
+                  _localEaseGraph(report),
                 if (report.hasIntervals())
                   if (report.intervals.intervals.isEmpty)
                     Card(
@@ -848,6 +857,38 @@ List<DeckPickerDeck> _flattenDecks(List<DeckPickerDeck> roots) {
     visit(root);
   }
   return decks;
+}
+
+// Keep local SM-2 ease separate from the existing Answer buttons label.
+Widget _localEaseGraph(GraphsResponse report) {
+  const title = 'Ease distribution';
+  if (!report.hasEases()) {
+    return const Card(
+      child: ListTile(
+        title: Text(title),
+        subtitle: Text('Ease distribution unavailable for these cards'),
+      ),
+    );
+  }
+  final ease = report.eases;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (ease.eases.isEmpty)
+        const Card(
+          child: ListTile(
+            title: Text(title),
+            subtitle: Text('No eligible SM-2 review cards'),
+          ),
+        )
+      else
+        StatisticsBarChart(title: title, values: _numericBars(ease.eases)),
+      ListTile(
+        title: const Text('Median ease'),
+        trailing: Text('${ease.average.toStringAsFixed(2)}%'),
+      ),
+    ],
+  );
 }
 
 List<MapEntry<String, num>> _numericBars(Map<int, int> data) {

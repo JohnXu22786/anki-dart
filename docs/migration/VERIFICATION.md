@@ -346,7 +346,7 @@
 - [A08-08](areas/A08.md) 用户快捷键绑定、默认值及冲突处理 — `test/reviewer_binding_map_test.dart`、`test/reviewer_command_defaults_test.dart`、`test/reviewer_key_dispatch_test.dart`
 - [A08-10](areas/A08.md) 九个用户动作槽位可被配置为工具栏动作并绑定快捷键 — `test/reviewer_command_defaults_test.dart`、`test/reviewer_view_action_routing_test.dart`、`apps/anki/test/reviewer_screen_test.dart`覆盖映射/替身，不证明实体按键
 - [A08-11](areas/A08.md) 四点/九点屏幕点击、双击和摇动等手势识别 — `test/gesture_parser_test.dart`解析层覆盖；未证明各设备多指/shake事件被采集
-- [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 — `test/reviewer_binding_map_test.dart`、`test/reviewer_key_dispatch_test.dart`、`test/reviewer_command_defaults_test.dart`覆盖模型/投影
+- [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 — [#653 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51793264949/job/160119320033)（1454 通过、2 跳过）：十项实际测试覆盖新增快捷键的 Android 编码映射、实际设置捕获与冲突替换、持久化/恢复默认、失败重试和四种跨页面排队保存边界、过期弹层/资料库拒绝、白板和编辑焦点保护；真实 SQLite 小键盘快捷键仅一次 Easy 评分及冷重开。 [SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51793264949/job/160119320318) 624 通过；[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51793264949/job/160119320223) 实际构建、14 Core 与 8 通用验收，[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51793264949/job/160119319978) 三浏览器通过。验证导入绑定与手动改绑分别可用，补齐缺失输入项及冲突提示；仍需完整导入/手动组合键、手势、冲突提示及各目标设备实际硬件输入验收。
 - [A08-15](areas/A08.md) 鼠标滚轮/按键及方向键操作复习器 — `test/reviewer_key_dispatch_test.dart`只验证事件投影；无硬件集成证据
 - [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 — `test/reviewer_key_dispatch_test.dart`不能验证真实控制器事件
 - [A08-18](areas/A08.md) 录音与保存按键 — reviewer_screen_test.dart 替身不证明硬件分发

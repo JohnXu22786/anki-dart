@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（321）
+## IMPLEMENTED（322）
 - [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
 - [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
 
@@ -235,6 +235,7 @@
 - [A16-16](areas/A16.md) 仅卡片模式单选可查看卡片信息 — `browser_card_info_destination_test.dart`；未覆盖多选和导航集成
 - [A16-18](areas/A16.md) 记忆保持率 — [#655 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51736380930/job/159936881097)（1444 通过、2 跳过）：三项实际测试验证原始毫秒下界及六时间段、真实文件 SQLite 父/子/过滤/对照牌组各自筛选、31→7→365 天范围、年轻/成熟成功失败四桶、七表与冷重开序列化结果不变、Widget 加载/错误/已知零和缺能力区分。 [SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51736380930/job/159936881303) 624 通过，[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51736380930/job/159936881288) 实际构建、14 Core 与 8 通用验收，[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51736380930/job/159936880776) 三浏览器通过；macOS、Android、Windows 检查通过但并非此图逐端验收。 核对相同时间窗、无数据和非零桶值；仍需同一真实 Core 集合逐桶对照、Web 和各目标设备实际图表验收；iOS 未运行。
 - [A16-19](areas/A16.md) 易度分布 — [#649 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51713172436/job/159861906706)（1435 通过、2 跳过）：原始 u16 易度桶和 f32 中位数、真实临时 SQLite 父子/筛选牌组、非活跃卡、按实际卡片记忆状态排除 FSRS、日期范围独立、冷重开数据不变；异常有效易度输入仅令该图不可用，其他图表完整 proto/序列化字节不变，同资料库生命周期过期查询拒绝，Widget 核验筛选、已知空、不可用与加载/错误。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51713172436/job/159861907017) 624 通过，含实际宽 ID 单次选卡扫描与旧调度投影一致；[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51713172436/job/159861906703) 14 Core 与 8 通用验收，[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51713172436/job/159861906417) 三浏览器通过。仍需同一真实 Core 集合逐桶对照、相同时间窗/无数据/非零桶值及 Web 和各目标宿主实际图表验收；Apple 未运行完成；FSRS 难度统计另见 A16-07，不据此开放图表跳转、打印或 PDF。
+- [A16-20](areas/A16.md) 复习日历 — [#661 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51821820860/job/160210305972)（1471 通过、2 跳过）：五项新增测试覆盖按同一调度快照的学习日日历日期和跨年/DST、窄屏大字体、零值/缺能力/错误、84 日分页及范围重置；真实文件 SQLite 父/子/过滤/对照牌组、7/31/365 日与独立全部日历历史、学习日边界、同资料库 ABA 与切换资料库后旧读取/导航拒绝、冷重开及七表/原报表字节不变。已有 Core 日历行为测试亦通过。 [SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51821820860/job/160210306069) 624 通过；[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51821820860/job/160210305975) 实际构建、14 Core 与 8 通用验收，[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51821820860/job/160210306015) 三浏览器通过，Android/Windows 绿色；非本功能实际逐端验证，Apple 排队未运行。核对相同时间窗、无数据和非零桶值；仍需同一真实 Core 集合逐日对照、实际 DeckPicker 完整用户入口及 Web 和各目标设备实际图表验收；本地未开放日历跳转、周起始持久化、打印或 PDF。
 - [A16-21](areas/A16.md) 查看上一张卡片信息 — reviewer_previous_card_info_directive_test.dart 指令测试
 - [A16-22](areas/A16.md) 统计图跳转搜索结果 — statistics_screen_test.dart card count summaries open a matching Card Browser search
 - [A17-01](areas/A17.md) 从文件选择器选择 APKG 并开始导入 — `apps/anki/test/deck_picker_screen_test.dart`、`apps/anki/test/core_collection_flows_test.dart`覆盖局部；未验证系统文件授权与真实Core
@@ -328,7 +329,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（119）
+## PARTIAL（118）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -400,7 +401,6 @@
 - [A16-12](areas/A16.md) 打印/导出统计报表为PDF — `statistics_pdf_report_test.dart`、`statistics_print_report_test.dart`、`statistics_print_host_test.dart`；未验证真实系统打印/文件交付
 - [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — `collection_card_info_controller_test.dart`、`card_info_screen_test.dart`；不证明全部Core字段一致
 - [A16-17](areas/A16.md) 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 — `statistics_media_repository_test.dart`测试两类报告局部行为；未证明图集完全对齐
-- [A16-20](areas/A16.md) 复习日历 — statistics_screen_test.dart 页面测试，未运行全端
 - [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — 提交 `a6f18c0`：[Flutter](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115532624) 验证取消/不带/带调度、切库拒绝以及 SQLite 流式导入切库后两库四表未改。打包的 Core 在 [Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115533259) 和 [Windows](https://github.com/JohnXu22786/anki-dart/actions/runs/50289427594/job/155115533103) 将同一 APKG 分别导入两个临时配置，重开后核对内容、reps/queue；关闭后读取 revlog，选择带调度才保留历史。 提交 `4d6bb2d`：打包的 Core 在 [Android 模拟器](https://github.com/JohnXu22786/anki-dart/actions/runs/50456541164/job/155686263811)、[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/50456541164/job/155686263956) 和 [Windows](https://github.com/JohnXu22786/anki-dart/actions/runs/50456541164/job/155686263899) 从实际牌组菜单导入同一已评分 APKG。只在文件选择器边界提供测试包。分别关闭重开三个临时库：取消后未导入笔记、卡片和复习记录；默认未勾选只导入内容，`reps=0`、新卡队列且无 `revlog`；明确勾选时 `reps`、队列与复习记录和源卡一致。
 - [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — apkg_import_operation_test.dart:25–50 无效类型和模板拒绝
 - [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — `apps/anki/integration_test/platform_acceptance_journey_test.dart` 两例在 [Android 模拟器](https://github.com/JohnXu22786/anki-dart/actions/runs/50511033567/job/155855160294)、[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/50511033567/job/155855160436)、[Windows](https://github.com/JohnXu22786/anki-dart/actions/runs/50511033567/job/155855160588) 通过（`5c534a488faf53a448379d98805c9360f2682882`）。真实牌组页导入菜单与确认框，仅用可计数的流替代系统文件选择：取消为零包读取、零导入 RPC；确认四字节坏包为一次读取、一次实际 Core 导入 RPC，原生后端状态 `2`、载荷非空，界面显示失败。看到失败提示后以 Core API 编辑原笔记；两个独立临时配置均用新 runtime 分别重开，核对牌组、笔记、卡片、复习记录和各自笔记所引用的同名不同字节媒体，另一配置不变。上述两例未验证特定解码错误类型、系统文件选择、配置切换、编辑界面、成功替换、其他阶段的回滚或重开失败；不计 Apple 平台，不声称手动导入先建备份。

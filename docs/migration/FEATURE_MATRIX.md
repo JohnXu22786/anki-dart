@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 321 · PARTIAL 119 · MISSING 13 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 322 · PARTIAL 118 · MISSING 13 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -347,7 +347,7 @@ VERIFIED 0 · IMPLEMENTED 321 · PARTIAL 119 · MISSING 13 · BLOCKED 0 · EXCLU
 | [A16-17](areas/A16.md) | 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 | PARTIAL |
 | [A16-18](areas/A16.md) | 记忆保持率 | IMPLEMENTED |
 | [A16-19](areas/A16.md) | 易度分布 | IMPLEMENTED |
-| [A16-20](areas/A16.md) | 复习日历 | PARTIAL |
+| [A16-20](areas/A16.md) | 复习日历 | IMPLEMENTED |
 | [A16-21](areas/A16.md) | 查看上一张卡片信息 | IMPLEMENTED |
 | [A16-22](areas/A16.md) | 统计图跳转搜索结果 | IMPLEMENTED |
 | [A17-01](areas/A17.md) | 从文件选择器选择 APKG 并开始导入 | IMPLEMENTED |

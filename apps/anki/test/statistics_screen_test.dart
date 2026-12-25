@@ -69,8 +69,9 @@ void main() {
             requests.add(search);
             if (search.contains('tag:fail')) throw StateError('failed');
             if (search.contains('tag:absent')) return report(null);
-            if (search.contains('tag:empty'))
+            if (search.contains('tag:empty')) {
               return report({}, median: 0, empty: true);
+            }
             if (search.contains('tag:nomature')) return report({}, median: 0);
             if (search.isEmpty) return report({250: 1, 249: 1});
             return pending.future;

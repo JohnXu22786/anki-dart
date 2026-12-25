@@ -197,6 +197,58 @@ abstract interface class CardBrowserBulkActionOutcomeController {
   bool get lastBulkActionChanged;
 }
 
+/// Read-only deletion preview. Its apply capability is single-use and bound
+/// to the exact collection, selection and sibling-card snapshot.
+typedef BrowserDeleteHistory = Future<BrowserDeleteReceipt> Function(
+  bool redo,
+  int expectedGeneration,
+  bool Function() isCurrent,
+);
+
+final class BrowserDeletePlan {
+  BrowserDeletePlan({
+    required this.noteCount,
+    required this.selectedCardCount,
+    required this.affectedCardCount,
+    required Iterable<String> sampleNoteIds,
+    required this.apply,
+    required this.isOwnerCurrent,
+    this.history,
+    this.genericHistory = false,
+  }) : sampleNoteIds = List.unmodifiable(sampleNoteIds);
+
+  final int noteCount;
+  final int selectedCardCount;
+  final int affectedCardCount;
+  final List<String> sampleNoteIds;
+  final Future<BrowserDeleteReceipt> Function() apply;
+  final bool Function() isOwnerCurrent;
+  final BrowserDeleteHistory? history;
+  final bool genericHistory;
+}
+
+final class BrowserDeleteReceipt {
+  const BrowserDeleteReceipt({
+    required this.changed,
+    required this.current,
+    required this.persistenceConfirmed,
+    this.historyAvailable = false,
+  });
+  final bool changed;
+  final bool current;
+  final bool persistenceConfirmed;
+  final bool historyAvailable;
+}
+
+abstract interface class CardBrowserDeletePreviewController {
+  bool Function() captureSnapshotOwner(CardBrowserSnapshot snapshot);
+  Future<BrowserDeletePlan> prepareBrowserDelete(
+    CardBrowserSnapshot snapshot,
+    List<BrowserRowId> rows,
+    bool Function() isCurrent,
+  );
+}
+
 /// Backend and navigation boundary for the cross-platform Card Browser.
 ///
 /// Implementations execute query/search, collection IO, sort persistence,
@@ -585,7 +637,15 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     bool retain = false,
   }) async {
     final previous = retain ? _selectedRows.toSet() : <BrowserRowId>{};
-    final previousMode = _snapshot?.mode;
+    final previousSnapshot = _snapshot;
+    final previousMode = previousSnapshot?.mode;
+    final previousController = widget.controller;
+    final previousOwner =
+        previousSnapshot != null &&
+            previousController is CardBrowserDeletePreviewController
+        ? (previousController as CardBrowserDeletePreviewController)
+              .captureSnapshotOwner(previousSnapshot)
+        : () => true;
     final generation = ++_requestGeneration;
     // A selection belongs to the result set that produced it. Drop it before
     // an asynchronous refresh so bulk actions cannot target stale rows.
@@ -612,7 +672,10 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         _snapshot = snapshot;
         _loadState = _BrowserLoadState.loaded;
       });
-      if (previous.isNotEmpty && previousMode == snapshot.mode) {
+      if (previous.isNotEmpty &&
+          previousMode == snapshot.mode &&
+          identical(widget.controller, previousController) &&
+          previousOwner()) {
         final kept = [
           for (final row in snapshot.rows)
             if (row.error == null && previous.contains(row.id)) row.id,
@@ -1539,6 +1602,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   }
 
   void _publishSelection(List<BrowserRowId> rows, bool multiSelect) {
+    _deleteSelectionRevision++;
     setState(() {
       _selectedRows
         ..clear()
@@ -1838,7 +1902,165 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     }
   }
 
+  bool _deletePending = false;
+  int _deleteSelectionRevision = 0;
+
+  Future<void> _confirmBrowserDelete() async {
+    if (_deletePending || _selectedRows.isEmpty) return;
+    final controller = widget.controller;
+    final snapshot = _snapshot;
+    if (snapshot == null || controller is! CardBrowserDeletePreviewController) {
+      _showActionError(StateError('Safe deletion preview unavailable'));
+      return;
+    }
+    final selected = List<BrowserRowId>.unmodifiable(_selectedRows);
+    final requestGeneration = _requestGeneration;
+    final selectionRevision = _deleteSelectionRevision;
+    final search = _searchController.text;
+    bool current() =>
+        mounted &&
+        identical(widget.controller, controller) &&
+        identical(_snapshot, snapshot) &&
+        _requestGeneration == requestGeneration &&
+        _deleteSelectionRevision == selectionRevision &&
+        _searchController.text == search &&
+        _selectedRows.length == selected.length &&
+        _selectedRows.containsAll(selected);
+    _deletePending = true;
+    try {
+      final plan = await (controller as CardBrowserDeletePreviewController)
+          .prepareBrowserDelete(snapshot, selected, current);
+      if (!current()) return;
+      if (plan.noteCount == 0 || plan.affectedCardCount == 0) return;
+      final strings = AppLocalizations.of(context)!;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(strings.browserDelete),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Notes to delete: ${plan.noteCount}'),
+                Text('Selected cards: ${plan.selectedCardCount}'),
+                Text('All affected cards: ${plan.affectedCardCount}'),
+                if (plan.affectedCardCount > plan.selectedCardCount)
+                  Text(
+                    '${plan.affectedCardCount - plan.selectedCardCount} additional sibling cards will also be deleted.',
+                  ),
+                if (plan.sampleNoteIds.isNotEmpty)
+                  Text('Note IDs: ${plan.sampleNoteIds.join(', ')}'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('browser-delete-cancel'),
+              onPressed: () {
+                if (ModalRoute.of(dialogContext)?.isCurrent == true) {
+                  Navigator.of(dialogContext).pop(false);
+                }
+              },
+              child: Text(
+                MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+              ),
+            ),
+            FilledButton(
+              key: const ValueKey('browser-delete-confirm'),
+              onPressed: () {
+                if (ModalRoute.of(dialogContext)?.isCurrent == true) {
+                  Navigator.of(dialogContext).pop(true);
+                }
+              },
+              child: Text(strings.browserDelete),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !current()) return;
+      final undo = controller is CardBrowserCollectionUndoController
+          ? controller as CardBrowserCollectionUndoController
+          : null;
+      final generationBefore = undo?.collectionUndoGeneration;
+      final BrowserDeleteReceipt receipt;
+      try {
+        receipt = await plan.apply();
+      } catch (_) {
+        if (current()) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Deletion could not be confirmed. Refresh and preview again; do not retry the old confirmation.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (!current()) return;
+      if (!receipt.current) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Collection changed. Preview the selection again.'),
+          ),
+        );
+        return;
+      }
+      if (!receipt.changed) return;
+      final committed =
+          undo != null &&
+          undo.collectionUndoGeneration != generationBefore &&
+          undo.collectionUndoHasEntryAtCurrentGeneration;
+      if (!plan.isOwnerCurrent()) return;
+      final confirmedUndoGeneration = undo?.collectionUndoGeneration;
+      _lastSelectedRowId = null;
+      _publishSelection(const [], false);
+      final refreshGeneration = _requestGeneration + 1;
+      await _search(_searchController.text, retain: true);
+      bool receiptOwnerCurrent() =>
+          mounted &&
+          identical(widget.controller, controller) &&
+          plan.isOwnerCurrent();
+      if (!receiptOwnerCurrent() || _requestGeneration != refreshGeneration)
+        return;
+      if (!receipt.persistenceConfirmed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Deletion committed, but persistence could not be confirmed.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (undo != null &&
+          plan.history != null &&
+          receipt.historyAvailable &&
+          committed &&
+          undo.canUndoCollectionOperation &&
+          undo.collectionUndoGeneration == confirmedUndoGeneration) {
+        _showCollectionHistorySnackbar(
+          undo,
+          redo: false,
+          ownerGuard: receiptOwnerCurrent,
+          deleteHistory: plan.history,
+          genericHistory: plan.genericHistory,
+        );
+      }
+    } catch (error) {
+      if (current()) _showActionError(error);
+    } finally {
+      _deletePending = false;
+      if (current()) _refreshNoteUpdateUndoStatus();
+    }
+  }
+
   void _runBulkAction(CardBrowserBulkAction action) {
+    if (action == CardBrowserBulkAction.delete) {
+      unawaited(_confirmBrowserDelete());
+      return;
+    }
     _runAction(() async {
       final controller = widget.controller;
       final undoController = controller is CardBrowserCollectionUndoController
@@ -2196,7 +2418,11 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     CardBrowserCollectionUndoController controller, {
     required bool redo,
     bool retryAfterFailure = false,
+    bool Function()? ownerGuard,
+    BrowserDeleteHistory? deleteHistory,
+    bool genericHistory = false,
   }) {
+    if (!(ownerGuard?.call() ?? true)) return;
     final strings = AppLocalizations.of(context)!;
     final canAct = redo
         ? controller.canRedoCollectionOperation
@@ -2222,7 +2448,11 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               : strings.browserCollectionOperationCompleted(localizedOperation),
         ),
         action: SnackBarAction(
-          label: redo
+          label: genericHistory
+              ? (redo
+                    ? 'Redo last collection operation'
+                    : 'Undo last collection operation')
+              : redo
               ? strings.browserCollectionOperationRedo(
                   _localizedCollectionUndoLabel(
                     strings,
@@ -2239,15 +2469,100 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                     isCustom: controller.collectionUndoIsCustom,
                   ),
                 ),
-          onPressed: () => redo
-              ? _redoLastCollectionOperation(expectedGeneration)
-              : _undoLastCollectionOperation(expectedGeneration),
+          onPressed: () {
+            if (deleteHistory != null && ownerGuard != null) {
+              unawaited(
+                _runDeletionHistory(
+                  controller,
+                  redo,
+                  expectedGeneration,
+                  ownerGuard,
+                  deleteHistory,
+                  genericHistory,
+                ),
+              );
+            } else if (redo) {
+              unawaited(
+                _redoLastCollectionOperation(
+                  expectedGeneration,
+                  ownerGuard: ownerGuard,
+                ),
+              );
+            } else {
+              unawaited(
+                _undoLastCollectionOperation(
+                  expectedGeneration,
+                  ownerGuard: ownerGuard,
+                ),
+              );
+            }
+          },
         ),
       ),
     );
   }
 
-  Future<void> _undoLastCollectionOperation(int expectedGeneration) async {
+  Future<void> _runDeletionHistory(
+    CardBrowserCollectionUndoController controller,
+    bool redo,
+    int expectedGeneration,
+    bool Function() ownerGuard,
+    BrowserDeleteHistory history,
+    bool genericHistory,
+  ) async {
+    if (!mounted ||
+        !ownerGuard() ||
+        !identical(widget.controller, controller) ||
+        controller.collectionUndoGeneration != expectedGeneration)
+      return;
+    try {
+      final receipt = await history(redo, expectedGeneration, ownerGuard);
+      if (!mounted || !ownerGuard() || !receipt.current || !receipt.changed)
+        return;
+      final generation = controller.collectionUndoGeneration;
+      final refreshGeneration = _requestGeneration + 1;
+      await _search(_searchController.text);
+      if (!mounted ||
+          !ownerGuard() ||
+          _requestGeneration != refreshGeneration ||
+          controller.collectionUndoGeneration != generation)
+        return;
+      if (!receipt.persistenceConfirmed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'History changed, but persistence could not be confirmed.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (!receipt.historyAvailable) return;
+      _showCollectionHistorySnackbar(
+        controller,
+        redo: !redo,
+        ownerGuard: ownerGuard,
+        deleteHistory: history,
+        genericHistory: genericHistory,
+      );
+    } catch (_) {
+      if (mounted && ownerGuard()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'History changed or could not be confirmed. Refresh before another operation.',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _undoLastCollectionOperation(
+    int expectedGeneration, {
+    bool Function()? ownerGuard,
+  }) async {
+    if (!(ownerGuard?.call() ?? true)) return;
     final controller = widget.controller;
     if (controller is! CardBrowserCollectionUndoController) {
       return;
@@ -2261,21 +2576,28 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     await _runAction(() async {
       try {
         await undoController.undoLastCollectionOperation();
-        if (!mounted) return;
+        if (!mounted || !(ownerGuard?.call() ?? true)) return;
+        final refreshGeneration = _requestGeneration + 1;
         await _search(_searchController.text);
-        if (mounted) {
-          _showCollectionHistorySnackbar(undoController, redo: true);
+        if (mounted &&
+            (ownerGuard?.call() ?? true) &&
+            (ownerGuard == null || _requestGeneration == refreshGeneration)) {
+          _showCollectionHistorySnackbar(
+            undoController,
+            redo: true,
+            ownerGuard: ownerGuard,
+          );
         }
       } catch (_) {
         failed = true;
         rethrow;
       }
-    });
-    if (!failed || !mounted) return;
+    }, isCurrent: ownerGuard);
+    if (!failed || !mounted || !(ownerGuard?.call() ?? true)) return;
     final committed =
         undoController.collectionUndoGeneration != expectedGeneration;
     if (committed) await _search(_searchController.text);
-    if (!mounted) return;
+    if (!mounted || !(ownerGuard?.call() ?? true)) return;
     if (!committed &&
         undoController.canUndoCollectionOperation &&
         undoController.collectionUndoGeneration == expectedGeneration) {
@@ -2283,17 +2605,23 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         undoController,
         redo: false,
         retryAfterFailure: true,
+        ownerGuard: ownerGuard,
       );
     } else if (undoController.canRedoCollectionOperation) {
       _showCollectionHistorySnackbar(
         undoController,
         redo: true,
         retryAfterFailure: true,
+        ownerGuard: ownerGuard,
       );
     }
   }
 
-  Future<void> _redoLastCollectionOperation(int expectedGeneration) async {
+  Future<void> _redoLastCollectionOperation(
+    int expectedGeneration, {
+    bool Function()? ownerGuard,
+  }) async {
+    if (!(ownerGuard?.call() ?? true)) return;
     final controller = widget.controller;
     if (controller is! CardBrowserCollectionUndoController) return;
     final undoController = controller as CardBrowserCollectionUndoController;
@@ -2305,21 +2633,28 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     await _runAction(() async {
       try {
         await undoController.redoLastCollectionOperation();
-        if (!mounted) return;
+        if (!mounted || !(ownerGuard?.call() ?? true)) return;
+        final refreshGeneration = _requestGeneration + 1;
         await _search(_searchController.text);
-        if (mounted) {
-          _showCollectionHistorySnackbar(undoController, redo: false);
+        if (mounted &&
+            (ownerGuard?.call() ?? true) &&
+            (ownerGuard == null || _requestGeneration == refreshGeneration)) {
+          _showCollectionHistorySnackbar(
+            undoController,
+            redo: false,
+            ownerGuard: ownerGuard,
+          );
         }
       } catch (_) {
         failed = true;
         rethrow;
       }
-    });
-    if (!failed || !mounted) return;
+    }, isCurrent: ownerGuard);
+    if (!failed || !mounted || !(ownerGuard?.call() ?? true)) return;
     final committed =
         undoController.collectionUndoGeneration != expectedGeneration;
     if (committed) await _search(_searchController.text);
-    if (!mounted) return;
+    if (!mounted || !(ownerGuard?.call() ?? true)) return;
     if (!committed &&
         undoController.canRedoCollectionOperation &&
         undoController.collectionUndoGeneration == expectedGeneration) {
@@ -2327,12 +2662,14 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         undoController,
         redo: true,
         retryAfterFailure: true,
+        ownerGuard: ownerGuard,
       );
     } else if (undoController.canUndoCollectionOperation) {
       _showCollectionHistorySnackbar(
         undoController,
         redo: false,
         retryAfterFailure: true,
+        ownerGuard: ownerGuard,
       );
     }
   }
@@ -2684,9 +3021,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                                         CardBrowserBulkAction.bury,
                                       ),
                                     _BrowserBulkMenuAction.delete =>
-                                      _runBulkAction(
-                                        CardBrowserBulkAction.delete,
-                                      ),
+                                      _confirmBrowserDelete(),
                                   };
                                   run();
                                 },

@@ -105,7 +105,8 @@ final class CollectionCardBrowserController
         CardBrowserBulkMarkController,
         CardBrowserBulkFlagController,
         CardBrowserBulkActionAvailability,
-        CardBrowserBulkActionOutcomeController {
+        CardBrowserBulkActionOutcomeController,
+        CardBrowserDeletePreviewController {
   CollectionCardBrowserController(
     this.collections, {
     SharedPreferencesAsync? preferences,
@@ -165,12 +166,14 @@ final class CollectionCardBrowserController
   // Failed refreshes leave the previous rows visible and previewable.
   // Only a successful current search may make them reusable as fresh results.
   CardBrowserSnapshot? _lastSnapshot;
+  bool Function()? _lastSnapshotOwnerCurrent;
   BrowserSearchRequest? _cachedRequest;
   Int64? _cachedDeck;
   bool get _cacheValid =>
       _cachedRequest == _activeRequest && _cachedDeck == _selectedBrowserDeckId;
   int _searchGeneration = 0;
   List<BrowserRowId> _selectedRows = const [];
+  int _deleteSelectionGeneration = 0;
   String _query = '';
   BrowserSearchRequest _activeRequest = const BrowserSearchRequest(query: '');
   Future<void> _browserWriteTail = Future<void>.value();
@@ -591,6 +594,7 @@ final class CollectionCardBrowserController
     });
     if (unchanged &&
         _cacheValid &&
+        (_lastSnapshotOwnerCurrent?.call() ?? false) &&
         generation == _searchGeneration &&
         _lastSnapshot != null) {
       return _lastSnapshot!;
@@ -693,6 +697,7 @@ final class CollectionCardBrowserController
       final cached = _lastSnapshot;
       if (unchanged &&
           _cacheValid &&
+          (_lastSnapshotOwnerCurrent?.call() ?? false) &&
           generation == _searchGeneration &&
           cached != null &&
           cached.mode == mode &&
@@ -1178,10 +1183,34 @@ final class CollectionCardBrowserController
     return _searchRequest(_activeRequest, issued: generation);
   }
 
+  bool Function() _captureBrowserOwner() {
+    final profile = collections.openProfileId;
+    final core = collections.coreOwnsCollection;
+    final backend = collections.coreBackend;
+    final storage = collections.storage;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.sqliteViewEpoch;
+    return () =>
+        profile != null &&
+        collections.isInitialized &&
+        collections.isOpenFor(profile) &&
+        collections.openProfileId == profile &&
+        collections.coreOwnsCollection == core &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        (core
+            ? backend != null && identical(collections.coreBackend, backend)
+            : storage != null &&
+                  identical(collections.storage, storage) &&
+                  collections.sqliteViewReady &&
+                  !collections.sqliteViewTransitionPending &&
+                  identical(collections.sqliteViewEpoch, epoch));
+  }
+
   Future<CardBrowserSnapshot> _searchRequest(
     BrowserSearchRequest request, {
     int? issued,
   }) async {
+    final snapshotOwner = _captureBrowserOwner();
     final generation = issued ?? ++_searchGeneration;
     final localStorage = collections.coreOwnsCollection
         ? null
@@ -1191,12 +1220,12 @@ final class CollectionCardBrowserController
     if (issued == null) _cachedRequest = null;
     // Direct refreshes must observe sort writes already in flight.
     await _browserWriteTail;
-    if (generation != _searchGeneration) {
+    if (generation != _searchGeneration || !snapshotOwner()) {
       throw StateError('Browser search was superseded');
     }
     if (issued == null) request = _activeRequest;
     if (collections.coreOwnsCollection) {
-      return _searchCoreRequest(request, generation);
+      return _searchCoreRequest(request, generation, snapshotOwner);
     }
     final selector = _selectedBrowserDeckId;
     final mode = _mode;
@@ -1404,7 +1433,9 @@ final class CollectionCardBrowserController
       throw StateError('Browser search was superseded');
     }
     if (needsFieldCatalog) requireCurrentFieldSearch();
+    if (!snapshotOwner()) throw StateError('Browser search was superseded');
     _lastSnapshot = snapshot;
+    _lastSnapshotOwnerCurrent = snapshotOwner;
     _cachedDeck = selector;
     // Current deck, duplicate first fields and named-field catalogs can
     // change outside this controller. Keep these local searches fresh.
@@ -1417,16 +1448,19 @@ final class CollectionCardBrowserController
 
   Future<void> _syncCoreBrowserMode(
     BrowserColumnMode mode,
-    int generation,
-  ) async {
+    int generation, {
+    bool Function()? verifyOwner,
+  }) async {
     // Core resolves each browser row as a note or card using collection
     // config. The UI mode may have been restored from local preferences.
     await collections.withCoreCollection((backend, _) async {
-      if (generation != _searchGeneration) {
+      if (generation != _searchGeneration || !(verifyOwner?.call() ?? true)) {
         throw StateError('Browser search was superseded');
       }
       final services = _coreServicesFor(backend);
       final config = await services.getAllConfig();
+      if (!(verifyOwner?.call() ?? true))
+        throw StateError('Browser search was superseded');
       final decoded = config.json.isEmpty
           ? null
           : jsonDecode(utf8.decode(config.json));
@@ -1447,6 +1481,7 @@ final class CollectionCardBrowserController
   Future<CardBrowserSnapshot> _searchCoreRequest(
     BrowserSearchRequest request,
     int generation,
+    bool Function() snapshotOwner,
   ) async {
     final selector = _selectedBrowserDeckId;
     final mode = _mode;
@@ -1456,13 +1491,15 @@ final class CollectionCardBrowserController
       defaultColumnKeys: _defaultColumnsFor(mode),
     );
     final columns = configuredColumns.columns;
-    if (generation != _searchGeneration) {
+    if (generation != _searchGeneration || !snapshotOwner()) {
       throw StateError('Browser search was superseded');
     }
     await _core.setActiveBrowserColumns(
       columns.map((column) => column.key).toList(growable: false),
     );
-    await _syncCoreBrowserMode(mode, generation);
+    if (!snapshotOwner()) throw StateError('Browser search was superseded');
+    await _syncCoreBrowserMode(mode, generation, verifyOwner: snapshotOwner);
+    if (!snapshotOwner()) throw StateError('Browser search was superseded');
     final searchTerms = <String>[];
     if (request.query.isNotEmpty) searchTerms.add('(${request.query})');
     void addOrGroup(List<String> terms) {
@@ -1516,10 +1553,11 @@ final class CollectionCardBrowserController
         : (await _core.searchNotes(searchQuery, order: sortOrder)).ids;
     final rows = <CardBrowserRow>[];
     for (final id in ids) {
-      if (generation != _searchGeneration) {
+      if (generation != _searchGeneration || !snapshotOwner()) {
         throw StateError('Browser search was superseded');
       }
       final browserRow = await _core.browserRowForId(id);
+      if (!snapshotOwner()) throw StateError('Browser search was superseded');
       rows.add(
         CardBrowserRow(
           id: BrowserRowId.bigInt(BigInt.parse(id.toString())),
@@ -1551,7 +1589,9 @@ final class CollectionCardBrowserController
         _sortType != sortType) {
       throw StateError('Browser search was superseded');
     }
+    if (!snapshotOwner()) throw StateError('Browser search was superseded');
     _lastSnapshot = snapshot;
+    _lastSnapshotOwnerCurrent = snapshotOwner;
     _cachedDeck = selector;
     _cachedRequest = request;
     return snapshot;
@@ -1746,6 +1786,7 @@ final class CollectionCardBrowserController
 
   @override
   Future<void> updateSelection(List<BrowserRowId> selectedRows) async {
+    if (!listEquals(_selectedRows, selectedRows)) _deleteSelectionGeneration++;
     _selectedRows = List.unmodifiable(selectedRows);
   }
 
@@ -5536,11 +5577,436 @@ final class CollectionCardBrowserController
   }
 
   @override
+  bool Function() captureSnapshotOwner(CardBrowserSnapshot snapshot) {
+    final stamp = identical(_lastSnapshot, snapshot)
+        ? _lastSnapshotOwnerCurrent
+        : null;
+    return () => stamp?.call() ?? false;
+  }
+
+  @override
+  Future<BrowserDeletePlan> prepareBrowserDelete(
+    CardBrowserSnapshot snapshot,
+    List<BrowserRowId> rows,
+    bool Function() isCurrent,
+  ) async {
+    final profile = collections.openProfileId;
+    final storage = collections.storage;
+    final backend = collections.coreBackend;
+    final core = collections.coreOwnsCollection;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.sqliteViewEpoch;
+    final snapshotOwner = _lastSnapshotOwnerCurrent;
+    final generation = _searchGeneration;
+    final selectionGeneration = _deleteSelectionGeneration;
+    final mode = snapshot.mode;
+    final selected = List<BrowserRowId>.unmodifiable(rows);
+    bool ownerCurrent() => snapshotOwner?.call() ?? false;
+    bool current() =>
+        isCurrent() &&
+        ownerCurrent() &&
+        profile != null &&
+        collections.isInitialized &&
+        collections.isOpenFor(profile) &&
+        collections.openProfileId == profile &&
+        collections.coreOwnsCollection == core &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        (core
+            ? backend != null && identical(collections.coreBackend, backend)
+            : storage != null &&
+                  identical(collections.storage, storage) &&
+                  identical(collections.sqliteViewEpoch, epoch) &&
+                  collections.sqliteViewReady &&
+                  !collections.sqliteViewTransitionPending) &&
+        identical(_lastSnapshot, snapshot) &&
+        _searchGeneration == generation &&
+        _deleteSelectionGeneration == selectionGeneration &&
+        _mode == mode &&
+        _selectedRows.length == selected.length &&
+        _selectedRows.toSet().containsAll(selected);
+    void verify() {
+      if (!current()) throw StateError('Deletion selection changed');
+    }
+
+    verify();
+    final rowIds =
+        selected
+            .map((row) => Int64.parseInt(row.bigValue.toString()))
+            .toSet()
+            .toList()
+          ..sort();
+
+    Future<
+      ({
+        List<Int64> selectedCards,
+        List<notes_proto.Note> notes,
+        List<cards_proto.Card> affected,
+      })
+    >
+    capture(
+      Future<cards_proto.Card?> Function(Int64) getCard,
+      Future<notes_proto.Note?> Function(Int64) getNote,
+      Future<List<Int64>> Function(Int64) siblingIds,
+    ) async {
+      verify();
+      final selectedCards = <Int64>{};
+      if (mode == BrowserColumnMode.cards) {
+        selectedCards.addAll(rowIds);
+      } else {
+        for (final id in rowIds) {
+          final note = await getNote(id);
+          verify();
+          if (note == null || note.id != id) {
+            throw StateError('A selected note no longer exists');
+          }
+          final siblings = await siblingIds(id);
+          verify();
+          selectedCards.addAll(siblings);
+        }
+      }
+      final noteIds = <Int64>{};
+      for (final id in selectedCards) {
+        final card = await getCard(id);
+        verify();
+        if (card == null || card.id != id) {
+          throw StateError('A selected card no longer exists');
+        }
+        noteIds.add(card.noteId);
+      }
+      final notes = <notes_proto.Note>[];
+      final affected = <cards_proto.Card>[];
+      for (final id in noteIds) {
+        final note = await getNote(id);
+        verify();
+        if (note == null || note.id != id) {
+          throw StateError('A selected note no longer exists');
+        }
+        notes.add(note.deepCopy());
+        final siblings = await siblingIds(id);
+        verify();
+        if (siblings.toSet().length != siblings.length) {
+          throw StateError('Duplicate sibling card identity');
+        }
+        for (final cid in siblings) {
+          final card = await getCard(cid);
+          verify();
+          if (card == null || card.id != cid || card.noteId != id) {
+            throw StateError('Deletion sibling cards changed');
+          }
+          affected.add(card.deepCopy());
+        }
+      }
+      notes.sort((a, b) => a.id.compareTo(b.id));
+      affected.sort((a, b) => a.id.compareTo(b.id));
+      final affectedIds = affected.map((card) => card.id).toSet();
+      if (affectedIds.length != affected.length ||
+          !affectedIds.containsAll(selectedCards)) {
+        throw StateError('Deletion sibling cards changed');
+      }
+      verify();
+      return (
+        selectedCards: selectedCards.toList()..sort(),
+        notes: notes,
+        affected: affected,
+      );
+    }
+
+    Future<
+      ({
+        List<Int64> selectedCards,
+        List<notes_proto.Note> notes,
+        List<cards_proto.Card> affected,
+      })
+    >
+    localCapture(CollectionSqliteStorage owner) => capture(
+      (id) async => (await owner.getCard(id))?.toProto(),
+      (id) async => (await owner.getNote(id))?.toProto(),
+      (id) async =>
+          (await owner.allCardsOfNote(id)).map((card) => card.id).toList(),
+    );
+    Future<
+      ({
+        List<Int64> selectedCards,
+        List<notes_proto.Note> notes,
+        List<cards_proto.Card> affected,
+      })
+    >
+    coreCapture(CoreCollectionServices services) => capture(
+      services.getCard,
+      services.getNote,
+      (id) async => (await services.cardsOfNote(id)).cids.toList(),
+    );
+
+    final before = core
+        ? await collections.withCoreCollection((owner, _) async {
+            verify();
+            if (!identical(owner, backend))
+              throw StateError('Collection changed');
+            return coreCapture(_coreServicesFor(owner));
+          }, exclusive: true)
+        : await collections.withCapturedSqliteCollection(
+            profile!,
+            storage!,
+            localCapture,
+          );
+    verify();
+    void equalToBefore(
+      ({
+        List<Int64> selectedCards,
+        List<notes_proto.Note> notes,
+        List<cards_proto.Card> affected,
+      })
+      after,
+    ) {
+      if (!listEquals(before.selectedCards, after.selectedCards) ||
+          !listEquals(before.notes, after.notes) ||
+          !listEquals(before.affected, after.affected)) {
+        throw StateError('Deletion preview changed');
+      }
+      verify();
+    }
+
+    CollectionReplayGuard? sqliteHistory;
+    collection_proto.UndoStatus? coreHistoryStatus;
+    int? coreHistoryGeneration;
+    Future<BrowserDeleteReceipt> history(
+      bool redo,
+      int expectedGeneration,
+      bool Function() routeCurrent,
+    ) async {
+      bool canReplay() => routeCurrent() && ownerCurrent();
+      if (!canReplay()) throw StateError('Collection history changed');
+      if (!core) {
+        final guard = sqliteHistory;
+        if (guard == null ||
+            guard.generation != expectedGeneration ||
+            guard.redo != redo)
+          throw StateError('Collection history changed');
+        final result = await collections.withCapturedSqliteCollection(
+          profile!,
+          storage!,
+          (owner) => owner.replayOwnedCollectionOperation(
+            guard,
+            ownerIsCurrent: canReplay,
+          ),
+        );
+        sqliteHistory = result.next;
+        return BrowserDeleteReceipt(
+          changed: true,
+          current: canReplay(),
+          persistenceConfirmed: result.persistenceConfirmed,
+          historyAvailable: result.next != null,
+        );
+      }
+      // This is explicitly the generic latest Core Undo/Redo operation.
+      // Core's status lastStep can alias through MergeUndoEntries; it is not
+      // a deletion-bound receipt. Recheck the displayed status and owner in
+      // one exclusive native admission, never replay an uncertain RPC.
+      final expected = coreHistoryStatus;
+      if (expected == null || expectedGeneration != coreHistoryGeneration) {
+        throw StateError('Core collection history changed');
+      }
+      return collections.withCoreCollection((owner, _) async {
+        void verifyHistoryOwner() {
+          if (!canReplay() ||
+              !identical(owner, backend) ||
+              expectedGeneration != _coreUndoGeneration) {
+            throw StateError('Core collection history changed');
+          }
+        }
+
+        verifyHistoryOwner();
+        final services = _coreServicesFor(owner);
+        final live = await services.getUndoStatus();
+        verifyHistoryOwner();
+        if (live != expected ||
+            (redo ? live.redo.isEmpty : live.undo.isEmpty)) {
+          _coreUndoGeneration++;
+          _coreUndoStatus = live;
+          coreHistoryStatus = null;
+          throw StateError('Core collection history changed');
+        }
+        try {
+          verifyHistoryOwner();
+          final result = redo
+              ? await services.redoCollection()
+              : await services.undoCollection();
+          if (ownerCurrent()) {
+            _coreUndoGeneration++;
+            _coreCanUndoNoteUpdate = false;
+            _coreUndoStatus = result.newStatus;
+            coreHistoryStatus = result.newStatus.deepCopy();
+            coreHistoryGeneration = _coreUndoGeneration;
+          }
+          return BrowserDeleteReceipt(
+            changed: true,
+            current: canReplay(),
+            persistenceConfirmed: true,
+            historyAvailable: coreHistoryStatus != null,
+          );
+        } catch (_) {
+          coreHistoryStatus = null;
+          if (ownerCurrent()) {
+            _coreUndoGeneration++;
+            _coreCanUndoNoteUpdate = false;
+            _coreUndoStatus = null;
+            try {
+              final latest = await services.getUndoStatus();
+              if (ownerCurrent()) _coreUndoStatus = latest;
+            } on Object {
+              // No confirmed latest status. Do not replay the old request.
+            }
+          }
+          rethrow;
+        }
+      }, exclusive: true);
+    }
+
+    var used = false;
+    return BrowserDeletePlan(
+      noteCount: before.notes.length,
+      selectedCardCount: before.selectedCards.length,
+      affectedCardCount: before.affected.length,
+      sampleNoteIds: before.notes.take(3).map((note) => note.id.toString()),
+      isOwnerCurrent: ownerCurrent,
+      history: history,
+      genericHistory: core,
+      apply: () async {
+        if (used) throw StateError('Deletion confirmation already used');
+        used = true;
+        verify();
+        if (before.notes.isEmpty) {
+          return const BrowserDeleteReceipt(
+            changed: false,
+            current: true,
+            persistenceConfirmed: true,
+          );
+        }
+        if (core) {
+          return collections.withCoreCollection((owner, _) async {
+            verify();
+            if (!identical(owner, backend))
+              throw StateError('Collection changed');
+            final services = _coreServicesFor(owner);
+            equalToBefore(await coreCapture(services));
+            verify();
+            // One direct leased RPC. Never call the queued _core service here.
+            Future<void> reconcileUncertain() async {
+              // The previously displayed Core Undo head is no longer safe
+              // after an uncertain RPC. Reconcile read-only for this owner.
+              if (!ownerCurrent()) return;
+              _coreUndoGeneration++;
+              _coreCanUndoNoteUpdate = false;
+              _coreUndoStatus = null;
+              try {
+                final status = await services.getUndoStatus();
+                if (ownerCurrent()) _coreUndoStatus = status;
+              } on Object {
+                // No confirmed status; do not advertise an old Undo head.
+              }
+            }
+
+            late final collection_proto.OpChangesWithCount result;
+            try {
+              result = await services.removeNotes(
+                notes_proto.RemoveNotesRequest(cardIds: before.selectedCards),
+              );
+              // Pinned Core remove_notes_inner reports removed card count.
+              // A successful reply with an unexpected count is uncertain.
+              if (result.count != before.affected.length) {
+                throw StateError('Deletion returned an unexpected card count');
+              }
+              if (ownerCurrent()) {
+                final remainingCards = await services.searchCards(
+                  'cid:${before.affected.map((card) => card.id).join(',')}',
+                );
+                if (ownerCurrent()) {
+                  final remainingNotes = await services.searchNotes(
+                    'nid:${before.notes.map((note) => note.id).join(',')}',
+                  );
+                  if (ownerCurrent() &&
+                      (remainingCards.ids.isNotEmpty ||
+                          remainingNotes.ids.isNotEmpty)) {
+                    throw StateError('Deletion result could not be verified');
+                  }
+                }
+              }
+            } catch (_) {
+              await reconcileUncertain();
+              rethrow;
+            }
+            final changed = result.count > 0;
+            if (changed && ownerCurrent()) {
+              collection_proto.UndoStatus? status;
+              try {
+                status = await services.getUndoStatus();
+              } on Object {
+                // Deletion confirmed; no confirmed generic history status.
+              }
+              if (ownerCurrent()) {
+                _coreUndoGeneration++;
+                _coreCanUndoNoteUpdate = false;
+                _coreUndoStatus = status;
+                coreHistoryStatus = status?.deepCopy();
+                coreHistoryGeneration = _coreUndoGeneration;
+                _lastBulkActionChanged = true;
+              }
+            }
+            return BrowserDeleteReceipt(
+              changed: changed,
+              current: current(),
+              persistenceConfirmed: true,
+              historyAvailable: coreHistoryStatus != null,
+            );
+          }, exclusive: true);
+        }
+        var committed = false;
+        var persisted = true;
+        try {
+          await collections.withCapturedSqliteCollection(profile!, storage!, (
+            owner,
+          ) async {
+            verify();
+            await performBulkAction(
+              CardBrowserBulkAction.delete,
+              selected,
+              capturedDeleteMode: mode,
+              verifyDeleteOwner: verify,
+              onCommitted: (generation) {
+                committed = true;
+                sqliteHistory = owner.captureOwnedCollectionReplayGuard(
+                  generation,
+                );
+              },
+              validateDelete: () async =>
+                  equalToBefore(await localCapture(owner)),
+              onDeletePersistenceUnconfirmed: () => persisted = false,
+            );
+          });
+        } catch (_) {
+          if (!committed) rethrow;
+          persisted = false;
+        }
+        if (!persisted) sqliteHistory = null;
+        return BrowserDeleteReceipt(
+          changed: committed,
+          current: current(),
+          persistenceConfirmed: persisted,
+          historyAvailable: sqliteHistory != null,
+        );
+      },
+    );
+  }
+
+  @override
   Future<void> performBulkAction(
     CardBrowserBulkAction action,
     List<BrowserRowId> selectedRows, {
     Future<void> Function()? validateDelete,
     void Function(int)? onCommitted,
+    BrowserColumnMode? capturedDeleteMode,
+    void Function()? verifyDeleteOwner,
+    void Function()? onDeletePersistenceUnconfirmed,
   }) async {
     _lastBulkActionChanged = !collections.coreOwnsCollection;
     if (selectedRows.isEmpty) return;
@@ -5564,6 +6030,10 @@ final class CollectionCardBrowserController
       final committed = await storage.runUndoableCollectionOperation(
         operation: CollectionUndoOperation.deleteCards,
         onCommitted: onCommitted,
+        advanceCounterOnCommitOnly: capturedDeleteMode != null,
+        physicalBrowserDeletion: capturedDeleteMode != null,
+        verifyBeforeCommit: verifyDeleteOwner,
+        onPersistenceUnconfirmed: onDeletePersistenceUnconfirmed,
         // Core's graveyard table has no primary key, so append its typed
         // Core card/note grave variants alongside the captured table rows.
         captureSqlChanges: true,
@@ -5575,7 +6045,11 @@ final class CollectionCardBrowserController
           // calling Core's removeNotes. A selected note with no cards therefore
           // produces no deletion, matching the upstream behavior.
           final requestedNoteIds = (await storage.getCardsByIds(
-            await _selectedCardIds(storage, selectedRows),
+            await _selectedCardIds(
+              storage,
+              selectedRows,
+              mode: capturedDeleteMode,
+            ),
           )).map((card) => card.noteId).toSet();
           notes = await storage.getNotesByIds(requestedNoteIds);
           noteIds = notes.map((note) => note.id).toSet();
@@ -5595,9 +6069,11 @@ final class CollectionCardBrowserController
               noteId: storage.hasDeletionGrave(noteId, note: true),
           };
           mtimeBefore = storage.collectionModifiedAt;
+          verifyDeleteOwner?.call();
           return true;
         },
         apply: () async {
+          verifyDeleteOwner?.call();
           for (final noteId in noteIds) {
             for (final card in cardsByNote[noteId] ?? const <models.Card>[]) {
               for (final entry in storage.revlog.getRevlogEntriesForCard(
@@ -5606,64 +6082,79 @@ final class CollectionCardBrowserController
                 storage.revlog.removeRevlogEntry(entry.id);
               }
               await storage.removeCard(card.id);
-              storage.addDeletionGrave(card.id, note: false);
+              if (capturedDeleteMode == null ||
+                  existingCardGraves[card.id] != true) {
+                storage.addDeletionGrave(card.id, note: false);
+              }
             }
             await storage.removeNote(noteId);
-            storage.addDeletionGrave(noteId, note: true);
+            if (capturedDeleteMode == null ||
+                existingNoteGraves[noteId] != true) {
+              storage.addDeletionGrave(noteId, note: true);
+            }
           }
           await storage.updateCollectionModifiedAt(Int64(operationTimeMillis));
         },
-        undo: () async {
-          for (final note in notes) {
-            await storage.addOrUpdateNote(copyNote(note));
-            if (existingNoteGraves[note.id] != true) {
-              storage.removeDeletionGrave(note.id, note: true);
-            }
-          }
-          for (final card in cards) {
-            await storage.addOrUpdateCard(card);
-            if (existingCardGraves[card.id] != true) {
-              storage.removeDeletionGrave(card.id, note: false);
-            }
-          }
-          for (final entry in revlogs) {
-            storage.restoreRevlogEntry(entry);
-          }
-          storage.restoreCollectionModifiedAt(mtimeBefore);
-        },
-        redo: () async {
-          for (final entry in revlogs) {
-            storage.revlog.removeRevlogEntry(entry.id);
-          }
-          for (final card in cards) {
-            await storage.removeCard(card.id);
-            storage.addDeletionGrave(card.id, note: false);
-          }
-          for (final note in notes) {
-            await storage.removeNote(note.id);
-            storage.addDeletionGrave(note.id, note: true);
-          }
-          storage.restoreCollectionModifiedAt(mtimeAfter);
-        },
+        // Guarded Browser deletion replays the exact SQLite changeset;
+        // the previous model callbacks remain only for non-preview callers.
+        undo: capturedDeleteMode != null
+            ? null
+            : () async {
+                for (final note in notes) {
+                  await storage.addOrUpdateNote(copyNote(note));
+                  if (existingNoteGraves[note.id] != true) {
+                    storage.removeDeletionGrave(note.id, note: true);
+                  }
+                }
+                for (final card in cards) {
+                  await storage.addOrUpdateCard(card);
+                  if (existingCardGraves[card.id] != true) {
+                    storage.removeDeletionGrave(card.id, note: false);
+                  }
+                }
+                for (final entry in revlogs) {
+                  storage.restoreRevlogEntry(entry);
+                }
+                storage.restoreCollectionModifiedAt(mtimeBefore);
+              },
+        redo: capturedDeleteMode != null
+            ? null
+            : () async {
+                for (final entry in revlogs) {
+                  storage.revlog.removeRevlogEntry(entry.id);
+                }
+                for (final card in cards) {
+                  await storage.removeCard(card.id);
+                  storage.addDeletionGrave(card.id, note: false);
+                }
+                for (final note in notes) {
+                  await storage.removeNote(note.id);
+                  storage.addDeletionGrave(note.id, note: true);
+                }
+                storage.restoreCollectionModifiedAt(mtimeAfter);
+              },
         collectAdditionalChanges: () => [
-          for (final card in cards)
-            if (existingCardGraves[card.id] != true)
-              CollectionUndoChange.graveAdded(
-                kind: CollectionUndoChangeKind.card,
-                objectId: card.id,
-                graveType: 0,
-              ),
-          for (final note in notes)
-            if (existingNoteGraves[note.id] != true)
-              CollectionUndoChange.graveAdded(
-                kind: CollectionUndoChangeKind.note,
-                objectId: note.id,
-                graveType: 1,
-              ),
+          if (capturedDeleteMode == null ||
+              !storage.canCaptureEmptyCardDeletionGraves) ...[
+            for (final card in cards)
+              if (existingCardGraves[card.id] != true)
+                CollectionUndoChange.graveAdded(
+                  kind: CollectionUndoChangeKind.card,
+                  objectId: card.id,
+                  graveType: 0,
+                ),
+            for (final note in notes)
+              if (existingNoteGraves[note.id] != true)
+                CollectionUndoChange.graveAdded(
+                  kind: CollectionUndoChangeKind.note,
+                  objectId: note.id,
+                  graveType: 1,
+                ),
+          ],
         ],
       );
       if (!committed) return;
-      await updateSelection(const []);
+      if (capturedDeleteMode == null) await updateSelection(const []);
       return;
     }
 
@@ -5843,9 +6334,10 @@ final class CollectionCardBrowserController
 
   Future<List<Int64>> _selectedCardIds(
     CollectionSqliteStorage storage,
-    List<BrowserRowId> selectedRows,
-  ) async {
-    if (_mode == BrowserColumnMode.cards) {
+    List<BrowserRowId> selectedRows, {
+    BrowserColumnMode? mode,
+  }) async {
+    if ((mode ?? _mode) == BrowserColumnMode.cards) {
       return selectedRows
           .map((row) => Int64.parseInt(row.bigValue.toString()))
           .toSet()

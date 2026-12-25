@@ -6653,7 +6653,18 @@ GROUP BY deck_id
     void Function()? verifyBeforeCommit,
     void Function()? onPersistenceUnconfirmed,
     bool advanceCounterOnCommitOnly = false,
+    bool physicalBrowserDeletion = false,
   }) async {
+    if (physicalBrowserDeletion &&
+        (operation != CollectionUndoOperation.deleteCards ||
+            !captureSqlChanges ||
+            undo != null ||
+            redo != null ||
+            !advanceCounterOnCommitOnly)) {
+      throw ArgumentError(
+        'Physical Browser deletion requires a captured deletion transaction',
+      );
+    }
     final operationDone = await _acquireCollectionUndoOperation();
     if (!advanceCounterOnCommitOnly) _collectionUndoStepCounter++;
     try {
@@ -6662,15 +6673,41 @@ GROUP BY deck_id
           _collectionUndoExternalMutationGeneration;
       final session = captureSqlChanges ? _createCollectionUndoSession() : null;
       Changeset? changeset;
+      List<CollectionUndoChange>? capturedBrowserGraves;
       late final bool prepared;
       try {
         prepared = await runZoned(() async {
+          if (physicalBrowserDeletion) _validatePhysicalBrowserDeleteSchema();
           if (prepare != null && !await prepare()) {
+            if (physicalBrowserDeletion) {
+              throw StateError('Physical Browser deletion target disappeared');
+            }
             _executeCached('rollback');
             return false;
           }
           await apply();
           changeset = session?.changeset();
+          if (physicalBrowserDeletion) {
+            if (changeset == null ||
+                changeset!.isEmpty ||
+                !changeset!.any(
+                  (change) =>
+                      change.table == 'notes' &&
+                      change.operation == SqliteUpdateKind.delete,
+                ) ||
+                !changeset!.any(
+                  (change) =>
+                      change.table == 'cards' &&
+                      change.operation == SqliteUpdateKind.delete,
+                )) {
+              throw StateError('Physical Browser deletion has no row inverse');
+            }
+            capturedBrowserGraves = [
+              ...additionalChanges,
+              ...?collectAdditionalChanges?.call(),
+            ];
+            _validateCapturedBrowserGraves(capturedBrowserGraves!, undo: true);
+          }
           verifyBeforeCommit?.call();
           _executeCached('commit');
           return true;
@@ -6697,10 +6734,9 @@ GROUP BY deck_id
       final capturedChanges = hasChangeset
           ? _collectionUndoChangesFromChangeset(changeset!)
           : const <CollectionUndoChange>[];
-      final extraChanges = [
-        ...additionalChanges,
-        ...?collectAdditionalChanges?.call(),
-      ];
+      final extraChanges =
+          capturedBrowserGraves ??
+          [...additionalChanges, ...?collectAdditionalChanges?.call()];
       final hasCallbacks = undo != null && redo != null;
       if (captureSqlChanges &&
           !hasChangeset &&
@@ -6729,6 +6765,9 @@ GROUP BY deck_id
               redo: redo,
               undoChangeset: hasChangeset ? -changeset! : null,
               redoChangeset: hasChangeset ? changeset : null,
+              physicalBrowserGraves: physicalBrowserDeletion
+                  ? List.unmodifiable(extraChanges)
+                  : null,
               changes: List.unmodifiable([...capturedChanges, ...extraChanges]),
             ),
           ],
@@ -7125,6 +7164,79 @@ GROUP BY deck_id
     }
   }
 
+  /// Captures the exact current journal head from a confirmed commit.
+  /// Consumers must replay it through [replayOwnedCollectionOperation].
+  CollectionReplayGuard? captureOwnedCollectionReplayGuard(int generation) {
+    if (generation != _collectionUndoGeneration ||
+        _collectionUndoLastEntryGeneration != generation ||
+        _collectionUndoSteps.isEmpty)
+      return null;
+    final step = _collectionUndoSteps.last;
+    if (step.counter != _collectionUndoStepCounter) return null;
+    return CollectionReplayGuard._(step, generation, step.counter, false);
+  }
+
+  /// Replay only the captured head, under the same exclusive SQLite and
+  /// collection-operation locks as ordinary undo/redo. Do not move the stack
+  /// or advance history until SQL commit succeeds.
+  Future<({CollectionReplayGuard? next, bool persistenceConfirmed})>
+  replayOwnedCollectionOperation(
+    CollectionReplayGuard guard, {
+    required bool Function() ownerIsCurrent,
+  }) async {
+    final operationDone = await _acquireCollectionUndoOperation();
+    try {
+      await beginExclusive();
+      final from = guard._redo ? _collectionRedoSteps : _collectionUndoSteps;
+      final to = guard._redo ? _collectionUndoSteps : _collectionRedoSteps;
+      final externalGeneration = _collectionUndoExternalMutationGeneration;
+      bool current() =>
+          ownerIsCurrent() &&
+          _collectionUndoGeneration == guard._generation &&
+          _collectionUndoExternalMutationGeneration == externalGeneration &&
+          from.isNotEmpty &&
+          identical(from.last, guard._step) &&
+          guard._step.counter == guard._counter;
+      try {
+        await runZoned(() async {
+          if (!current()) throw StateError('Collection history changed');
+          final actions = guard._redo
+              ? guard._step.actions
+              : guard._step.actions.reversed;
+          for (final action in actions) {
+            await _applyCollectionUndoAction(action, undo: !guard._redo);
+          }
+          if (!current()) throw StateError('Collection history changed');
+          _executeCached('commit');
+        }, zoneValues: {_collectionUndoOperationZoneKey: this});
+      } catch (error, stackTrace) {
+        try {
+          _executeCached('rollback');
+        } catch (_) {}
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+      final step = from.removeLast();
+      step.counter = ++_collectionUndoStepCounter;
+      if (step.noteUpdate != null) _noteUpdateUndoCounter++;
+      to.add(step);
+      _collectionUndoGeneration++;
+      final next = CollectionReplayGuard._(
+        step,
+        _collectionUndoGeneration,
+        step.counter,
+        !guard._redo,
+      );
+      try {
+        await _flushAfterCommittedUndoRedo(surfaceFailure: true);
+      } on Object {
+        return (next: null, persistenceConfirmed: false);
+      }
+      return (next: next, persistenceConfirmed: true);
+    } finally {
+      _releaseCollectionUndoOperation(operationDone);
+    }
+  }
+
   Future<void> undoLastCollectionOperation() async {
     final operationDone = await _acquireCollectionUndoOperation();
     try {
@@ -7215,10 +7327,102 @@ GROUP BY deck_id
     }
   }
 
+  void _validatePhysicalBrowserDeleteSchema() {
+    for (final table in ['notes', 'cards', 'revlog', 'col']) {
+      if (!_database
+          .select('PRAGMA table_info($table)')
+          .any((column) => (column['pk'] as int) > 0)) {
+        throw StateError('Physical Browser deletion cannot capture $table');
+      }
+    }
+    final gravesHasKey = _database
+        .select('PRAGMA table_info(graves)')
+        .any((column) => (column['pk'] as int) > 0);
+    if (gravesHasKey && !canCaptureEmptyCardDeletionGraves) {
+      throw StateError('Unsupported keyed graves schema');
+    }
+  }
+
+  /// The session covers a keyed graves table as ordinary physical rows. For
+  /// an unkeyed legacy table, only newly inserted typed graves supplement
+  /// that changeset. Existing graves must be left untouched.
+  void _validateCapturedBrowserGraves(
+    List<CollectionUndoChange> changes, {
+    required bool undo,
+  }) {
+    if (changes.isNotEmpty && canCaptureEmptyCardDeletionGraves) {
+      throw StateError('Keyed graves are already in the changeset');
+    }
+    final seen = <(Int64, int)>{};
+    for (final change in changes) {
+      final values = change.after;
+      if (change.table != 'graves' ||
+          change.variant != CollectionUndoChangeVariant.graveAdded ||
+          change.operation != SqliteUpdateKind.insert ||
+          change.before != null ||
+          values == null ||
+          values.length != 3 ||
+          values[0] is! Int64 ||
+          (values[1] != 0 && values[1] != 1) ||
+          values[2] != -1) {
+        throw StateError('Unsupported physical deletion grave');
+      }
+      final objectId = values[0] as Int64;
+      final type = values[1] as int;
+      if (!seen.add((objectId, type))) {
+        throw StateError('Duplicate physical deletion grave');
+      }
+      final rows = _database.select(
+        'SELECT usn FROM graves WHERE oid=? AND type=?',
+        [_toSqlInt64(objectId), type],
+      );
+      if (undo
+          ? rows.length != 1 || rows.single['usn'] != -1
+          : rows.isNotEmpty) {
+        throw StateError('Physical deletion grave changed');
+      }
+    }
+  }
+
   Future<void> _applyCollectionUndoAction(
     _CollectionUndoAction action, {
     required bool undo,
   }) async {
+    final physicalGraves = action.physicalBrowserGraves;
+    if (physicalGraves != null) {
+      _validatePhysicalBrowserDeleteSchema();
+      _validateCapturedBrowserGraves(physicalGraves, undo: undo);
+      final changeset = undo ? action.undoChangeset : action.redoChangeset;
+      if (changeset == null || changeset.isEmpty) {
+        throw StateError('Physical Browser deletion inverse unavailable');
+      }
+      // Restore the exact SQLite rows, not model projections. In particular
+      // imported note flags/data/raw tags and card data are not reconstructed.
+      changeset.applyTo(_database);
+      for (final change in physicalGraves) {
+        final values = change.after!;
+        final oid = _toSqlInt64(values[0] as Int64);
+        final type = values[1] as int;
+        if (undo) {
+          _database.execute(
+            'DELETE FROM graves WHERE oid=? AND type=? AND usn=-1',
+            [oid, type],
+          );
+        } else {
+          _database.execute(
+            'INSERT INTO graves (oid,type,usn) VALUES (?,?,-1)',
+            [oid, type],
+          );
+        }
+        if (_database.select('SELECT changes()').single.columnAt(0) != 1) {
+          throw StateError(
+            'Physical deletion grave replay affected unexpected rows',
+          );
+        }
+      }
+      _validateCapturedBrowserGraves(physicalGraves, undo: !undo);
+      return;
+    }
     // Explicit actions may include state outside captured SQLite tables
     // (such as the current deck selection). They define the complete logical
     // replay when supplied; changesets are the automatic fallback.
@@ -14625,6 +14829,22 @@ Int64 _ignoreRevlogsBefore(DeckConfig config) {
   return Int64(utcMidnight.millisecondsSinceEpoch);
 }
 
+/// Opaque identity of one exact SQLite undo/redo journal head.
+final class CollectionReplayGuard {
+  const CollectionReplayGuard._(
+    this._step,
+    this._generation,
+    this._counter,
+    this._redo,
+  );
+  final _CollectionUndoStep _step;
+  final int _generation;
+  final int _counter;
+  final bool _redo;
+  int get generation => _generation;
+  bool get redo => _redo;
+}
+
 /// A process-local capability for an exact, newly appended history entry.
 final class CollectionUndoReceipt {
   const CollectionUndoReceipt._(this._step, this._generation);
@@ -14658,6 +14878,7 @@ final class _CollectionUndoAction {
     this.redo,
     this.undoChangeset,
     this.redoChangeset,
+    this.physicalBrowserGraves,
     this.changes = const [],
   });
 
@@ -14665,6 +14886,7 @@ final class _CollectionUndoAction {
   final Future<void> Function()? redo;
   final Changeset? undoChangeset;
   final Changeset? redoChangeset;
+  final List<CollectionUndoChange>? physicalBrowserGraves;
   final List<CollectionUndoChange> changes;
 }
 

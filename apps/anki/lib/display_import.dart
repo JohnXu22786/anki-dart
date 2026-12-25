@@ -119,10 +119,15 @@ DisplayImport inspectDisplayPreferences(String source) {
       final parsed = int.tryParse(raw, radix: 10);
       if (parsed == null) continue;
       final validRange = switch (key) {
-        ReviewerDisplayPreferences.legacyCardZoomKey ||
+        ReviewerDisplayPreferences.legacyCardZoomKey =>
+          parsed >= ReviewerDisplayPreferences.minimumCardZoom &&
+              parsed <= ReviewerDisplayPreferences.maximumCardZoom,
         ReviewerDisplayPreferences.legacyImageZoomKey =>
-          parsed >= 50 && parsed <= 200,
-        'answerButtonSize' || 'answerBtnSize' => parsed >= 80 && parsed <= 160,
+          parsed >= ReviewerDisplayPreferences.minimumImageZoom &&
+              parsed <= ReviewerDisplayPreferences.maximumImageZoom,
+        'answerButtonSize' || 'answerBtnSize' =>
+          parsed >= ReviewerDisplayPreferences.minimumButtonSize &&
+              parsed <= ReviewerDisplayPreferences.maximumButtonSize,
         ReviewerDisplayPreferences.browserFontKey =>
           parsed >= 10 && parsed <= 200,
         _ => false,

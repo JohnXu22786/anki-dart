@@ -480,7 +480,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A22-04](areas/A22.md) 配置点按/角落手势、滑动灵敏度及双击超时 · IMPLEMENTED · 设备实测四点/九点、边界灵敏度、双击超时及屏幕阅读器冲突
 - [ ] [A22-05](areas/A22.md) 显示或隐藏复习器音频播放按钮 · IMPLEMENTED · 分别在 Core/SQLite collection 实测偏好存储、重载后的控件和媒体播放；确认切换 collection 不串值
 - [ ] [A22-06](areas/A22.md) 设置复习页垂直居中和屏幕常亮 · IMPLEMENTED · Android熄屏/旋转实测；逐平台确认 wakelock 插件支持与失败退化行为
-- [ ] [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 · PARTIAL · 覆盖上述上下限、重启回读及窄屏大字体布局，确保合法原值可保留 Deferred: [#627](https://github.com/JohnXu22786/anki-dart/pull/627) candidate settings tests passed XML endpoints, cancel/apply, exact non-step values and reload. [Latest reviewer test](https://github.com/JohnXu22786/anki-dart/actions/runs/51437683119/job/158946653410) still failed: at maximum zoom the image drag hit the answer control despite horizontal scroll range; at minimum zoom the measured image scale was not the requested factor. Resume with a reachable image viewport, actual 3×/0.5× visual scaling, horizontal movement, and exactly one grading action under narrow-screen large system font. No closure.
+- [ ] [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 · PARTIAL · [#627 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51801877456/job/160146718275)（1458 通过、2 跳过）：实际 Settings/XML 验证三种独立缩放上下限、非步进合法原值、当前键优先、取消/应用及新 SharedPreferencesAsync 和重建页面回读；实际 Reviewer 最大/最小缩放、窄屏双倍系统字体、图片平面 3×/0.5× 变换及最大横向可触达拖动、拖动不提前翻面/评分、可点击答题仅记录一次。 覆盖上述上下限、重启回读及窄屏大字体布局，确保合法原值可保留；仍需实际进程重启后的物理偏好回读及各目标设备实际显示和输入验收。
 - [ ] [A22-08](areas/A22.md) 导入显示偏好并预览兼容键 · PARTIAL · 导入各项原生上下限并回读，核验预览和实际值一致、未知项及取消不改原值
 - [ ] [A22-09](areas/A22.md) 配置卡片浏览器字体大小及媒体文件名显示 · IMPLEMENTED · 在浏览器页验证字体边界、文件名开关、刷新及持久化，并核对桌面/移动布局
 - [ ] [A22-10](areas/A22.md) 设置学习日切换、提前学习/折叠时间及复习时间限制 · PARTIAL · 对照 XML 默认值/范围及 Core 默认值；实测跨日切换、超时结束与调度效果

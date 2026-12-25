@@ -264,7 +264,11 @@ final class _CoreFixture {
           ('config', 'key'),
         ])
           table: [
-            for (final row in db.select('SELECT * FROM $table ORDER BY $order'))
+            for (final row in db.select(
+              table == 'graves'
+                  ? 'SELECT oid,type,usn FROM graves ORDER BY oid,type'
+                  : 'SELECT * FROM $table ORDER BY $order',
+            ))
               row.values.toList(),
           ],
       };
@@ -484,6 +488,7 @@ void main() {
             expect(sourceBefore['notes'], hasLength(2));
             expect(sourceBefore['cards'], hasLength(3));
             expect(sourceBefore['revlog'], hasLength(2));
+            expect(sourceBefore['graves'], isEmpty);
           },
         );
 
@@ -737,10 +742,15 @@ void main() {
           // Pinned Core removes the card rows and creates graves, but keeps
           // their review history (including the now-orphaned revlog entries).
           expect(after['revlog'], sourceBefore['revlog']);
-          expect(after['graves']!.map((row) => (row[1], row[2])).toSet(), {
-            (target.toInt(), 1),
-            for (final card in siblings) (card.toInt(), 0),
-          });
+          // Schema 18 stores oid,type,usn; read the three named columns
+          // rather than assuming the old schema 11 physical column order.
+          expect(
+            after['graves'],
+            unorderedEquals([
+              [target.toInt(), 1, -1],
+              for (final card in siblings) [card.toInt(), 0, -1],
+            ]),
+          );
           expect(control.snapshot(), controlBefore);
         });
         await f.action('native cold reopen and search', () async {

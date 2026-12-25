@@ -1893,7 +1893,22 @@ void main() {
         await SharedPreferencesAsync().getStringList(controlsKey),
         persisted.where((entry) => !entry.startsWith('review.ENTER=')).toList(),
       );
-      await tap(find.text(strings.controlsReset));
+      // The ListView lazily disposes the header after visiting the distant
+      // Enter row. Scroll back through the actual list before Reset.
+      final reset = find.widgetWithText(TextButton, strings.controlsReset);
+      final controlsList = find.descendant(
+        of: find.byType(ReviewerControls),
+        matching: find.byType(Scrollable),
+      );
+      expect(controlsList, findsOneWidget);
+      await tester.scrollUntilVisible(reset, -300, scrollable: controlsList);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextButton>(reset).onPressed, isNotNull);
+      final beforeResetWrites = platform.controlWriteAttempts;
+      final beforeResetRevision = controlsRevision.value;
+      await tap(reset);
+      expect(platform.controlWriteAttempts, beforeResetWrites + 1);
+      expect(controlsRevision.value, beforeResetRevision + 1);
       expect(
         await SharedPreferencesAsync().getStringList(controlsKey),
         isEmpty,

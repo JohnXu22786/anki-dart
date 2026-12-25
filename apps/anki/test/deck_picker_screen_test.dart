@@ -78,17 +78,106 @@ void main() {
       String file(ProfileId profile) =>
           '${directory.path}/${profile.value}.anki2';
       late sqlite.Database db;
-      final runtime = CollectionRuntime(
-        locationForProfile: (profile) async => file(profile),
-        createDriver: () async => CollectionSqliteDriver(
-          openDatabase: (path) => db = sqlite.sqlite3.open(path),
-        ),
-      );
-      final repository = CollectionDeckPickerRepository(runtime);
+      late CollectionRuntime runtime;
+      late CollectionDeckPickerRepository repository;
+      var created = false;
       var safelyClosed = false;
+      var uncertain = false;
+      Future<T> native<T extends Object>(
+        String stage,
+        Future<T> Function() work,
+      ) async {
+        debugPrint('Preset association fixture: $stage (start)');
+        try {
+          final result = await tester.runAsync(
+            () => Future<T>.sync(work).timeout(
+              const Duration(seconds: 12),
+              onTimeout: () =>
+                  throw TimeoutException('Preset association fixture: $stage'),
+            ),
+          );
+          if (result == null) {
+            throw tester.takeException() ??
+                StateError('Incomplete stage: $stage');
+          }
+          debugPrint('Preset association fixture: $stage (done)');
+          return result;
+        } on TimeoutException {
+          uncertain = true;
+          rethrow;
+        }
+      }
+
+      Future<void> until(String stage, bool Function() ready) async {
+        debugPrint('Preset association fixture: $stage (waiting)');
+        for (var frame = 0; frame < 120 && !ready(); frame++) {
+          final ticked = await tester.runAsync(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+            return true;
+          });
+          if (ticked != true) {
+            throw tester.takeException() ??
+                StateError('Incomplete frame: $stage');
+          }
+          await tester.pump(const Duration(milliseconds: 25));
+        }
+        expect(ready(), isTrue, reason: stage);
+        debugPrint('Preset association fixture: $stage (ready)');
+      }
+
+      // A lifecycle operation can be chained after a queue callback created
+      // by the widget. Admit it in real async, pump both zones until its
+      // handled completion receipt arrives, and only then join in real async.
+      Future<void> drainNative(
+        String stage,
+        Future<void> Function() work,
+      ) async {
+        Future<void>? receipt;
+        var settled = false;
+        (Object, StackTrace)? failure;
+        try {
+          await native('start $stage', () async {
+            receipt = Future<void>.sync(work).then<void>(
+              (_) {
+                settled = true;
+              },
+              onError: (Object error, StackTrace stack) {
+                failure = (error, stack);
+                settled = true;
+              },
+            );
+            return true;
+          });
+          await until('$stage receipt', () => settled);
+          await native('join $stage', () async {
+            await receipt;
+            if (failure case final error?) {
+              Error.throwWithStackTrace(error.$1, error.$2);
+            }
+            return true;
+          });
+        } catch (_) {
+          if (receipt != null && !settled) uncertain = true;
+          rethrow;
+        }
+      }
+
+      Future<void> settle(String stage) async {
+        await tester.pump();
+        await until(stage, () => !tester.binding.hasScheduledFrame);
+      }
+
+      Future<void> tap(String stage, Finder finder) async {
+        final visible = finder.hitTestable();
+        await until('$stage visible', () => visible.evaluate().length == 1);
+        debugPrint('Preset association fixture: $stage (tap start)');
+        await tester.tap(visible);
+        debugPrint('Preset association fixture: $stage (tap done)');
+      }
+
       addTearDown(() {
         SharedPreferencesAsyncPlatform.instance = previousPreferences;
-        if (safelyClosed) directory.deleteSync(recursive: true);
+        if (safelyClosed && !uncertain) directory.deleteSync(recursive: true);
       });
       Future<void> open(ProfileId profile) async {
         await runtime.switchProfile(profile, () async {});
@@ -141,7 +230,15 @@ void main() {
       late List<int> decoyConfigBytes;
       late Map<String, Object> before;
       try {
-        await tester.runAsync(() async {
+        await native('seed and reopen first collection', () async {
+          runtime = CollectionRuntime(
+            locationForProfile: (profile) async => file(profile),
+            createDriver: () async => CollectionSqliteDriver(
+              openDatabase: (path) => db = sqlite.sqlite3.open(path),
+            ),
+          );
+          repository = CollectionDeckPickerRepository(runtime);
+          created = true;
           await open(first);
           final storage = runtime.storage!;
           storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
@@ -231,6 +328,7 @@ void main() {
           expect(cold(first), before);
           await open(first);
           expect(snapshot(db), before);
+          return true;
         });
 
         Future<void> mountPicker({ProfileId? profile}) async {
@@ -245,25 +343,58 @@ void main() {
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          final deckName = profile == second ? 'B-only root' : 'Options root';
+          await until(
+            'mount picker',
+            () =>
+                find
+                    .byTooltip('More actions for $deckName')
+                    .hitTestable()
+                    .evaluate()
+                    .length ==
+                1,
+          );
         }
 
         Future<void> showOptions({
-          bool settle = true,
+          bool loading = false,
+          bool rejected = false,
           String deckName = 'Options root',
         }) async {
-          await tester.tap(find.byTooltip('More actions for $deckName'));
-          await tester.pumpAndSettle();
+          await tap(
+            'open deck action menu',
+            find.byTooltip('More actions for $deckName'),
+          );
+          await settle('deck action menu animation');
           await tester.drag(find.byType(ListView).last, const Offset(0, -500));
-          await tester.pumpAndSettle();
+          await settle('scroll deck action menu');
           final item = find.text('Deck options');
+          await until(
+            'deck options menu item',
+            () => item.evaluate().length == 1,
+          );
           await tester.ensureVisible(item);
-          await tester.tap(item);
-          if (settle) {
-            await tester.pumpAndSettle();
+          await tap('open deck options', item);
+          if (rejected) {
+            await settle('rejected owner menu closes');
+          } else if (loading) {
+            await until(
+              'held association visible',
+              () =>
+                  find.text('Loading preset association').evaluate().length ==
+                  1,
+            );
           } else {
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 300));
+            await until(
+              'actual preset association visible',
+              () =>
+                  find
+                      .byKey(const ValueKey('deck-preset-association'))
+                      .evaluate()
+                      .length ==
+                  1,
+            );
+            await settle('options editor animation');
           }
         }
 
@@ -276,7 +407,11 @@ void main() {
           ),
           visibleProfileId: first.value,
         );
-        final actual = await source.load();
+        final actual = await native(
+          'load exact initial association',
+          source.load,
+        );
+        await tester.pump();
         expect(actual.presetId, presetId);
         expect(actual.decks.map((member) => member.id).toSet(), {
           rootId,
@@ -289,8 +424,11 @@ void main() {
         expect(panel, findsOneWidget);
         expect(find.text('Current preset: Preset "A" special'), findsOneWidget);
         expect(find.text('Associated normal decks: 3'), findsOneWidget);
-        await tester.tap(find.text('Current preset: Preset "A" special'));
-        await tester.pumpAndSettle();
+        await tap(
+          'toggle preset association',
+          find.text('Current preset: Preset "A" special'),
+        );
+        await settle('expand original association');
         for (final (id, name) in [
           (rootId, 'Options root'),
           (childId, 'Options root::Child "A"'),
@@ -317,8 +455,11 @@ void main() {
         );
         expect(find.text('Current deck'), findsOneWidget);
         expect(snapshot(db), before);
-        await tester.tap(find.text('Current preset: Preset "A" special'));
-        await tester.pumpAndSettle();
+        await tap(
+          'toggle preset association',
+          find.text('Current preset: Preset "A" special'),
+        );
+        await settle('collapse original association');
         final input = find.byKey(const ValueKey('deck-new-limit'));
         await tester.ensureVisible(input);
         expect(tester.widget<TextField>(input).controller!.text, '37');
@@ -326,16 +467,23 @@ void main() {
         await tester.ensureVisible(
           find.text('Current preset: Preset "A" special'),
         );
-        await tester.tap(find.text('Current preset: Preset "A" special'));
-        await tester.pumpAndSettle();
+        await tap(
+          'toggle preset association',
+          find.text('Current preset: Preset "A" special'),
+        );
+        await settle('expand dirty association');
         expect(tester.widget<TextField>(input).controller!.text, '38');
-        await tester.tap(find.text('Close'));
-        await tester.pumpAndSettle();
+        await tap('close options', find.text('Close'));
+        await until(
+          'show discard confirmation',
+          () => find.text('Discard').evaluate().length == 1,
+        );
+        await settle('discard dialog animation');
         // An edited field would require normal discard confirmation. Do not save.
         final discard = find.text('Discard');
         expect(discard, findsOneWidget);
-        await tester.tap(discard);
-        await tester.pumpAndSettle();
+        await tap('confirm discard', discard);
+        await settle('discard closes editor');
         expect(find.byType(DeckOptionsEditor), findsNothing);
         expect(snapshot(db), before);
         // Ordinary edited Save still targets the exact original preset, and
@@ -343,8 +491,29 @@ void main() {
         await showOptions();
         await tester.ensureVisible(input);
         await tester.enterText(input, '38');
-        await tester.tap(find.text('Save'));
-        await tester.pumpAndSettle();
+        await tap('save ordinary options', find.text('Save'));
+        await until(
+          'ordinary preset save persisted',
+          () =>
+              runtime.storage!.deckConfigs
+                      .getDeckConfig(presetId)!
+                      .inner
+                      .newPerDay ==
+                  38 &&
+              tester
+                      .widget<FilledButton>(
+                        find.widgetWithText(FilledButton, 'Save'),
+                      )
+                      .onPressed ==
+                  null &&
+              tester
+                      .widget<TextButton>(
+                        find.widgetWithText(TextButton, 'Close'),
+                      )
+                      .onPressed !=
+                  null,
+        );
+        await settle('ordinary save completed');
         expect(find.byType(DeckOptionsEditor), findsOneWidget);
         expect(tester.widget<TextField>(input).controller!.text, '38');
         expect(
@@ -381,8 +550,8 @@ void main() {
         ]) {
           expect(saved[table], before[table], reason: table);
         }
-        await tester.tap(find.text('Close'));
-        await tester.pumpAndSettle();
+        await tap('close options', find.text('Close'));
+        await settle('close saved editor');
         expect(find.byType(DeckOptionsEditor), findsNothing);
         expect(find.text('Discard'), findsNothing);
 
@@ -402,15 +571,25 @@ void main() {
           ),
           visibleProfileId: first.value,
         );
-        final entered = Completer<void>();
-        final release = Completer<void>();
-        final switching = runtime.switchProfile(first, () async {
-          entered.complete();
-          await release.future;
-        });
+        Completer<void>? release;
+        Future<void>? switching;
         try {
-          await entered.future.timeout(const Duration(seconds: 10));
-          await tester.pumpAndSettle();
+          await native('admit same-profile transition', () async {
+            final entered = Completer<void>.sync();
+            final gate = release = Completer<void>.sync();
+            switching = runtime.switchProfile(first, () async {
+              entered.complete();
+              await gate.future;
+            });
+            await entered.future;
+            return true;
+          });
+          await until(
+            'transition invalidates existing panel',
+            () =>
+                find.text('Preset association unavailable').evaluate().length ==
+                1,
+          );
           expect(runtime.storage, same(storage));
           expect(original.isCurrent(), isFalse);
           expect(panel, findsNothing);
@@ -418,53 +597,133 @@ void main() {
           expect(find.text('Current preset: Preset "A" special'), findsNothing);
           expect(tester.widget<FilledButton>(save).onPressed, isNull);
           staleSave();
-          await tester.pumpAndSettle();
+          await settle('try stale Save');
           expect(snapshot(db), saved);
         } finally {
-          release.complete();
-          await switching.timeout(const Duration(seconds: 10));
+          await native('release and join same-profile transition', () async {
+            if (release case final gate? when !gate.isCompleted)
+              gate.complete();
+            await switching;
+            return true;
+          });
         }
-        await tester.pumpAndSettle();
+        await settle('same-profile transition settled');
         expect(runtime.storage, same(storage));
         expect(original.isCurrent(), isFalse);
         expect(tester.widget<FilledButton>(save).onPressed, isNull);
         expect(snapshot(db), saved);
-        await tester.tap(find.text('Close'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Discard'));
-        await tester.pumpAndSettle();
+        await tap('close options', find.text('Close'));
+        await until(
+          'show stale discard confirmation',
+          () => find.text('Discard').evaluate().length == 1,
+        );
+        await settle('stale discard dialog animation');
+        await tap('discard options changes', find.text('Discard'));
+        await settle('discard stale dirty editor');
         expect(find.byType(DeckOptionsEditor), findsNothing);
 
-        // Hold the real SQLite lifecycle lease in the widget's own async zone.
+        // Admit and release the held SQLite lease in real async stages.
         // The panel can open but its membership read queues behind that lease.
-        final held = Completer<void>();
-        final enteredLoad = Completer<void>();
-        final blocking = runtime.withCapturedSqliteCollection(first, storage, (
-          _,
-        ) async {
-          enteredLoad.complete();
-          await held.future;
-        });
-        Future<void>? switched;
+        Completer<void>? held;
+        Future<void>? blockingReceipt;
+        Future<void>? switchedReceipt;
+        var blockingSettled = false;
+        var switchedSettled = false;
+        (Object, StackTrace)? blockingError;
+        (Object, StackTrace)? switchedError;
         try {
-          await enteredLoad.future.timeout(const Duration(seconds: 10));
-          await showOptions(settle: false);
+          await native('admit held collection lease', () async {
+            final enteredLoad = Completer<void>.sync();
+            final gate = held = Completer<void>.sync();
+            final blocking = runtime.withCapturedSqliteCollection(
+              first,
+              storage,
+              (_) async {
+                enteredLoad.complete();
+                await gate.future;
+              },
+            );
+            // Register completion in the real zone before releasing the lease.
+            blockingReceipt = blocking.then<void>(
+              (_) {
+                blockingSettled = true;
+              },
+              onError: (Object error, StackTrace stack) {
+                blockingError = (error, stack);
+                blockingSettled = true;
+              },
+            );
+            await enteredLoad.future;
+            return true;
+          });
+          await showOptions(loading: true);
           expect(find.text('Loading preset association'), findsOneWidget);
-          switched = runtime.switchProfile(first, () async {});
-          await tester.pump();
+          await native('start transition with membership queued', () async {
+            final switched = runtime.switchProfile(first, () async {});
+            switchedReceipt = switched.then<void>(
+              (_) {
+                switchedSettled = true;
+              },
+              onError: (Object error, StackTrace stack) {
+                switchedError = (error, stack);
+                switchedSettled = true;
+              },
+            );
+            return true;
+          });
+          await until(
+            'queued membership invalidated',
+            () =>
+                find.text('Preset association unavailable').evaluate().length ==
+                1,
+          );
           expect(find.text('Current preset: Preset "A" special'), findsNothing);
           expect(find.text('Preset association unavailable'), findsOneWidget);
         } finally {
-          if (!held.isCompleted) held.complete();
-          await blocking.timeout(const Duration(seconds: 10));
-          await switched?.timeout(const Duration(seconds: 10));
+          try {
+            // The queued widget association registered its callback in the
+            // fake zone. Do not wait for the real transition behind it while
+            // runAsync prevents the widget zone from pumping.
+            await native('release held collection lease', () async {
+              if (held case final gate? when !gate.isCompleted) gate.complete();
+              return true;
+            });
+            await until(
+              'held lease and queued transition receipts',
+              () =>
+                  (blockingReceipt == null || blockingSettled) &&
+                  (switchedReceipt == null || switchedSettled),
+            );
+            await native(
+              'join settled lease and transition receipts',
+              () async {
+                await blockingReceipt;
+                await switchedReceipt;
+                if (blockingError case final failure?) {
+                  Error.throwWithStackTrace(failure.$1, failure.$2);
+                }
+                if (switchedError case final failure?) {
+                  Error.throwWithStackTrace(failure.$1, failure.$2);
+                }
+                return true;
+              },
+            );
+          } catch (_) {
+            // A deadline cannot cancel an operation. Do not close/delete if
+            // either receipt is still outstanding.
+            if ((blockingReceipt != null && !blockingSettled) ||
+                (switchedReceipt != null && !switchedSettled)) {
+              uncertain = true;
+            }
+            rethrow;
+          }
         }
-        await tester.pumpAndSettle();
+        await settle('queued membership discarded');
         expect(panel, findsNothing);
         expect(find.text('Preset association unavailable'), findsOneWidget);
         expect(snapshot(db), saved);
-        await tester.tap(find.text('Close'));
-        await tester.pumpAndSettle();
+        await tap('close options', find.text('Close'));
+        await settle('close invalidated loading editor');
         // A newly opened normal Options gets the new valid lease and exact
         // same preset; no stale result can repopulate the invalidated dialog.
         await showOptions();
@@ -476,10 +735,10 @@ void main() {
         final wrongProfileSave = tester.widget<FilledButton>(save).onPressed!;
         late Map<String, Object> otherBefore;
         final otherPresetId = Int64.parseInt('9007199254740997');
-        // No held fake-zone future remains. Open the independent physical
+        // The held lease and transition have both been joined. Open the physical
         // collection in runAsync, then inspect the original still-mounted dialog.
-        await tester.runAsync(() async {
-          await open(second);
+        await drainNative('open second owner', () => open(second));
+        await native('seed second collection', () async {
           final otherStorage = runtime.storage!;
           otherStorage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
             models.DeckConfig(
@@ -518,19 +777,29 @@ void main() {
           expect(otherPresetId, isNot(presetId));
           otherBefore = snapshot(db);
           expect(cold(first), saved);
+          return true;
         });
-        await tester.pumpAndSettle();
+        await until(
+          'other owner invalidates route',
+          () =>
+              find.text('Preset association unavailable').evaluate().length ==
+              1,
+        );
         expect(panel, findsNothing);
         expect(find.text('Preset association unavailable'), findsOneWidget);
         expect(find.text('Current preset: Preset "A" special'), findsNothing);
         expect(tester.widget<FilledButton>(save).onPressed, isNull);
         wrongProfileSave();
-        await tester.pumpAndSettle();
+        await settle('try wrong-profile Save');
         expect(snapshot(db), otherBefore);
-        await tester.tap(find.text('Close'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Discard'));
-        await tester.pumpAndSettle();
+        await tap('close options', find.text('Close'));
+        await until(
+          'show wrong-profile discard confirmation',
+          () => find.text('Discard').evaluate().length == 1,
+        );
+        await settle('wrong-profile discard dialog animation');
+        await tap('discard options changes', find.text('Discard'));
+        await settle('discard wrong-profile editor');
 
         // B has settled but the same mounted Deck Picker still has A props.
         // The reused exact ID exists in B, so owner identity must be checked
@@ -553,14 +822,17 @@ void main() {
           visibleProfileId: first.value,
         );
         expect(wrongOwner.isCurrent(), isFalse);
-        await expectLater(wrongOwner.load(), throwsStateError);
+        await native('reject stale owner association', () async {
+          await expectLater(wrongOwner.load(), throwsStateError);
+          return true;
+        });
         final missingOwner = repository.capturePresetAssociation(
           oldDeck,
           visibleProfileId: null,
         );
         expect(missingOwner.isCurrent(), isFalse);
         expect(find.byTooltip('More actions for Options root'), findsOneWidget);
-        await showOptions();
+        await showOptions(rejected: true);
         expect(find.byType(DeckOptionsEditor), findsNothing);
         expect(find.text('B private preset'), findsNothing);
         expect(find.text('B-only sibling'), findsNothing);
@@ -583,8 +855,11 @@ void main() {
         expect(find.text('Current preset: B private preset'), findsOneWidget);
         expect(find.text('Associated normal decks: 2'), findsOneWidget);
         expect(find.byKey(ValueKey(otherPresetId)), findsOneWidget);
-        await tester.tap(find.text('Current preset: B private preset'));
-        await tester.pumpAndSettle();
+        await tap(
+          'expand second owner association',
+          find.text('Current preset: B private preset'),
+        );
+        await settle('expand second association');
         expect(
           find.byKey(ValueKey('deck-preset-member-$rootId')),
           findsOneWidget,
@@ -595,14 +870,20 @@ void main() {
         );
         expect(find.text('Current preset: Preset "A" special'), findsNothing);
         expect(snapshot(db), otherBefore);
-        await tester.tap(find.text('Close'));
-        await tester.pumpAndSettle();
+        await tap('close options', find.text('Close'));
+        await settle('close second owner editor');
         expect(find.byType(DeckOptionsEditor), findsNothing);
         await tester.pumpWidget(const SizedBox());
-        await tester.pumpAndSettle();
-        await tester.runAsync(() async {
-          await runtime.flushPendingWrites();
-          await runtime.close().timeout(const Duration(seconds: 10));
+        await settle('unmount second owner picker');
+        await drainNative(
+          'flush second owner before cold reopen',
+          runtime.flushPendingWrites,
+        );
+        await drainNative(
+          'close second owner before cold reopen',
+          runtime.close,
+        );
+        await native('cold reopen and final snapshot', () async {
           expect(cold(first), saved);
           await open(first);
           expect(snapshot(db), saved);
@@ -618,17 +899,16 @@ void main() {
           await runtime.close().timeout(const Duration(seconds: 10));
           safelyClosed = true;
           expect(cold(first), saved);
+          return true;
         });
       } finally {
         // Never close or delete under a mounted reader, even after assertion
         // failure. If bounded close is unconfirmed, keep the disposable file.
         await tester.pumpWidget(const SizedBox());
-        await tester.pumpAndSettle();
-        if (!safelyClosed) {
-          await tester.runAsync(() async {
-            await runtime.close().timeout(const Duration(seconds: 10));
-            safelyClosed = true;
-          });
+        await settle('unmount fixture');
+        if (created && !safelyClosed && !uncertain) {
+          await drainNative('close fixture after failure', runtime.close);
+          safelyClosed = true;
         }
       }
     },

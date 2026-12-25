@@ -186,12 +186,15 @@ final class CardTemplateEditorScreen extends StatefulWidget {
     required this.port,
     required this.notetypeId,
     this.onClose,
+    this.onRestoreAttempted,
     super.key,
   });
 
   final CardTemplateEditorPort port;
   final Int64 notetypeId;
   final VoidCallback? onClose;
+  // Notify the caller only when an actual restore is about to be attempted.
+  final ValueChanged<Int64>? onRestoreAttempted;
 
   @override
   State<CardTemplateEditorScreen> createState() =>
@@ -827,6 +830,7 @@ final class _CardTemplateEditorScreenState
       _savedMessage = null;
     });
     try {
+      widget.onRestoreAttempted?.call(_activeNotetypeId);
       await _activePort.restoreNotetypeToStock(_activeNotetypeId);
       if (!mounted) return;
       await _load();

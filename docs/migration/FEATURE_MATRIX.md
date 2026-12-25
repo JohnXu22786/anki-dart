@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 319 · PARTIAL 119 · MISSING 15 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 319 · PARTIAL 120 · MISSING 14 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -289,7 +289,7 @@ VERIFIED 0 · IMPLEMENTED 319 · PARTIAL 119 · MISSING 15 · BLOCKED 0 · EXCLU
 | [A13-23](areas/A13.md) | 改字段名 | MISSING |
 | [A13-24](areas/A13.md) | 重排字段 | MISSING |
 | [A13-25](areas/A13.md) | 修改排序字段 | MISSING |
-| [A13-26](areas/A13.md) | 字段语言提示 | MISSING |
+| [A13-26](areas/A13.md) | 字段语言提示 | PARTIAL |
 | [A14-01](areas/A14.md) | 学习正面由当前卡片模板生成并显示 | IMPLEMENTED |
 | [A14-02](areas/A14.md) | 显示答案面并切换正反面 | IMPLEMENTED |
 | [A14-03](areas/A14.md) | 浏览器问题列按当前笔记卡片模板生成 | IMPLEMENTED |

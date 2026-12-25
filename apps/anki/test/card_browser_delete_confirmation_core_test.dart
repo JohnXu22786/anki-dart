@@ -693,6 +693,7 @@ void main() {
         );
         expect(preRedo.redo, isNotEmpty);
         expect(controller.canRedoCollectionOperation, isTrue);
+        expect(controller.collectionRedoLabel, preRedo.redo);
         await f.tap(
           'native generic Redo',
           _enabledHistoryAction('Redo last collection operation'),
@@ -707,6 +708,12 @@ void main() {
         expect(sourceTransport.redoDispatches, 1);
         expect(sourceTransport.historyResponses, 2);
         expect(sourceTransport.historyErrors, 0);
+        final postRedo = await f.real(
+          'actual native post-Redo finalized status',
+          services.getUndoStatus,
+        );
+        expect(postRedo.undo, isNotEmpty);
+        expect(controller.collectionUndoLabel, postRedo.undo);
         debugPrint(
           'Native history final trace: ${sourceTransport.historyEvents.join(" | ")}',
         );

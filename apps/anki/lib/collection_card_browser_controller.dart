@@ -5834,12 +5834,31 @@ final class CollectionCardBrowserController
           final result = redo
               ? await services.redoCollection()
               : await services.undoCollection();
+          coreHistoryStatus = null;
+          coreHistoryGeneration = null;
           if (ownerCurrent()) {
             _coreUndoGeneration++;
+            final committedGeneration = _coreUndoGeneration;
             _coreCanUndoNoteUpdate = false;
-            _coreUndoStatus = result.newStatus;
-            coreHistoryStatus = result.newStatus.deepCopy();
-            coreHistoryGeneration = _coreUndoGeneration;
+            _coreUndoStatus = null;
+            // Pinned Core constructs UndoOutput.new_undo_status inside the
+            // transaction, before end_undoable_operation publishes the inverse
+            // step. A confirmed Undo response can omit the newly available
+            // Redo label (and vice versa). Read the finalized status directly
+            // in this same exclusive lease; never repeat the mutation.
+            try {
+              final finalized = await services.getUndoStatus();
+              if (ownerCurrent() &&
+                  _coreUndoGeneration == committedGeneration &&
+                  finalized.lastStep == result.newStatus.lastStep) {
+                _coreUndoStatus = finalized;
+                coreHistoryStatus = finalized.deepCopy();
+                coreHistoryGeneration = committedGeneration;
+              }
+            } on Object {
+              // Mutation succeeded. Without a matching finalized status there
+              // is no confirmed next generic history action.
+            }
           }
           return BrowserDeleteReceipt(
             changed: true,

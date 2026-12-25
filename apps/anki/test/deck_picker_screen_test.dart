@@ -461,6 +461,23 @@ void main() {
         );
         await settle('collapse original association');
         final input = find.byKey(const ValueKey('deck-new-limit'));
+        final save = find.widgetWithText(FilledButton, 'Save');
+        Future<void> requireEnabledSave(String stage, String value) async {
+          await tester.pump();
+          await until(
+            '$stage Save enabled',
+            () => tester.widget<FilledButton>(save).onPressed != null,
+          );
+          expect(tester.widget<TextField>(input).controller!.text, value);
+          expect(
+            tester
+                .widget<DeckOptionsEditor>(find.byType(DeckOptionsEditor))
+                .presetAssociation!
+                .isCurrent(),
+            isTrue,
+          );
+        }
+
         await tester.ensureVisible(input);
         expect(tester.widget<TextField>(input).controller!.text, '37');
         await tester.enterText(input, '38');
@@ -491,28 +508,51 @@ void main() {
         await showOptions();
         await tester.ensureVisible(input);
         await tester.enterText(input, '38');
-        await tap('save ordinary options', find.text('Save'));
-        await until(
-          'ordinary preset save persisted',
-          () =>
-              runtime.storage!.deckConfigs
-                      .getDeckConfig(presetId)!
-                      .inner
-                      .newPerDay ==
-                  38 &&
-              tester
-                      .widget<FilledButton>(
-                        find.widgetWithText(FilledButton, 'Save'),
-                      )
-                      .onPressed ==
-                  null &&
-              tester
-                      .widget<TextButton>(
-                        find.widgetWithText(TextButton, 'Close'),
-                      )
-                      .onPressed !=
-                  null,
-        );
+        await requireEnabledSave('ordinary preset edit', '38');
+        await tap('save ordinary options', save);
+        try {
+          await until(
+            'ordinary preset save persisted',
+            () =>
+                runtime.storage!.deckConfigs
+                        .getDeckConfig(presetId)!
+                        .inner
+                        .newPerDay ==
+                    38 &&
+                tester
+                        .widget<FilledButton>(
+                          find.widgetWithText(FilledButton, 'Save'),
+                        )
+                        .onPressed ==
+                    null &&
+                tester
+                        .widget<TextButton>(
+                          find.widgetWithText(TextButton, 'Close'),
+                        )
+                        .onPressed !=
+                    null,
+          );
+        } catch (_) {
+          final editor = find.byType(DeckOptionsEditor);
+          final close = find.widgetWithText(TextButton, 'Close');
+          final errors = tester
+              .widgetList<Text>(
+                find.descendant(of: editor, matching: find.byType(Text)),
+              )
+              .where(
+                (text) =>
+                    text.style?.color ==
+                    Theme.of(tester.element(editor)).colorScheme.error,
+              );
+          debugPrint(
+            'Ordinary preset Save did not settle: stored newPerDay='
+            '${runtime.storage!.deckConfigs.getDeckConfig(presetId)!.inner.newPerDay}, '
+            'Save enabled=${tester.widget<FilledButton>(save).onPressed != null}, '
+            'Close enabled=${tester.widget<TextButton>(close).onPressed != null}, '
+            'errors=${errors.map((text) => text.data).toList()}',
+          );
+          rethrow;
+        }
         await settle('ordinary save completed');
         expect(find.byType(DeckOptionsEditor), findsOneWidget);
         expect(tester.widget<TextField>(input).controller!.text, '38');
@@ -561,7 +601,7 @@ void main() {
         expect(panel, findsOneWidget);
         await tester.ensureVisible(input);
         await tester.enterText(input, '99');
-        final save = find.widgetWithText(FilledButton, 'Save');
+        await requireEnabledSave('same-profile stale edit', '99');
         final staleSave = tester.widget<FilledButton>(save).onPressed!;
         final original = repository.capturePresetAssociation(
           DeckPickerDeck(
@@ -733,6 +773,7 @@ void main() {
         expect(find.text('Associated normal decks: 3'), findsOneWidget);
         await tester.ensureVisible(input);
         await tester.enterText(input, '101');
+        await requireEnabledSave('cross-profile stale edit', '101');
         final wrongProfileSave = tester.widget<FilledButton>(save).onPressed!;
         late Map<String, Object> otherBefore;
         final otherPresetId = Int64.parseInt('9007199254740997');

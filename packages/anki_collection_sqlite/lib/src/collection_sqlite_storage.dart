@@ -884,6 +884,14 @@ typedef StatisticsScheduledCard = ({
   Int64 originalDeckId,
 });
 
+/// Raw SM-2 factor and actual decoded per-card FSRS memory presence.
+typedef StatisticsEaseCard = ({int? factor, bool hasMemoryState});
+
+typedef StatisticsReportCardData = ({
+  Map<Int64, StatisticsScheduledCard> scheduledCards,
+  Map<Int64, StatisticsEaseCard> easeCards,
+});
+
 final class CollectionSqliteStorage
     implements CollectionOpenDatabase, CollectionSchemaMigrationDatabase {
   static const _validFsrsParameterCounts = {0, 17, 19, 21};
@@ -980,13 +988,33 @@ final class CollectionSqliteStorage
   Future<Map<Int64, StatisticsScheduledCard>> statisticsCardsWithSchedule(
     String search, {
     DateTime? now,
+  }) async => (await _statisticsReportCardData(
+    search,
+    now: now,
+    includeEase: false,
+  )).scheduledCards;
+
+  /// Enrich the existing selected-card scan for the actual statistics report.
+  /// The legacy scheduled projection does not decode or validate ease data.
+  Future<StatisticsReportCardData> statisticsCardsForReport(
+    String search, {
+    DateTime? now,
+  }) => _statisticsReportCardData(search, now: now, includeEase: true);
+
+  Future<StatisticsReportCardData> _statisticsReportCardData(
+    String search, {
+    DateTime? now,
+    required bool includeEase,
   }) async {
     final ids = search.trim().isEmpty
         ? null
         : await _statisticsCardIds(search, now: now);
     final result = <Int64, StatisticsScheduledCard>{};
+    final ease = <Int64, StatisticsEaseCard>{};
     for (final row in _database.select(
-      'SELECT id,type,queue,ivl,due,odue,odid FROM cards ORDER BY id',
+      includeEase
+          ? 'SELECT id,type,queue,ivl,due,odue,odid,factor,data FROM cards ORDER BY id'
+          : 'SELECT id,type,queue,ivl,due,odue,odid FROM cards ORDER BY id',
     )) {
       final id = _readInt64(row['id']);
       if (ids == null || ids.contains(BigInt.parse(id.toString()))) {
@@ -998,9 +1026,15 @@ final class CollectionSqliteStorage
           originalDue: _optionalInt32(row['odue']) ?? 0,
           originalDeckId: _readInt64(row['odid']),
         );
+        if (includeEase) {
+          ease[id] = (
+            factor: _optionalUnsigned(row['factor'], 16),
+            hasMemoryState: _cardData(row['data']).memoryState != null,
+          );
+        }
       }
     }
-    return result;
+    return (scheduledCards: result, easeCards: ease);
   }
 
   Future<Set<BigInt>> _statisticsCardIds(String search, {DateTime? now}) async {

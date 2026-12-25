@@ -139,7 +139,20 @@ final class _PresetAssociationPanelState
           title: const Text('Preset association could not be loaded'),
           trailing: TextButton(
             onPressed: source.isCurrent()
-                ? () => setState(() => _result = Future.sync(source.load))
+                ? () {
+                    if (!mounted ||
+                        !identical(widget.source, source) ||
+                        !source.available ||
+                        !source.isCurrent()) {
+                      return;
+                    }
+                    final next = Future<DeckPresetAssociation>.sync(
+                      source.load,
+                    );
+                    setState(() {
+                      _result = next;
+                    });
+                  }
                 : null,
             child: Text(AppLocalizations.of(context)!.tryAgain),
           ),

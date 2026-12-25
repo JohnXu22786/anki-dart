@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:anki_dart/anki_dart.dart'
@@ -13,20 +14,119 @@ import 'package:anki_dart/anki_dart.dart'
         WhiteboardToolbarAlignment,
         BrushInfo;
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 
 import 'l10n/app_localizations.dart';
 import 'text_export_delivery.dart';
 
 typedef _Stroke = WhiteboardDrawingAction<List<Offset>>;
 
+enum WhiteboardExportFormat { jpeg, png }
+
+/// A detached immutable export captured before asynchronous rasterization.
+final class WhiteboardExportSnapshot {
+  WhiteboardExportSnapshot._({
+    required List<_Stroke> strokes,
+    required this.sheet,
+    required this.size,
+    required this.background,
+    required this.format,
+  }) : _strokes = List.unmodifiable([
+         for (final stroke in strokes)
+           _Stroke(
+             path: List<Offset>.unmodifiable(stroke.path),
+             color: stroke.color,
+             strokeWidth: stroke.strokeWidth,
+             isEraser: stroke.isEraser,
+           ),
+       ]);
+
+  final List<_Stroke> _strokes;
+  final Size sheet;
+  final Size size;
+  final Color background;
+  final WhiteboardExportFormat format;
+  int get width => size.width.ceil();
+  int get height => size.height.ceil();
+}
+
+typedef WhiteboardImageEncoder = Future<Uint8List> Function(
+  WhiteboardExportSnapshot,
+);
+
+/// Raster only the ink sheet, not the card/UI underneath it. The JPEG backdrop
+/// is opaque; the existing transparent PNG remains an explicit alternative.
+Future<Uint8List> encodeWhiteboardImage(
+  WhiteboardExportSnapshot snapshot,
+) async {
+  final recorder = ui.PictureRecorder();
+  late final ui.Picture picture;
+  var recorded = false;
+  try {
+    final canvas = Canvas(recorder);
+    try {
+      if (snapshot.format == WhiteboardExportFormat.jpeg) {
+        canvas.drawRect(
+          Rect.fromLTWH(
+            0,
+            0,
+            snapshot.width.toDouble(),
+            snapshot.height.toDouble(),
+          ),
+          Paint()..color = snapshot.background,
+        );
+      }
+      _Ink(snapshot._strokes, snapshot.sheet).paint(canvas, snapshot.size);
+    } finally {
+      picture = recorder.endRecording();
+      recorded = true;
+    }
+    final raster = await picture.toImage(snapshot.width, snapshot.height);
+    try {
+      final jpeg = snapshot.format == WhiteboardExportFormat.jpeg;
+      final data = await raster.toByteData(
+        format: jpeg ? ui.ImageByteFormat.rawRgba : ui.ImageByteFormat.png,
+      );
+      if (data == null) throw StateError('Whiteboard raster unavailable');
+      if (!jpeg) {
+        return Uint8List.fromList(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        );
+      }
+      final image = img.Image.fromBytes(
+        width: snapshot.width,
+        height: snapshot.height,
+        bytes: data.buffer,
+        bytesOffset: data.offsetInBytes,
+        numChannels: 4,
+        order: img.ChannelOrder.rgba,
+      );
+      return img.encodeJpg(image, quality: 95);
+    } finally {
+      raster.dispose();
+    }
+  } finally {
+    if (recorded) picture.dispose();
+  }
+}
+
+// One chooser/encode flight across board keys/routes. A system chooser already
+// handed off is not cancelled by hiding or replacing the board.
+final _whiteboardExportBusy = ValueNotifier<bool>(false);
+int _whiteboardExportSequence = 0;
+
 class ReviewerWhiteboard extends StatefulWidget {
   const ReviewerWhiteboard({
     super.key,
     required this.visible,
     this.saver = const FileSaverTextFileSaveAs(),
+    this.encoder = encodeWhiteboardImage,
+    this.exportOwnerCurrent,
   });
   final bool visible;
   final TextFileSaveAs saver;
+  final WhiteboardImageEncoder encoder;
+  final bool Function()? exportOwnerCurrent;
   @override
   State<ReviewerWhiteboard> createState() => ReviewerBoardState();
 }
@@ -93,10 +193,34 @@ class ReviewerBoardState extends State<ReviewerWhiteboard> {
 
   int? pointer;
   _Stroke? _pending;
-  bool saving = false;
+  bool get saving => _whiteboardExportBusy.value;
+  int _exportGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _whiteboardExportBusy.addListener(_exportBusyChanged);
+  }
+
+  void _exportBusyChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _exportGeneration++;
+    _whiteboardExportBusy.removeListener(_exportBusyChanged);
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(ReviewerWhiteboard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.visible != widget.visible ||
+        !identical(oldWidget.saver, widget.saver) ||
+        !identical(oldWidget.encoder, widget.encoder)) {
+      _exportGeneration++;
+    }
     if (!widget.visible) cancel();
   }
 
@@ -105,43 +229,90 @@ class ReviewerBoardState extends State<ReviewerWhiteboard> {
     pointer = null;
   }
 
-  Future<void> save(Size size) async {
-    setState(() => saving = true);
+  Future<void> save(
+    Size size, {
+    WhiteboardExportFormat format = WhiteboardExportFormat.jpeg,
+  }) async {
+    final sourceSheet = sheet;
+    if (!mounted ||
+        !widget.visible ||
+        pointer != null ||
+        saving ||
+        history.paths.isEmpty ||
+        size != _canvasSize ||
+        sourceSheet == null) {
+      return;
+    }
+    if (!(widget.exportOwnerCurrent?.call() ?? true)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Whiteboard export unavailable for this review session',
+          ),
+        ),
+      );
+      return;
+    }
+    void showFailure() {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.boardFailed)),
+      );
+    }
+
+    bool validSize(Size value) =>
+        value.width.isFinite &&
+        value.height.isFinite &&
+        value.width > 0 &&
+        value.height > 0;
+    // Bound the actual requested raster, never silently change its dimensions.
+    if (!validSize(size) ||
+        !validSize(sourceSheet) ||
+        size.width > 4096 ||
+        size.height > 4096 ||
+        size.width.ceil() * size.height.ceil() > 8388608) {
+      showFailure();
+      return;
+    }
+    final generation = _exportGeneration;
+    final ownerCurrent = widget.exportOwnerCurrent;
+    final saver = widget.saver;
+    final encoder = widget.encoder;
+    bool current() =>
+        mounted &&
+        widget.visible &&
+        generation == _exportGeneration &&
+        identical(widget.saver, saver) &&
+        identical(widget.encoder, encoder) &&
+        (ownerCurrent?.call() ?? true) &&
+        (widget.exportOwnerCurrent?.call() ?? true);
+    final snapshot = WhiteboardExportSnapshot._(
+      strokes: history.paths,
+      sheet: sourceSheet,
+      size: size,
+      format: format,
+      background: Theme.of(context).brightness == Brightness.dark
+          ? Colors.black
+          : Colors.white,
+    );
+    final jpeg = format == WhiteboardExportFormat.jpeg;
+    final timestamp = DateTime.now().toUtc().microsecondsSinceEpoch;
+    final filename =
+        'Whiteboard-$timestamp-${++_whiteboardExportSequence}.${jpeg ? 'jpg' : 'png'}';
+    _whiteboardExportBusy.value = true;
     try {
-      final recorder = ui.PictureRecorder();
-      _Ink(history.paths, sheet!).paint(Canvas(recorder), size);
-      final picture = recorder.endRecording();
-      try {
-        final image = await picture.toImage(
-          size.width.ceil(),
-          size.height.ceil(),
-        );
-        try {
-          final data = await image.toByteData(format: ui.ImageByteFormat.png);
-          if (mounted) {
-            await widget.saver.save(
-              fileName: 'whiteboard.png',
-              bytes: data!.buffer.asUint8List(
-                data.offsetInBytes,
-                data.lengthInBytes,
-              ),
-              mimeType: 'image/png',
-            );
-          }
-        } finally {
-          image.dispose();
-        }
-      } finally {
-        picture.dispose();
-      }
+      if (!current()) return;
+      final bytes = await encoder(snapshot);
+      if (!current()) return;
+      if (bytes.isEmpty) throw StateError('Whiteboard export empty');
+      await saver.save(
+        fileName: filename,
+        bytes: bytes,
+        mimeType: jpeg ? 'image/jpeg' : 'image/png',
+      );
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.boardFailed)),
-        );
-      }
+      if (current()) showFailure();
     } finally {
-      if (mounted) setState(() => saving = false);
+      _whiteboardExportBusy.value = false;
     }
   }
 
@@ -176,6 +347,7 @@ class ReviewerBoardState extends State<ReviewerWhiteboard> {
               ? null
               : () => setState(action),
         );
+        final exportOwnerReady = widget.exportOwnerCurrent?.call() ?? true;
         final toolbar = !tools.isToolbarShown
             ? Center(child: button('${s.boardOpen} · ${s.controlsToolbar}', Icons.more_horiz, tools.toggleToolbar))
             : Material(
@@ -265,21 +437,40 @@ class ReviewerBoardState extends State<ReviewerWhiteboard> {
                 tools.isStylusOnlyMode,
               ),
               IconButton(
-                tooltip: s.boardSave,
+                tooltip: exportOwnerReady
+                    ? s.boardSave
+                    : '${s.boardSave} · Review session changed',
                 icon: const Icon(Icons.download),
                 onPressed:
-                    saving ||
+                    !exportOwnerReady ||
+                        saving ||
                         pointer != null ||
                         history.paths.isEmpty ||
                         size.isEmpty
                     ? null
                     : () => save(size),
               ),
+              IconButton(
+                tooltip: exportOwnerReady
+                    ? 'Save PNG'
+                    : 'Save PNG · Review session changed',
+                icon: const Icon(Icons.image_outlined),
+                onPressed:
+                    !exportOwnerReady ||
+                        saving ||
+                        pointer != null ||
+                        history.paths.isEmpty ||
+                        size.isEmpty
+                    ? null
+                    : () =>
+                          save(size, format: WhiteboardExportFormat.png),
+              ),
             ],
           ),
         );
         final canvas = Expanded(
           child: Listener(
+            key: const ValueKey('reviewer-whiteboard-ink-canvas'),
             behavior: HitTestBehavior.opaque,
             onPointerDown: (e) {
               final inverted = e.kind == ui.PointerDeviceKind.invertedStylus;

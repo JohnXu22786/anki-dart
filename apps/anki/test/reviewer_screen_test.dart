@@ -17,6 +17,12 @@ import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart';
 import 'package:anki_app/core_backend_transport.dart';
+import 'package:anki_app/core_backend_transport_native.dart';
+import 'package:anki_app/core_collection_services.dart';
+import 'package:anki_backend_protocol/anki/backend.pb.dart' show BackendInit;
+import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes_proto;
+// ignore: implementation_imports
+import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
@@ -24,6 +30,8 @@ import 'package:anki_app/note_editor_screen.dart';
 import 'package:anki_app/reviewer_controls.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anki_app/reviewer_whiteboard.dart';
+import 'package:anki_app/text_export_delivery.dart' show TextFileSaveAs;
+import 'package:image/image.dart' as img;
 import 'package:anki_app/reviewer_card_audio.dart';
 import 'package:anki_app/reviewer_session_controller.dart';
 import 'package:anki_backend_models/anki_backend_models.dart';
@@ -42,7 +50,1154 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
+final class _RealWhiteboardSaver implements TextFileSaveAs {
+  _RealWhiteboardSaver(this.directory);
+  final io.Directory directory;
+  final calls = <(String, String)>[];
+  final files = <io.File>[];
+  bool cancelNext = false;
+  bool failNext = false;
+  bool inFlight = false;
+  Completer<String?>? hold;
+
+  @override
+  Future<String?> save({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+  }) async {
+    if (inFlight) throw StateError('duplicate chooser');
+    inFlight = true;
+    calls.add((fileName, mimeType));
+    try {
+      final pending = hold;
+      if (pending != null) return await pending.future;
+      if (cancelNext) {
+        cancelNext = false;
+        return null;
+      }
+      if (failNext) {
+        failNext = false;
+        throw StateError('fixture file save error');
+      }
+      final file = io.File('${directory.path}/$fileName');
+      expect(file.existsSync(), isFalse);
+      file.writeAsBytesSync(bytes, flush: true);
+      files.add(file);
+      return file.path;
+    } finally {
+      inFlight = false;
+    }
+  }
+}
+
 void main() {
+  testWidgets('whiteboard empty and oversized raster rejected before encoder', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(4300, 850));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final dir = io.Directory.systemTemp.createTempSync('anki-board-bound-');
+    final saver = _RealWhiteboardSaver(dir);
+    var encodes = 0;
+    final strings = AppLocalizationsEn();
+    try {
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ReviewerWhiteboard(
+              visible: true,
+              saver: saver,
+              encoder: (snapshot) async {
+                encodes++;
+                return encodeWhiteboardImage(snapshot);
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final save = find.byTooltip(strings.boardSave);
+      if (save.evaluate().isEmpty)
+        await tester.scrollUntilVisible(
+          save,
+          80,
+          scrollable: find.byType(Scrollable),
+        );
+      expect(tester.widget<IconButton>(save).onPressed, isNull);
+      final canvas = find.byKey(
+        const ValueKey('reviewer-whiteboard-ink-canvas'),
+      );
+      expect(tester.getSize(canvas).width, greaterThan(4096));
+      await tester.tapAt(tester.getCenter(canvas));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      expect(save.hitTestable(), findsOneWidget);
+      await tester.tap(save.hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text(strings.boardFailed), findsOneWidget);
+      expect(encodes, 0);
+      expect(saver.calls, isEmpty);
+      expect(
+        tester
+            .state<ReviewerBoardState>(find.byType(ReviewerWhiteboard))
+            .history
+            .paths,
+        hasLength(1),
+      );
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      dir.deleteSync(recursive: true);
+    }
+  });
+
+  for (final native in [false, true]) {
+    testWidgets(
+      'actual ${native ? "Core" : "SQLite"} whiteboard controller admission rejects ABA',
+      (tester) async {
+        _setAsyncPreferences({
+          controlsKey: <String>['board.K=SAVE'],
+        });
+        await tester.binding.setSurfaceSize(const Size(1100, 1100));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final directory = io.Directory.systemTemp.createTempSync(
+          'anki-board-admission-',
+        );
+        final filename = '${directory.path}/collection.anki2';
+        final saver = _RealWhiteboardSaver(directory);
+        late CollectionRuntime runtime;
+        late CollectionReviewerSessionController oldController;
+        CollectionReviewerSessionController? notMountedOld;
+        var created = false;
+        var closed = true;
+        var uncertain = false;
+        var encoding = 0;
+        Future<Uint8List> encode(WhiteboardExportSnapshot snapshot) async {
+          encoding++;
+          try {
+            return await encodeWhiteboardImage(snapshot);
+          } finally {
+            encoding--;
+          }
+        }
+
+        final release = Completer<void>();
+        Future<void>? switching;
+        final strings = AppLocalizationsEn();
+        final board = find.byType(ReviewerWhiteboard);
+        Future<void> wait(bool Function() ready, String reason) async {
+          for (var i = 0; i < 240 && !ready(); i++) {
+            final tick = await tester.runAsync(() async {
+              await Future<void>.delayed(const Duration(milliseconds: 25));
+              return true;
+            });
+            expect(tick, isTrue, reason: reason);
+            await tester.pump(const Duration(milliseconds: 25));
+          }
+          expect(ready(), isTrue, reason: reason);
+        }
+
+        Future<void> real(Future<void> Function() action) async {
+          Future<void>? receipt;
+          var complete = false;
+          Object? failure;
+          StackTrace? stack;
+          try {
+            expect(
+              await tester.runAsync(() async {
+                receipt = Future<void>.sync(action).then<void>(
+                  (_) {
+                    complete = true;
+                  },
+                  onError: (Object error, StackTrace trace) {
+                    failure = error;
+                    stack = trace;
+                    complete = true;
+                  },
+                );
+                return true;
+              }),
+              isTrue,
+            );
+            await wait(() => complete, 'collection admission stage');
+            expect(
+              await tester.runAsync(() async {
+                await receipt!;
+                return true;
+              }),
+              isTrue,
+            );
+            if (failure != null) Error.throwWithStackTrace(failure!, stack!);
+          } catch (_) {
+            if (receipt != null && !complete) uncertain = true;
+            rethrow;
+          }
+        }
+
+        Future<void> open() async {
+          closed = false;
+          if (native) {
+            await runtime.openCore(ProfileId.defaultId);
+          } else {
+            await runtime.openOrCreate(
+              ProfileId.defaultId,
+              callbacks: (storage) =>
+                  appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+            );
+          }
+        }
+
+        Map<String, Object> physical() {
+          final db = sqlite.sqlite3.open(
+            filename,
+            mode: sqlite.OpenMode.readOnly,
+          );
+          try {
+            registerUnicaseCollation(db);
+            return {
+              for (final (table, order) in [
+                ('notes', 'id'),
+                ('cards', 'id'),
+                ('revlog', 'id'),
+                ('graves', 'oid,type'),
+              ])
+                table: [
+                  for (final row in db.select(
+                    'SELECT * FROM $table ORDER BY $order',
+                  ))
+                    row.values.toList(),
+                ],
+            };
+          } finally {
+            db.close();
+          }
+        }
+
+        Future<void> unmount() async {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> mount(
+          CollectionReviewerSessionController controller,
+        ) async {
+          if (identical(controller, notMountedOld)) notMountedOld = null;
+          await tester.pumpWidget(
+            _app(
+              ReviewerScreen(
+                controller: controller,
+                profileId: ProfileId.defaultId.value,
+                selectedStudyDeckId: Int64.ONE,
+                whiteboardPreferences: ReviewerWhiteboardPreferences(
+                  read: (_) async => true,
+                  write: (_, _) async {},
+                ),
+                whiteboardSaver: saver,
+                whiteboardEncoder: encode,
+              ),
+            ),
+          );
+          await wait(() => !controller.isBusy, 'actual reviewer mount settled');
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> draw() async {
+          final canvas = find.byKey(
+            const ValueKey('reviewer-whiteboard-ink-canvas'),
+          );
+          await tester.tapAt(tester.getCenter(canvas));
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> checkDisabled() async {
+          if (board.evaluate().isNotEmpty) {
+            await draw();
+            final save = find.descendant(
+              of: board,
+              matching: find.byTooltip(
+                '${strings.boardSave} · Review session changed',
+              ),
+            );
+            if (save.evaluate().isEmpty) {
+              await tester.scrollUntilVisible(
+                save,
+                80,
+                scrollable: find.descendant(
+                  of: board,
+                  matching: find.byType(Scrollable),
+                ),
+              );
+            }
+            expect(tester.widget<IconButton>(save).onPressed, isNull);
+            await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+            await tester.pump();
+          }
+          expect(saver.calls, isEmpty);
+        }
+
+        late Map<String, Object> baseline;
+        try {
+          await real(() async {
+            runtime = native
+                ? CollectionRuntime(
+                    locationForProfile: (_) async => filename,
+                    coreOwnsCollection: true,
+                    createCoreBackend: (_) => NativeCoreBackendTransport.open(
+                      initRequest: BackendInit().writeToBuffer(),
+                    ),
+                    openCoreCollectionForProfile: (_, backend, location) async {
+                      final media = await io.Directory(
+                        '${directory.path}/media',
+                      ).create(recursive: true);
+                      await backend.openCollection(
+                        collectionPath: location,
+                        mediaFolderPath: media.path,
+                        mediaDbPath: '${directory.path}/media.db',
+                      );
+                    },
+                  )
+                : CollectionRuntime(
+                    locationForProfile: (_) async => filename,
+                    createDriver: () async => CollectionSqliteDriver(
+                      openDatabase: (path) => sqlite.sqlite3.open(path),
+                    ),
+                  );
+            created = true;
+            await open();
+            if (native) {
+              final services = CoreCollectionServices(
+                runtime.runCoreServiceMethod,
+              );
+              final type = (await services.defaultsForAdding()).notetypeId;
+              final note = await services.newNote(type);
+              note.fields[0] = 'Actual native whiteboard owner';
+              note.fields[1] = 'Answer';
+              await services.addNote(
+                notes_proto.AddNoteRequest(note: note, deckId: Int64.ONE),
+              );
+            } else {
+              final storage = runtime.storage!;
+              final basic = (await storage.getNotetypesByIds(
+                await storage.getAllNotetypeIds(),
+              )).firstWhere((type) => type.name == 'Basic');
+              final note =
+                  backend.Note.newNote(basic, randomU64: () => BigInt.from(56))
+                    ..setField(0, 'Actual SQLite whiteboard owner')
+                    ..setField(1, 'Answer');
+              note.prepareForUpdate(basic, normalizeText: false);
+              await storage.addNoteToDeck(note, Int64.ONE);
+            }
+            await runtime.flushPendingWrites();
+            await runtime.close();
+            closed = true;
+            baseline = physical();
+            await open();
+            oldController = CollectionReviewerSessionController(
+              runtime,
+              Int64.ONE,
+            );
+            expect(oldController.isWhiteboardExportOwnerCurrent, isTrue);
+            notMountedOld = oldController;
+          });
+          final entered = Completer<void>();
+          late CollectionReviewerSessionController during;
+          await real(() async {
+            switching = runtime.switchProfile(ProfileId.defaultId, () async {
+              entered.complete();
+              await release.future;
+            });
+            await entered.future;
+            expect(oldController.isWhiteboardExportOwnerCurrent, isFalse);
+            if (native) {
+              expect(runtime.coreBackend, isNotNull);
+              expect(runtime.coreReadOnlyViewReady, isFalse);
+            } else {
+              expect(runtime.sqliteViewTransitionPending, isTrue);
+            }
+            during = CollectionReviewerSessionController(runtime, Int64.ONE);
+            expect(during.isWhiteboardExportOwnerCurrent, isFalse);
+          });
+          await mount(during);
+          expect(during.isWhiteboardExportOwnerCurrent, isFalse);
+          await checkDisabled();
+          await unmount();
+          release.complete();
+          await real(() async {
+            await switching!;
+            expect(oldController.isWhiteboardExportOwnerCurrent, isFalse);
+            expect(
+              native ? runtime.coreReadOnlyViewReady : runtime.sqliteViewReady,
+              isTrue,
+            );
+          });
+          await mount(oldController);
+          expect(oldController.isWhiteboardExportOwnerCurrent, isFalse);
+          await wait(
+            () => board.evaluate().length == 1 && oldController.current != null,
+            'pre-existing controller mounted after ABA',
+          );
+          await checkDisabled();
+          await unmount();
+          late CollectionReviewerSessionController fresh;
+          await real(() async {
+            fresh = CollectionReviewerSessionController(runtime, Int64.ONE);
+            notMountedOld = fresh;
+            expect(fresh.isWhiteboardExportOwnerCurrent, isTrue);
+          });
+          await mount(fresh);
+          await wait(
+            () => board.evaluate().length == 1 && fresh.current != null,
+            'fresh actual reviewer',
+          );
+          await draw();
+          final save = find.descendant(
+            of: board,
+            matching: find.byTooltip(strings.boardSave),
+          );
+          if (save.evaluate().isEmpty) {
+            await tester.scrollUntilVisible(
+              save,
+              80,
+              scrollable: find.descendant(
+                of: board,
+                matching: find.byType(Scrollable),
+              ),
+            );
+          }
+          await tester.ensureVisible(save);
+          await tester.pumpAndSettle();
+          expect(save.hitTestable(), findsOneWidget);
+          await tester.tap(save.hitTestable());
+          await wait(
+            () =>
+                saver.files.length == 1 &&
+                !tester.state<ReviewerBoardState>(board).saving,
+            'fresh actual file',
+          );
+          expect(saver.calls, hasLength(1));
+          expect(
+            img.decodeJpg(saver.files.single.readAsBytesSync()),
+            isNotNull,
+          );
+          expect(fresh.phase, ReviewSessionPhase.question);
+          await unmount();
+          await real(() async {
+            await runtime.close();
+            closed = true;
+            expect(physical(), baseline);
+          });
+        } finally {
+          if (!release.isCompleted) release.complete();
+          await unmount();
+          await wait(
+            () => encoding == 0 && !saver.inFlight,
+            'native owner fixture export settled',
+          );
+          notMountedOld?.dispose();
+          if (created && !closed && !uncertain) {
+            await real(() async {
+              if (switching != null) await switching!;
+              await runtime.close();
+              closed = true;
+            });
+          }
+          if ((!created || closed) && !uncertain && !saver.inFlight)
+            directory.deleteSync(recursive: true);
+        }
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+  }
+
+  testWidgets(
+    'actual Reviewer whiteboard file formats and protected export flights',
+    (tester) async {
+      _setAsyncPreferences({
+        controlsKey: <String>['review.W=TOGGLE_WHITEBOARD', 'board.K=SAVE'],
+      });
+      await tester.binding.setSurfaceSize(const Size(1100, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final directory = io.Directory.systemTemp.createTempSync(
+        'anki-whiteboard-export-',
+      );
+      final saver = _RealWhiteboardSaver(directory);
+      final scheduler = _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml:
+              '<div style="background:#ffff00">Unique card face</div>',
+        ),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      final preferences = ReviewerWhiteboardPreferences(
+        read: (_) async => true,
+        write: (_, _) async {},
+      );
+      var profile = 'board-first';
+      var dark = false;
+      late StateSetter update;
+      Completer<void>? encodeGate;
+      var encoding = 0;
+      var failEncoderNext = false;
+      final snapshots = <WhiteboardExportSnapshot>[];
+      Future<Uint8List> encode(WhiteboardExportSnapshot snapshot) async {
+        snapshots.add(snapshot);
+        encoding++;
+        try {
+          final gate = encodeGate;
+          if (gate != null) await gate.future;
+          if (failEncoderNext) {
+            failEncoderNext = false;
+            throw StateError('fixture encoder failure');
+          }
+          return await encodeWhiteboardImage(snapshot);
+        } finally {
+          encoding--;
+        }
+      }
+
+      final board = find.byType(ReviewerWhiteboard);
+      final canvas = find.byKey(
+        const ValueKey('reviewer-whiteboard-ink-canvas'),
+      );
+      final strings = AppLocalizationsEn();
+      Future<void> wait(bool Function() ready, String reason) async {
+        for (var i = 0; i < 200 && !ready(); i++) {
+          final tick = await tester.runAsync(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            return true;
+          });
+          expect(tick, isTrue, reason: reason);
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        expect(ready(), isTrue, reason: reason);
+      }
+
+      Future<void> tool(String tooltip) async {
+        final target = find.descendant(
+          of: board,
+          matching: find.byTooltip(tooltip),
+        );
+        if (target.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            target,
+            80,
+            scrollable: find.descendant(
+              of: board,
+              matching: find.byType(Scrollable),
+            ),
+          );
+        }
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        expect(target.hitTestable(), findsOneWidget);
+        await tester.tap(target.hitTestable());
+        await tester.pump();
+      }
+
+      Future<void> stroke(double x1, double y1, double x2, double y2) async {
+        final rect = tester.getRect(canvas);
+        Offset point(double x, double y) =>
+            rect.topLeft + Offset(rect.width * x, rect.height * y);
+        final gesture = await tester.startGesture(point(x1, y1));
+        await gesture.moveTo(point(x2, y2));
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+
+      bool busy() => tester.state<ReviewerBoardState>(board).saving;
+      img.Pixel pixel(img.Image image, double x, double y) =>
+          image.getPixel((image.width * x).round(), (image.height * y).round());
+      void background(img.Pixel p, bool dark) {
+        for (final value in [p.r, p.g, p.b]) {
+          expect(value, dark ? lessThan(20) : greaterThan(235));
+        }
+        expect(p.a, 255);
+      }
+
+      Future<void> shortcut() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.pump();
+      }
+
+      try {
+        await tester.pumpWidget(
+          StatefulBuilder(
+            builder: (context, setState) {
+              update = setState;
+              return _app(
+                ReviewerScreen(
+                  controller: controller,
+                  profileId: profile,
+                  selectedStudyDeckId: Int64.ONE,
+                  whiteboardPreferences: preferences,
+                  whiteboardSaver: saver,
+                  whiteboardEncoder: encode,
+                ),
+                theme: ThemeData(
+                  brightness: dark ? Brightness.dark : Brightness.light,
+                ),
+              );
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(board, findsOneWidget);
+        final emptySave = find.descendant(
+          of: board,
+          matching: find.byTooltip(strings.boardSave),
+        );
+        if (emptySave.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            emptySave,
+            80,
+            scrollable: find.descendant(
+              of: board,
+              matching: find.byType(Scrollable),
+            ),
+          );
+        }
+        expect(tester.widget<IconButton>(emptySave).onPressed, isNull);
+        await shortcut();
+        expect(snapshots, isEmpty);
+        // Bring width back into the viewport using the actual toolbar.
+        await tester.scrollUntilVisible(
+          find.descendant(
+            of: board,
+            matching: find.byTooltip(strings.boardWidth),
+          ),
+          -80,
+          scrollable: find.descendant(
+            of: board,
+            matching: find.byType(Scrollable),
+          ),
+        );
+        await tool(strings.boardWidth);
+        await tester.tap(find.text('24 px'));
+        await tester.pumpAndSettle();
+        await stroke(.2, .25, .8, .25);
+        await tool(strings.boardPen);
+        await tester.tap(find.text(strings.boardRed));
+        await tester.pumpAndSettle();
+        await stroke(.2, .65, .8, .65);
+        await tool(strings.boardErase);
+        await stroke(.5, .15, .5, .35);
+        await tool(strings.boardErase);
+        final state = tester.state<ReviewerBoardState>(board);
+        expect(state.history.paths, hasLength(3));
+        final pendingPointer = await tester.startGesture(
+          tester.getCenter(canvas),
+        );
+        await shortcut();
+        expect(snapshots, isEmpty);
+        await pendingPointer.cancel();
+        await tester.pumpAndSettle();
+        expect(state.history.paths, hasLength(3));
+        await tester.binding.setSurfaceSize(const Size(900, 1000));
+        await tester.pumpAndSettle();
+        final expectedSize = tester.getSize(canvas);
+        encodeGate = Completer<void>();
+        await tool(strings.boardSave);
+        await wait(() => snapshots.length == 1, 'JPEG encoder admitted');
+        expect(busy(), isTrue);
+        expect(snapshots.single.width, expectedSize.width.ceil());
+        expect(snapshots.single.height, expectedSize.height.ceil());
+        await shortcut();
+        expect(snapshots, hasLength(1));
+        expect(saver.calls, isEmpty);
+        // Editing the live board after admission cannot alter this export.
+        await stroke(.2, .85, .8, .85);
+        expect(state.history.paths, hasLength(4));
+        encodeGate!.complete();
+        encodeGate = null;
+        await wait(
+          () => !busy() && saver.files.length == 1,
+          'actual JPEG delivered',
+        );
+        expect(saver.calls.single.$1, matches(r'^Whiteboard-\d+-\d+\.jpg$'));
+        expect(saver.calls.single.$2, 'image/jpeg');
+        final bytes = saver.files.single.readAsBytesSync();
+        expect(bytes.take(2), [0xff, 0xd8]);
+        expect(bytes.skip(bytes.length - 2), [0xff, 0xd9]);
+        final dqt = List.generate(
+          bytes.length - 1,
+          (i) => i,
+        ).firstWhere((i) => bytes[i] == 0xff && bytes[i + 1] == 0xdb);
+        // Pinned image 4.10.1 quality95 scales luminance DC quantizer16 to2.
+        expect(bytes[dqt + 4], 0);
+        expect(bytes[dqt + 5], 2);
+        final image = img.decodeJpg(bytes)!;
+        expect(
+          [image.width, image.height],
+          [expectedSize.width.ceil(), expectedSize.height.ceil()],
+        );
+        background(pixel(image, .1, .1), false);
+        background(pixel(image, .5, .25), false);
+        background(pixel(image, .3, .85), false);
+        final blue = pixel(image, .3, .25);
+        expect(blue.b - blue.r, greaterThan(80));
+        final red = pixel(image, .3, .65);
+        expect(red.r - red.g, greaterThan(80));
+        expect(state.history.paths, hasLength(4));
+        await tool('Save PNG');
+        await wait(
+          () => !busy() && saver.files.length == 2,
+          'explicit PNG delivered',
+        );
+        expect(saver.calls.last.$1, matches(r'^Whiteboard-\d+-\d+\.png$'));
+        expect(saver.calls.last.$2, 'image/png');
+        final png = img.decodePng(saver.files.last.readAsBytesSync())!;
+        expect([png.width, png.height], [image.width, image.height]);
+        expect(pixel(png, .1, .1).a, 0);
+        expect(pixel(png, .5, .25).a, 0);
+        expect(pixel(png, .3, .65).a, greaterThan(230));
+        expect(pixel(png, .3, .85).a, greaterThan(230));
+        update(() => dark = true);
+        await tester.pumpAndSettle();
+        saver.cancelNext = true;
+        await shortcut();
+        await wait(
+          () => !busy() && saver.calls.length == 3,
+          'actual keyboard cancellation',
+        );
+        expect(saver.files, hasLength(2));
+        expect(state.history.paths, hasLength(4));
+        expect(find.text(strings.boardFailed), findsNothing);
+        saver.failNext = true;
+        await tool(strings.boardSave);
+        await wait(() => !busy() && saver.calls.length == 4, 'save failure');
+        expect(find.text(strings.boardFailed), findsOneWidget);
+        expect(state.history.paths, hasLength(4));
+        await tool(strings.boardSave);
+        await wait(() => !busy() && saver.files.length == 3, 'retry dark JPEG');
+        final darkJpeg = img.decodeJpg(saver.files.last.readAsBytesSync())!;
+        background(pixel(darkJpeg, .1, .1), true);
+        background(pixel(darkJpeg, .5, .25), true);
+        final darkRed = pixel(darkJpeg, .3, .65);
+        expect(darkRed.r - darkRed.g, greaterThan(80));
+        expect(
+          saver.calls.map((call) => call.$1).toSet(),
+          hasLength(saver.calls.length),
+        );
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        failEncoderNext = true;
+        final callsBeforeEncoderFailure = saver.calls.length;
+        final encodesBeforeFailure = snapshots.length;
+        await tool(strings.boardSave);
+        await wait(
+          () => !busy() && snapshots.length == encodesBeforeFailure + 1,
+          'encoder failure',
+        );
+        expect(saver.calls, hasLength(callsBeforeEncoderFailure));
+        expect(find.text(strings.boardFailed), findsOneWidget);
+        expect(state.history.paths, hasLength(4));
+        await tool(strings.boardSave);
+        await wait(
+          () => !busy() && saver.files.length == 4,
+          'encoder retry delivered',
+        );
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        encodeGate = Completer<void>();
+        final beforeHide = saver.calls.length;
+        final beforeHideEncoding = snapshots.length;
+        await tool(strings.boardSave);
+        await wait(
+          () => snapshots.length == beforeHideEncoding + 1,
+          'held hide encoder',
+        );
+        await tester.tap(find.byTooltip('Hide whiteboard'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Whiteboard'));
+        await tester.pumpAndSettle();
+        encodeGate!.complete();
+        encodeGate = null;
+        await wait(() => !busy(), 'hidden stale encoder settled');
+        expect(saver.calls, hasLength(beforeHide));
+        encodeGate = Completer<void>();
+        final beforeOwnerEncoding = snapshots.length;
+        await tool(strings.boardSave);
+        await wait(
+          () => snapshots.length == beforeOwnerEncoding + 1,
+          'held owner encoder',
+        );
+        update(() => profile = 'board-second');
+        await tester.pumpAndSettle();
+        expect(tester.state<ReviewerBoardState>(board), isNot(same(state)));
+        await stroke(.2, .4, .7, .4);
+        expect(busy(), isTrue);
+        await shortcut();
+        expect(snapshots, hasLength(beforeOwnerEncoding + 1));
+        encodeGate!.complete();
+        encodeGate = null;
+        await wait(() => !busy(), 'old owner encoder settled');
+        expect(saver.calls, hasLength(beforeHide));
+        final heldChooser = Completer<String?>();
+        saver.hold = heldChooser;
+        await tool(strings.boardSave);
+        await wait(
+          () => saver.calls.length == beforeHide + 1,
+          'chooser handed off',
+        );
+        update(() => profile = 'board-third');
+        await tester.pumpAndSettle();
+        await stroke(.2, .4, .7, .4);
+        await shortcut();
+        expect(saver.calls, hasLength(beforeHide + 1));
+        heldChooser.completeError(StateError('old chooser failure'));
+        saver.hold = null;
+        await wait(() => !busy(), 'old chooser settled');
+        expect(find.text(strings.boardFailed), findsNothing);
+        await tool(strings.boardSave);
+        await wait(
+          () => !busy() && saver.files.length == 5,
+          'fresh board export',
+        );
+        expect(scheduler.answers, isEmpty);
+        expect(controller.phase, ReviewSessionPhase.question);
+        expect(controller.current?.schedulingSnapshot, Int64(41));
+      } finally {
+        if (encodeGate != null && !encodeGate!.isCompleted)
+          encodeGate!.complete();
+        final held = saver.hold;
+        if (held != null && !held.isCompleted) held.complete(null);
+        await tester.pumpWidget(const SizedBox());
+        await wait(
+          () => encoding == 0 && !saver.inFlight,
+          'whiteboard cleanup receipt',
+        );
+        await tester.pump();
+        directory.deleteSync(recursive: true);
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  testWidgets(
+    'real SQLite whiteboard export is read only and old runtime epoch cannot save',
+    (tester) async {
+      _setAsyncPreferences({
+        controlsKey: <String>['board.K=SAVE'],
+      });
+      await tester.binding.setSurfaceSize(const Size(1100, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final directory = io.Directory.systemTemp.createTempSync(
+        'anki-whiteboard-real-',
+      );
+      final filename = '${directory.path}/collection.anki2';
+      final saver = _RealWhiteboardSaver(directory);
+      late CollectionRuntime runtime;
+      late sqlite.Database db;
+      late CollectionReviewerSessionController controller;
+      final strings = AppLocalizationsEn();
+      var created = false;
+      var controllerCreated = false;
+      var mountedReviewer = false;
+      var closed = false;
+      var uncertain = false;
+      var encoding = 0;
+      Completer<void>? gate;
+      final captures = <WhiteboardExportSnapshot>[];
+      Future<Uint8List> encode(WhiteboardExportSnapshot snapshot) async {
+        captures.add(snapshot);
+        encoding++;
+        try {
+          if (gate != null) await gate!.future;
+          return await encodeWhiteboardImage(snapshot);
+        } finally {
+          encoding--;
+        }
+      }
+
+      Future<void> wait(bool Function() ready, String reason) async {
+        for (var i = 0; i < 200 && !ready(); i++) {
+          final tick = await tester.runAsync(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            return true;
+          });
+          expect(tick, isTrue, reason: reason);
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        expect(ready(), isTrue, reason: reason);
+      }
+
+      Map<String, Object> snapshot(sqlite.Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type'),
+          ('decks', 'id'),
+          ('config', 'key'),
+          ('deck_config', 'id'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      Map<String, Object> cold() {
+        final connection = sqlite.sqlite3.open(
+          filename,
+          mode: sqlite.OpenMode.readOnly,
+        );
+        try {
+          registerUnicaseCollation(connection);
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      late Map<String, Object> baseline;
+      final board = find.byType(ReviewerWhiteboard);
+      Future<void> save() async {
+        final target = find.descendant(
+          of: board,
+          matching: find.byTooltip(strings.boardSave),
+        );
+        if (target.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            target,
+            80,
+            scrollable: find.descendant(
+              of: board,
+              matching: find.byType(Scrollable),
+            ),
+          );
+        }
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        expect(target.hitTestable(), findsOneWidget);
+        await tester.tap(target.hitTestable());
+        await tester.pump();
+      }
+
+      Future<void> real(Future<void> Function() action) async {
+        Future<void>? receipt;
+        var completed = false;
+        Object? error;
+        StackTrace? stack;
+        try {
+          expect(
+            await tester.runAsync(() async {
+              receipt = Future<void>.sync(action).then<void>(
+                (_) {
+                  completed = true;
+                },
+                onError: (Object failure, StackTrace trace) {
+                  error = failure;
+                  stack = trace;
+                  completed = true;
+                },
+              );
+              return true;
+            }),
+            isTrue,
+          );
+          await wait(() => completed, 'actual collection operation receipt');
+          expect(
+            await tester.runAsync(() async {
+              await receipt!;
+              return true;
+            }),
+            isTrue,
+          );
+          if (error != null) Error.throwWithStackTrace(error!, stack!);
+        } catch (_) {
+          if (receipt != null && !completed) uncertain = true;
+          rethrow;
+        }
+      }
+
+      try {
+        await real(() async {
+          runtime = CollectionRuntime(
+            locationForProfile: (_) async => filename,
+            createDriver: () async => CollectionSqliteDriver(
+              openDatabase: (path) => db = sqlite.sqlite3.open(path),
+            ),
+          );
+          created = true;
+          await runtime.openOrCreate(
+            ProfileId.defaultId,
+            callbacks: (storage) =>
+                appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+          );
+          final storage = runtime.storage!;
+          final basic = (await storage.getNotetypesByIds(
+            await storage.getAllNotetypeIds(),
+          )).firstWhere((type) => type.name == 'Basic');
+          final note =
+              backend.Note.newNote(basic, randomU64: () => BigInt.from(55))
+                ..setField(0, 'Actual whiteboard collection')
+                ..setField(1, 'Answer');
+          note.prepareForUpdate(basic, normalizeText: false);
+          await storage.addNoteToDeck(note, Int64.ONE);
+          await runtime.flushPendingWrites();
+          controller = CollectionReviewerSessionController(runtime, Int64.ONE);
+          controllerCreated = true;
+        });
+        mountedReviewer = true;
+        await tester.pumpWidget(
+          _app(
+            ReviewerScreen(
+              controller: controller,
+              profileId: ProfileId.defaultId.value,
+              selectedStudyDeckId: Int64.ONE,
+              whiteboardPreferences: ReviewerWhiteboardPreferences(
+                read: (_) async => true,
+                write: (_, _) async {},
+              ),
+              whiteboardSaver: saver,
+              whiteboardEncoder: encode,
+            ),
+          ),
+        );
+        await wait(
+          () => board.evaluate().length == 1 && controller.current != null,
+          'actual collection reviewer loaded',
+        );
+        await tester.pumpAndSettle();
+        await real(() async {
+          baseline = snapshot(db);
+        });
+        final canvas = find.byKey(
+          const ValueKey('reviewer-whiteboard-ink-canvas'),
+        );
+        await tester.tapAt(tester.getCenter(canvas));
+        await tester.pumpAndSettle();
+        await save();
+        await wait(
+          () =>
+              saver.files.length == 1 &&
+              !tester.state<ReviewerBoardState>(board).saving,
+          'actual collection whiteboard file',
+        );
+        await real(() async {
+          expect(snapshot(db), baseline);
+        });
+        final oldEpoch = runtime.sqliteViewEpoch;
+        gate = Completer<void>();
+        await save();
+        await wait(
+          () => captures.length == 2,
+          'held actual collection encoder',
+        );
+        await real(() async {
+          await runtime.switchProfile(ProfileId.defaultId, () async {});
+          expect(runtime.sqliteViewEpoch, isNot(same(oldEpoch)));
+          expect(snapshot(db), baseline);
+        });
+        gate!.complete();
+        gate = null;
+        await wait(
+          () => !tester.state<ReviewerBoardState>(board).saving,
+          'stale actual session encoder settled',
+        );
+        expect(saver.files, hasLength(1));
+        // Even a rebuild with the same visible card cannot rebind that session
+        // to the new collection view. Actual shortcut and toolbar both reject.
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Whiteboard export unavailable for this review session'),
+          findsOneWidget,
+        );
+        final stale = find.descendant(
+          of: board,
+          matching: find.byTooltip(
+            '${strings.boardSave} · Review session changed',
+          ),
+        );
+        expect(tester.widget<IconButton>(stale).onPressed, isNull);
+        expect(captures, hasLength(2));
+        expect(saver.calls, hasLength(1));
+        expect(controller.phase, ReviewSessionPhase.question);
+        await real(() async {
+          expect(snapshot(db), baseline);
+        });
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await real(() async {
+          await runtime.close();
+          closed = true;
+          expect(cold(), baseline);
+          await runtime.openOrCreate(
+            ProfileId.defaultId,
+            callbacks: (storage) =>
+                appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+          );
+          closed = false;
+          expect(snapshot(db), baseline);
+          controller = CollectionReviewerSessionController(runtime, Int64.ONE);
+          expect(controller.isWhiteboardExportOwnerCurrent, isTrue);
+        });
+        await tester.pumpWidget(
+          _app(
+            ReviewerScreen(
+              controller: controller,
+              profileId: ProfileId.defaultId.value,
+              selectedStudyDeckId: Int64.ONE,
+              whiteboardPreferences: ReviewerWhiteboardPreferences(
+                read: (_) async => true,
+                write: (_, _) async {},
+              ),
+              whiteboardSaver: saver,
+              whiteboardEncoder: encode,
+            ),
+          ),
+        );
+        await wait(
+          () => board.evaluate().length == 1 && controller.current != null,
+          'fresh cold reopened session',
+        );
+        await tester.pumpAndSettle();
+        await tester.tapAt(tester.getCenter(canvas));
+        await tester.pumpAndSettle();
+        await save();
+        await wait(
+          () =>
+              saver.files.length == 2 &&
+              !tester.state<ReviewerBoardState>(board).saving,
+          'fresh owner file delivered',
+        );
+        await real(() async {
+          expect(snapshot(db), baseline);
+        });
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await real(() async {
+          await runtime.close();
+          closed = true;
+          expect(cold(), baseline);
+        });
+      } finally {
+        if (gate != null && !gate!.isCompleted) gate!.complete();
+        await tester.pumpWidget(const SizedBox());
+        await wait(
+          () => encoding == 0 && !saver.inFlight,
+          'actual fixture settled',
+        );
+        if (controllerCreated && !mountedReviewer) controller.dispose();
+        if (created && !closed && !uncertain) {
+          await real(() async {
+            await runtime.close();
+            closed = true;
+          });
+        }
+        if ((!created || closed) && !uncertain)
+          directory.deleteSync(recursive: true);
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
   testWidgets('whiteboard visibility belongs to the selected study deck', (
     tester,
   ) async {
@@ -5960,8 +7115,9 @@ final class _MemoryPreferences extends SharedPreferencesAsyncPlatform {
   }
 }
 
-Widget _app(Widget home, {Locale? locale}) => MaterialApp(
+Widget _app(Widget home, {Locale? locale, ThemeData? theme}) => MaterialApp(
   locale: locale,
+  theme: theme,
   localizationsDelegates: const [
     AppLocalizations.delegate,
     ...GlobalMaterialLocalizations.delegates,

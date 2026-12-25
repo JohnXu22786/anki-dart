@@ -106,7 +106,7 @@
 - [A21-15](areas/A21.md) 恢复失败回退与普通启动的边界 — 普通 Web 启动遇到已缺失的明确活动代时显示恢复提示和重试，不回退至空默认库；恢复试用路径不变。尚未验证已存在但损坏的活动代恢复、外部并发清除、其他平台的恢复或全部升级路径
 - [A21-16](areas/A21.md) 处理迁移/恢复中途失败，避免半写状态冒充成功 — 仍需验证关闭浏览器后重开、旧存储升级、其他故障点和原生后端；页面刷新不等于进程或设备重启
 - [A22-01](areas/A22.md) 打开设置、按分组浏览并搜索偏好 — 对 `preference_headers.xml` 全分组逐项核对；仅将明确平台专有项目列为排除，补齐缺组及可达性验证
-- [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — 覆盖上述上下限、重启回读及窄屏大字体布局，确保合法原值可保留 Deferred: [#627](https://github.com/JohnXu22786/anki-dart/pull/627) candidate settings tests passed XML endpoints, cancel/apply, exact non-step values and reload. [Latest reviewer test](https://github.com/JohnXu22786/anki-dart/actions/runs/51437683119/job/158946653410) still failed: at maximum zoom the image drag hit the answer control despite horizontal scroll range; at minimum zoom the measured image scale was not the requested factor. Resume with a reachable image viewport, actual 3×/0.5× visual scaling, horizontal movement, and exactly one grading action under narrow-screen large system font. No closure.
+- [A22-07](areas/A22.md) 调整卡片、图片与答题按钮缩放 — [#627](https://github.com/JohnXu22786/anki-dart/pull/627) 独立范围、合法非步进值、最小/最大实际 Widget 缩放及窄屏可触达拖动已通过。覆盖上述上下限、重启回读及窄屏大字体布局，确保合法原值可保留；仍需实际进程重启后的物理偏好回读及各目标设备实际显示和输入验收。
 - [A22-08](areas/A22.md) 导入显示偏好并预览兼容键 — 导入各项原生上下限并回读，核验预览和实际值一致、未知项及取消不改原值
 - [A22-10](areas/A22.md) 设置学习日切换、提前学习/折叠时间及复习时间限制 — 对照 XML 默认值/范围及 Core 默认值；实测跨日切换、超时结束与调度效果
 - [A22-11](areas/A22.md) 管理自动备份频率/保留份数及本地备份清理 — 核实所有 XML 备份键、默认及 Core/SQLite映射；实际生成多份备份验证保留与删除边界

@@ -362,7 +362,7 @@
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 本地预设对应牌组 ID 已接入，见 A10-21；全量转义和错误反馈仍待验证
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 字段构造器与本地命名字段上下文已接入，见 A10-23；仍待所有生成选项及各端对照
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — SQLite 缺少 textSearchContext 时默认不忽略重音，字段可见性也需对照。Core 走 searchCards / searchNotes
-- [A11-12](areas/A11.md) 删除选中卡片所属笔记 — 绕过 _batch 确认，存在误删同笔记其他卡片的风险
+- [A11-12](areas/A11.md) 删除选中卡片所属笔记 — 共享浏览器已接入受资料库、选择和变更保护的确认，拒绝陈旧确认；SQLite 精确删除凭据与事务内物理撤销/重做，Core 独占验证及单次删除、当前通用 Undo/Redo，不证明特定删除身份。实际 Web/各设备未验收。
 - [A11-21](areas/A11.md) 批量改期 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照
 - [A11-22](areas/A11.md) 批量评分 — SQLite 改期和评分受 checkBatchSelection:1882–1943 限制，Core 提交前重查快照
 - [A11-23](areas/A11.md) 文本替换 — card_browser_screen.dart:1864 无选择时直接返回

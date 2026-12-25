@@ -362,7 +362,7 @@
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — parser/compiler有host-resolve用例；尚无全量错误UI链测试
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — screen测试覆盖交互mock；本地命名字段真实查询见 A10-23；未证实每种生成语法均为有效Core语法或完整插入到提交路径
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — 静态检查默认参数与分支，尚未运行集合对照
-- [A11-12](areas/A11.md) 删除选中卡片所属笔记 — 直接菜单路径静态核查，未执行删除
+- [A11-12](areas/A11.md) 删除选中卡片所属笔记 — [#657 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51811765964/job/160178180354)（1466 通过、2 跳过）：实际 SQLite 与原生 Core 浏览器确认显示所选笔记及兄弟卡影响范围，取消、陈旧选择拒绝、删除和冷重开；SQLite 精确删除凭据的撤销/重做、队列中更新的历史头及同资料库 ABA 拒绝、保留原始数据和 keyed/legacy graves；Core 单次删除及当前通用 Undo/Redo 完成后权威状态、保留孤立 revlog、实际 graves 和返回丢失不重复提交。 [SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51811765964/job/160178180634) 624 通过；[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51811765964/job/160178180732) 实际构建、14 Core 与 8 通用验收；[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51811765964/job/160178180773) 三浏览器通过，Android/Windows 绿色；非本功能各端实测，Apple 排队未运行。显示笔记和兄弟卡影响范围，取消不得写入，确认后验证撤销；仍需各目标设备及实际 Web 路径验收，Core 通用撤销标签与步号不能证明特定删除身份（见 A20-10），未实现严格绑定该删除的 Core 撤销凭据。
 - [A11-21](areas/A11.md) 批量改期 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
 - [A11-22](areas/A11.md) 批量评分 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行
 - [A11-23](areas/A11.md) 文本替换 — core_backend_integration_test.dart:725–763、893–901 批处理及过期移动，未执行

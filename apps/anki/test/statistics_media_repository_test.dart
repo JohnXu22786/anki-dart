@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -38,6 +39,388 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test('SM-2 ease uses raw factor bins and f32 median, not the mean', () {
+    GraphsResponse calculate(List<int> factors) => localStatisticsReport(
+      [],
+      now: DateTime.utc(2026),
+      days: 0,
+      cards: {
+        for (final (index, _) in factors.indexed)
+          Int64(index + 1): (type: 2, queue: -1, interval: 21),
+      },
+      easeCards: {
+        for (final (index, factor) in factors.indexed)
+          Int64(index + 1): (factor: factor, hasMemoryState: false),
+      },
+    );
+    final even = calculate([2499, 2500]);
+    expect(even.eases.eases, {249: 1, 250: 1});
+    expect(even.eases.average, (Float32List(1)..[0] = 249.95)[0]);
+    final odd = calculate([0, 2499, 65535]);
+    expect(odd.eases.eases, {0: 1, 249: 1, 6553: 1});
+    expect(odd.eases.average, (Float32List(1)..[0] = 249.9)[0]);
+    final empty = calculate([]);
+    expect(empty.hasEases(), isTrue);
+    expect(empty.eases.eases, isEmpty);
+    expect(empty.eases.average, 0);
+    expect(calculate([65536]).hasEases(), isFalse);
+    expect(calculate([-1]).hasEases(), isFalse);
+    expect(
+      localStatisticsReport([], now: DateTime.utc(2026), days: 0).hasEases(),
+      isFalse,
+    );
+  });
+
+  test(
+    'SQLite ease uses actual card memory and selected deck, with no writes',
+    () async {
+      final directory = Directory.systemTemp.createTempSync('anki-ease-');
+      final filename = '${directory.path}/collection.anki2';
+      late Database db;
+      final runtime = CollectionRuntime(
+        locationForProfile: (_) async => filename,
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (path) => db = sqlite3.open(path),
+        ),
+      );
+      final repository = CollectionStatisticsMediaProvider(
+        runtime,
+        localOffsetSecondsForNow: (_) => 0,
+      );
+      Future<void> open() async {
+        await runtime.openOrCreate(
+          ProfileId.defaultId,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+      }
+
+      Map<String, Object> snapshot(Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type'),
+          ('decks', 'id'),
+          ('deck_config', 'id'),
+          ('config', 'key'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      Map<String, Object> coldSnapshot() {
+        final connection = sqlite3.open(filename, mode: OpenMode.readOnly);
+        try {
+          registerUnicaseCollation(connection);
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      try {
+        await open();
+        final storage = runtime.storage!;
+        await storage.writeCollectionConfig('fsrs', false);
+        final parent = await storage.getOrCreateNormalDeck('Ease parent');
+        final child = await storage.getOrCreateNormalDeck('Ease parent::Child');
+        final other = await storage.getOrCreateNormalDeck('Ease other');
+        final bad = await storage.getOrCreateNormalDeck('Ease malformed');
+        final filtered = storage.decks.addDeck(
+          models.Deck(
+            name: 'Ease filtered',
+            kind: models.DeckKind.filtered(decks_proto.Deck_Filtered()),
+          ),
+        );
+        final types = await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        );
+        final basic = types.firstWhere((type) => type.name == 'Basic');
+        var seed = 100;
+        late Int64 badId;
+        late Int64 memoryId;
+        for (final (type, queue, factor, data, deck, original) in [
+          (2, 2, 2499, '', parent.id, Int64.ZERO),
+          (3, -2, 2500, '{}', child.id, Int64.ZERO),
+          (2, -1, 2000, '{', child.id, Int64.ZERO),
+          (2, 2, 3000, '{"s":2,"d":3}', child.id, Int64.ZERO),
+          (2, 2, 1999, '{"s":2}', child.id, Int64.ZERO),
+          (3, -3, 2600, '{"s":2,"d":3,"cd":7}', parent.id, Int64.ZERO),
+          (0, 0, 6000, '{"s":2,"d":3}', parent.id, Int64.ZERO),
+          (1, 1, 4000, '{"s":"bad","d":3}', child.id, Int64.ZERO),
+          (2, 2, 2700, '{"s":2,"d":"bad"}', filtered.id, child.id),
+          (2, 2, 5000, '{}', other.id, Int64.ZERO),
+          (2, 2, 3100, '{}', bad.id, Int64.ZERO),
+        ]) {
+          final note =
+              models.Note.newNote(basic, randomU64: () => BigInt.from(seed++))
+                ..setField(0, 'Ease fixture $seed')
+                ..setField(1, 'Answer')
+                ..prepareForUpdate(basic, normalizeText: false);
+          await storage.addNote(note);
+          final id = await storage.addCard(
+            models.Card.newCard(
+              noteId: note.id,
+              templateIdx: 0,
+              deckId: deck,
+              due: 0,
+            ),
+          );
+          db.execute(
+            'UPDATE cards SET type=?,queue=?,ivl=21,factor=?,data=?,odid=? WHERE id=?',
+            [type, queue, factor, data, original.toInt(), id.toInt()],
+          );
+          if (deck == bad.id) badId = id;
+          if (factor == 3000) memoryId = id;
+        }
+        // A real rated review in the selected malformed-factor deck makes
+        // every unrelated chart comparison meaningful, not only presence bits.
+        final clock = DateTime.now();
+        final timing = storage.timingTodayForNow(now: clock);
+        final cutoff = timing.nextDayAt;
+        final day = timing.daysElapsed;
+        db.execute('UPDATE cards SET due=? WHERE id=?', [
+          day + 2,
+          badId.toInt(),
+        ]);
+        db.execute(
+          'INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (?,?,?,?,?,?,?,?,?)',
+          [
+            clock.millisecondsSinceEpoch,
+            badId.toInt(),
+            0,
+            3,
+            25,
+            21,
+            3100,
+            500,
+            1,
+          ],
+        );
+        void sameDay() {
+          final timing = runtime.storage!.timingTodayForNow();
+          expect(timing.nextDayAt, cutoff);
+          expect(timing.daysElapsed, day);
+        }
+
+        await runtime.flushPendingWrites();
+        var baseline = snapshot(db);
+        Future<void> query(
+          String search,
+          int days,
+          Map<int, int> bins,
+          double average,
+        ) async {
+          final result = await repository.loadStatisticsReport(
+            search: search,
+            days: days,
+          );
+          expect(result.hasEases(), isTrue, reason: search);
+          expect(result.eases.eases, bins, reason: search);
+          expect(
+            result.eases.average,
+            (Float32List(1)..[0] = average)[0],
+            reason: search,
+          );
+          expect(result.hasDifficulty(), isFalse);
+          expect(result.hasAdded(), isTrue);
+          expect(result.hasIntervals(), isTrue);
+          expect(result.hasFutureDue(), isTrue);
+          expect(result.hasHours(), isTrue);
+          expect(result.hasButtons(), isTrue);
+          expect(snapshot(db), baseline);
+        }
+
+        Future<void> check() async {
+          const parentBins = {199: 1, 200: 1, 249: 1, 250: 1, 260: 1, 270: 1};
+          for (final days in [0, 7, 31]) {
+            await query('deck:"Ease parent"', days, parentBins, 249.95);
+          }
+          await query('deck:"Ease parent::Child"', 7, {
+            199: 1,
+            200: 1,
+            250: 1,
+            270: 1,
+          }, 225);
+          await query('deck:filtered', 0, {270: 1}, 270);
+          await query('deck:"Ease other"', 7, {500: 1}, 500);
+          await query('deck:Missing', 7, {}, 0);
+          await query('', 0, {
+            199: 1,
+            200: 1,
+            249: 1,
+            250: 1,
+            260: 1,
+            270: 1,
+            310: 1,
+            500: 1,
+          }, 255);
+        }
+
+        await check();
+        // A malformed factor on an FSRS-memory-bearing card is not an
+        // eligible SM-2 input and must not suppress the valid ease graph.
+        db.execute('UPDATE cards SET factor=-1 WHERE id=?', [memoryId.toInt()]);
+        final malformedMemory = snapshot(db);
+        final memoryReport = await repository.loadStatisticsReport(
+          search: 'deck:"Ease parent"',
+        );
+        expect(memoryReport.eases.eases, {
+          199: 1,
+          200: 1,
+          249: 1,
+          250: 1,
+          260: 1,
+          270: 1,
+        });
+        expect(snapshot(db), malformedMemory);
+        db.execute('UPDATE cards SET factor=3000 WHERE id=?', [
+          memoryId.toInt(),
+        ]);
+        expect(snapshot(db), baseline);
+        final legacy = await runtime.storage!.statisticsCardsWithSchedule('');
+        const malformedSearch = 'deck:"Ease malformed"';
+        sameDay();
+        final valid = await repository.loadStatisticsReport(
+          search: malformedSearch,
+          days: 0,
+        );
+        expect(valid.eases.eases, {310: 1});
+        expect(valid.today.answerCount, 1);
+        expect(valid.today.correctCount, 1);
+        expect(valid.today.reviewCount, 1);
+        expect(valid.today.matureCount, 1);
+        expect(valid.today.answerMillis, 500);
+        expect(valid.trueRetention.today.maturePassed, 1);
+        expect(valid.reviews.count.values.single.mature, 1);
+        expect(valid.reviews.time.values.single.mature, 500);
+        expect(valid.buttons.allTime.mature, [0, 0, 1, 0]);
+        expect(
+          valid.hours.allTime.map((hour) => hour.total).reduce((a, b) => a + b),
+          1,
+        );
+        expect(valid.cardCounts.includingInactive.mature, 1);
+        expect(valid.intervals.intervals, {21: 1});
+        expect(valid.futureDue.futureDue, {2: 1});
+        expect(valid.added.added.values.single, 1);
+        final validBytes = valid.writeToBuffer();
+        final withoutEase = GraphsResponse.fromBuffer(validBytes)..clearEases();
+        expect(withoutEase.hasEases(), isFalse);
+        expect(valid.hasEases(), isTrue);
+        expect(valid.writeToBuffer(), validBytes);
+        expect(snapshot(db), baseline);
+        for (final value in <Object>[-1, 65536, 1.5, 'bad factor']) {
+          db.execute('UPDATE cards SET factor=? WHERE id=?', [
+            value,
+            badId.toInt(),
+          ]);
+          final malformed = snapshot(db);
+          expect(
+            await runtime.storage!.statisticsCardsWithSchedule(''),
+            legacy,
+          );
+          sameDay();
+          final report = await repository.loadStatisticsReport(
+            search: malformedSearch,
+            days: 0,
+          );
+          expect(report.hasEases(), isFalse);
+          expect(report.hasAdded(), isTrue);
+          expect(report.hasFutureDue(), isTrue);
+          expect(report.hasIntervals(), isTrue);
+          expect(report.hasHours(), isTrue);
+          expect(report.hasButtons(), isTrue);
+          sameDay();
+          expect(report, withoutEase, reason: '$value');
+          expect(
+            report.writeToBuffer(),
+            withoutEase.writeToBuffer(),
+            reason: '$value',
+          );
+          expect(valid.writeToBuffer(), validBytes);
+          expect(valid.hasEases(), isTrue);
+          expect(snapshot(db), malformed);
+        }
+        db.execute('UPDATE cards SET factor=3100 WHERE id=?', [badId.toInt()]);
+        expect(snapshot(db), baseline);
+
+        // The nonempty real statistics search yields at its shared context /
+        // queued search await. Admit it while ready, then synchronously rotate
+        // the common lifecycle before any continuation can return the report.
+        final originalOwner = runtime.storage;
+        final epoch = runtime.sqliteViewEpoch;
+        final lifecycle = runtime.pendingCollectionLifecycle;
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        final superseded = throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            'Statistics collection was superseded',
+          ),
+        );
+        expect(runtime.sqliteViewReady, isTrue);
+        expect(runtime.sqliteViewTransitionPending, isFalse);
+        final inFlight = repository.loadStatisticsReport(
+          search: malformedSearch,
+          days: 0,
+        );
+        final stale = expectLater(inFlight, superseded);
+        final switching = runtime.switchProfile(ProfileId.defaultId, () async {
+          entered.complete();
+          await release.future;
+        });
+        try {
+          await entered.future.timeout(const Duration(seconds: 10));
+          expect(runtime.storage, same(originalOwner));
+          expect(runtime.openProfileId, ProfileId.defaultId);
+          expect(runtime.sqliteViewTransitionPending, isTrue);
+          expect(runtime.pendingCollectionLifecycle, isNot(same(lifecycle)));
+          expect(runtime.sqliteViewEpoch, isNot(same(epoch)));
+          await stale.timeout(const Duration(seconds: 10));
+          await expectLater(
+            repository.loadStatisticsReport(search: malformedSearch, days: 0),
+            superseded,
+          ).timeout(const Duration(seconds: 10));
+          expect(snapshot(db), baseline);
+        } finally {
+          release.complete();
+          await switching.timeout(const Duration(seconds: 10));
+        }
+        expect(runtime.storage, same(originalOwner));
+        expect(runtime.openProfileId, ProfileId.defaultId);
+        expect(runtime.sqliteViewReady, isTrue);
+        expect(runtime.sqliteViewTransitionPending, isFalse);
+        sameDay();
+        final fresh = await repository.loadStatisticsReport(
+          search: malformedSearch,
+          days: 0,
+        );
+        expect(fresh, valid);
+        expect(fresh.writeToBuffer(), validBytes);
+        expect(snapshot(db), baseline);
+
+        await runtime.storage!.writeCollectionConfig('fsrs', true);
+        await runtime.flushPendingWrites();
+        baseline = snapshot(db);
+        await check();
+        await runtime.close();
+        expect(coldSnapshot(), baseline);
+        await open();
+        await check();
+        await runtime.close();
+        expect(coldSnapshot(), baseline);
+      } finally {
+        await runtime.close();
+        directory.deleteSync(recursive: true);
+      }
+    },
+  );
+
   test('hourly answers use raw bounds and the current offset', () {
     const cutoff = 86400 * 1000;
     models.RevlogEntry event(int millis, int button) => models.RevlogEntry(

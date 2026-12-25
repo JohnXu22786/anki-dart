@@ -32,6 +32,162 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test(
+    'statistics report enriches one selected scan without changing legacy schedule',
+    () async {
+      final initial = await _openLatestCollection(path);
+      final noteIds = <Int64>[];
+      final cases = <(Int64, int, int, Object, String, bool)>[
+        (Int64.parseInt('9007199254740993'), 2, 2, 2499, '{"s":2}', false),
+        (
+          Int64.parseInt('9007199254740995'),
+          3,
+          -2,
+          'bad',
+          '{"s":2,"d":3}',
+          true,
+        ),
+        (
+          Int64.parseInt('9007199254740997'),
+          2,
+          2,
+          2500,
+          '{"s":2,"d":3,"cd":false}',
+          false,
+        ),
+        (
+          Int64.parseInt('9007199254740999'),
+          2,
+          2,
+          2600,
+          '{"s":"bad","d":3}',
+          false,
+        ),
+        (
+          Int64.parseInt('9007199254741001'),
+          2,
+          2,
+          2700,
+          '{"s":2,"d":"bad"}',
+          false,
+        ),
+        (Int64.parseInt('9007199254741003'), 2, 2, 2800, '{', false),
+      ];
+      try {
+        await initial.addInitialDeckConfig(_InitialText().defaultDeckName);
+        await initial.addInitialDeck(_InitialText().defaultDeckName);
+        var random = BigInt.one;
+        await initial.addInitialStockNoteTypes(
+          names: _InitialText().stockNotetypeNames,
+          randomU64: () => random += BigInt.one,
+          now: DateTime.now(),
+        );
+        final basic = (await initial.getNotetypesByIds(
+          await initial.getAllNotetypeIds(),
+        )).singleWhere((type) => type.name == 'Basic');
+        for (var index = 0; index < cases.length; index++) {
+          // Real initialized Basic note, one distinct note per template ordinal 0.
+          final note =
+              Note.newNote(basic, randomU64: () => random += BigInt.one)
+                ..setField(0, 'Ease input $index')
+                ..setField(1, 'Answer $index')
+                ..prepareForUpdate(basic, normalizeText: false);
+          await initial.addNote(note);
+          noteIds.add(note.id);
+        }
+        expect(noteIds.toSet(), hasLength(cases.length));
+      } finally {
+        await initial.close();
+      }
+
+      void collation(Database connection) {
+        connection.createCollation(
+          name: 'unicase',
+          function: (left, right) =>
+              (left ?? '').toLowerCase().compareTo((right ?? '').toLowerCase()),
+        );
+      }
+
+      Map<String, Object> snapshot(Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type'),
+          ('decks', 'id'),
+          ('deck_config', 'id'),
+          ('config', 'key'),
+          ('notetypes', 'id'),
+          ('fields', 'ntid,ord'),
+          ('templates', 'ntid,ord'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+
+      final seed = sqlite3.open(path);
+      try {
+        collation(seed);
+        for (final (index, (id, type, queue, factor, data, _))
+            in cases.indexed) {
+          seed.execute(
+            'INSERT INTO cards '
+            '(id,nid,did,ord,mod,usn,type,queue,due,ivl,factor,reps,lapses,'
+            '`left`,odue,odid,flags,data) '
+            'VALUES (?,?,1,0,0,-1,?,?,1,21,?,0,0,0,0,0,0,?)',
+            [id.toInt(), noteIds[index].toInt(), type, queue, factor, data],
+          );
+        }
+      } finally {
+        seed.close();
+      }
+      late Database live;
+      final storage = await _openLatestCollection(
+        path,
+        driver: CollectionSqliteDriver(
+          openDatabase: (location) => live = sqlite3.open(location),
+        ),
+      );
+      late Map<String, Object> before;
+      try {
+        before = snapshot(live);
+        expect(
+          live
+              .select('SELECT id FROM cards ORDER BY id')
+              .map((row) => row['id']),
+          cases.map((row) => row.$1.toInt()),
+        );
+        final schedule = await storage.statisticsCardsWithSchedule(
+          'deck:Default',
+        );
+        final data = await storage.statisticsCardsForReport('deck:Default');
+        expect(schedule.keys, cases.map((row) => row.$1));
+        expect(data.scheduledCards, schedule);
+        expect(data.easeCards, {
+          for (final (id, _, _, factor, _, memory) in cases)
+            id: (factor: factor is int ? factor : null, hasMemoryState: memory),
+        });
+        final empty = await storage.statisticsCardsForReport('deck:Missing');
+        expect(empty.scheduledCards, isEmpty);
+        expect(empty.easeCards, isEmpty);
+        expect(snapshot(live), before);
+      } finally {
+        await storage.close();
+      }
+      final cold = sqlite3.open(path, mode: OpenMode.readOnly);
+      try {
+        collation(cold);
+        expect(snapshot(cold), before);
+      } finally {
+        cold.close();
+      }
+    },
+  );
+
   for (final fromV11 in [false, true]) {
     test(
       fromV11

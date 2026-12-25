@@ -22,6 +22,7 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse_Added,
         GraphsResponse_FutureDue,
         GraphsResponse_Intervals,
+        GraphsResponse_Eases,
         GraphsResponse_Hours,
         GraphsResponse_Hours_Hour,
         GraphsResponse_Buttons,
@@ -632,7 +633,7 @@ bool _isRemoteMedia(String name) =>
 
 /// SQLite computes today's summary, card counts, review counts and times,
 /// added cards, intervals, future due, hourly answers, answer buttons and
-/// true retention. Stability, ease, difficulty and retrievability require Core.
+/// true retention and SM-2 ease. Stability, difficulty and retrievability require Core.
 final class CollectionStatisticsMediaProvider
     implements StatisticsMediaProvider {
   const CollectionStatisticsMediaProvider(
@@ -691,6 +692,7 @@ final class CollectionStatisticsMediaProvider
       }
       final profile = _collections.openProfileId;
       final lifecycle = _collections.pendingCollectionLifecycle;
+      final epoch = _collections.sqliteViewEpoch;
       void requireCurrentOwner() {
         if (profile == null ||
             !_collections.isInitialized ||
@@ -698,6 +700,8 @@ final class CollectionStatisticsMediaProvider
             !identical(_collections.storage, storage) ||
             _collections.openProfileId != profile ||
             !identical(_collections.pendingCollectionLifecycle, lifecycle) ||
+            !identical(_collections.sqliteViewEpoch, epoch) ||
+            !_collections.sqliteViewReady ||
             _collections.sqliteViewTransitionPending) {
           throw StateError('Statistics collection was superseded');
         }
@@ -706,9 +710,9 @@ final class CollectionStatisticsMediaProvider
       requireCurrentOwner();
       final now = DateTime.now();
       final timing = storage.timingTodayForNow(now: now);
-      late final Map<Int64, StatisticsScheduledCard> cards;
+      late final StatisticsReportCardData cards;
       try {
-        cards = await storage.statisticsCardsWithSchedule(search, now: now);
+        cards = await storage.statisticsCardsForReport(search, now: now);
       } catch (_) {
         requireCurrentOwner();
         rethrow;
@@ -716,7 +720,8 @@ final class CollectionStatisticsMediaProvider
       requireCurrentOwner();
       return localStatisticsReport(
         storage.revlog.getAllRevlogEntriesInCardOrder(),
-        scheduledCards: cards,
+        scheduledCards: cards.scheduledCards,
+        easeCards: cards.easeCards,
         filter: search.trim().isNotEmpty,
         now: now,
         days: days,
@@ -1092,6 +1097,38 @@ GraphsResponse_FutureDue _localFutureDue(
   );
 }
 
+GraphsResponse_Eases? _localEase(
+  Map<Int64, ({int type, int queue, int interval})> cards,
+  Map<Int64, StatisticsEaseCard>? easeCards,
+) {
+  if (easeCards == null || easeCards.length != cards.length) return null;
+  final values = <int>[];
+  final bins = <int, int>{};
+  for (final entry in cards.entries) {
+    final input = easeCards[entry.key];
+    if (input == null) return null;
+    if (input.hasMemoryState ||
+        (entry.value.type != 2 && entry.value.type != 3)) {
+      continue;
+    }
+    final factor = input.factor;
+    if (factor == null || factor < 0 || factor > 0xffff) return null;
+    values.add(factor);
+    bins.update(factor ~/ 10, (count) => count + 1, ifAbsent: () => 1);
+  }
+  values.sort();
+  final mid = values.length ~/ 2;
+  // Raw u16 factors and their half-integer median are exact f32 values;
+  // quantize the final division to the same f32 precision as Core.
+  final median = values.isEmpty
+      ? 0.0
+      : values.length.isEven
+      ? (values[mid - 1] + values[mid]) / 2
+      : values[mid].toDouble();
+  final average = Float32List(1)..[0] = median / 10;
+  return GraphsResponse_Eases(eases: bins, average: average[0]);
+}
+
 /// Local calendar dates use UTC date components to avoid DST rounding.
 GraphsResponse localStatisticsReport(
   Iterable<RevlogEntry> entries, {
@@ -1102,6 +1139,7 @@ GraphsResponse localStatisticsReport(
   bool filter = false,
   Map<Int64, ({int type, int queue, int interval})> cards = const {},
   Map<Int64, StatisticsScheduledCard>? scheduledCards,
+  Map<Int64, StatisticsEaseCard>? easeCards,
   int? daysElapsed,
   int? localOffsetSeconds,
 }) {
@@ -1385,6 +1423,7 @@ GraphsResponse localStatisticsReport(
       allTime: buttonPeriods[3],
     ),
     added: GraphsResponse_Added(added: added),
+    eases: _localEase(cards, easeCards),
     futureDue: scheduledCards != null && daysElapsed != null
         ? _localFutureDue(scheduledCards, cutoff, daysElapsed)
         : null,

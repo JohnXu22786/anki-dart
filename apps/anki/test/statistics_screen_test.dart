@@ -866,16 +866,18 @@ void main() {
       } finally {
         await tester.pumpWidget(const SizedBox());
         for (final (_, _, _, pending) in requests) {
-          if (!pending.isCompleted)
+          if (!pending.isCompleted) {
             pending.complete(StatisticsReportSnapshot(GraphsResponse()));
+          }
         }
         await fixture.settle('calendar fixture cleanup');
         if (created && !closed && !fixture.uncertain) {
           await fixture.action('calendar cleanup close', runtime.close);
           closed = true;
         }
-        if ((!created || closed) && !fixture.uncertain)
+        if ((!created || closed) && !fixture.uncertain) {
           directory.deleteSync(recursive: true);
+        }
       }
     },
     timeout: const Timeout(Duration(minutes: 3)),

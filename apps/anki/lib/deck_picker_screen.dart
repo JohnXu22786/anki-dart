@@ -3009,8 +3009,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     final provider = _statisticsMediaProvider;
     final repository = widget.repository;
     final localProvider =
-        provider is StatisticsReportSnapshotProvider &&
-            !provider.isCoreStatisticsAvailable
+        provider?.isCoreStatisticsAvailable == false &&
+            provider is StatisticsReportSnapshotProvider
         ? provider as StatisticsReportSnapshotProvider
         : null;
     final localAdmission = localProvider?.captureLocalStatisticsRoute(

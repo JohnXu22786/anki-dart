@@ -2399,12 +2399,17 @@ final class _ReviewerInputBindings {
     final label = event.logicalKey.keyLabel;
     final keyboard = HardwareKeyboard.instance;
     if (keyboard.isMetaPressed) return false;
-    final shortcut = custom[label.toUpperCase()];
+    final shortcut = custom[reviewerShortcutName(event.logicalKey)];
     if (shortcut != null &&
         !keyboard.isControlPressed &&
         !keyboard.isAltPressed &&
         !keyboard.isShiftPressed) {
-      if (isInputFocused || event is KeyRepeatEvent) return false;
+      if (isInputFocused ||
+          event is! KeyDownEvent ||
+          (controller is CollectionReviewerSessionController &&
+              !controller.ownsOpenCollection)) {
+        return false;
+      }
       return _executeCommand(shortcut, controller);
     }
     final character = event.character;

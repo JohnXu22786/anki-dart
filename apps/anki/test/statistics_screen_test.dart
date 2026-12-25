@@ -20,6 +20,7 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse,
         GraphsResponse_Added,
         GraphsResponse_Intervals,
+        GraphsResponse_Eases,
         GraphsResponse_Today,
         GraphsResponse_CardCounts,
         GraphsResponse_CardCounts_Counts,
@@ -36,6 +37,117 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'local ease distribution follows filters, known empty and omitted',
+    (tester) async {
+      GraphsResponse report(
+        Map<int, int>? bins, {
+        double median = 249.95,
+        bool empty = false,
+      }) => GraphsResponse(
+        cardCounts: GraphsResponse_CardCounts(
+          includingInactive: GraphsResponse_CardCounts_Counts(
+            young: empty ? 0 : 2,
+          ),
+        ),
+        added: GraphsResponse_Added(added: empty ? {} : {-1: 2}),
+        intervals: GraphsResponse_Intervals(intervals: empty ? {} : {21: 2}),
+        futureDue: GraphsResponse_FutureDue(futureDue: empty ? {} : {1: 2}),
+        eases: bins == null
+            ? null
+            : GraphsResponse_Eases(eases: bins, average: median),
+      );
+      final pending = Completer<GraphsResponse>();
+      final requests = <String>[];
+      final links = <String>[];
+      await tester.pumpWidget(
+        _app(
+          () async => const [DeckPickerDeck(id: 2, name: 'Side')],
+          reportNotice: 'Local',
+          onSearch: links.add,
+          loadReport: (search, days) async {
+            requests.add(search);
+            if (search.contains('tag:fail')) throw StateError('failed');
+            if (search.contains('tag:absent')) return report(null);
+            if (search.contains('tag:empty'))
+              return report({}, median: 0, empty: true);
+            if (search.contains('tag:nomature')) return report({}, median: 0);
+            if (search.isEmpty) return report({250: 1, 249: 1});
+            return pending.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder chart(String title) => find.byWidgetPredicate(
+        (widget) => widget is StatisticsBarChart && widget.title == title,
+      );
+      final ease = chart('Ease distribution');
+      void expectBins(List<(String, num)> bins, String median) {
+        final graph = tester.widget<StatisticsBarChart>(ease);
+        expect(graph.values.map((entry) => (entry.key, entry.value)), bins);
+        expect(graph.searchGraph, isNull);
+        expect(graph.onSearch, isNull);
+        expect(find.text(median), findsOneWidget);
+        expect(chart('Cards added'), findsOneWidget);
+        expect(chart('Intervals'), findsOneWidget);
+        expect(chart('Future due'), findsOneWidget);
+        expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+        expect(links, isEmpty);
+      }
+
+      expectBins([('249', 1), ('250', 1)], '249.95%');
+      final selector = find.byType(DropdownButtonFormField<String>).first;
+      await tester.ensureVisible(selector);
+      await tester.pumpAndSettle();
+      await tester.tap(selector.hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Side').last);
+      await tester.pump();
+      expect(ease, findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      expect(requests.last, contains('deck:Side'));
+      pending.complete(report({300: 2}, median: 300));
+      await tester.pumpAndSettle();
+      expectBins([('300', 2)], '300.00%');
+
+      Future<void> search(String term) async {
+        final input = find.byType(TextField);
+        await tester.ensureVisible(input);
+        await tester.pumpAndSettle();
+        await tester.enterText(input.hitTestable(), term);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+
+      await search('tag:nomature');
+      expect(ease, findsNothing);
+      expect(find.text('No eligible SM-2 review cards'), findsOneWidget);
+      expect(find.text('0.00%'), findsOneWidget);
+      expect(chart('Intervals'), findsOneWidget);
+      await search('tag:empty');
+      expect(ease, findsNothing);
+      expect(find.text('No eligible SM-2 review cards'), findsOneWidget);
+      expect(find.text('0.00%'), findsOneWidget);
+      await search('tag:absent');
+      expect(ease, findsNothing);
+      expect(
+        find.text('Ease distribution unavailable for these cards'),
+        findsOneWidget,
+      );
+      expect(find.text('Median ease'), findsNothing);
+      expect(chart('Cards added'), findsOneWidget);
+      expect(chart('Intervals'), findsOneWidget);
+      await search('tag:fail');
+      expect(ease, findsNothing);
+      expect(
+        find.text('Ease distribution unavailable for these cards'),
+        findsNothing,
+      );
+      expect(find.text('Try again'), findsOneWidget);
+      expect(links, isEmpty);
+    },
+  );
+
   testWidgets(
     'local answer charts show all periods and follow the active filter',
     (tester) async {

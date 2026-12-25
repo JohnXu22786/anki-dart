@@ -5,6 +5,21 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' as io;
+
+import 'package:anki_app/app_collection_callbacks.dart';
+import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
+import 'package:anki_app/statistics_media_repository.dart';
+import 'package:anki_backend_models/anki_backend_models.dart' as models;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks_proto;
+import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
+import 'package:anki_search_parser/anki_search_parser.dart' show deckSearch;
+import 'package:fixnum/fixnum.dart';
+import 'package:sqlite3/sqlite3.dart';
+// ignore: implementation_imports
+import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 
 import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
 import 'package:anki_app/l10n/app_localizations.dart';
@@ -30,13 +45,528 @@ import 'package:anki_backend_protocol/anki/stats.pb.dart'
         GraphsResponse_Hours,
         GraphsResponse_Hours_Hour,
         GraphsResponse_Buttons,
-        GraphsResponse_Buttons_ButtonCounts;
+        GraphsResponse_Buttons_ButtonCounts,
+        GraphsResponse_TrueRetentionStats,
+        GraphsResponse_TrueRetentionStats_TrueRetention;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'real SQLite retention screen filters, changes range and survives reopen',
+    (tester) async {
+      const day = 86400;
+      final directory = io.Directory.systemTemp.createTempSync(
+        'anki-retention-',
+      );
+      final filename = '${directory.path}/collection.anki2';
+      final fixture = _RetentionFixtureAsync(tester);
+      late Database db;
+      late CollectionRuntime runtime;
+      late CollectionStatisticsMediaProvider repository;
+      Future<void> open() async {
+        await runtime.openOrCreate(
+          ProfileId.defaultId,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+      }
+
+      Map<String, Object> snapshot(Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type'),
+          ('decks', 'id'),
+          ('deck_config', 'id'),
+          ('config', 'key'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      Map<String, Object> coldSnapshot() {
+        final connection = sqlite3.open(filename, mode: OpenMode.readOnly);
+        try {
+          registerUnicaseCollation(connection);
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      late Map<String, Object> baseline;
+      late Int64 parentId;
+      late Int64 childId;
+      late Int64 filteredId;
+      late Int64 controlId;
+      late int cutoff;
+      var created = false;
+      var closed = true;
+      final requests = <(String, int, Completer<GraphsResponse>)>[];
+      try {
+        await fixture.action('construct collection in real zone', () async {
+          runtime = CollectionRuntime(
+            locationForProfile: (_) async => filename,
+            createDriver: () async => CollectionSqliteDriver(
+              openDatabase: (path) => db = sqlite3.open(path),
+            ),
+          );
+          repository = CollectionStatisticsMediaProvider(
+            runtime,
+            localOffsetSecondsForNow: (_) => 0,
+          );
+          created = true;
+        });
+        await fixture.action('open collection', () async {
+          closed = false;
+          await open();
+        });
+        await fixture.action('seed selected and control revlogs', () async {
+          final storage = runtime.storage!;
+          final parent = await storage.getOrCreateNormalDeck(
+            'Retention parent',
+          );
+          parentId = parent.id;
+          final child = await storage.getOrCreateNormalDeck(
+            'Retention parent::Child',
+          );
+          final other = await storage.getOrCreateNormalDeck(
+            'Retention control',
+          );
+          childId = child.id;
+          controlId = other.id;
+          final filtered = storage.decks.addDeck(
+            models.Deck(
+              name: 'Retention filtered',
+              kind: models.DeckKind.filtered(decks_proto.Deck_Filtered()),
+            ),
+          );
+          filteredId = filtered.id;
+          final basic = (await storage.getNotetypesByIds(
+            await storage.getAllNotetypeIds(),
+          )).firstWhere((type) => type.name == 'Basic');
+          var seed = 100;
+          final ids = <Int64>[];
+          for (final (deck, original) in [
+            (parent.id, Int64.ZERO),
+            (child.id, Int64.ZERO),
+            (filtered.id, child.id),
+            (other.id, Int64.ZERO),
+          ]) {
+            final note =
+                models.Note.newNote(basic, randomU64: () => BigInt.from(seed++))
+                  ..setField(0, 'Retention fixture $seed')
+                  ..setField(1, 'Answer')
+                  ..prepareForUpdate(basic, normalizeText: false);
+            await storage.addNote(note);
+            final id = await storage.addCard(
+              models.Card.newCard(
+                noteId: note.id,
+                templateIdx: 0,
+                deckId: deck,
+                due: 0,
+              ),
+            );
+            db.execute(
+              'UPDATE cards SET type=2,queue=2,ivl=21,odid=? WHERE id=?',
+              [original.toInt(), id.toInt()],
+            );
+            ids.add(id);
+          }
+          cutoff = storage.timingTodayForNow().nextDayAt;
+          for (final (index, millis, button, interval) in [
+            (0, cutoff * 1000 - 1, 1, 20),
+            (1, (cutoff - day) * 1000 - 1, 2, 21),
+            (2, (cutoff - 8 * day) * 1000, 3, 20),
+            (0, (cutoff - 31 * day) * 1000, 1, 21),
+            (0, (cutoff - 366 * day) * 1000, 4, 20),
+            (3, cutoff * 1000 - 2, 1, 21),
+          ]) {
+            db.execute(
+              'INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (?,?,?,?,?,?,?,?,?)',
+              [
+                millis,
+                ids[index].toInt(),
+                0,
+                button,
+                25,
+                interval,
+                2500,
+                500,
+                1,
+              ],
+            );
+          }
+          await runtime.flushPendingWrites();
+          baseline = snapshot(db);
+        });
+
+        final links = <String>[];
+        Future<GraphsResponse> load(String search, int days) {
+          final pending = Completer<GraphsResponse>();
+          requests.add((search, days, pending));
+          return pending.future;
+        }
+
+        await tester.pumpWidget(
+          _app(
+            () async => [
+              DeckPickerDeck(id: parentId.toInt(), name: 'Retention parent'),
+              DeckPickerDeck(
+                id: childId.toInt(),
+                name: 'Retention parent::Child',
+              ),
+              DeckPickerDeck(
+                id: filteredId.toInt(),
+                name: 'Retention filtered',
+              ),
+              DeckPickerDeck(id: controlId.toInt(), name: 'Retention control'),
+            ],
+            reportNotice: 'Local',
+            onSearch: links.add,
+            loadReport: load,
+          ),
+        );
+        await tester.pump();
+        final strings = AppLocalizations.of(
+          tester.element(find.byType(StatisticsScreen)),
+        )!;
+        List<StatisticsBarChart> charts() => tester
+            .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
+            .where(
+              (chart) =>
+                  chart.title.startsWith(strings.statisticsTrueRetentionGraph),
+            )
+            .toList();
+        Future<GraphsResponse> complete(String search, int days) async {
+          expect(find.byType(CircularProgressIndicator), findsWidgets);
+          expect(charts(), isEmpty);
+          final (actualSearch, actualDays, response) = requests.last;
+          expect(actualSearch, search.isEmpty ? '' : deckSearch(search));
+          expect(actualDays, days);
+          final report = await fixture.real(
+            'query $actualSearch / $actualDays',
+            () async {
+              expect(runtime.storage!.timingTodayForNow().nextDayAt, cutoff);
+              final result = await repository.loadStatisticsReport(
+                search: actualSearch,
+                days: actualDays,
+              );
+              expect(snapshot(db), baseline);
+              return result;
+            },
+          );
+          response.complete(report);
+          await fixture.until(
+            'six retention charts',
+            () => charts().length == 6,
+          );
+          await fixture.settle('report loaded');
+          return report;
+        }
+
+        void check(List<List<int>> counts) {
+          final graphs = charts();
+          expect(graphs, hasLength(6));
+          expect(graphs.map((graph) => graph.title), [
+            for (final period in [
+              strings.statisticsPeriodToday,
+              strings.statisticsPeriodYesterday,
+              strings.statisticsPeriodWeek,
+              strings.statisticsPeriodMonth,
+              strings.statisticsPeriodYear,
+              strings.statisticsPeriodAllTime,
+            ])
+              '${strings.statisticsTrueRetentionGraph} · $period',
+          ]);
+          expect(
+            graphs.map(
+              (graph) => graph.values.map((entry) => entry.value).toList(),
+            ),
+            counts,
+          );
+          for (final graph in graphs) {
+            expect(graph.values.map((entry) => entry.key), [
+              '${strings.statisticsTypeYoung} · ${strings.statisticsRetentionPassed}',
+              '${strings.statisticsTypeYoung} · ${strings.statisticsRetentionFailed}',
+              '${strings.statisticsTypeMature} · ${strings.statisticsRetentionPassed}',
+              '${strings.statisticsTypeMature} · ${strings.statisticsRetentionFailed}',
+            ]);
+            expect(graph.onSearch, isNull);
+            expect(graph.searchGraph, isNull);
+          }
+          expect(links, isEmpty);
+          expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+        }
+
+        await complete('', 31);
+        check([
+          [0, 1, 0, 1],
+          [0, 0, 1, 0],
+          [0, 1, 1, 1],
+          [1, 1, 1, 1],
+          [1, 1, 1, 2],
+          [1, 1, 1, 2],
+        ]);
+        Future<GraphsResponse> selectDeck(String name, int days) async {
+          await fixture.tap(
+            'deck selector',
+            find.byType(DropdownButtonFormField<String>).first,
+          );
+          await fixture.settle('deck menu');
+          await fixture.tap('select $name', find.text(name).last);
+          return complete(name, days);
+        }
+
+        await selectDeck('Retention parent', 31);
+        check([
+          [0, 1, 0, 0],
+          [0, 0, 1, 0],
+          [0, 1, 1, 0],
+          [1, 1, 1, 0],
+          [1, 1, 1, 1],
+          [1, 1, 1, 1],
+        ]);
+        Future<GraphsResponse> range(int days) async {
+          await fixture.tap(
+            'range selector',
+            find.byType(DropdownButtonFormField<int>),
+          );
+          await fixture.settle('range menu');
+          await fixture.tap(
+            'select $days days',
+            find.text(strings.statisticsReportDaysLabel(days)).last,
+          );
+          return complete('Retention parent', days);
+        }
+
+        await range(7);
+        check([
+          [0, 1, 0, 0],
+          [0, 0, 1, 0],
+          [0, 1, 1, 0],
+          [1, 1, 1, 0],
+          [1, 1, 1, 0],
+          [1, 1, 1, 0],
+        ]);
+        final selected = await range(365);
+        check([
+          [0, 1, 0, 0],
+          [0, 0, 1, 0],
+          [0, 1, 1, 0],
+          [1, 1, 1, 0],
+          [1, 1, 1, 1],
+          [2, 1, 1, 1],
+        ]);
+        final receipts = <(String, GraphsResponse)>[
+          (requests.last.$1, selected),
+        ];
+        final child = await selectDeck('Retention parent::Child', 365);
+        check([
+          [0, 0, 0, 0],
+          [0, 0, 1, 0],
+          [0, 0, 1, 0],
+          [1, 0, 1, 0],
+          [1, 0, 1, 0],
+          [1, 0, 1, 0],
+        ]);
+        receipts.add((requests.last.$1, child));
+        final filtered = await selectDeck('Retention filtered', 365);
+        check([
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [1, 0, 0, 0],
+          [1, 0, 0, 0],
+          [1, 0, 0, 0],
+        ]);
+        receipts.add((requests.last.$1, filtered));
+        final control = await selectDeck('Retention control', 365);
+        check([
+          [0, 0, 0, 1],
+          [0, 0, 0, 0],
+          [0, 0, 0, 1],
+          [0, 0, 0, 1],
+          [0, 0, 0, 1],
+          [0, 0, 0, 1],
+        ]);
+        receipts.add((requests.last.$1, control));
+        await tester.pumpWidget(const SizedBox());
+        await fixture.settle('screen unmounted');
+        await fixture.action('close collection', runtime.close);
+        closed = true;
+        await fixture.action('cold physical snapshot', () async {
+          expect(coldSnapshot(), baseline);
+        });
+        await fixture.action('reopen collection', () async {
+          closed = false;
+          await open();
+        });
+        for (final (search, previous) in receipts) {
+          await fixture.action('cold reopen query $search', () async {
+            expect(runtime.storage!.timingTodayForNow().nextDayAt, cutoff);
+            final reopened = await repository.loadStatisticsReport(
+              search: search,
+              days: 365,
+            );
+            expect(reopened.trueRetention, previous.trueRetention);
+            expect(
+              reopened.trueRetention.writeToBuffer(),
+              previous.trueRetention.writeToBuffer(),
+            );
+            expect(snapshot(db), baseline);
+          });
+        }
+        await fixture.action('final close', runtime.close);
+        closed = true;
+        await fixture.action('final cold snapshot', () async {
+          expect(coldSnapshot(), baseline);
+        });
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        // Release only after unmounting so an abandoned UI request cannot
+        // publish to a removed screen. Do not close/delete uncertain work.
+        for (final (_, _, response) in requests) {
+          if (!response.isCompleted) response.complete(GraphsResponse());
+        }
+        await fixture.settle('unmount retention fixture');
+        if (created && !closed && !fixture.uncertain) {
+          await fixture.action('cleanup close', runtime.close);
+          closed = true;
+        }
+        if ((!created || closed) && !fixture.uncertain) {
+          directory.deleteSync(recursive: true);
+        }
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets('local retention preserves six periods and empty capability', (
+    tester,
+  ) async {
+    GraphsResponse report(int amount, {bool known = true}) {
+      GraphsResponse_TrueRetentionStats_TrueRetention count(int index) =>
+          GraphsResponse_TrueRetentionStats_TrueRetention(
+            youngPassed: amount * (index + 1),
+            youngFailed: amount * (index + 2),
+            maturePassed: amount * (index + 3),
+            matureFailed: amount * (index + 4),
+          );
+      return GraphsResponse(
+        cardCounts: GraphsResponse_CardCounts(
+          includingInactive: GraphsResponse_CardCounts_Counts(young: amount),
+        ),
+        trueRetention: known
+            ? GraphsResponse_TrueRetentionStats(
+                today: count(0),
+                yesterday: count(1),
+                week: count(2),
+                month: count(3),
+                year: count(4),
+                allTime: count(5),
+              )
+            : null,
+      );
+    }
+
+    final pending = Completer<GraphsResponse>();
+    final requests = <String>[];
+    final links = <String>[];
+    await tester.pumpWidget(
+      _app(
+        () async => const [DeckPickerDeck(id: 2, name: 'Side')],
+        reportNotice: 'Local',
+        onSearch: links.add,
+        loadReport: (search, days) async {
+          requests.add(search);
+          if (search.contains('tag:fail')) throw StateError('failed');
+          if (search.contains('tag:absent')) return report(0, known: false);
+          if (search.contains('tag:zero')) return report(0);
+          if (search.isEmpty) return report(1);
+          return pending.future;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(StatisticsScreen)),
+    )!;
+    List<StatisticsBarChart> charts() => tester
+        .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
+        .where(
+          (chart) =>
+              chart.title.startsWith(strings.statisticsTrueRetentionGraph),
+        )
+        .toList();
+    void check(int amount) {
+      final graphs = charts();
+      final periods = [
+        strings.statisticsPeriodToday,
+        strings.statisticsPeriodYesterday,
+        strings.statisticsPeriodWeek,
+        strings.statisticsPeriodMonth,
+        strings.statisticsPeriodYear,
+        strings.statisticsPeriodAllTime,
+      ];
+      expect(graphs.map((graph) => graph.title), [
+        for (final name in periods)
+          '${strings.statisticsTrueRetentionGraph} · $name',
+      ]);
+      for (var i = 0; i < graphs.length; i++) {
+        expect(graphs[i].values.map((entry) => entry.value), [
+          for (var j = 1; j <= 4; j++) amount * (i + j),
+        ]);
+        expect(graphs[i].searchGraph, isNull);
+        expect(graphs[i].onSearch, isNull);
+      }
+      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+      expect(links, isEmpty);
+    }
+
+    check(1);
+    final selector = find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(selector.hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Side').last);
+    await tester.pump();
+    expect(charts(), isEmpty);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    expect(requests.last, contains('deck:Side'));
+    pending.complete(report(2));
+    await tester.pumpAndSettle();
+    check(2);
+    Future<void> search(String value) async {
+      final field = find.byType(TextField);
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.enterText(field.hitTestable(), value);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    await search('tag:zero');
+    check(0);
+    await search('tag:absent');
+    expect(charts(), isEmpty);
+    expect(
+      find.text('True retention unavailable for this report'),
+      findsOneWidget,
+    );
+    await search('tag:fail');
+    expect(charts(), isEmpty);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
   testWidgets(
     'local ease distribution follows filters, known empty and omitted',
     (tester) async {
@@ -1433,6 +1963,98 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<IconButton>(printButton).onPressed, isNotNull);
   });
+}
+
+final class _RetentionFixtureAsync {
+  _RetentionFixtureAsync(this.tester);
+  final WidgetTester tester;
+  bool uncertain = false;
+
+  Future<void> until(String stage, bool Function() ready) async {
+    debugPrint('Retention fixture: $stage');
+    for (var frame = 0; frame < 120 && !ready(); frame++) {
+      final tick = await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        return true;
+      });
+      if (tick != true) {
+        throw tester.takeException() ?? StateError('Incomplete frame: $stage');
+      }
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    expect(ready(), isTrue, reason: stage);
+  }
+
+  Future<T> real<T extends Object>(
+    String stage,
+    Future<T> Function() work,
+  ) async {
+    debugPrint('Retention fixture: $stage (start)');
+    Future<void>? receipt;
+    T? result;
+    (Object, StackTrace)? failure;
+    var completed = false;
+    try {
+      final admitted = await tester.runAsync(() async {
+        receipt = Future<T>.sync(work).then<void>(
+          (value) {
+            result = value;
+            completed = true;
+          },
+          onError: (Object error, StackTrace stack) {
+            failure = (error, stack);
+            completed = true;
+          },
+        );
+        return true;
+      });
+      if (admitted != true) {
+        throw tester.takeException() ??
+            StateError('Incomplete admission: $stage');
+      }
+      await until('$stage receipt', () => completed);
+      final joined = await tester.runAsync(() async {
+        await receipt!.timeout(const Duration(seconds: 12));
+        return true;
+      });
+      if (joined != true) {
+        throw tester.takeException() ?? StateError('Incomplete join: $stage');
+      }
+      if (failure case final error?) {
+        Error.throwWithStackTrace(error.$1, error.$2);
+      }
+      debugPrint('Retention fixture: $stage (done)');
+      return result!;
+    } catch (_) {
+      if (receipt != null && !completed) uncertain = true;
+      rethrow;
+    }
+  }
+
+  Future<void> action(String stage, Future<void> Function() work) async {
+    await real(stage, () async {
+      await work();
+      return true;
+    });
+  }
+
+  Future<void> settle(String stage) async {
+    await tester.pump();
+    await until(stage, () => !tester.binding.hasScheduledFrame);
+  }
+
+  Future<void> tap(String stage, Finder target) async {
+    await until('$stage exists', () => target.evaluate().length == 1);
+    await tester.ensureVisible(target);
+    await until(
+      '$stage visible',
+      () => target.hitTestable().evaluate().length == 1,
+    );
+    debugPrint('Retention fixture: $stage (tap start)');
+    await tester.tap(target.hitTestable());
+    debugPrint('Retention fixture: $stage (tap done)');
+    await tester.pump();
+  }
 }
 
 Widget _app(

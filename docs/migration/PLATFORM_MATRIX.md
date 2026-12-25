@@ -346,7 +346,7 @@
 - [A08-08](areas/A08.md) 用户快捷键绑定、默认值及冲突处理 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入
 - [A08-10](areas/A08.md) 九个用户动作槽位可被配置为工具栏动作并绑定快捷键 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入
 - [A08-11](areas/A08.md) 四点/九点屏幕点击、双击和摇动等手势识别 — reviewer_screen.dart:1502 同时出现多个指针会抑制本次操作，未看到摇动传感器接入，不能按枚举推定支持
-- [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入
+- [A08-14](areas/A08.md) 可配置键盘快捷键、冲突替换及恢复默认 — 共享复习快捷键可手动捕获未按修饰键的 Space、Enter、Numpad Enter 与 Numpad 1–7，保留已有 A–Z、1–7、F5、手势及序列化绑定；未新增全局键盘钩子或实现全部组合键。Linux/Android 通用验收、Web 三浏览器基线不等于目标设备实际硬件快捷键验收；Apple 两项排队未运行。
 - [A08-15](areas/A08.md) 鼠标滚轮/按键及方向键操作复习器 — reviewer_screen.dart:1492 记录滚动方向，未见滚轮独立命令分发
 - [A08-16](areas/A08.md) 手柄按键映射与可配置绑定 — reviewer_command_defaults.dart:65–90 答案面 Y/X/B/A 对应 Again/Hard/Good/Easy，设置页无完整手柄改绑
 - [A08-18](areas/A08.md) 录音与保存按键 — 共享控制器，设备事件需实测

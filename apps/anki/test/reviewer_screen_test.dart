@@ -1552,6 +1552,764 @@ void main() {
     await tap('Reset shortcuts and toolbar');
     expect(await prefs.getStringList(controlsKey), isEmpty);
   });
+  test(
+    'reviewer-only canonical keys preserve exact Android codes and old keys',
+    () {
+      final expected = <LogicalKeyboardKey, (String, int)>{
+        LogicalKeyboardKey.space: ('SPACE', 62),
+        LogicalKeyboardKey.enter: ('ENTER', 66),
+        LogicalKeyboardKey.numpadEnter: ('NUMPAD_ENTER', 160),
+        LogicalKeyboardKey.numpad1: ('NUMPAD_1', 145),
+        LogicalKeyboardKey.numpad2: ('NUMPAD_2', 146),
+        LogicalKeyboardKey.numpad3: ('NUMPAD_3', 147),
+        LogicalKeyboardKey.numpad4: ('NUMPAD_4', 148),
+        LogicalKeyboardKey.numpad5: ('NUMPAD_5', 149),
+        LogicalKeyboardKey.numpad6: ('NUMPAD_6', 150),
+        LogicalKeyboardKey.numpad7: ('NUMPAD_7', 151),
+        LogicalKeyboardKey.digit1: ('1', 8),
+        LogicalKeyboardKey.keyA: ('A', 29),
+        LogicalKeyboardKey.f5: ('F5', 135),
+      };
+      for (final entry in expected.entries) {
+        final (name, code) = entry.value;
+        expect(reviewerShortcutName(entry.key), name);
+        expect(
+          shortcutBinding(name).binding,
+          ReviewerBindingValue.forKeyCode(code).binding,
+        );
+        expect(reviewerShortcutLabels[name], isNotEmpty);
+      }
+      expect(controlKeys, [
+        ...controlLetters.split(''),
+        ...'1234567'.split(''),
+        'F5',
+      ]);
+      expect(reviewerShortcutName(LogicalKeyboardKey.numpad0), isNull);
+      expect(reviewerShortcutName(LogicalKeyboardKey.escape), isNull);
+      expect(
+        () => reviewerShortcutLabels['SPACE'] = 'wrong',
+        throwsUnsupportedError,
+      );
+      expect(() => shortcutBinding('NUMPAD_0'), throwsArgumentError);
+      expect(
+        reviewShortcuts({
+          'review.NUMPAD_1': 'ANSWER_EASY',
+          'review.1': 'ANSWER_AGAIN',
+          'review.NUMPAD_0': 'ANSWER_GOOD',
+          'board.SPACE': 'HIDE',
+          'preview.ENTER': 'flip',
+        }, AppLocalizationsEn()),
+        {
+          '1': ViewerCommand.ANSWER_AGAIN,
+          'NUMPAD_1': ViewerCommand.ANSWER_EASY,
+        },
+      );
+    },
+  );
+
+  testWidgets(
+    'reviewer captures distinct extended keys, persists and restores overrides',
+    (tester) async {
+      final previous = SharedPreferencesAsyncPlatform.instance;
+      final imported = const ReviewerBindingCodec().encode([
+        ReviewerBindingValue.forKeyCode(145),
+        ReviewerBindingValue.forKeyCode(10),
+      ]);
+      final platform = _MemoryPreferences({
+        controlsKey: <String>[
+          'review.1=ANSWER_AGAIN',
+          'board.E=TOGGLE_ERASER',
+          'preview.A=flip',
+        ],
+        'binding_ANSWER_GOOD': imported,
+      });
+      SharedPreferencesAsyncPlatform.instance = platform;
+      addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+      final strings = AppLocalizationsEn();
+      Future<void> settings() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _app(ReviewerControls(store: SharedPreferencesAsync())),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.preferencesReviewer).first);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        final visible = finder.hitTestable();
+        expect(visible, findsOneWidget);
+        await tester.tap(visible);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> choose(
+        LogicalKeyboardKey key,
+        ViewerCommand action, {
+        bool confirm = true,
+      }) async {
+        final capture = find.byKey(const ValueKey('review.capture'));
+        expect(tester.widget<ListTile>(capture).onTap, isNotNull);
+        final attemptsBefore = platform.controlWriteAttempts;
+        await tap(capture);
+        final dialog = find.byType(AlertDialog);
+        expect(dialog, findsOneWidget);
+        expect(
+          Focus.of(tester.element(dialog), createDependency: false).hasFocus,
+          isTrue,
+        );
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(find.byType(SimpleDialog), findsOneWidget);
+        await tap(
+          find.descendant(
+            of: find.byType(SimpleDialog),
+            matching: find.text(controlLabels(strings)[action]!),
+          ),
+        );
+        await tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text(confirm ? strings.controlsApply : 'Cancel'),
+          ),
+        );
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(
+          platform.controlWriteAttempts,
+          attemptsBefore + (confirm ? 1 : 0),
+        );
+        expect(tester.widget<ListTile>(capture).onTap, isNotNull);
+        if (confirm && !platform.failWrites) {
+          expect(
+            await SharedPreferencesAsync().getStringList(controlsKey),
+            contains('review.${reviewerShortcutName(key)}=${action.name}'),
+          );
+        }
+      }
+
+      await settings();
+      final initial = await SharedPreferencesAsync().getStringList(controlsKey);
+      final initialRevision = controlsRevision.value;
+      final capture = find.byKey(const ValueKey('review.capture'));
+      await tap(capture);
+      for (final modifier in [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.metaLeft,
+      ]) {
+        await tester.sendKeyDownEvent(modifier);
+        try {
+          for (final key in [
+            LogicalKeyboardKey.space,
+            LogicalKeyboardKey.enter,
+            LogicalKeyboardKey.numpad1,
+          ]) {
+            await tester.sendKeyEvent(key);
+            await tester.pumpAndSettle();
+            expect(find.byType(AlertDialog), findsOneWidget);
+            expect(find.byType(SimpleDialog), findsNothing);
+            expect(
+              await SharedPreferencesAsync().getStringList(controlsKey),
+              initial,
+            );
+            expect(controlsRevision.value, initialRevision);
+          }
+        } finally {
+          await tester.sendKeyUpEvent(modifier);
+        }
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      await tap(capture);
+      await tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Cancel'),
+        ),
+      );
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        await SharedPreferencesAsync().getStringList(controlsKey),
+        initial,
+      );
+      await choose(LogicalKeyboardKey.space, ViewerCommand.SHOW_ANSWER);
+      await choose(LogicalKeyboardKey.enter, ViewerCommand.ANSWER_HARD);
+      await choose(LogicalKeyboardKey.numpadEnter, ViewerCommand.ANSWER_GOOD);
+      await choose(LogicalKeyboardKey.numpad1, ViewerCommand.ANSWER_EASY);
+      final persisted = <String>[
+        'review.1=ANSWER_AGAIN',
+        'board.E=TOGGLE_ERASER',
+        'preview.A=flip',
+        'review.SPACE=SHOW_ANSWER',
+        'review.ENTER=ANSWER_HARD',
+        'review.NUMPAD_ENTER=ANSWER_GOOD',
+        'review.NUMPAD_1=ANSWER_EASY',
+      ];
+      expect(
+        await SharedPreferencesAsync().getStringList(controlsKey),
+        persisted,
+      );
+      await choose(
+        LogicalKeyboardKey.numpad1,
+        ViewerCommand.ANSWER_HARD,
+        confirm: false,
+      );
+      expect(
+        await SharedPreferencesAsync().getStringList(controlsKey),
+        persisted,
+      );
+      platform.failWrites = true;
+      final revision = controlsRevision.value;
+      await choose(LogicalKeyboardKey.numpad1, ViewerCommand.ANSWER_HARD);
+      expect(
+        await SharedPreferencesAsync().getStringList(controlsKey),
+        persisted,
+      );
+      expect(controlsRevision.value, revision);
+      final num1 = find.byKey(const ValueKey('review.NUMPAD_1'));
+      expect(
+        tester.widget<ListTile>(num1).subtitle,
+        isA<Text>().having(
+          (text) => text.data,
+          'saved label',
+          strings.reviewerEasy,
+        ),
+      );
+      platform.failWrites = false;
+      await choose(LogicalKeyboardKey.numpad1, ViewerCommand.ANSWER_HARD);
+      final retried = [
+        ...persisted.take(persisted.length - 1),
+        'review.NUMPAD_1=ANSWER_HARD',
+      ];
+      expect(
+        await SharedPreferencesAsync().getStringList(controlsKey),
+        retried,
+      );
+      expect(controlsRevision.value, revision + 1);
+      await settings();
+      expect(
+        tester.widget<ListTile>(num1).subtitle,
+        isA<Text>().having(
+          (text) => text.data,
+          'retried label',
+          strings.reviewerHard,
+        ),
+      );
+      final retriedScheduler = _FakeReviewScheduler([
+        _state(40, queue: ReviewQueueKind.newCards),
+      ]);
+      final retriedController = ReviewSessionControllerAdapter(
+        retriedScheduler,
+      );
+      await tester.pumpWidget(
+        _app(ReviewerScreen(controller: retriedController)),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(retriedController.phase, ReviewSessionPhase.answer);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad1);
+      await tester.pumpAndSettle();
+      expect(retriedScheduler.answers, [(Int64(40), ReviewRating.hard)]);
+      await settings();
+      await choose(LogicalKeyboardKey.numpad1, ViewerCommand.ANSWER_EASY);
+      expect(
+        await SharedPreferencesAsync().getStringList(controlsKey),
+        persisted,
+      );
+      expect(controlsRevision.value, revision + 2);
+      // Reviewer constructs its own preferences and receives the actual saved names.
+      final scheduler = _FakeReviewScheduler([
+        for (var i = 41; i <= 44; i++)
+          _state(i, queue: ReviewQueueKind.newCards),
+      ]);
+      final controller = ReviewSessionControllerAdapter(scheduler);
+      // A conflicting imported key remains byte-for-byte saved; the exact
+      // reviewer override applies only to Num1, not top-row 1 or digit 3.
+      expect(platform.values['binding_ANSWER_GOOD'], imported);
+      await tester.pumpWidget(_app(ReviewerScreen(controller: controller)));
+      await tester.pumpAndSettle();
+      for (final (key, rating) in [
+        (LogicalKeyboardKey.numpad1, ReviewRating.easy),
+        (LogicalKeyboardKey.digit1, ReviewRating.again),
+        (LogicalKeyboardKey.enter, ReviewRating.hard),
+        (LogicalKeyboardKey.numpadEnter, ReviewRating.good),
+      ]) {
+        expect(controller.phase, ReviewSessionPhase.question);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        expect(controller.phase, ReviewSessionPhase.answer);
+        if (scheduler.answers.isEmpty) {
+          for (final modifier in [
+            LogicalKeyboardKey.controlLeft,
+            LogicalKeyboardKey.shiftLeft,
+            LogicalKeyboardKey.altLeft,
+            LogicalKeyboardKey.metaLeft,
+          ]) {
+            await tester.sendKeyDownEvent(modifier);
+            try {
+              await tester.sendKeyEvent(LogicalKeyboardKey.numpad1);
+              await tester.pumpAndSettle();
+              expect(controller.phase, ReviewSessionPhase.answer);
+              expect(scheduler.answers, isEmpty);
+            } finally {
+              await tester.sendKeyUpEvent(modifier);
+            }
+          }
+          // The imported/default Ctrl+Num1 flag must not be consumed by the
+          // unmodified custom Num1 rating. No arbitrary remapping of modifiers.
+          expect(scheduler.toggledFlags, [(Int64(41), PreviewerFlag.red)]);
+          await tester.sendKeyEvent(LogicalKeyboardKey.numpad0);
+          await tester.pumpAndSettle();
+          expect(scheduler.answers, isEmpty);
+        }
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(scheduler.answers.last.$2, rating);
+      }
+      expect(scheduler.answers, [
+        (Int64(41), ReviewRating.easy),
+        (Int64(42), ReviewRating.again),
+        (Int64(43), ReviewRating.hard),
+        (Int64(44), ReviewRating.good),
+      ]);
+      await settings();
+      await tap(find.byKey(const ValueKey('review.ENTER')));
+      await tap(
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.text(strings.controlsOriginal),
+        ),
+      );
+      expect(
+        await SharedPreferencesAsync().getStringList(controlsKey),
+        persisted.where((entry) => !entry.startsWith('review.ENTER=')).toList(),
+      );
+      // The ListView lazily disposes the header after visiting the distant
+      // Enter row. Scroll back through the actual list before Reset.
+      final reset = find.widgetWithText(TextButton, strings.controlsReset);
+      final controlsList = find.descendant(
+        of: find.byType(ReviewerControls),
+        matching: find.byType(Scrollable),
+      );
+      expect(controlsList, findsOneWidget);
+      await tester.scrollUntilVisible(reset, -300, scrollable: controlsList);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextButton>(reset).onPressed, isNotNull);
+      final beforeResetWrites = platform.controlWriteAttempts;
+      final beforeResetRevision = controlsRevision.value;
+      await tap(reset);
+      expect(platform.controlWriteAttempts, beforeResetWrites + 1);
+      expect(controlsRevision.value, beforeResetRevision + 1);
+      expect(
+        await SharedPreferencesAsync().getStringList(controlsKey),
+        isEmpty,
+      );
+      expect(platform.values['binding_ANSWER_GOOD'], imported);
+    },
+  );
+
+  testWidgets(
+    'review shortcut dialogs cannot apply stale revision or replaced store',
+    (tester) async {
+      final originalPlatform = SharedPreferencesAsyncPlatform.instance;
+      final a = _MemoryPreferences({
+        controlsKey: <String>[
+          'review.SPACE=SHOW_ANSWER',
+          'board.E=TOGGLE_ERASER',
+        ],
+      });
+      final b = _MemoryPreferences({
+        controlsKey: <String>['review.SPACE=ANSWER_HARD', 'preview.A=flip'],
+      });
+      SharedPreferencesAsyncPlatform.instance = a;
+      final first = SharedPreferencesAsync();
+      SharedPreferencesAsyncPlatform.instance = b;
+      final second = SharedPreferencesAsync();
+      SharedPreferencesAsyncPlatform.instance = a;
+      addTearDown(
+        () => SharedPreferencesAsyncPlatform.instance = originalPlatform,
+      );
+      final strings = AppLocalizationsEn();
+      Future<void> mount(SharedPreferencesAsync store) async {
+        await tester.pumpWidget(_app(ReviewerControls(store: store)));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> choose() async {
+        await tap(find.byKey(const ValueKey('review.capture')));
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        await tap(
+          find.descendant(
+            of: find.byType(SimpleDialog),
+            matching: find.text(strings.reviewerEasy),
+          ),
+        );
+        expect(find.byType(AlertDialog), findsOneWidget);
+      }
+
+      await mount(first);
+      await tap(find.text(strings.preferencesReviewer).first);
+      await choose();
+      final newer = <String>[
+        'review.SPACE=ANSWER_GOOD',
+        'board.E=TOGGLE_ERASER',
+        'review.NUMPAD_2=ANSWER_AGAIN',
+      ];
+      // A separate committed settings writer has updated the same real store.
+      await first.setStringList(controlsKey, newer);
+      controlsRevision.value++;
+      final revision = controlsRevision.value;
+      await tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(strings.controlsApply),
+        ),
+      );
+      expect(await first.getStringList(controlsKey), newer);
+      expect(controlsRevision.value, revision);
+      final space = find.byKey(const ValueKey('review.SPACE'));
+      expect(
+        tester.widget<ListTile>(space).subtitle,
+        isA<Text>().having(
+          (text) => text.data,
+          'newer label',
+          strings.reviewerGood,
+        ),
+      );
+      await choose();
+      final oldState = tester.state(
+        find.byType(ReviewerControls, skipOffstage: false),
+      );
+      await mount(second);
+      expect(
+        tester.state(find.byType(ReviewerControls, skipOffstage: false)),
+        same(oldState),
+      );
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(strings.controlsApply),
+        ),
+      );
+      expect(await first.getStringList(controlsKey), newer);
+      expect(await second.getStringList(controlsKey), [
+        'review.SPACE=ANSWER_HARD',
+        'preview.A=flip',
+      ]);
+      expect(controlsRevision.value, revision);
+      expect(
+        tester.widget<ListTile>(space).subtitle,
+        isA<Text>().having(
+          (text) => text.data,
+          'new store label',
+          strings.reviewerHard,
+        ),
+      );
+    },
+  );
+
+  for (final (failFirst, postCommitError, readbackError) in [
+    (false, false, false),
+    (true, false, false),
+    (false, true, false),
+    (true, false, true),
+  ]) {
+    testWidgets(
+      'reopened Controls cannot replay stale queued Save (pre=$failFirst, post=$postCommitError, read=$readbackError)',
+      (tester) async {
+        final previous = SharedPreferencesAsyncPlatform.instance;
+        final original = <String>[
+          'board.E=TOGGLE_ERASER',
+          'preview.A=flip',
+          'review.SPACE=SHOW_ANSWER',
+        ];
+        final imported = const ReviewerBindingCodec().encode([
+          ReviewerBindingValue.forKeyCode(10),
+        ]);
+        final platform = _MemoryPreferences({
+          controlsKey: original,
+          'binding_ANSWER_GOOD': imported,
+        });
+        SharedPreferencesAsyncPlatform.instance = platform;
+        addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+        final firstGate = Completer<void>();
+        final secondGate = Completer<void>();
+        final strings = AppLocalizationsEn();
+
+        Future<void> tap(Finder finder) async {
+          await tester.ensureVisible(finder);
+          await tester.pumpAndSettle();
+          final visible = finder.hitTestable();
+          expect(visible, findsOneWidget);
+          await tester.tap(visible);
+          await tester.pumpAndSettle();
+        }
+
+        final capture = find.byKey(const ValueKey('review.capture'));
+        final space = find.byKey(const ValueKey('review.SPACE'));
+        Future<SharedPreferencesAsync> open() async {
+          await tap(find.text('Open controls'));
+          await tap(find.text(strings.preferencesReviewer).first);
+          return tester
+              .widget<ReviewerControls>(find.byType(ReviewerControls))
+              .store;
+        }
+
+        void label(String expected) {
+          expect(
+            tester.widget<ListTile>(space).subtitle,
+            isA<Text>().having((text) => text.data, 'saved label', expected),
+          );
+        }
+
+        Future<void> choose(ViewerCommand command) async {
+          expect(tester.widget<ListTile>(capture).onTap, isNotNull);
+          await tap(capture);
+          final dialog = find.byType(AlertDialog);
+          expect(dialog, findsOneWidget);
+          expect(
+            Focus.of(tester.element(dialog), createDependency: false).hasFocus,
+            isTrue,
+          );
+          await tester.sendKeyEvent(LogicalKeyboardKey.space);
+          await tester.pumpAndSettle();
+          expect(find.byType(SimpleDialog), findsOneWidget);
+          await tap(
+            find.descendant(
+              of: find.byType(SimpleDialog),
+              matching: find.text(controlLabels(strings)[command]!),
+            ),
+          );
+          await tap(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.text(strings.controlsApply),
+            ),
+          );
+          expect(find.byType(AlertDialog), findsNothing);
+        }
+
+        final revision = controlsRevision.value;
+        try {
+          await tester.pumpWidget(
+            _app(
+              Builder(
+                builder: (context) => Scaffold(
+                  body: TextButton(
+                    onPressed: () {
+                      unawaited(
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ReviewerControls(
+                              store: SharedPreferencesAsync(),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Open controls'),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final first = await open();
+          label(strings.reviewerShowAnswer);
+          platform.failWrites = failFirst;
+          platform.controlCommitThenThrow = postCommitError;
+          platform.failControlReadOnWriteError = readbackError;
+          platform.controlWriteGate = firstGate.future;
+          await choose(ViewerCommand.ANSWER_HARD);
+          expect(platform.controlWriteAttempts, 1);
+          expect(controlsRevision.value, revision);
+          expect(await first.getStringList(controlsKey), original);
+          expect(tester.widget<ListTile>(capture).onTap, isNull);
+
+          // The real AppBar back is available during the first platform write.
+          await tap(find.byType(BackButton));
+          expect(find.byType(ReviewerControls), findsNothing);
+          final second = await open();
+          expect(second, isNot(same(first)));
+          label(strings.reviewerShowAnswer);
+          platform.failWrites = false;
+          platform.controlCommitThenThrow = false;
+          platform.failControlReadOnWriteError = false;
+          platform.controlWriteGate = failFirst && !readbackError
+              ? secondGate.future
+              : null;
+          await choose(ViewerCommand.ANSWER_EASY);
+          expect(platform.controlWriteAttempts, 1);
+          expect(await second.getStringList(controlsKey), original);
+          expect(controlsRevision.value, revision);
+          expect(tester.widget<ListTile>(capture).onTap, isNull);
+
+          firstGate.complete();
+          await tester.pumpAndSettle();
+          final hard = <String>[
+            ...original.take(2),
+            'review.SPACE=ANSWER_HARD',
+          ];
+          final easy = <String>[
+            ...original.take(2),
+            'review.SPACE=ANSWER_EASY',
+          ];
+          expect(platform.controlPostCommitFailures, postCommitError ? 1 : 0);
+          expect(platform.controlReadErrors, readbackError ? 1 : 0);
+          if (failFirst && !readbackError) {
+            // Known unchanged predecessor did not increment the revision or mutate bytes;
+            // the admitted second writer can proceed on the unchanged snapshot.
+            expect(platform.controlWriteAttempts, 2);
+            expect(await second.getStringList(controlsKey), original);
+            expect(controlsRevision.value, revision);
+            platform.controlWriteGate = null;
+            secondGate.complete();
+            await tester.pumpAndSettle();
+            expect(await second.getStringList(controlsKey), easy);
+            expect(controlsRevision.value, revision + 1);
+          } else {
+            // Success, a persisted write whose response failed, or unknown
+            // readback invalidates the queued old snapshot before platform I/O.
+            expect(platform.controlWriteAttempts, 1);
+            expect(
+              await second.getStringList(controlsKey),
+              failFirst ? original : hard,
+            );
+            expect(controlsRevision.value, revision + 1);
+            label(
+              failFirst ? strings.reviewerShowAnswer : strings.reviewerHard,
+            );
+            expect(tester.widget<ListTile>(capture).onTap, isNotNull);
+            await choose(ViewerCommand.ANSWER_EASY);
+            expect(platform.controlWriteAttempts, 2);
+            expect(await second.getStringList(controlsKey), easy);
+            expect(controlsRevision.value, revision + 2);
+          }
+          label(strings.reviewerEasy);
+          expect(await first.getStringList(controlsKey), easy);
+          expect(platform.values['binding_ANSWER_GOOD'], imported);
+          await tap(find.byType(BackButton));
+          final reopened = await open();
+          expect(await reopened.getStringList(controlsKey), easy);
+          label(strings.reviewerEasy);
+        } finally {
+          platform.controlWriteGate = null;
+          platform.failWrites = false;
+          platform.controlCommitThenThrow = false;
+          platform.failControlReadOnWriteError = false;
+          if (!firstGate.isCompleted) firstGate.complete();
+          if (!secondGate.isCompleted) secondGate.complete();
+          await tester.pumpAndSettle();
+        }
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+  }
+
+  testWidgets(
+    'extended reviewer shortcut respects held whiteboard and editable focus',
+    (tester) async {
+      _setAsyncPreferences({
+        controlsKey: <String>[
+          'review.SPACE=SHOW_ANSWER',
+          'review.NUMPAD_1=ANSWER_EASY',
+        ],
+      });
+      final held = Completer<bool?>();
+      final scheduler = _FakeReviewScheduler([
+        _state(
+          41,
+          queue: ReviewQueueKind.newCards,
+          questionHtml: '<p>Type [[type:Back]]</p>',
+        ),
+        _state(42, queue: ReviewQueueKind.newCards),
+      ]);
+      final controller = _TypedAnswerTestController(scheduler);
+      await tester.pumpWidget(
+        _app(
+          ReviewerScreen(
+            controller: controller,
+            profileId: 'shortcut-fixture',
+            selectedStudyDeckId: Int64.ONE,
+            whiteboardPreferences: ReviewerWhiteboardPreferences(
+              read: (_) => held.future,
+              write: (_, _) async {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(controller.phase, ReviewSessionPhase.question);
+      expect(scheduler.answers, isEmpty);
+      held.complete(false);
+      await tester.pumpAndSettle();
+      final field = find.byType(TextFormField);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(editable.focusNode.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad1);
+      await tester.pumpAndSettle();
+      expect(controller.phase, ReviewSessionPhase.question);
+      expect(scheduler.answers, isEmpty);
+      await tester.tap(find.text('Show answer'));
+      await tester.pumpAndSettle();
+      expect(controller.phase, ReviewSessionPhase.answer);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.numpad1);
+      await tester.pumpAndSettle();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.numpad1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.numpad1);
+      await tester.pumpAndSettle();
+      expect(scheduler.answers, [(Int64(41), ReviewRating.easy)]);
+      expect(controller.phase, ReviewSessionPhase.question);
+      final replacementScheduler = _FakeReviewScheduler([
+        _state(99, queue: ReviewQueueKind.newCards),
+      ]);
+      final replacement = ReviewSessionControllerAdapter(replacementScheduler);
+      final oldState = tester.state(find.byType(ReviewerScreen));
+      // A same-mounted replacement must not receive a stale key dispatch.
+      await tester.pumpWidget(
+        _app(
+          ReviewerScreen(
+            controller: replacement,
+            profileId: 'different-owner',
+            selectedStudyDeckId: Int64.ONE,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(ReviewerScreen)), same(oldState));
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad1);
+      await tester.pumpAndSettle();
+      expect(scheduler.answers, [(Int64(41), ReviewRating.easy)]);
+      expect(replacementScheduler.answers, isEmpty);
+    },
+  );
+
   testWidgets(
     'whiteboard consumes gestures, survives reveal and resets on repeated id',
     (tester) async {
@@ -4165,8 +4923,15 @@ void main() {
   Future<void> verifySingleSqliteRating(
     WidgetTester tester, {
     required bool failNextLoad,
+    bool extendedShortcut = false,
   }) async {
-    _setAsyncPreferences({});
+    _setAsyncPreferences({
+      if (extendedShortcut)
+        controlsKey: <String>[
+          'review.SPACE=SHOW_ANSWER',
+          'review.NUMPAD_1=ANSWER_EASY',
+        ],
+    });
     const answerDelay = Duration(seconds: 8);
     final directory = io.Directory.systemTemp.createTempSync(
       'anki-reviewer-single-rating-',
@@ -4297,7 +5062,11 @@ void main() {
     expect(controller.phase, ReviewSessionPhase.question);
     final reveal = find.widgetWithText(FilledButton, 'Show answer');
     expect(reveal.hitTestable(), findsOneWidget);
-    await tester.tap(reveal.hitTestable());
+    if (extendedShortcut) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    } else {
+      await tester.tap(reveal.hitTestable());
+    }
     await tester.pumpAndSettle();
     expect(controller.phase, ReviewSessionPhase.answer);
 
@@ -4306,10 +5075,20 @@ void main() {
     final easy = find.byKey(const ValueKey('review-rating-easy'));
     expect(easy.hitTestable(), findsOneWidget);
     expect(tester.widget<FilledButton>(easy).onPressed, isNotNull);
-    await tester.tap(easy.hitTestable());
+    if (extendedShortcut) {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.numpad1);
+    } else {
+      await tester.tap(easy.hitTestable());
+    }
     await tester.pump();
     expect(controller.isBusy, isTrue);
     expect(pausedCommittedFlushes, 1);
+    if (extendedShortcut) {
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.numpad1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.numpad1);
+      await tester.pump();
+      expect(history(), hasLength(1));
+    }
     expect(history().single['cid'], firstId);
     expect(tester.widget<FilledButton>(easy).onPressed, isNull);
     final committedHistory = history();
@@ -4383,9 +5162,243 @@ void main() {
     expect(reopened.current?.counts.newCount, 1);
   }
 
+  testWidgets(
+    'extended shortcuts cannot mutate a replaced or reopened real collection',
+    (tester) async {
+      _setAsyncPreferences({
+        controlsKey: <String>[
+          'review.SPACE=SHOW_ANSWER',
+          'review.NUMPAD_1=ANSWER_EASY',
+          'review.NUMPAD_2=TOGGLE_FLAG_RED',
+        ],
+      });
+      final directory = io.Directory.systemTemp.createTempSync(
+        'anki-reviewer-shortcut-owner-',
+      );
+      final first = ProfileId('shortcut-first');
+      final second = ProfileId('shortcut-second');
+      String file(ProfileId profile) =>
+          '${directory.path}/${profile.value}.anki2';
+      late sqlite.Database db;
+      final runtime = CollectionRuntime(
+        locationForProfile: (profile) async => file(profile),
+        createDriver: () async => CollectionSqliteDriver(
+          openDatabase: (location) => db = sqlite.sqlite3.open(location),
+        ),
+      );
+      var uncertain = false;
+      var safelyClosed = false;
+      // Chain real storage operations in their real zone, but drain widget
+      // callbacks while waiting. A deadline cannot cancel a SQLite operation.
+      Future<void> drain(String stage, Future<void> Function() work) async {
+        var settled = false;
+        (Object, StackTrace)? failure;
+        final admitted = await tester.runAsync(() async {
+          unawaited(
+            Future<void>.sync(work).then<void>(
+              (_) {
+                settled = true;
+              },
+              onError: (Object error, StackTrace stack) {
+                failure = (error, stack);
+                settled = true;
+              },
+            ),
+          );
+          return true;
+        });
+        if (admitted != true) {
+          uncertain = true;
+          throw StateError('Could not admit $stage');
+        }
+        for (var i = 0; i < 120 && !settled; i++) {
+          await tester.runAsync(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+          });
+          await tester.pump(const Duration(milliseconds: 25));
+        }
+        if (!settled) {
+          uncertain = true;
+          throw StateError('Unsettled collection operation: $stage');
+        }
+        if (failure case final error?) {
+          Error.throwWithStackTrace(error.$1, error.$2);
+        }
+      }
+
+      Future<void> open(ProfileId profile) async {
+        await runtime.switchProfile(profile, () async {});
+        await runtime.openOrCreate(
+          profile,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+        expect(runtime.openProfileId, profile);
+      }
+
+      Map<String, Object> snapshot(sqlite.Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      Map<String, Object> cold(ProfileId profile) {
+        final connection = sqlite.sqlite3.open(
+          file(profile),
+          mode: sqlite.OpenMode.readOnly,
+        );
+        try {
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      late Map<String, Object> original;
+      late Int64 card;
+      Future<CollectionReviewerSessionController> showOwned(
+        ProfileId profile,
+      ) async {
+        final controller = CollectionReviewerSessionController(
+          runtime,
+          Int64.ONE,
+        );
+        await tester.pumpWidget(
+          _app(
+            ReviewerScreen(
+              controller: controller,
+              profileId: profile.value,
+              selectedStudyDeckId: Int64.ONE,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.ownsOpenCollection, isTrue);
+        expect(controller.current?.schedulingSnapshot, card);
+        expect(controller.phase, ReviewSessionPhase.question);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        expect(controller.phase, ReviewSessionPhase.answer);
+        return controller;
+      }
+
+      Future<void> tryStale(
+        CollectionReviewerSessionController controller,
+      ) async {
+        expect(
+          tester.widget<ReviewerScreen>(find.byType(ReviewerScreen)).controller,
+          same(controller),
+        );
+        expect(controller.ownsOpenCollection, isFalse);
+        expect(controller.current?.schedulingSnapshot, card);
+        final focus = tester.widgetList<Focus>(
+          find.ancestor(
+            of: find.byKey(const ValueKey('review-scroll')),
+            matching: find.byType(Focus),
+          ),
+        );
+        expect(
+          focus.any(
+            (item) =>
+                item.onKeyEvent != null && item.focusNode?.hasFocus == true,
+          ),
+          isTrue,
+        );
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.numpad1);
+        await tester.pump();
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.numpad1);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.numpad1);
+        await tester.sendKeyEvent(LogicalKeyboardKey.numpad2);
+        await tester.pumpAndSettle();
+        expect(controller.phase, ReviewSessionPhase.answer);
+        expect(snapshot(db), original);
+        expect(db.select('SELECT * FROM revlog'), isEmpty);
+      }
+
+      try {
+        await drain('seed first collection', () async {
+          await open(first);
+          final storage = runtime.storage!;
+          final basic = (await storage.getNotetypesByIds(
+            await storage.getAllNotetypeIds(),
+          )).firstWhere((type) => type.name == 'Basic');
+          final note = backend.Note.newNote(basic, randomU64: () => BigInt.one)
+            ..setField(0, 'Shortcut owner question')
+            ..setField(1, 'Answer')
+            ..prepareForUpdate(basic, normalizeText: false);
+          await storage.addNoteToDeck(note, Int64.ONE);
+          await runtime.flushPendingWrites();
+          card = Int64.parseInt(
+            db.select('SELECT id FROM cards').single['id'].toString(),
+          );
+          original = snapshot(db);
+          expect(db.select('SELECT * FROM revlog'), isEmpty);
+          await runtime.close();
+          expect(cold(first), original);
+          io.File(file(first)).copySync(file(second));
+          await open(first);
+        });
+        expect(snapshot(db), original);
+        final staleFirst = await showOwned(first);
+        final firstStorage = runtime.storage!;
+        await drain('switch to copied second collection', () => open(second));
+        expect(runtime.storage, isNot(same(firstStorage)));
+        expect(runtime.openProfileId, second);
+        await tryStale(staleFirst);
+        expect(cold(first), original);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        final staleSecond = await showOwned(second);
+        final secondStorage = runtime.storage!;
+        await drain('close and reopen same second profile', () async {
+          await runtime.close();
+          expect(cold(second), original);
+          await open(second);
+        });
+        expect(runtime.openProfileId, second);
+        expect(runtime.storage, isNot(same(secondStorage)));
+        await tryStale(staleSecond);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await drain('close reopened collection', runtime.close);
+        safelyClosed = true;
+        expect(cold(first), original);
+        expect(cold(second), original);
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        if (!safelyClosed && !uncertain) {
+          await drain('close disposable fixture after failure', runtime.close);
+          safelyClosed = true;
+        }
+        if (safelyClosed && !uncertain) directory.deleteSync(recursive: true);
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
   testWidgets('competing inputs record only the first SQLite rating', (tester) {
     return verifySingleSqliteRating(tester, failNextLoad: false);
   });
+
+  testWidgets(
+    'extended Numpad shortcut records exactly one SQLite Easy rating after reopen',
+    (tester) {
+      return verifySingleSqliteRating(
+        tester,
+        failNextLoad: false,
+        extendedShortcut: true,
+      );
+    },
+  );
 
   testWidgets('queue retry does not resubmit a committed SQLite rating', (
     tester,
@@ -4613,6 +5626,14 @@ final class _MemoryPreferences extends SharedPreferencesAsyncPlatform {
 
   final Map<String, Object> values;
   bool failReads;
+  bool failWrites = false;
+  Future<void>? controlWriteGate;
+  int controlWriteAttempts = 0;
+  bool controlCommitThenThrow = false;
+  bool failControlReadOnWriteError = false;
+  bool _failNextControlRead = false;
+  int controlPostCommitFailures = 0;
+  int controlReadErrors = 0;
 
   @override
   Future<void> setString(
@@ -4647,7 +5668,26 @@ final class _MemoryPreferences extends SharedPreferencesAsyncPlatform {
     String key,
     List<String> value,
     SharedPreferencesOptions options,
-  ) async => values[key] = value;
+  ) async {
+    final reject = failWrites;
+    final postCommit = key == controlsKey && controlCommitThenThrow;
+    final failReadback = key == controlsKey && failControlReadOnWriteError;
+    if (key == controlsKey) {
+      controlWriteAttempts++;
+      final gate = controlWriteGate;
+      if (gate != null) await gate;
+    }
+    if (reject) {
+      if (failReadback) _failNextControlRead = true;
+      throw StateError('preference write failed');
+    }
+    values[key] = value;
+    if (postCommit) {
+      controlPostCommitFailures++;
+      if (failReadback) _failNextControlRead = true;
+      throw StateError('preference response failed after commit');
+    }
+  }
 
   @override
   Future<String?> getString(
@@ -4673,7 +5713,14 @@ final class _MemoryPreferences extends SharedPreferencesAsyncPlatform {
   Future<List<String>?> getStringList(
     String key,
     SharedPreferencesOptions options,
-  ) async => values[key] as List<String>?;
+  ) async {
+    if (key == controlsKey && _failNextControlRead) {
+      _failNextControlRead = false;
+      controlReadErrors++;
+      throw StateError('preference readback failed');
+    }
+    return values[key] as List<String>?;
+  }
 
   @override
   Future<Map<String, Object>> getPreferences(

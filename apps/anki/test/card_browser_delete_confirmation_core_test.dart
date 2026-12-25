@@ -14,6 +14,7 @@ import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_backend_protocol/anki/backend.pb.dart';
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
+import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as types;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
@@ -132,9 +133,16 @@ final class _NativeDeleteFixtureAsync {
 
 /// Fail only the result of a real, completed native RemoveNotes call.
 final class _UncertainRemoveTransport implements CoreBackendTransport {
-  _UncertainRemoveTransport(this.delegate);
+  _UncertainRemoveTransport(this.delegate, {this.loseRemoveResponse = true});
   final CoreBackendTransport delegate;
+  final bool loseRemoveResponse;
   int removeCalls = 0;
+  bool traceHistory = false;
+  int undoDispatches = 0;
+  int redoDispatches = 0;
+  int historyResponses = 0;
+  int historyErrors = 0;
+  final historyEvents = <String>[];
   @override
   Future<Uint8List> runServiceMethod(
     int serviceId,
@@ -142,16 +150,57 @@ final class _UncertainRemoveTransport implements CoreBackendTransport {
     Uint8List request, {
     bool allowConcurrent = false,
   }) async {
-    final result = await delegate.runServiceMethod(
-      serviceId,
-      methodId,
-      request,
-      allowConcurrent: allowConcurrent,
-    );
+    final isCollection =
+        serviceId == CoreCollectionServices.backendCollectionServiceId;
+    final undo =
+        isCollection &&
+        methodId == CoreCollectionServices.backendCollectionUndoMethodId;
+    final redo =
+        isCollection &&
+        methodId == CoreCollectionServices.backendCollectionRedoMethodId;
+    final status =
+        isCollection &&
+        methodId ==
+            CoreCollectionServices.backendCollectionGetUndoStatusMethodId;
+    final trace = traceHistory && (undo || redo || status);
+    final name = undo
+        ? 'Undo'
+        : redo
+        ? 'Redo'
+        : 'GetUndoStatus';
+    if (trace) {
+      if (undo) undoDispatches++;
+      if (redo) redoDispatches++;
+      historyEvents.add('$name dispatch');
+    }
+    late final Uint8List result;
+    try {
+      result = await delegate.runServiceMethod(
+        serviceId,
+        methodId,
+        request,
+        allowConcurrent: allowConcurrent,
+      );
+    } catch (error) {
+      if (trace) {
+        if (undo || redo) historyErrors++;
+        historyEvents.add('$name error: $error');
+      }
+      rethrow;
+    }
+    if (trace) {
+      if (undo || redo) historyResponses++;
+      final value = status
+          ? collection.UndoStatus.fromBuffer(result)
+          : collection.OpChangesAfterUndo.fromBuffer(result).newStatus;
+      historyEvents.add('$name response: $value');
+    }
     if (serviceId == CoreCollectionServices.backendNotesServiceId &&
         methodId == CoreCollectionServices.backendNotesRemoveNotesMethodId) {
       removeCalls++;
-      throw StateError('Fixture lost a completed native response');
+      if (loseRemoveResponse) {
+        throw StateError('Fixture lost a completed native response');
+      }
     }
     return result;
   }
@@ -212,6 +261,7 @@ final class _CoreFixture {
           ('cards', 'id'),
           ('revlog', 'id'),
           ('graves', 'oid,type'),
+          ('config', 'key'),
         ])
           table: [
             for (final row in db.select('SELECT * FROM $table ORDER BY $order'))
@@ -286,6 +336,7 @@ void main() {
       final source = _CoreFixture(root, 'source');
       final control = _CoreFixture(root, 'control');
       late CollectionRuntime runtime;
+      late _UncertainRemoveTransport sourceTransport;
       late CollectionRuntime other;
       late CoreCollectionServices services;
       late CoreCollectionServices controlServices;
@@ -372,7 +423,17 @@ void main() {
 
       try {
         await f.action('construct native owners in real zone', () async {
-          runtime = source.createRuntime();
+          runtime = source.createRuntime(
+            createTransport: () async {
+              sourceTransport = _UncertainRemoveTransport(
+                await NativeCoreBackendTransport.open(
+                  initRequest: BackendInit().writeToBuffer(),
+                ),
+                loseRemoveResponse: false,
+              );
+              return sourceTransport;
+            },
+          );
           other = control.createRuntime();
           services = CoreCollectionServices(runtime.runCoreServiceMethod);
           controlServices = CoreCollectionServices(other.runCoreServiceMethod);
@@ -543,6 +604,7 @@ void main() {
         await mount();
         await select();
         await preview(1, 2);
+        sourceTransport.traceHistory = true;
         await confirm();
         await f.until(
           'native actual target deleted and Browser refreshed',
@@ -560,16 +622,63 @@ void main() {
           );
           expect((await services.getNote(retained)).id, retained);
         });
+        final preUndo = await f.real(
+          'actual native pre-Undo status',
+          services.getUndoStatus,
+        );
+        final preUndoGeneration = controller.collectionUndoGeneration;
+        debugPrint(
+          'Native history pre-tap: generation=$preUndoGeneration; '
+          'controller undo=${controller.canUndoCollectionOperation}, redo=${controller.canRedoCollectionOperation}; status=$preUndo',
+        );
+        expect(controller.canUndoCollectionOperation, isTrue);
+        expect(preUndo.undo, isNotEmpty);
+        expect(sourceTransport.undoDispatches, 0);
         await f.tap(
           'native generic Undo',
           _enabledHistoryAction('Undo last collection operation'),
         );
-        await f.until(
-          'native Undo restores both rows',
-          () =>
-              row(siblings.first).evaluate().length == 1 &&
-              row(siblings.last).evaluate().length == 1 &&
-              controller.canRedoCollectionOperation,
+        try {
+          await f.until(
+            'native Undo restores both rows',
+            () =>
+                row(siblings.first).evaluate().length == 1 &&
+                row(siblings.last).evaluate().length == 1 &&
+                controller.canRedoCollectionOperation,
+          );
+        } finally {
+          debugPrint(
+            'Native history after tap: generation=${controller.collectionUndoGeneration}; '
+            'controller undo=${controller.canUndoCollectionOperation}, redo=${controller.canRedoCollectionOperation}; '
+            'rows=${row(siblings.first).evaluate().length},${row(siblings.last).evaluate().length}; '
+            'UI=${find.descendant(of: find.byType(SnackBar), matching: find.byType(Text)).evaluate().map((element) => (element.widget as Text).data).toList()}',
+          );
+          debugPrint(
+            'Native history trace: ${sourceTransport.historyEvents.join(" | ")}',
+          );
+          if (sourceTransport.undoDispatches >
+              sourceTransport.historyResponses +
+                  sourceTransport.historyErrors) {
+            f.uncertain = true;
+          } else {
+            await f.action('native read-only Undo outcome', () async {
+              final status = await services.getUndoStatus();
+              final noteIds = (await services.searchNotes('nid:$target')).ids;
+              final cardIds = (await services.searchCards(
+                'cid:${siblings.join(",")}',
+              )).ids;
+              debugPrint(
+                'Native direct Undo outcome: status=$status; notes=$noteIds; cards=$cardIds',
+              );
+            });
+          }
+        }
+        expect(sourceTransport.undoDispatches, 1);
+        expect(sourceTransport.historyResponses, 1);
+        expect(sourceTransport.historyErrors, 0);
+        expect(
+          controller.collectionUndoGeneration,
+          greaterThan(preUndoGeneration),
         );
         await f.action('native readback after Undo', () async {
           expect(
@@ -578,6 +687,12 @@ void main() {
           );
           expect((await services.getNote(target)).id, target);
         });
+        final preRedo = await f.real(
+          'actual native pre-Redo status',
+          services.getUndoStatus,
+        );
+        expect(preRedo.redo, isNotEmpty);
+        expect(controller.canRedoCollectionOperation, isTrue);
         await f.tap(
           'native generic Redo',
           _enabledHistoryAction('Redo last collection operation'),
@@ -588,6 +703,12 @@ void main() {
               row(siblings.first).evaluate().isEmpty &&
               row(siblings.last).evaluate().isEmpty &&
               controller.canUndoCollectionOperation,
+        );
+        expect(sourceTransport.redoDispatches, 1);
+        expect(sourceTransport.historyResponses, 2);
+        expect(sourceTransport.historyErrors, 0);
+        debugPrint(
+          'Native history final trace: ${sourceTransport.historyEvents.join(" | ")}',
         );
         await unmount();
         await f.action('native cold deletion physical receipt', () async {

@@ -202,6 +202,7 @@ final class CollectionDeckPickerRepository
         DeckPickerForgottenCardsProvider,
         DeckPickerPreviewNewCardsProvider,
         DeckPickerOptionsProvider,
+        DeckPickerPresetAssociationProvider,
         DeckPickerIgnoredBeforeCountProvider,
         DeckPickerFsrsSimulationProvider,
         DeckPickerFsrsOptimalRetentionProvider,
@@ -1924,6 +1925,103 @@ final class CollectionDeckPickerRepository
   }
 
   @override
+  DeckPresetAssociationSource capturePresetAssociation(
+    DeckPickerDeck deck, {
+    required String? visibleProfileId,
+  }) {
+    final id = deck.exactId ?? Int64(deck.id);
+    final profile = collections.openProfileId;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final core = collections.coreOwnsCollection;
+    final storage = collections.storage;
+    final backend = collections.coreBackend;
+    final epoch = collections.sqliteViewEpoch;
+
+    bool current() =>
+        visibleProfileId != null &&
+        visibleProfileId.isNotEmpty &&
+        profile != null &&
+        profile.value == visibleProfileId &&
+        !deck.filtered &&
+        collections.isInitialized &&
+        collections.openProfileId == profile &&
+        collections.isOpenFor(profile) &&
+        collections.coreOwnsCollection == core &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        (core
+            ? backend != null && identical(collections.coreBackend, backend)
+            : storage != null &&
+                  identical(collections.storage, storage) &&
+                  collections.sqliteViewReady &&
+                  !collections.sqliteViewTransitionPending &&
+                  identical(collections.sqliteViewEpoch, epoch));
+
+    void requireCurrent() {
+      if (!current()) throw StateError('Preset association collection changed');
+    }
+
+    DeckPresetAssociation result(
+      Int64 presetId,
+      String name,
+      List<({Int64 id, String name})> members,
+    ) {
+      requireCurrent();
+      members.sort((left, right) {
+        final byName = left.name.compareTo(right.name);
+        return byName == 0 ? left.id.compareTo(right.id) : byName;
+      });
+      if (members.where((member) => member.id == id).length != 1 ||
+          members.map((member) => member.id).toSet().length != members.length) {
+        throw StateError('Invalid preset association membership');
+      }
+      return DeckPresetAssociation(
+        presetId: presetId,
+        presetName: name,
+        selectedDeckId: id,
+        decks: members,
+      );
+    }
+
+    Future<DeckPresetAssociation> load() async {
+      requireCurrent();
+      if (core) {
+        throw UnsupportedError('Preset membership unavailable for Anki Core');
+      }
+      final snapshot = await collections.withCapturedSqliteCollection(
+        profile!,
+        storage!,
+        (owner) async {
+          requireCurrent();
+          final selected = owner.decks.getDeck(id);
+          final configId = selected?.configId;
+          if (configId == null) throw StateError('Normal deck required');
+          final config = owner.deckConfigs.getDeckConfig(configId);
+          if (config == null) throw StateError('Preset not found');
+          return result(configId, config.name, [
+            for (final candidate in owner.decks.getAllDecksInNameOrder())
+              if (candidate.configId == configId)
+                (
+                  id: candidate.id,
+                  name: candidate.name.replaceAll('\x1f', '::'),
+                ),
+          ]);
+        },
+      );
+      requireCurrent();
+      return snapshot;
+    }
+
+    return DeckPresetAssociationSource(
+      isCurrent: current,
+      load: load,
+      available: !core,
+      changes: core
+          ? const Stream<Object>.empty()
+          : collections.sqliteViewChanges,
+    );
+  }
+
+  @override
   Future<DeckOptionsValues> loadDeckOptions(DeckPickerDeck deck) async {
     final id = deck.exactId ?? Int64(deck.id);
     late final DeckConfig config;
@@ -2026,6 +2124,7 @@ final class CollectionDeckPickerRepository
         .replaceAll(r'\', r'\\')
         .replaceAll('"', r'\"');
     return DeckOptionsValues(
+      presetId: config.id,
       newPerDay: config.inner.newPerDay,
       reviewsPerDay: config.inner.reviewsPerDay,
       newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,

@@ -2,7 +2,6 @@
  * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -622,8 +621,9 @@ void main() {
             controlClosed = true;
           }
         }
-        if ((!created || (sourceClosed && controlClosed)) && !f.uncertain)
+        if ((!created || (sourceClosed && controlClosed)) && !f.uncertain) {
           root.deleteSync(recursive: true);
+        }
       }
     },
     timeout: const Timeout(Duration(minutes: 3)),

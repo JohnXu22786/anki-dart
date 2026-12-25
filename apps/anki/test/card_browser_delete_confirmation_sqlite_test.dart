@@ -897,8 +897,9 @@ void main() {
           await f.action('cleanup close', runtime.close);
           closed = true;
         }
-        if ((!created || closed) && !f.uncertain)
+        if ((!created || closed) && !f.uncertain) {
           directory.deleteSync(recursive: true);
+        }
       }
     },
     timeout: const Timeout(Duration(minutes: 3)),

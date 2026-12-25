@@ -1930,7 +1930,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     try {
       final plan = await (controller as CardBrowserDeletePreviewController)
           .prepareBrowserDelete(snapshot, selected, current);
-      if (!current()) return;
+      if (!mounted || !current()) return;
       if (plan.noteCount == 0 || plan.affectedCardCount == 0) return;
       final strings = AppLocalizations.of(context)!;
       final confirmed = await showDialog<bool>(
@@ -1987,7 +1987,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
       try {
         receipt = await plan.apply();
       } catch (_) {
-        if (current()) {
+        if (mounted && current()) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
@@ -1998,7 +1998,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         }
         return;
       }
-      if (!current()) return;
+      if (!mounted || !current()) return;
       if (!receipt.current) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -2022,8 +2022,11 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           mounted &&
           identical(widget.controller, controller) &&
           plan.isOwnerCurrent();
-      if (!receiptOwnerCurrent() || _requestGeneration != refreshGeneration)
+      if (!mounted ||
+          !receiptOwnerCurrent() ||
+          _requestGeneration != refreshGeneration) {
         return;
+      }
       if (!receipt.persistenceConfirmed) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -2513,20 +2516,23 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     if (!mounted ||
         !ownerGuard() ||
         !identical(widget.controller, controller) ||
-        controller.collectionUndoGeneration != expectedGeneration)
+        controller.collectionUndoGeneration != expectedGeneration) {
       return;
+    }
     try {
       final receipt = await history(redo, expectedGeneration, ownerGuard);
-      if (!mounted || !ownerGuard() || !receipt.current || !receipt.changed)
+      if (!mounted || !ownerGuard() || !receipt.current || !receipt.changed) {
         return;
+      }
       final generation = controller.collectionUndoGeneration;
       final refreshGeneration = _requestGeneration + 1;
       await _search(_searchController.text);
       if (!mounted ||
           !ownerGuard() ||
           _requestGeneration != refreshGeneration ||
-          controller.collectionUndoGeneration != generation)
+          controller.collectionUndoGeneration != generation) {
         return;
+      }
       if (!receipt.persistenceConfirmed) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

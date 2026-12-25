@@ -1459,8 +1459,9 @@ final class CollectionCardBrowserController
       }
       final services = _coreServicesFor(backend);
       final config = await services.getAllConfig();
-      if (!(verifyOwner?.call() ?? true))
+      if (!(verifyOwner?.call() ?? true)) {
         throw StateError('Browser search was superseded');
+      }
       final decoded = config.json.isEmpty
           ? null
           : jsonDecode(utf8.decode(config.json));
@@ -5740,8 +5741,9 @@ final class CollectionCardBrowserController
     final before = core
         ? await collections.withCoreCollection((owner, _) async {
             verify();
-            if (!identical(owner, backend))
+            if (!identical(owner, backend)) {
               throw StateError('Collection changed');
+            }
             return coreCapture(_coreServicesFor(owner));
           }, exclusive: true)
         : await collections.withCapturedSqliteCollection(
@@ -5780,8 +5782,9 @@ final class CollectionCardBrowserController
         final guard = sqliteHistory;
         if (guard == null ||
             guard.generation != expectedGeneration ||
-            guard.redo != redo)
+            guard.redo != redo) {
           throw StateError('Collection history changed');
+        }
         final result = await collections.withCapturedSqliteCollection(
           profile!,
           storage!,
@@ -5885,8 +5888,9 @@ final class CollectionCardBrowserController
         if (core) {
           return collections.withCoreCollection((owner, _) async {
             verify();
-            if (!identical(owner, backend))
+            if (!identical(owner, backend)) {
               throw StateError('Collection changed');
+            }
             final services = _coreServicesFor(owner);
             equalToBefore(await coreCapture(services));
             verify();

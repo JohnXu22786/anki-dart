@@ -1323,19 +1323,21 @@ GraphsResponse localStatisticsReport(
         }
       }
     }
-    final seconds = entry.id.value.toInt() ~/ 1000 - cutoff;
-    if (seconds >= 0 ||
-        (days > 0 && seconds < -(days + 1) * Duration.secondsPerDay)) {
-      continue;
-    }
-    final reviewSeconds = seconds + cutoff;
+    // Retention shares Core's raw inclusive revlog bound, not the
+    // second-truncated summary bound. Keep the other graphs unchanged.
+    final reviewSeconds = idMillis ~/ millisecondsPerSecond;
     final intervalEligible =
         entry.reviewKind == RevlogReviewKind.review ||
         entry.lastInterval <= -Duration.secondsPerDay ||
         entry.lastInterval >= 1;
-    if (entry.hasRatingAndAffectsScheduling && intervalEligible) {
+    if (idMillis >= reviewStartMillis &&
+        entry.hasRatingAndAffectsScheduling &&
+        intervalEligible) {
       for (final (name, start, end) in retentionRanges) {
-        if (reviewSeconds < start || reviewSeconds >= end) continue;
+        if (reviewSeconds < BigInt.from(start) ||
+            reviewSeconds >= BigInt.from(end)) {
+          continue;
+        }
         final period = retentionPeriods[name]!;
         final young = entry.lastInterval < 21;
         if (entry.buttonChosen == 1) {
@@ -1350,6 +1352,11 @@ GraphsResponse localStatisticsReport(
           period.maturePassed++;
         }
       }
+    }
+    final seconds = entry.id.value.toInt() ~/ 1000 - cutoff;
+    if (seconds >= 0 ||
+        (days > 0 && seconds < -(days + 1) * Duration.secondsPerDay)) {
+      continue;
     }
     final offset = seconds ~/ Duration.secondsPerDay;
     final today = seconds >= -Duration.secondsPerDay;

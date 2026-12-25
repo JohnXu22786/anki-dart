@@ -515,6 +515,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                     : Text(strings.localNoCards),
                 if (report.hasEases() || report.hasFutureDue())
                   _localEaseGraph(report),
+                ..._localRetentionCharts(strings, report, _days),
               ],
             );
           }
@@ -676,6 +677,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                   ),
                 if (report.hasButtons())
                   ..._buttonCharts(strings, report, _localAnswerChart),
+                ..._localRetentionCharts(strings, report, _days),
                 if (report.hasEases() || report.hasFutureDue())
                   _localEaseGraph(report),
                 if (report.hasIntervals())
@@ -966,6 +968,69 @@ List<Widget> _buttonCharts(
   return widgets;
 }
 
+List<Widget> _retentionCharts(
+  AppLocalizations strings,
+  GraphsResponse report,
+  _StatisticChartBuilder chart,
+) {
+  final widgets = <Widget>[];
+  final retention = report.trueRetention;
+  final retentionPeriods =
+      <(String, GraphsResponse_TrueRetentionStats_TrueRetention)>[
+        (strings.statisticsPeriodToday, retention.today),
+        (strings.statisticsPeriodYesterday, retention.yesterday),
+        (strings.statisticsPeriodWeek, retention.week),
+        (strings.statisticsPeriodMonth, retention.month),
+        (strings.statisticsPeriodYear, retention.year),
+        (strings.statisticsPeriodAllTime, retention.allTime),
+      ];
+  for (final (period, value) in retentionPeriods) {
+    widgets.add(
+      chart('${strings.statisticsTrueRetentionGraph} · $period', [
+        MapEntry(
+          '${strings.statisticsTypeYoung} · ${strings.statisticsRetentionPassed}',
+          value.youngPassed,
+        ),
+        MapEntry(
+          '${strings.statisticsTypeYoung} · ${strings.statisticsRetentionFailed}',
+          value.youngFailed,
+        ),
+        MapEntry(
+          '${strings.statisticsTypeMature} · ${strings.statisticsRetentionPassed}',
+          value.maturePassed,
+        ),
+        MapEntry(
+          '${strings.statisticsTypeMature} · ${strings.statisticsRetentionFailed}',
+          value.matureFailed,
+        ),
+      ]),
+    );
+  }
+  return widgets;
+}
+
+List<Widget> _localRetentionCharts(
+  AppLocalizations strings,
+  GraphsResponse report,
+  int days,
+) {
+  if (!report.hasTrueRetention()) {
+    return [
+      Card(
+        child: ListTile(
+          title: Text(strings.statisticsTrueRetentionGraph),
+          subtitle: const Text('True retention unavailable for this report'),
+        ),
+      ),
+    ];
+  }
+  return [
+    if (days > 0)
+      const Text('All time shows the history included in this report.'),
+    ..._retentionCharts(strings, report, _localAnswerChart),
+  ];
+}
+
 StatisticsBarChart _localAnswerChart(
   String title,
   List<MapEntry<String, num>> values,
@@ -1105,38 +1170,7 @@ List<Widget> _graphWidgets(
 
   widgets.addAll(_buttonCharts(strings, report, chart));
 
-  final retention = report.trueRetention;
-  final retentionPeriods =
-      <(String, GraphsResponse_TrueRetentionStats_TrueRetention)>[
-        (strings.statisticsPeriodToday, retention.today),
-        (strings.statisticsPeriodYesterday, retention.yesterday),
-        (strings.statisticsPeriodWeek, retention.week),
-        (strings.statisticsPeriodMonth, retention.month),
-        (strings.statisticsPeriodYear, retention.year),
-        (strings.statisticsPeriodAllTime, retention.allTime),
-      ];
-  for (final (period, value) in retentionPeriods) {
-    widgets.add(
-      chart('${strings.statisticsTrueRetentionGraph} · $period', [
-        MapEntry(
-          '${strings.statisticsTypeYoung} · ${strings.statisticsRetentionPassed}',
-          value.youngPassed,
-        ),
-        MapEntry(
-          '${strings.statisticsTypeYoung} · ${strings.statisticsRetentionFailed}',
-          value.youngFailed,
-        ),
-        MapEntry(
-          '${strings.statisticsTypeMature} · ${strings.statisticsRetentionPassed}',
-          value.maturePassed,
-        ),
-        MapEntry(
-          '${strings.statisticsTypeMature} · ${strings.statisticsRetentionFailed}',
-          value.matureFailed,
-        ),
-      ]),
-    );
-  }
+  widgets.addAll(_retentionCharts(strings, report, chart));
 
   final inactive = report.cardCounts.excludingInactive;
   widgets.add(

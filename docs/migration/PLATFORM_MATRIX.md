@@ -326,7 +326,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（119）
+## PARTIAL（120）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -382,6 +382,7 @@
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen.dart:983–984 插入控件受 canManageTemplates 限制
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 共享 Flutter 管理类型入口支持原生 Core 复制；新类型取得新 ID，Core 后续默认类型移至副本而当前草稿不变。重命名与本地 SQLite/Web 复制尚未接入，其他设备待验。
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — Android支持多选、逐个删除并聚合异常；Dart无批量管理页
+- [A13-26](areas/A13.md) 字段语言提示 — Flutter 普通 TextField.hintLocales 接收可表示的 BCP47 提示；不强制 IME 或改写 metadata。实际验证限 Linux Flutter 文件 SQLite 与 Widget；Android 8 项通用验收、Linux/Core 14+8 和 Web 三浏览器基线不是本功能设备/Core/Web 验证。iOS 未运行。
 - [A14-06](areas/A14.md) 应用字段过滤器：text、cloze、cloze-only、hint — browser_card_template_renderer.dart:550–553 本地拒绝 MathJax 填空及图片遮挡，Core 路径独立
 - [A14-07](areas/A14.md) 输入答案过滤及比对 — 消费 type:nosuggest 标记不证明本地过滤器能生成该标记
 - [A14-13](areas/A14.md) 卡片脚本与 AnkiDroidJsAPI 方法可调用性 — Android卡片脚本可请求丰富的native API；Dart预览只能显示答案/播放音频，以上方法在此沙箱不可用
@@ -448,14 +449,13 @@
 - [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — Flutter 控件的受控历史恢复与搜索竞态已测；真实后端和设备上的查询、选择及持久化仍待验收。
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — Android日志与Dart错误通道、用户反馈方式不同
 
-## MISSING（15）
+## MISSING（14）
 
 - [A13-21](areas/A13.md) 新增字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-22](areas/A13.md) 删除字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-23](areas/A13.md) 改字段名 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-24](areas/A13.md) 重排字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-25](areas/A13.md) 修改排序字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
-- [A13-26](areas/A13.md) 字段语言提示 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A14-17](areas/A14.md) 卡片脚本 API · 握手及计数 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A14-18](areas/A14.md) 卡片脚本 API · 评分前操作 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A14-19](areas/A14.md) 卡片脚本 API · 卡片和牌组数据 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用

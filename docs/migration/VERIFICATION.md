@@ -334,7 +334,7 @@
 - [A02-03](areas/A02.md) 选项页显示正常、空队列及祝贺状态 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-04](areas/A02.md) 祝贺页继续自定义学习或返回牌组 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A03-11](areas/A03.md) 创建预设、另存为新预设、重命名和删除预设 — 没有发现覆盖上述四种实际预设生命周期的测试
-- [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — 无该切换操作的实际页面/数据库测试证据
+- [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — [#646 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51721265244/job/159888248158)（1437 通过、2 跳过）：真实 SQLite 普通牌组选项显示当前预设和准确关联牌组列表/数量，宽 ID、名称、父子牌组、过滤牌组排除、当前牌组标记；取消及只读列表数据不变，原选项保存后仍可用且只更新原预设；同资料库生命周期及跨资料库过期操作拒绝，冷重开验证；实际 Widget 错误重试/异常空结果/不可用区分。[SQLite adapter](https://github.com/JohnXu22786/anki-dart/actions/runs/51721265244/job/159888248030) 624 通过，[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51721265244/job/159888248105) 14 Core 与 8 通用验收，[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51721265244/job/159888248005) 三浏览器、Android 8 通用验收通过；非本功能跨平台实测。仍需实现切换预设、保存精确 deck config id 并验证筛选牌组不误入、原生 Core 关联列表及各端真实操作；未实测 Web 该功能或 Apple 宿主。
 - [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — 静态追踪；未运行
 - [A05-15](areas/A05.md) 浏览器批量手动评分限制 — 静态追踪；未运行
 - [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 静态检索；未运行

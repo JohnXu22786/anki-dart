@@ -77,6 +77,92 @@ abstract interface class StatisticsMediaProvider {
   Future<void> restoreMediaTrash();
 }
 
+/// App-local report metadata captured with the same scheduler snapshot.
+/// UTC date components represent a calendar day, not a timestamp for review.
+final class StatisticsReportSnapshot {
+  StatisticsReportSnapshot(
+    this.response, {
+    this.learningDayUtc,
+    Map<int, int>? allCalendarCounts,
+  }) : allCalendarCounts = allCalendarCounts == null
+           ? null
+           : Map.unmodifiable(allCalendarCounts);
+  final GraphsResponse response;
+  final DateTime? learningDayUtc;
+  final Map<int, int>? allCalendarCounts;
+}
+
+/// Optional capability; existing Core providers retain their wire API.
+abstract interface class StatisticsReportSnapshotProvider {
+  LocalStatisticsRouteAdmission captureLocalStatisticsRoute(
+    String? visibleProfileId,
+  );
+  Future<StatisticsReportSnapshot> loadStatisticsSnapshot({
+    String search,
+    int days,
+    bool allCalendarHistory,
+  });
+}
+
+/// Bound once at local Statistics route admission, never rebound on refresh.
+final class LocalStatisticsRouteAdmission {
+  const LocalStatisticsRouteAdmission(this.isCurrent, this.changes);
+  final bool Function() isCurrent;
+  final Stream<Object> changes;
+
+  void Function(String)? bindSearch(void Function(String)? callback) {
+    if (callback == null) return null;
+    return (query) {
+      if (isCurrent()) callback(query);
+    };
+  }
+
+  void requireCurrent() {
+    if (!isCurrent()) {
+      throw UnsupportedError(
+        'Statistics collection changed; reopen Statistics.',
+      );
+    }
+  }
+
+  Future<T> read<T>(Future<T> Function() operation) async {
+    requireCurrent();
+    try {
+      final value = await operation();
+      requireCurrent();
+      return value;
+    } catch (_) {
+      requireCurrent();
+      rethrow;
+    }
+  }
+}
+
+/// Use the scheduler's fixed offset at admission, not a later local clock or
+/// the timezone offset at the cutoff. Calendar arithmetic uses UTC dates.
+DateTime? localStatisticsLearningDay(int cutoff, int minutesEast) {
+  final millis = BigInt.from(cutoff) * BigInt.from(1000);
+  if (millis.abs() > BigInt.from(8640000000000000) ||
+      minutesEast < -1440 ||
+      minutesEast > 1440) {
+    return null;
+  }
+  try {
+    final wallCutoff = DateTime.fromMillisecondsSinceEpoch(
+      millis.toInt(),
+      isUtc: true,
+    ).add(Duration(minutes: minutesEast));
+    final day = DateTime.utc(
+      wallCutoff.year,
+      wallCutoff.month,
+      wallCutoff.day,
+    ).subtract(const Duration(days: 1));
+    return day.year >= 1 && day.year <= 9999 ? day : null;
+  } on ArgumentError {
+    return null;
+  }
+}
+
 /// Findings returned by Core MediaService.CheckMedia.
 final class MediaCheckResponse {
   const MediaCheckResponse({
@@ -635,14 +721,16 @@ bool _isRemoteMedia(String name) =>
 /// added cards, intervals, future due, hourly answers, answer buttons and
 /// true retention and SM-2 ease. Stability, difficulty and retrievability require Core.
 final class CollectionStatisticsMediaProvider
-    implements StatisticsMediaProvider {
+    implements StatisticsMediaProvider, StatisticsReportSnapshotProvider {
   const CollectionStatisticsMediaProvider(
     this._collections, {
     this._localOffsetSecondsForNow,
+    this.now,
   });
 
   final CollectionRuntime _collections;
   final int Function(DateTime)? _localOffsetSecondsForNow;
+  final DateTime Function()? now;
 
   @override
   bool get isCoreStatisticsAvailable => _collections.coreOwnsCollection;
@@ -684,6 +772,43 @@ final class CollectionStatisticsMediaProvider
   Future<GraphsResponse> loadStatisticsReport({
     String search = '',
     int days = 31,
+  }) async =>
+      (await loadStatisticsSnapshot(search: search, days: days)).response;
+
+  @override
+  LocalStatisticsRouteAdmission captureLocalStatisticsRoute(
+    String? visibleProfileId,
+  ) {
+    final storage = _collections.storage;
+    final profile = _collections.openProfileId;
+    final lifecycle = _collections.pendingCollectionLifecycle;
+    final epoch = _collections.sqliteViewEpoch;
+    final ready =
+        profile != null &&
+        profile.value == visibleProfileId &&
+        storage != null &&
+        _collections.sqliteViewReady &&
+        !_collections.sqliteViewTransitionPending;
+    return LocalStatisticsRouteAdmission(
+      () =>
+          ready &&
+          !_collections.coreOwnsCollection &&
+          _collections.isInitialized &&
+          _collections.sqliteViewReady &&
+          !_collections.sqliteViewTransitionPending &&
+          _collections.openProfileId == profile &&
+          identical(_collections.storage, storage) &&
+          identical(_collections.pendingCollectionLifecycle, lifecycle) &&
+          identical(_collections.sqliteViewEpoch, epoch),
+      _collections.sqliteViewChanges,
+    );
+  }
+
+  @override
+  Future<StatisticsReportSnapshot> loadStatisticsSnapshot({
+    String search = '',
+    int days = 31,
+    bool allCalendarHistory = false,
   }) async {
     if (!_collections.coreOwnsCollection) {
       final storage = _collections.storage;
@@ -708,8 +833,12 @@ final class CollectionStatisticsMediaProvider
       }
 
       requireCurrentOwner();
-      final now = DateTime.now();
+      final now = this.now?.call() ?? DateTime.now();
       final timing = storage.timingTodayForNow(now: now);
+      final learningDay = localStatisticsLearningDay(
+        timing.nextDayAt,
+        now.toLocal().timeZoneOffset.inMinutes,
+      );
       late final StatisticsReportCardData cards;
       try {
         cards = await storage.statisticsCardsForReport(search, now: now);
@@ -718,7 +847,8 @@ final class CollectionStatisticsMediaProvider
         rethrow;
       }
       requireCurrentOwner();
-      return localStatisticsReport(
+      final allCalendarCounts = allCalendarHistory ? <int, int>{} : null;
+      final response = localStatisticsReport(
         storage.revlog.getAllRevlogEntriesInCardOrder(),
         scheduledCards: cards.scheduledCards,
         easeCards: cards.easeCards,
@@ -728,6 +858,13 @@ final class CollectionStatisticsMediaProvider
         nextDayAt: timing.nextDayAt,
         daysElapsed: timing.daysElapsed,
         localOffsetSeconds: _localOffsetSecondsForNow?.call(now),
+        allCalendarCounts: allCalendarCounts,
+      );
+      requireCurrentOwner();
+      return StatisticsReportSnapshot(
+        response,
+        learningDayUtc: learningDay,
+        allCalendarCounts: allCalendarCounts,
       );
     }
     final bytes = await _call(
@@ -735,7 +872,7 @@ final class CollectionStatisticsMediaProvider
       _graphsMethodId,
       GraphsRequest(search: search, days: days).writeToBuffer(),
     );
-    return GraphsResponse.fromBuffer(bytes);
+    return StatisticsReportSnapshot(GraphsResponse.fromBuffer(bytes));
   }
 
   @override
@@ -1142,6 +1279,7 @@ GraphsResponse localStatisticsReport(
   Map<Int64, StatisticsEaseCard>? easeCards,
   int? daysElapsed,
   int? localOffsetSeconds,
+  Map<int, int>? allCalendarCounts,
 }) {
   // Only actual selected scheduling data can establish known future due.
   // Legacy/pure callers without it keep that graph absent.
@@ -1355,17 +1493,20 @@ GraphsResponse localStatisticsReport(
     }
     final seconds = entry.id.value.toInt() ~/ 1000 - cutoff;
     if (seconds >= 0 ||
-        (days > 0 && seconds < -(days + 1) * Duration.secondsPerDay)) {
-      continue;
-    }
-    final offset = seconds ~/ Duration.secondsPerDay;
-    final today = seconds >= -Duration.secondsPerDay;
-    if (entry.buttonChosen < 1 ||
+        entry.buttonChosen < 1 ||
         entry.buttonChosen > 4 ||
         entry.reviewKind == RevlogReviewKind.manual ||
         entry.reviewKind == RevlogReviewKind.rescheduled) {
       continue;
     }
+    final offset = seconds ~/ Duration.secondsPerDay;
+    // The calendar can retain the same eligible daily buckets for all history
+    // without expanding any other graph or the existing finite report range.
+    allCalendarCounts?.update(offset, (count) => count + 1, ifAbsent: () => 1);
+    if (days > 0 && seconds < -(days + 1) * Duration.secondsPerDay) {
+      continue;
+    }
+    final today = seconds >= -Duration.secondsPerDay;
     if (today) {
       if (entry.lastInterval >= 21) {
         summary.matureCount++;

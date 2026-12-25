@@ -217,6 +217,7 @@ final class CollectionDeckPickerRepository
         DeckPickerDatabaseCheckTargetProvider,
         DeckPickerDatabaseCheckCapacityTargetProvider,
         StatisticsMediaProvider,
+        StatisticsReportSnapshotProvider,
         EmptyCardsReceiptProvider {
   @override
   bool get isCoreStatisticsAvailable => collections.coreOwnsCollection;
@@ -237,6 +238,24 @@ final class CollectionDeckPickerRepository
   }) =>
       CollectionStatisticsMediaProvider(collections)
           .loadStatisticsReport(search: search, days: days);
+
+  @override
+  LocalStatisticsRouteAdmission captureLocalStatisticsRoute(
+    String? visibleProfileId,
+  ) =>
+      CollectionStatisticsMediaProvider(collections)
+          .captureLocalStatisticsRoute(visibleProfileId);
+
+  @override
+  Future<StatisticsReportSnapshot> loadStatisticsSnapshot({
+    String search = '',
+    int days = 31,
+    bool allCalendarHistory = false,
+  }) => CollectionStatisticsMediaProvider(collections).loadStatisticsSnapshot(
+    search: search,
+    days: days,
+    allCalendarHistory: allCalendarHistory,
+  );
 
   @override
   Future<GraphPreferences> loadGraphPreferences() =>

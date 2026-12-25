@@ -102,6 +102,10 @@ final class StatisticsReviewCalendar extends StatelessWidget {
     this.onSearch,
     this.rolloverHour = 0,
     this.now,
+    this.calendarAnchorUtc,
+    this.windowFirstOffset,
+    this.windowLastOffset,
+    this.globalMaxCount,
     super.key,
   });
 
@@ -112,19 +116,30 @@ final class StatisticsReviewCalendar extends StatelessWidget {
   final ValueChanged<String>? onSearch;
   final int rolloverHour;
   final DateTime? now;
+  // Only the bounded local calendar supplies this explicit date window.
+  final DateTime? calendarAnchorUtc;
+  final int? windowFirstOffset;
+  final int? windowLastOffset;
+  final int? globalMaxCount;
 
   @override
   Widget build(BuildContext context) {
-    final firstOffset = dayCounts.isEmpty
-        ? 0
-        : dayCounts.keys.reduce((a, b) => a < b ? a : b);
-    final lastOffset = dayCounts.keys.fold<int>(
-      0,
-      (latest, offset) => latest > offset ? latest : offset,
-    );
-    final today = DateUtils.dateOnly(
-      (now ?? DateTime.now()).subtract(Duration(hours: rolloverHour)),
-    );
+    final firstOffset =
+        windowFirstOffset ??
+        (dayCounts.isEmpty
+            ? 0
+            : dayCounts.keys.reduce((a, b) => a < b ? a : b));
+    final lastOffset =
+        windowLastOffset ??
+        dayCounts.keys.fold<int>(
+          0,
+          (latest, offset) => latest > offset ? latest : offset,
+        );
+    final today =
+        calendarAnchorUtc ??
+        DateUtils.dateOnly(
+          (now ?? DateTime.now()).subtract(Duration(hours: rolloverHour)),
+        );
     final start = today.add(Duration(days: firstOffset));
     final dayIndex = switch (firstDayOfWeek) {
       GraphPreferences_Weekday.MONDAY => 1,
@@ -136,7 +151,9 @@ final class StatisticsReviewCalendar extends StatelessWidget {
     final leading = (startWeekday - dayIndex + 7) % 7;
     final dayCount = lastOffset - firstOffset + 1;
     final cellCount = ((leading + dayCount + 6) ~/ 7) * 7;
-    final maxCount = dayCounts.values.fold<int>(0, (a, b) => a > b ? a : b);
+    final maxCount =
+        globalMaxCount ??
+        dayCounts.values.fold<int>(0, (a, b) => a > b ? a : b);
     final labels = [
       for (var index = 0; index < 7; index++)
         weekdayLabels[(dayIndex + index) % 7],
@@ -156,10 +173,18 @@ final class StatisticsReviewCalendar extends StatelessWidget {
                 for (final label in labels)
                   Expanded(
                     child: Center(
-                      child: Text(
-                        label,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
+                      child: calendarAnchorUtc == null
+                          ? Text(
+                              label,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            )
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                label,
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ),
                     ),
                   ),
               ],
@@ -183,11 +208,14 @@ final class StatisticsReviewCalendar extends StatelessWidget {
                 final count = dayCounts[offset] ?? 0;
                 final intensity = maxCount == 0 ? 0.0 : count / maxCount;
                 final date = start.add(Duration(days: offset - firstOffset));
+                final dateLabel = calendarAnchorUtc == null
+                    ? '${date.year}-${date.month}-${date.day}'
+                    : _calendarDateLabel(date);
                 return Tooltip(
-                  message: '${date.year}-${date.month}-${date.day}: $count',
+                  message: '$dateLabel: $count',
                   child: Semantics(
                     button: count > 0 && onSearch != null,
-                    label: '${date.year}-${date.month}-${date.day}: $count',
+                    label: '$dateLabel: $count',
                     child: InkWell(
                       onTap: count == 0 || onSearch == null
                           ? null
@@ -204,10 +232,20 @@ final class StatisticsReviewCalendar extends StatelessWidget {
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Center(
-                          child: Text(
-                            '${date.day}',
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
+                          child: calendarAnchorUtc == null
+                              ? Text(
+                                  '${date.day}',
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                )
+                              : FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${date.day}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall,
+                                  ),
+                                ),
                         ),
                       ),
                     ),
@@ -218,6 +256,137 @@ final class StatisticsReviewCalendar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+String _calendarDateLabel(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
+
+/// Local-only paginator. Counts are the already computed Reviews.count buckets;
+/// every page shares the same relative-date anchor and maximum intensity.
+/// No per-day Core search or GraphPreferences are implied by this local view.
+final class LocalStatisticsReviewCalendar extends StatefulWidget {
+  const LocalStatisticsReviewCalendar({
+    required this.title,
+    required this.learningDayUtc,
+    required this.requestedDays,
+    required this.weekdayLabels,
+    required this.dayCounts,
+    super.key,
+  });
+
+  final String title;
+  final DateTime? learningDayUtc;
+  final int requestedDays;
+  final List<String> weekdayLabels;
+  final Map<int, int> dayCounts;
+
+  @override
+  State<LocalStatisticsReviewCalendar> createState() =>
+      _LocalStatisticsReviewCalendarState();
+}
+
+final class _LocalStatisticsReviewCalendarState
+    extends State<LocalStatisticsReviewCalendar> {
+  static const _pageDays = 84;
+  int _page = 0;
+
+  @override
+  void didUpdateWidget(covariant LocalStatisticsReviewCalendar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.learningDayUtc != widget.learningDayUtc ||
+        oldWidget.requestedDays != widget.requestedDays ||
+        oldWidget.dayCounts.length != widget.dayCounts.length ||
+        oldWidget.dayCounts.entries.any(
+          (entry) => widget.dayCounts[entry.key] != entry.value,
+        )) {
+      _page = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final anchor = widget.learningDayUtc;
+    Widget unavailable() => Card(
+      child: ListTile(
+        title: Text(widget.title),
+        subtitle: const Text('Review calendar unavailable for this report'),
+      ),
+    );
+    if (anchor == null ||
+        !anchor.isUtc ||
+        anchor.year < 1 ||
+        anchor.year > 9999 ||
+        widget.requestedDays < 0 ||
+        widget.dayCounts.entries.any(
+          (entry) => entry.key > 0 || entry.value < 0,
+        )) {
+      return unavailable();
+    }
+    final nominalFirst = widget.requestedDays == 0
+        ? 0
+        : 1 - widget.requestedDays;
+    final first = widget.dayCounts.keys.fold<int>(
+      nominalFirst,
+      (a, b) => a < b ? a : b,
+    );
+    // Bound before constructing a Duration (including on web). Preserve all
+    // representable history, but reject malformed/unrenderable dates locally.
+    final earliest = DateTime.utc(1).difference(anchor).inDays;
+    if (first < earliest) return unavailable();
+    final lastPage = (-first) ~/ _pageDays;
+    final page = _page.clamp(0, lastPage).toInt();
+    final end = -page * _pageDays;
+    final start = math.max(first, end - _pageDays + 1);
+    final startDate = anchor.add(Duration(days: start));
+    final endDate = anchor.add(Duration(days: end));
+    final maxCount = widget.dayCounts.values.fold<int>(
+      0,
+      (a, b) => a > b ? a : b,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatisticsReviewCalendar(
+          title: widget.title,
+          dayCounts: widget.dayCounts,
+          firstDayOfWeek: GraphPreferences_Weekday.SUNDAY,
+          weekdayLabels: widget.weekdayLabels,
+          calendarAnchorUtc: anchor,
+          windowFirstOffset: start,
+          windowLastOffset: end,
+          globalMaxCount: maxCount,
+        ),
+        Center(
+          child: Text(
+            '${_calendarDateLabel(startDate)} – ${_calendarDateLabel(endDate)}',
+          ),
+        ),
+        if (maxCount == 0)
+          const Center(child: Text('No reviews in this report')),
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            TextButton(
+              key: const ValueKey('local-review-calendar-older'),
+              onPressed: start > first
+                  ? () => setState(() => _page = page + 1)
+                  : null,
+              child: const Text('Older'),
+            ),
+            TextButton(
+              key: const ValueKey('local-review-calendar-newer'),
+              onPressed: page > 0
+                  ? () => setState(() => _page = page - 1)
+                  : null,
+              child: const Text('Newer'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

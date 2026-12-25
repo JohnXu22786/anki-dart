@@ -13,6 +13,8 @@ import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/statistics_media_repository.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks_proto;
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
+    as scheduler_proto;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:anki_search_parser/anki_search_parser.dart' show deckSearch;
@@ -54,6 +56,833 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('calendar date anchor follows captured cutoff fixed offset across years and DST dates', () {
+    int secs(DateTime date) => date.millisecondsSinceEpoch ~/ 1000;
+    expect(
+      localStatisticsLearningDay(secs(DateTime.utc(2026, 1, 1, 0)), 240),
+      DateTime.utc(2025, 12, 31),
+    );
+    expect(
+      localStatisticsLearningDay(secs(DateTime.utc(2026, 3, 8, 9)), -300),
+      DateTime.utc(2026, 3, 7),
+    );
+    expect(
+      localStatisticsLearningDay(secs(DateTime.utc(2026, 3, 9, 8)), -240),
+      DateTime.utc(2026, 3, 8),
+    );
+    expect(
+      localStatisticsLearningDay(secs(DateTime.utc(2026, 11, 1, 8)), -240),
+      DateTime.utc(2026, 10, 31),
+    );
+    expect(
+      localStatisticsLearningDay(secs(DateTime.utc(2026, 11, 2, 9)), -300),
+      DateTime.utc(2026, 11, 1),
+    );
+    expect(localStatisticsLearningDay(8640000000001, 0), isNull);
+    expect(localStatisticsLearningDay(-8640000000001, 0), isNull);
+    expect(localStatisticsLearningDay(0, 1441), isNull);
+    expect(localStatisticsLearningDay(0, -1441), isNull);
+    expect(localStatisticsLearningDay(secs(DateTime.utc(1, 1, 1)), 0), isNull);
+    expect(
+      localStatisticsLearningDay(secs(DateTime.utc(1, 1, 2)), 0),
+      DateTime.utc(1),
+    );
+    expect(
+      localStatisticsLearningDay(secs(DateTime.utc(10000, 1, 2)), 0),
+      isNull,
+    );
+  });
+
+  testWidgets(
+    'local Calendar zero, omitted, unrepresentable and failed report stay distinct',
+    (tester) async {
+      final anchor = DateTime.utc(2026, 3, 9);
+      final pending = <Completer<StatisticsReportSnapshot>>[];
+      Future<StatisticsReportSnapshot> load(
+        String search,
+        int days,
+        bool allCalendarHistory,
+      ) {
+        final completer = Completer<StatisticsReportSnapshot>();
+        pending.add(completer);
+        return completer.future;
+      }
+
+      await tester.pumpWidget(
+        _app(() async => [], reportNotice: 'Local', loadReportSnapshot: load),
+      );
+      await tester.pump();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(StatisticsScreen)),
+      )!;
+      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      expect(find.byType(StatisticsReviewCalendar), findsNothing);
+      pending.last.complete(
+        StatisticsReportSnapshot(
+          GraphsResponse(
+            reviews: GraphsResponse_ReviewCountsAndTimes(),
+            today: GraphsResponse_Today(answerCount: 0),
+          ),
+          learningDayUtc: anchor,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No reviews in this report'), findsOneWidget);
+      expect(find.byTooltip('2026-03-09: 0'), findsOneWidget);
+      Future<void> refresh() async {
+        await tester.tap(find.byTooltip(strings.refreshDecks).first);
+        await tester.pump();
+        expect(find.byType(StatisticsReviewCalendar), findsNothing);
+      }
+
+      await refresh();
+      pending.last.complete(
+        StatisticsReportSnapshot(GraphsResponse(), learningDayUtc: anchor),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Review calendar unavailable for this report'),
+        findsOneWidget,
+      );
+      expect(find.text('No reviews in this report'), findsNothing);
+      await refresh();
+      pending.last.complete(
+        StatisticsReportSnapshot(
+          GraphsResponse(
+            reviews: GraphsResponse_ReviewCountsAndTimes(
+              count: {
+                -2147483648: GraphsResponse_ReviewCountsAndTimes_Reviews(
+                  learn: 1,
+                ),
+              },
+            ),
+            added: GraphsResponse_Added(added: {0: 2}),
+          ),
+          learningDayUtc: anchor,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Review calendar unavailable for this report'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
+            .any((chart) => chart.title == strings.statisticsAddedGraph),
+        isTrue,
+      );
+      await refresh();
+      pending.last.completeError(
+        StateError('Statistics collection was superseded'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(strings.statisticsReportFailed), findsOneWidget);
+      expect(find.byType(StatisticsReviewCalendar), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'bounded local Calendar displays Gregorian dates across DST and narrow large fonts',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(280, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MediaQuery(
+                data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+                child: LocalStatisticsReviewCalendar(
+                  title: 'Calendar',
+                  learningDayUtc: DateTime.utc(2026, 3, 9),
+                  requestedDays: 7,
+                  weekdayLabels: const [
+                    'Sunday',
+                    'Monday',
+                    'Tuesday',
+                    'Wednesday',
+                    'Thursday',
+                    'Friday',
+                    'Saturday',
+                  ],
+                  dayCounts: const {0: 3, -1: 1, -2: 2},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('2026-03-09: 3'), findsOneWidget);
+      expect(find.byTooltip('2026-03-08: 1'), findsOneWidget);
+      expect(find.byTooltip('2026-03-07: 2'), findsOneWidget);
+      expect(
+        tester
+            .widget<StatisticsReviewCalendar>(
+              find.byType(StatisticsReviewCalendar),
+            )
+            .globalMaxCount,
+        3,
+      );
+    },
+  );
+
+  testWidgets(
+    'all calendar history has a bounded page and resets after range changes',
+    (tester) async {
+      final anchor = DateTime.utc(2026, 1, 1);
+      Widget app(Map<int, int> counts, int range) => MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: LocalStatisticsReviewCalendar(
+              title: 'Calendar',
+              learningDayUtc: anchor,
+              requestedDays: range,
+              weekdayLabels: const [
+                'Sun',
+                'Mon',
+                'Tue',
+                'Wed',
+                'Thu',
+                'Fri',
+                'Sat',
+              ],
+              dayCounts: counts,
+            ),
+          ),
+        ),
+      );
+      final history = {for (var i = 0; i < 4000; i++) -i: i + 1};
+      await tester.pumpWidget(app(history, 0));
+      StatisticsReviewCalendar graph() =>
+          tester.widget<StatisticsReviewCalendar>(
+            find.byType(StatisticsReviewCalendar),
+          );
+      expect(graph().windowFirstOffset, -83);
+      expect(graph().globalMaxCount, 4000);
+      final older = find.byKey(const ValueKey('local-review-calendar-older'));
+      await tester.ensureVisible(older);
+      await tester.pumpAndSettle();
+      expect(older.hitTestable(), findsOneWidget);
+      await tester.tap(older.hitTestable());
+      await tester.pumpAndSettle();
+      expect(graph().windowFirstOffset, -167);
+      expect(graph().windowLastOffset, -84);
+      expect(graph().globalMaxCount, 4000);
+      await tester.pumpWidget(app(const {0: 1}, 7));
+      await tester.pumpAndSettle();
+      expect(graph().windowFirstOffset, -6);
+      expect(graph().windowLastOffset, 0);
+      expect(
+        tester
+            .widget<TextButton>(
+              find.byKey(const ValueKey('local-review-calendar-newer')),
+            )
+            .onPressed,
+        isNull,
+      );
+    },
+  );
+
+  testWidgets(
+    'actual local calendar uses captured scheduler date, filters and history pages',
+    (tester) async {
+      const day = 86400;
+      final fixture = _RetentionFixtureAsync(tester);
+      final directory = io.Directory.systemTemp.createTempSync(
+        'anki-calendar-',
+      );
+      final filename = '${directory.path}/collection.anki2';
+      final wallNow = DateTime.now();
+      final now = DateTime(wallNow.year, wallNow.month, wallNow.day + 1, 2);
+      final anchor = DateTime.utc(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(const Duration(days: 1));
+      late Database db;
+      late CollectionRuntime runtime;
+      late CollectionStatisticsMediaProvider repository;
+      late List<DeckPickerDeck> decks;
+      late Map<String, Object> baseline;
+      var created = false;
+      var closed = true;
+      final requests =
+          <(String, int, bool, Completer<StatisticsReportSnapshot>)>[];
+      var deckReads = 0;
+      late LocalStatisticsRouteAdmission admission;
+      Map<String, Object> snapshot(Database connection) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type'),
+          ('decks', 'id'),
+          ('deck_config', 'id'),
+          ('config', 'key'),
+        ])
+          table: [
+            for (final row in connection.select(
+              'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      Map<String, Object> cold([String? location]) {
+        final connection = sqlite3.open(
+          location ?? filename,
+          mode: OpenMode.readOnly,
+        );
+        try {
+          registerUnicaseCollation(connection);
+          return snapshot(connection);
+        } finally {
+          connection.close();
+        }
+      }
+
+      Future<void> open() async {
+        closed = false;
+        await runtime.openOrCreate(
+          ProfileId.defaultId,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+      }
+
+      try {
+        await fixture.action(
+          'construct local Calendar owner in real zone',
+          () async {
+            runtime = CollectionRuntime(
+              locationForProfile: (profile) async =>
+                  profile == ProfileId.defaultId
+                  ? filename
+                  : '${directory.path}/control.anki2',
+              createDriver: () async => CollectionSqliteDriver(
+                openDatabase: (path) => db = sqlite3.open(path),
+              ),
+            );
+            repository = CollectionStatisticsMediaProvider(
+              runtime,
+              now: () => now,
+            );
+            created = true;
+          },
+        );
+        await fixture.action('seed actual review calendar', () async {
+          await open();
+          final storage = runtime.storage!;
+          await storage.writeCollectionConfig('schedVer', 2);
+          await storage.writeCollectionConfig('rollover', 4);
+          expect(storage.readCollectionConfig('schedVer'), 2);
+          expect(storage.readCollectionConfig('rollover'), 4);
+          final parent = await storage.getOrCreateNormalDeck('Calendar parent');
+          final child = await storage.getOrCreateNormalDeck(
+            'Calendar parent::Child',
+          );
+          final filtered = storage.decks.addDeck(
+            models.Deck(
+              name: 'Calendar filtered',
+              kind: models.DeckKind.filtered(decks_proto.Deck_Filtered()),
+            ),
+          );
+          final control = await storage.getOrCreateNormalDeck(
+            'Calendar control',
+          );
+          decks = [
+            for (final deck in [parent, child, filtered, control])
+              DeckPickerDeck(id: deck.id.toInt(), name: deck.name),
+          ];
+          final basic = (await storage.getNotetypesByIds(
+            await storage.getAllNotetypeIds(),
+          )).firstWhere((type) => type.name == 'Basic');
+          final ids = <Int64>[];
+          for (final deck in [parent, child, filtered, control]) {
+            final note =
+                models.Note.newNote(
+                    basic,
+                    randomU64: () => BigInt.from(ids.length + 900),
+                  )
+                  ..setField(0, 'Calendar test ${ids.length}')
+                  ..setField(1, 'Answer')
+                  ..prepareForUpdate(basic, normalizeText: false);
+            await storage.addNote(note);
+            ids.add(
+              await storage.addCard(
+                models.Card.newCard(
+                  noteId: note.id,
+                  templateIdx: 0,
+                  deckId: deck.id,
+                  due: 0,
+                ),
+              ),
+            );
+          }
+          db.execute('UPDATE cards SET odid=? WHERE id=?', [
+            child.id.toInt(),
+            ids[2].toInt(),
+          ]);
+          final timing = storage.answerTimingForNow(now: now);
+          final cutoff = timing.nextDayAt;
+          expect(
+            cutoff,
+            DateTime(now.year, now.month, now.day, 4).millisecondsSinceEpoch ~/
+                1000,
+          );
+          await storage.answerCard(
+            cardId: ids[0],
+            rating: scheduler_proto.CardAnswer_Rating.GOOD,
+            millisecondsTaken: 120,
+            baseContext: const models.ReviewSchedulingContext(fuzzFactor: 0),
+            loadBalancerEnabled: false,
+            answerTiming: timing,
+          );
+          expect(
+            db.select('SELECT ease FROM revlog WHERE cid=?', [
+              ids[0].toInt(),
+            ]).single['ease'],
+            3,
+          );
+          for (final (index, millis, kind, rating) in [
+            (1, cutoff * 1000 - 1, 1, 2),
+            (2, (cutoff - day) * 1000 - 1, 3, 3),
+            (0, (cutoff - day) * 1000, 2, 1),
+            (0, (cutoff - 8 * day) * 1000, 1, 4),
+            (0, (cutoff - 366 * day) * 1000, 1, 2),
+            (0, (cutoff - 500 * day) * 1000, 1, 4),
+            (3, cutoff * 1000 - 2, 1, 3),
+            (0, cutoff * 1000 - 3, 4, 3),
+            (0, cutoff * 1000 - 4, 5, 3),
+            (0, cutoff * 1000, 1, 3),
+          ]) {
+            db.execute(
+              'INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (?,?,?,?,?,?,?,?,?)',
+              [millis, ids[index].toInt(), -1, rating, 25, 21, 2500, 500, kind],
+            );
+          }
+          await runtime.flushPendingWrites();
+          baseline = snapshot(db);
+        });
+        final links = <String>[];
+        Future<StatisticsReportSnapshot> load(
+          String search,
+          int days,
+          bool allCalendarHistory,
+        ) {
+          final pending = Completer<StatisticsReportSnapshot>();
+          requests.add((search, days, allCalendarHistory, pending));
+          return pending.future;
+        }
+
+        Future<void> mount(ProfileId profile) async {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump();
+          admission = repository.captureLocalStatisticsRoute(profile.value);
+          expect(admission.isCurrent(), isTrue);
+          await tester.pumpWidget(
+            _app(
+              () async {
+                deckReads++;
+                return decks;
+              },
+              reportNotice: 'Local',
+              localAdmission: admission,
+              loadReportSnapshot: load,
+              onSearch: admission.bindSearch(links.add),
+            ),
+          );
+          await tester.pump();
+        }
+
+        await mount(ProfileId.defaultId);
+        final strings = AppLocalizations.of(
+          tester.element(find.byType(StatisticsScreen)),
+        )!;
+        StatisticsReviewCalendar calendar() =>
+            tester.widget<StatisticsReviewCalendar>(
+              find.byType(StatisticsReviewCalendar),
+            );
+        Future<StatisticsReportSnapshot> complete(
+          String deck,
+          int days,
+          Map<int, int> expected, {
+          bool all = false,
+        }) async {
+          expect(find.byType(CircularProgressIndicator), findsWidgets);
+          expect(find.byType(StatisticsReviewCalendar), findsNothing);
+          final (search, range, allRequested, pending) = requests.last;
+          expect(search, deck.isEmpty ? '' : deckSearch(deck));
+          expect(range, days);
+          expect(allRequested, all);
+          final report = await fixture.real(
+            'actual calendar query $search/$days',
+            () async {
+              final returned = await admission.read(
+                () => repository.loadStatisticsSnapshot(
+                  search: search,
+                  days: days,
+                  allCalendarHistory: all,
+                ),
+              );
+              expect(returned.learningDayUtc, anchor);
+              final legacy = await repository.loadStatisticsReport(
+                search: search,
+                days: days,
+              );
+              expect(returned.response.writeToBuffer(), legacy.writeToBuffer());
+              expect(snapshot(db), baseline);
+              return returned;
+            },
+          );
+          pending.complete(report);
+          await fixture.until(
+            'actual Calendar available',
+            () => find.byType(StatisticsReviewCalendar).evaluate().length == 1,
+          );
+          await fixture.settle('calendar loaded');
+          expect(calendar().dayCounts, expected);
+          expect(calendar().calendarAnchorUtc, anchor);
+          expect(calendar().onSearch, isNull);
+          expect(calendar().windowLastOffset, 0);
+          expect(
+            calendar().windowLastOffset! - calendar().windowFirstOffset!,
+            lessThan(84),
+          );
+          expect(links, isEmpty);
+          expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+          return report;
+        }
+
+        Future<void> selectDeck(
+          String name,
+          int days,
+          Map<int, int> expected, {
+          bool all = false,
+        }) async {
+          await fixture.tap(
+            'deck calendar selector',
+            find.byType(DropdownButtonFormField<String>).first,
+          );
+          await fixture.settle('calendar deck menu');
+          await fixture.tap('select $name', find.text(name).last);
+          await complete(name, days, expected, all: all);
+        }
+
+        Future<StatisticsReportSnapshot> range(
+          int days,
+          Map<int, int> expected,
+        ) async {
+          await fixture.tap(
+            'calendar range selector',
+            find.byType(DropdownButtonFormField<int>),
+          );
+          await fixture.settle('calendar range menu');
+          await fixture.tap(
+            'calendar range $days',
+            find.text(strings.statisticsReportDaysLabel(days)).last,
+          );
+          return complete('Calendar parent', days, expected);
+        }
+
+        await complete('', 31, {0: 3, -1: 2, -8: 1});
+        String dateLabel(DateTime date) =>
+            '${date.year.toString().padLeft(4, "0")}-${date.month.toString().padLeft(2, "0")}-${date.day.toString().padLeft(2, "0")}';
+        expect(find.byTooltip('${dateLabel(anchor)}: 3'), findsOneWidget);
+        expect(
+          find.byTooltip(
+            '${dateLabel(anchor.subtract(const Duration(days: 2)))}: 0',
+          ),
+          findsOneWidget,
+        );
+        await selectDeck('Calendar parent', 31, {0: 2, -1: 2, -8: 1});
+        await range(7, {0: 2, -1: 2, -8: 1});
+        final limited = await range(365, {0: 2, -1: 2, -8: 1, -366: 1});
+        await fixture.tap(
+          'all calendar history only',
+          find.byKey(const ValueKey('local-review-calendar-all-history')),
+        );
+        final full = await complete('Calendar parent', 365, {
+          0: 2,
+          -1: 2,
+          -8: 1,
+          -366: 1,
+          -500: 1,
+        }, all: true);
+        expect(full.response.writeToBuffer(), limited.response.writeToBuffer());
+        expect(full.response.reviews.count.keys, isNot(contains(-500)));
+        final reviewChart = tester
+            .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
+            .firstWhere(
+              (chart) => chart.title == strings.statisticsReviewCountsGraph,
+            );
+        expect(reviewChart.values, hasLength(4));
+        final globalMaximum = calendar().globalMaxCount;
+        for (var page = 0; page < 5; page++) {
+          await fixture.tap(
+            'older calendar page',
+            find.byKey(const ValueKey('local-review-calendar-older')),
+          );
+          await fixture.settle('older calendar loaded');
+          expect(
+            calendar().windowLastOffset! - calendar().windowFirstOffset!,
+            lessThan(84),
+          );
+          expect(calendar().globalMaxCount, globalMaximum);
+        }
+        expect(calendar().windowFirstOffset, -500);
+        expect(
+          find.byTooltip(
+            '${dateLabel(anchor.subtract(const Duration(days: 500)))}: 1',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<TextButton>(
+                find.byKey(const ValueKey('local-review-calendar-older')),
+              )
+              .onPressed,
+          isNull,
+        );
+        await fixture.tap(
+          'newer calendar page',
+          find.byKey(const ValueKey('local-review-calendar-newer')),
+        );
+        await fixture.settle('newer calendar loaded');
+        expect(calendar().windowLastOffset, -336);
+        await selectDeck('Calendar parent::Child', 365, {
+          0: 1,
+          -1: 1,
+        }, all: true);
+        await selectDeck('Calendar filtered', 365, {-1: 1}, all: true);
+        await selectDeck('Calendar control', 365, {0: 1}, all: true);
+        Future<void> rejectHeldCalendar(ProfileId target) async {
+          final oldTileTap = tester
+              .widgetList<ListTile>(find.byType(ListTile))
+              .singleWhere(
+                (tile) =>
+                    tile.title is Text &&
+                    (tile.title as Text).data == strings.statisticsNewCards &&
+                    tile.onTap != null,
+              )
+              .onTap!;
+          final oldRouteSearch = admission.bindSearch(links.add)!;
+          oldTileTap();
+          expect(links, hasLength(1));
+          links.clear();
+          await fixture.tap(
+            'refresh actual calendar',
+            find.byTooltip(strings.refreshDecks).first,
+          );
+          expect(find.byType(StatisticsReviewCalendar), findsNothing);
+          final (search, days, allHistory, pending) = requests.last;
+          final error = await fixture.real<Object>(
+            'actual owner transition invalidates Calendar',
+            () async {
+              final lease = runtime.pendingCollectionLifecycle;
+              final result = repository
+                  .loadStatisticsSnapshot(
+                    search: search,
+                    days: days,
+                    allCalendarHistory: allHistory,
+                  )
+                  .then<Object>(
+                    (value) => value,
+                    onError: (Object error) => error,
+                  );
+              final entered = Completer<void>();
+              final release = Completer<void>();
+              final switching = runtime.switchProfile(target, () async {
+                entered.complete();
+                await release.future;
+              });
+              try {
+                await entered.future;
+                expect(runtime.pendingCollectionLifecycle, isNot(same(lease)));
+                // A captured actual tile and the route-bound callback must both
+                // reject the old owner even before the stream causes a repaint.
+                oldTileTap();
+                oldRouteSearch('stale calendar card count');
+                expect(links, isEmpty);
+                final outcome = await result;
+                expect(
+                  outcome,
+                  isA<StateError>().having(
+                    (e) => e.message,
+                    'message',
+                    'Statistics collection was superseded',
+                  ),
+                );
+                return outcome;
+              } finally {
+                release.complete();
+                await switching;
+              }
+            },
+          );
+          pending.completeError(error);
+          await fixture.settle('stale calendar failure shown');
+          expect(find.byType(StatisticsReviewCalendar), findsNothing);
+          expect(find.textContaining('Reopen Statistics'), findsOneWidget);
+          expect(admission.isCurrent(), isFalse);
+          oldTileTap();
+          oldRouteSearch('settled stale calendar card count');
+          expect(links, isEmpty);
+          final beforeRequests = requests.length;
+          final beforeDeckReads = deckReads;
+          await fixture.tap(
+            'old route refresh rejected',
+            find.byTooltip(strings.refreshDecks),
+          );
+          await fixture.settle('old route remains unavailable');
+          expect(requests.length, beforeRequests);
+          expect(deckReads, beforeDeckReads);
+          expect(find.byType(StatisticsReviewCalendar), findsNothing);
+        }
+
+        await rejectHeldCalendar(ProfileId.defaultId);
+        await fixture.action('same-profile ABA retained data', () async {
+          expect(snapshot(db), baseline);
+        });
+        await mount(ProfileId.defaultId);
+        await complete('', 31, {0: 3, -1: 2, -8: 1});
+        await selectDeck('Calendar control', 31, {0: 1});
+        final otherProfile = ProfileId('calendar-control');
+        await rejectHeldCalendar(otherProfile);
+        final sourceBaseline = baseline;
+        final otherPath = '${directory.path}/control.anki2';
+        await fixture.action(
+          'open independent same-name calendar owner',
+          () async {
+            closed = true;
+            expect(cold(), sourceBaseline);
+            closed = false;
+            await runtime.openOrCreate(
+              otherProfile,
+              callbacks: (storage) =>
+                  appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+            );
+            final storage = runtime.storage!;
+            await storage.writeCollectionConfig('schedVer', 2);
+            await storage.writeCollectionConfig('rollover', 4);
+            final controlSnapshot = await repository.loadStatisticsSnapshot(
+              days: 31,
+            );
+            expect(controlSnapshot.response.reviews.count, isEmpty);
+            final parent = await storage.getOrCreateNormalDeck(
+              'Calendar parent',
+            );
+            final basic = (await storage.getNotetypesByIds(
+              await storage.getAllNotetypeIds(),
+            )).firstWhere((type) => type.name == 'Basic');
+            final note =
+                models.Note.newNote(basic, randomU64: () => BigInt.from(1500))
+                  ..setField(0, 'Independent Calendar control')
+                  ..setField(1, 'Answer')
+                  ..prepareForUpdate(basic, normalizeText: false);
+            await storage.addNote(note);
+            final cid = await storage.addCard(
+              models.Card.newCard(
+                noteId: note.id,
+                templateIdx: 0,
+                deckId: parent.id,
+                due: 0,
+              ),
+            );
+            final cutoff = storage.timingTodayForNow(now: now).nextDayAt;
+            for (final delta in [1, 2]) {
+              db.execute(
+                'INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (?,?,?,?,?,?,?,?,?)',
+                [
+                  cutoff * 1000 - delta,
+                  cid.toInt(),
+                  -1,
+                  3,
+                  25,
+                  21,
+                  2500,
+                  500,
+                  1,
+                ],
+              );
+            }
+            await runtime.flushPendingWrites();
+            decks = [DeckPickerDeck(id: parent.id.toInt(), name: parent.name)];
+            baseline = snapshot(db);
+          },
+        );
+        final beforeOldRequests = requests.length;
+        final beforeOldDeckReads = deckReads;
+        await fixture.tap(
+          'settled B old A refresh rejected',
+          find.byTooltip(strings.refreshDecks),
+        );
+        await fixture.settle('settled B old A remains unavailable');
+        expect(requests.length, beforeOldRequests);
+        expect(deckReads, beforeOldDeckReads);
+        expect(find.byType(StatisticsReviewCalendar), findsNothing);
+        expect(
+          repository
+              .captureLocalStatisticsRoute(ProfileId.defaultId.value)
+              .isCurrent(),
+          isFalse,
+        );
+        await mount(otherProfile);
+        await complete('', 31, {0: 2});
+        await selectDeck('Calendar parent', 31, {0: 2});
+        await tester.pumpWidget(const SizedBox());
+        await fixture.settle('independent control unmounted');
+        await fixture.action('independent control cold snapshot', () async {
+          await runtime.close();
+          closed = true;
+          expect(cold(otherPath), baseline);
+          expect(cold(), sourceBaseline);
+        });
+        baseline = sourceBaseline;
+        await tester.pumpWidget(const SizedBox());
+        await fixture.settle('calendar unmounted');
+        await fixture.action('cold calendar snapshot', () async {
+          await runtime.switchProfile(ProfileId.defaultId, () async {});
+          expect(cold(), baseline);
+          await open();
+          final reopened = await repository.loadStatisticsSnapshot(
+            search: deckSearch('Calendar parent'),
+            days: 365,
+            allCalendarHistory: true,
+          );
+          expect(reopened.learningDayUtc, anchor);
+          expect(
+            reopened.response.writeToBuffer(),
+            full.response.writeToBuffer(),
+          );
+          expect(reopened.allCalendarCounts, full.allCalendarCounts);
+          expect(snapshot(db), baseline);
+          await runtime.close();
+          closed = true;
+          expect(cold(), baseline);
+        });
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        for (final (_, _, _, pending) in requests) {
+          if (!pending.isCompleted) {
+            pending.complete(StatisticsReportSnapshot(GraphsResponse()));
+          }
+        }
+        await fixture.settle('calendar fixture cleanup');
+        if (created && !closed && !fixture.uncertain) {
+          await fixture.action('calendar cleanup close', runtime.close);
+          closed = true;
+        }
+        if ((!created || closed) && !fixture.uncertain) {
+          directory.deleteSync(recursive: true);
+        }
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
   testWidgets(
     'real SQLite retention screen filters, changes range and survives reopen',
     (tester) async {
@@ -2061,6 +2890,13 @@ Widget _app(
   Future<List<DeckPickerDeck>> Function() loadDecks, {
   String? reportNotice,
   Future<GraphsResponse> Function(String search, int days)? loadReport,
+  Future<StatisticsReportSnapshot> Function(
+    String search,
+    int days,
+    bool allCalendarHistory,
+  )?
+  loadReportSnapshot,
+  LocalStatisticsRouteAdmission? localAdmission,
   Future<GraphPreferences> Function()? loadGraphPreferences,
   Future<void> Function(GraphPreferences preferences)? saveGraphPreferences,
   StatisticsPrintHost? printHost,
@@ -2077,6 +2913,8 @@ Widget _app(
     reportNotice: reportNotice,
     loadDecks: loadDecks,
     loadReport: loadReport,
+    loadReportSnapshot: loadReportSnapshot,
+    localAdmission: localAdmission,
     loadGraphPreferences: loadGraphPreferences,
     saveGraphPreferences: saveGraphPreferences,
     printHost: printHost,

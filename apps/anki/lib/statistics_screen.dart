@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import 'dart:async';
+
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
     show
         GraphsResponse,
@@ -20,6 +22,8 @@ import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'statistics_graphs.dart';
+import 'statistics_media_repository.dart'
+    show StatisticsReportSnapshot, LocalStatisticsRouteAdmission;
 import 'statistics_pdf_report.dart';
 import 'statistics_print_host.dart';
 import 'statistics_print_report.dart';
@@ -33,6 +37,8 @@ final class StatisticsScreen extends StatefulWidget {
     required this.loadDecks,
     this.reportNotice,
     this.loadReport,
+    this.loadReportSnapshot,
+    this.localAdmission,
     this.loadGraphPreferences,
     this.saveGraphPreferences,
     this.printHost,
@@ -44,6 +50,13 @@ final class StatisticsScreen extends StatefulWidget {
   final Future<List<DeckPickerDeck>> Function() loadDecks;
   final String? reportNotice;
   final Future<GraphsResponse> Function(String search, int days)? loadReport;
+  final Future<StatisticsReportSnapshot> Function(
+    String search,
+    int days,
+    bool allCalendarHistory,
+  )?
+  loadReportSnapshot;
+  final LocalStatisticsRouteAdmission? localAdmission;
   final Future<GraphPreferences> Function()? loadGraphPreferences;
   final Future<void> Function(GraphPreferences preferences)?
   saveGraphPreferences;
@@ -69,17 +82,53 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   bool _exporting = false;
   // Match Core's default; the SQLite graph preference is local to this view.
   bool _showLocalFutureBacklog = true;
+  bool _allCalendarHistory = false;
+  StreamSubscription<Object>? _ownerChanges;
+  bool get _hasReport =>
+      widget.loadReport != null || widget.loadReportSnapshot != null;
 
   @override
   void initState() {
     super.initState();
-    _decks = widget.loadDecks();
-    _report = widget.loadReport == null ? null : _loadReport();
+    _decks = _loadDecks();
+    _report = _hasReport ? _loadReport() : null;
+    _ownerChanges = widget.localAdmission?.changes.listen((_) {
+      if (mounted && widget.localAdmission?.isCurrent() == false) {
+        _markLocalRouteUnavailable();
+      }
+    });
     _preferences = _loadPreferences();
     _preferences!.then((preferences) {
       if (mounted && preferences != null) {
         setState(() => _currentPreferences = preferences);
       }
+    });
+  }
+
+  Future<List<DeckPickerDeck>> _loadDecks() async {
+    final admission = widget.localAdmission;
+    if (admission == null) return widget.loadDecks();
+    try {
+      return await admission.read(widget.loadDecks);
+    } on UnsupportedError {
+      if (!admission.isCurrent()) return const [];
+      rethrow;
+    }
+  }
+
+  void _markLocalRouteUnavailable() {
+    setState(() {
+      _selectedDeck = null;
+      _decks = Future.value(const <DeckPickerDeck>[]);
+      _report = Future.value(
+        _ReportLoad(
+          error: UnsupportedError(
+            'Statistics collection changed; reopen Statistics.',
+          ),
+          search: '',
+          days: _days,
+        ),
+      );
     });
   }
 
@@ -114,16 +163,28 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
     setState(() {
       _currentPreferences = preferences;
       _preferences = Future.value(preferences);
-      if (widget.loadReport != null) _report = _loadReport();
+      if (_hasReport) _report = _loadReport();
     });
   }
 
   Future<_ReportLoad> _loadReport() async {
     final search = _reportSearch;
     final days = _days;
+    final allCalendarHistory = _allCalendarHistory;
     try {
+      final admission = widget.localAdmission;
+      final loadSnapshot = widget.loadReportSnapshot;
+      Future<StatisticsReportSnapshot> read() async => loadSnapshot == null
+          ? StatisticsReportSnapshot(await widget.loadReport!(search, days))
+          : await loadSnapshot(search, days, allCalendarHistory);
+      final snapshot = admission == null
+          ? await read()
+          : await admission.read(read);
       return _ReportLoad(
-        response: await widget.loadReport!(search, days),
+        response: snapshot.response,
+        learningDayUtc: snapshot.learningDayUtc,
+        allCalendarHistory: allCalendarHistory,
+        allCalendarCounts: snapshot.allCalendarCounts,
         search: search,
         days: days,
       );
@@ -133,10 +194,14 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 
   void _reload() {
-    final decks = widget.loadDecks();
+    if (widget.localAdmission?.isCurrent() == false) {
+      _markLocalRouteUnavailable();
+      return;
+    }
+    final decks = _loadDecks();
     setState(() {
       _decks = decks;
-      if (widget.loadReport != null) _report = _loadReport();
+      if (_hasReport) _report = _loadReport();
     });
   }
 
@@ -154,13 +219,20 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 
   void _reloadReport() {
-    if (widget.loadReport == null) return;
+    if (widget.localAdmission?.isCurrent() == false) {
+      _markLocalRouteUnavailable();
+      return;
+    }
+    if (!_hasReport) return;
     setState(() {
       _report = _loadReport();
     });
   }
 
   void _searchCardCount(String displayed, StatisticsCardCountSearch type) {
+    // An already rendered tile can receive a tap before a transition event
+    // repaints the bound local page. Never navigate against the new owner.
+    if (widget.localAdmission?.isCurrent() == false) return;
     final callback = widget.onSearch;
     if (callback == null) return;
     final query = statisticsCardCountSearch(
@@ -247,6 +319,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
 
   @override
   void dispose() {
+    unawaited(_ownerChanges?.cancel());
     _searchController.dispose();
     super.dispose();
   }
@@ -254,6 +327,25 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
+    if (widget.localAdmission?.isCurrent() == false) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(strings.statistics),
+          actions: [
+            IconButton(
+              tooltip: strings.refreshDecks,
+              onPressed: _reload,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: Center(
+          child: Text(
+            '${strings.statisticsReportUnavailable}. Reopen Statistics.',
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(strings.statistics),
@@ -516,6 +608,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                 if (report.hasEases() || report.hasFutureDue())
                   _localEaseGraph(report),
                 ..._localRetentionCharts(strings, report, _days),
+                _localCalendar(strings, loaded, report),
               ],
             );
           }
@@ -678,6 +771,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                 if (report.hasButtons())
                   ..._buttonCharts(strings, report, _localAnswerChart),
                 ..._localRetentionCharts(strings, report, _days),
+                _localCalendar(strings, loaded, report),
                 if (report.hasEases() || report.hasFutureDue())
                   _localEaseGraph(report),
                 if (report.hasIntervals())
@@ -710,6 +804,57 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
         },
       ),
       const SizedBox(height: 12),
+    ],
+  );
+
+  Widget _localCalendar(
+    AppLocalizations strings,
+    _ReportLoad loaded,
+    GraphsResponse report,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (widget.loadReportSnapshot != null)
+        SwitchListTile(
+          key: const ValueKey('local-review-calendar-all-history'),
+          title: const Text('All calendar history'),
+          subtitle: const Text('Other charts keep the selected date range'),
+          value: loaded.allCalendarHistory,
+          onChanged: (value) {
+            setState(() => _allCalendarHistory = value);
+            _reloadReport();
+          },
+        ),
+      LocalStatisticsReviewCalendar(
+        key: ObjectKey(loaded),
+        title: strings.statisticsReviewCalendarGraph,
+        learningDayUtc:
+            report.hasReviews() &&
+                (!loaded.allCalendarHistory || loaded.allCalendarCounts != null)
+            ? loaded.learningDayUtc
+            : null,
+        requestedDays: loaded.allCalendarHistory ? 0 : loaded.days,
+        weekdayLabels: [
+          strings.statisticsSunday,
+          strings.statisticsMonday,
+          strings.statisticsTuesday,
+          strings.statisticsWednesday,
+          strings.statisticsThursday,
+          strings.statisticsFriday,
+          strings.statisticsSaturday,
+        ],
+        dayCounts: loaded.allCalendarHistory
+            ? loaded.allCalendarCounts ?? const {}
+            : {
+                for (final entry in report.reviews.count.entries)
+                  entry.key:
+                      entry.value.learn +
+                      entry.value.relearn +
+                      entry.value.young +
+                      entry.value.mature +
+                      entry.value.filtered,
+              },
+      ),
     ],
   );
 
@@ -827,12 +972,18 @@ String _twoDigits(int value) => value.toString().padLeft(2, '0');
 final class _ReportLoad {
   const _ReportLoad({
     this.response,
+    this.learningDayUtc,
+    this.allCalendarHistory = false,
+    this.allCalendarCounts,
     this.error,
     required this.search,
     required this.days,
   });
 
   final GraphsResponse? response;
+  final DateTime? learningDayUtc;
+  final bool allCalendarHistory;
+  final Map<int, int>? allCalendarCounts;
   final Object? error;
   final String search;
   final int days;

@@ -327,7 +327,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（119）
+## PARTIAL（120）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -383,6 +383,7 @@
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen_test.dart:384、459 控件交互
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — [#621 实际 Linux Flutter Core 集合测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51405447804/job/158835533518)：新 ID、重复名称拒绝、字段/模板/配置一致、原编辑草稿不变，源笔记/卡片/复习记录和独立控制库冷重开不变。Core 的后续默认类型移至新副本；未验证重命名、本地 SQLite/Web 复制和其他设备。
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — 未发现批量删除Dart入口或测试
+- [A13-25](areas/A13.md) 修改排序字段 — [#650 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51729164795/job/159913880121)（1441 通过、2 跳过）：四项真实文件 SQLite/Widget 测试覆盖修改排序字段后派生 sfld、浏览器排序与冷重开、保留草稿及原字段数据、精确 Undo/Redo、畸形和过期元数据拒绝、同资料库生命周期替换及未确认持久化不可重放。 修改后验证已有笔记排序和浏览器显示；仍需 Core、Web 和目标设备上的同等操作、持久化及排序验证。
 - [A13-26](areas/A13.md) 字段语言提示 — [#645 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51666734053/job/159708918289)（1432 通过、2 跳过）；两项实际文件 SQLite 测试验证合成旧版字段 metadata 投影、字段原始字节不改写、恢复模板后的提示及生命周期隔离；四项 Widget/解析测试验证 BCP47、焦点、复制/类型切换、草稿恢复和过期 owner 拒绝。仍需字段语言提示配置及持久写入入口、实际 AnkiDroid 导入与重开、Core/Web 和目标设备输入法行为验收；不得以共享 Widget 测试替代实际 IME。
 - [A14-06](areas/A14.md) 应用字段过滤器：text、cloze、cloze-only、hint — field_filter相关测试仅验证适配器；非Core模板全量测试
 - [A14-07](areas/A14.md) 输入答案过滤及比对 — type_answer_modifiers_test.dart:63–87 标记解析
@@ -453,13 +454,12 @@
 - [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — [`4818a28b` Flutter 应用测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50808786326/job/156801248833) 中六条 `card_browser_screen_test.dart` 用例通过：迟到的历史恢复不能覆盖新提交查询、同一界面换控制器后的新选区或已确认换牌组；过期错误不掩盖新查询失败，当前错误仍可见；编辑历史时仅把实际换行平铺为空格，并保留字面反斜杠。测试使用受控控制器，没有验证真实 Core、SQLite 或 Web 的并发和持久化。
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — 可定位错误保存及捕获路径；未核验日志过滤和遥测隐私策略
 
-## MISSING（14）
+## MISSING（13）
 
 - [A13-21](areas/A13.md) 新增字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-22](areas/A13.md) 删除字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-23](areas/A13.md) 改字段名 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-24](areas/A13.md) 重排字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
-- [A13-25](areas/A13.md) 修改排序字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件 Read-only planning only; no implementation or runtime evidence.
 - [A14-17](areas/A14.md) 卡片脚本 API · 握手及计数 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-18](areas/A14.md) 卡片脚本 API · 评分前操作 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-19](areas/A14.md) 卡片脚本 API · 卡片和牌组数据 — 静态核对方法名及页面桥接，未执行卡片脚本

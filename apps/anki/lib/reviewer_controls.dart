@@ -38,19 +38,20 @@ const controlGestures = {
 };
 const controlLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 // Review-only keys use logical identity, not translated or ambiguous labels.
-const _extendedReviewKeys = <LogicalKeyboardKey, (String, int, String)>{
-  LogicalKeyboardKey.space: ('SPACE', 62, 'Space'),
-  LogicalKeyboardKey.enter: ('ENTER', 66, 'Enter'),
-  LogicalKeyboardKey.numpadEnter: ('NUMPAD_ENTER', 160, 'Numpad Enter'),
-  LogicalKeyboardKey.numpad1: ('NUMPAD_1', 145, 'Numpad 1'),
-  LogicalKeyboardKey.numpad2: ('NUMPAD_2', 146, 'Numpad 2'),
-  LogicalKeyboardKey.numpad3: ('NUMPAD_3', 147, 'Numpad 3'),
-  LogicalKeyboardKey.numpad4: ('NUMPAD_4', 148, 'Numpad 4'),
-  LogicalKeyboardKey.numpad5: ('NUMPAD_5', 149, 'Numpad 5'),
-  LogicalKeyboardKey.numpad6: ('NUMPAD_6', 150, 'Numpad 6'),
-  LogicalKeyboardKey.numpad7: ('NUMPAD_7', 151, 'Numpad 7'),
-};
-const _legacyReviewKeys = <LogicalKeyboardKey, String>{
+final _extendedReviewKeys =
+    Map<LogicalKeyboardKey, (String, int, String)>.unmodifiable({
+      LogicalKeyboardKey.space: ('SPACE', 62, 'Space'),
+      LogicalKeyboardKey.enter: ('ENTER', 66, 'Enter'),
+      LogicalKeyboardKey.numpadEnter: ('NUMPAD_ENTER', 160, 'Numpad Enter'),
+      LogicalKeyboardKey.numpad1: ('NUMPAD_1', 145, 'Numpad 1'),
+      LogicalKeyboardKey.numpad2: ('NUMPAD_2', 146, 'Numpad 2'),
+      LogicalKeyboardKey.numpad3: ('NUMPAD_3', 147, 'Numpad 3'),
+      LogicalKeyboardKey.numpad4: ('NUMPAD_4', 148, 'Numpad 4'),
+      LogicalKeyboardKey.numpad5: ('NUMPAD_5', 149, 'Numpad 5'),
+      LogicalKeyboardKey.numpad6: ('NUMPAD_6', 150, 'Numpad 6'),
+      LogicalKeyboardKey.numpad7: ('NUMPAD_7', 151, 'Numpad 7'),
+    });
+final _legacyReviewKeys = Map<LogicalKeyboardKey, String>.unmodifiable({
   LogicalKeyboardKey.keyA: 'A',
   LogicalKeyboardKey.keyB: 'B',
   LogicalKeyboardKey.keyC: 'C',
@@ -85,7 +86,7 @@ const _legacyReviewKeys = <LogicalKeyboardKey, String>{
   LogicalKeyboardKey.digit6: '6',
   LogicalKeyboardKey.digit7: '7',
   LogicalKeyboardKey.f5: 'F5',
-};
+});
 
 String? reviewerShortcutName(LogicalKeyboardKey key) =>
     _extendedReviewKeys[key]?.$1 ?? _legacyReviewKeys[key];
@@ -331,7 +332,7 @@ class _ControlsState extends State<ReviewerControls> {
         controlsRevision.value++;
         reload = true;
       }
-      if (_ownsStore(store, generation)) {
+      if (mounted && _ownsStore(store, generation)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(

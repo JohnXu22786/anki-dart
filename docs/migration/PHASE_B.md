@@ -172,7 +172,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A13-22](areas/A13.md) 删除字段 · MISSING · 禁止删最后一个字段，提示数据损失并验证模板引用
 - [ ] [A13-23](areas/A13.md) 改字段名 · MISSING · 检查所有模板引用和笔记数据
 - [ ] [A13-24](areas/A13.md) 重排字段 · MISSING · 验证字段值随顺序迁移，保留排序依据
-- [ ] [A13-25](areas/A13.md) 修改排序字段 · MISSING · 修改后验证已有笔记排序和浏览器显示 Deferred: no writable Anki test checkout. Resume with owner-bound sort-field edits, reopened browser order, and preservation of existing field data.
+- [ ] [A13-25](areas/A13.md) 修改排序字段 · PARTIAL · [#650 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51729164795/job/159913880121)（1441 通过、2 跳过）：四项真实文件 SQLite/Widget 测试覆盖修改排序字段后派生 sfld、浏览器排序与冷重开、保留草稿及原字段数据、精确 Undo/Redo、畸形和过期元数据拒绝、同资料库生命周期替换及未确认持久化不可重放。 修改后验证已有笔记排序和浏览器显示；仍需 Core、Web 和目标设备上的同等操作、持久化及排序验证。
 - [ ] [A13-26](areas/A13.md) 字段语言提示 · PARTIAL · [#645 实际 Flutter app tests](https://github.com/JohnXu22786/anki-dart/actions/runs/51666734053/job/159708918289)（1432 通过、2 跳过）：本地 SQLite 旧版字段 metadata 读取投影和普通编辑器输入提示、焦点/类型切换与模板恢复已实测，未改写原字段配置。仍需字段语言提示配置及持久写入入口、实际 AnkiDroid 导入与重开、Core/Web 和目标设备输入法行为验收；不得以共享 Widget 测试替代实际 IME。
 
 ### S06 牌组、配置、排程、筛选与 FSRS

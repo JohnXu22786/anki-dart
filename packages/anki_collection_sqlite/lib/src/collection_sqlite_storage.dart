@@ -3001,6 +3001,176 @@ INSERT OR REPLACE INTO cards (
       throw StateError('Invalid editor mapping');
   }
 
+  /// Changes only the stored sort field and its derived per-note sort text.
+  /// A full note-type snapshot and caller lifecycle lease are required.
+  Future<Notetype> updateNotetypeSortField({
+    required Notetype expected,
+    required int newOrdinal,
+    required void Function() verifyOwner,
+  }) async {
+    final expectedBytes = List<int>.unmodifiable(
+      expected.toProto().writeToBuffer(),
+    );
+    final id = expected.id;
+    final sqlId = _toSqlInt64(id.value);
+    Future<Notetype> loadCurrent() async {
+      verifyOwner();
+      final types = await getNotetypesByIds([id]);
+      verifyOwner();
+      if (types.length != 1) throw StateError('Note type no longer exists');
+      return types.single;
+    }
+
+    void validate(Notetype current) {
+      if (!_sameBytes(current.toProto().writeToBuffer(), expectedBytes)) {
+        throw StateError('The note type changed before sort field update');
+      }
+      final width = current.fields.length;
+      if (width == 0 ||
+          current.config.sortFieldIdx >= width ||
+          current.config.sortFieldIdx < 0 ||
+          newOrdinal < 0 ||
+          newOrdinal >= width ||
+          current.fields.indexed.any((entry) => entry.$2.ord != entry.$1)) {
+        throw StateError('Invalid note type field ordinals');
+      }
+    }
+
+    List<({Int64 id, String fields, String sortText})> noteInputs(int width) {
+      final notes = <({Int64 id, String fields, String sortText})>[];
+      for (final row in _database.select(
+        'SELECT id,flds FROM notes WHERE mid=? ORDER BY id',
+        [sqlId],
+      )) {
+        final raw = row['flds'];
+        if (raw is! String) throw const FormatException('Invalid note fields');
+        final fields = raw.split('\x1f');
+        if (fields.length != width) {
+          throw const FormatException(
+            'Note field width does not match note type',
+          );
+        }
+        notes.add((
+          id: _readInt64(row['id']),
+          fields: raw,
+          sortText: stripHtmlPreservingMediaFilenames(fields[newOrdinal]),
+        ));
+      }
+      return notes;
+    }
+
+    void requireOneChange() {
+      if (_database.select('SELECT changes()').single.columnAt(0) != 1) {
+        throw StateError('Sort field update affected an unexpected row count');
+      }
+    }
+
+    void verifyNoteInputs(
+      List<({Int64 id, String fields, String sortText})> inputs,
+      int nowSecs,
+    ) {
+      final count = _database
+          .select('SELECT count(*) FROM notes WHERE mid=?', [sqlId])
+          .single
+          .columnAt(0);
+      if (count != inputs.length) throw StateError('Note membership changed');
+      for (final note in inputs) {
+        // SQLite gives sfld numeric affinity. Compare with that column's
+        // affinity, rather than demanding a numeric-looking string stay TEXT.
+        final rows = _database.select(
+          'SELECT flds,sfld=? AS matches,mod,usn FROM notes WHERE id=? AND mid=?',
+          [note.sortText, _toSqlInt64(note.id), sqlId],
+        );
+        if (rows.length != 1 ||
+            rows.single['flds'] != note.fields ||
+            rows.single['matches'] != 1 ||
+            _readInt64(rows.single['mod']) != Int64(nowSecs) ||
+            rows.single['usn'] != -1) {
+          throw StateError('Sort field derived note values did not match');
+        }
+      }
+    }
+
+    final original = await loadCurrent();
+    validate(original);
+    // A valid same-ordinal request is read-only and must not enter the
+    // journal, which normally increments a step and invalidates Redo.
+    if (newOrdinal == original.config.sortFieldIdx) return original;
+    noteInputs(original.fields.length);
+    verifyOwner();
+
+    late Notetype updated;
+    late List<({Int64 id, String fields, String sortText})> inputs;
+    late int nowSecs;
+    var persistenceUnconfirmed = false;
+    await runUndoableCollectionOperation(
+      label: 'Change sort field',
+      operation: CollectionUndoOperation.custom,
+      advanceCounterOnCommitOnly: true,
+      apply: () async {
+        final live = await loadCurrent();
+        validate(live);
+        // Revalidate every raw input before any write under BEGIN EXCLUSIVE.
+        inputs = noteInputs(live.fields.length);
+        final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+        nowSecs = now ~/ 1000;
+        final schema = editorSchema;
+        final config = live.config.deepCopy()..sortFieldIdx = newOrdinal;
+        updated = Notetype(
+          id: live.id,
+          name: live.name,
+          mtimeSecs: Int64(nowSecs),
+          usn: -1,
+          fields: live.fields,
+          templates: live.templates,
+          config: config,
+        );
+        verifyOwner();
+        _database.execute(
+          'UPDATE notetypes SET mtime_secs=?,usn=-1,config=? WHERE id=?',
+          [nowSecs, Uint8List.fromList(config.writeToBuffer()), sqlId],
+        );
+        requireOneChange();
+        for (final note in inputs) {
+          _database.execute(
+            'UPDATE notes SET sfld=?,mod=?,usn=-1 WHERE id=? AND mid=?',
+            [note.sortText, nowSecs, _toSqlInt64(note.id), sqlId],
+          );
+          requireOneChange();
+        }
+        _advanceEditorSchema(now);
+        if (editorSchema <= schema) {
+          throw StateError('Sort field schema generation did not advance');
+        }
+        final readback = await loadCurrent();
+        if (!_sameBytes(
+          readback.toProto().writeToBuffer(),
+          updated.toProto().writeToBuffer(),
+        )) {
+          throw StateError('Sort field note type did not match before commit');
+        }
+        verifyNoteInputs(inputs, nowSecs);
+      },
+      verifyBeforeCommit: verifyOwner,
+      onPersistenceUnconfirmed: () => persistenceUnconfirmed = true,
+    );
+    if (persistenceUnconfirmed) {
+      throw StateError(
+        'Sort field committed but persistence is unconfirmed; reload before retrying',
+      );
+    }
+    final saved = await loadCurrent();
+    if (!_sameBytes(
+      saved.toProto().writeToBuffer(),
+      updated.toProto().writeToBuffer(),
+    )) {
+      throw StateError('Saved sort field could not be confirmed');
+    }
+    verifyNoteInputs(inputs, nowSecs);
+    verifyOwner();
+    return saved;
+  }
+
   Future<void> restructureEditorTemplates(
     Notetype expected,
     Notetype updated,
@@ -6448,9 +6618,10 @@ GROUP BY deck_id
     void Function(CollectionUndoReceipt receipt)? onReceipt,
     void Function()? verifyBeforeCommit,
     void Function()? onPersistenceUnconfirmed,
+    bool advanceCounterOnCommitOnly = false,
   }) async {
     final operationDone = await _acquireCollectionUndoOperation();
-    _collectionUndoStepCounter++;
+    if (!advanceCounterOnCommitOnly) _collectionUndoStepCounter++;
     try {
       await beginExclusive();
       final externalMutationGeneration =
@@ -6487,6 +6658,7 @@ GROUP BY deck_id
         }
         return false;
       }
+      if (advanceCounterOnCommitOnly) _collectionUndoStepCounter++;
       final hasChangeset = changeset?.isNotEmpty == true;
       final capturedChanges = hasChangeset
           ? _collectionUndoChangesFromChangeset(changeset!)

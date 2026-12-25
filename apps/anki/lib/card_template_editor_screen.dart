@@ -86,6 +86,18 @@ final class CardTemplateEditorTemplate {
   );
 }
 
+/// Optional collection-bound capability for a read-only sort-field snapshot
+/// and a separate checked mutation. Core-owned editors do not expose it.
+abstract interface class CardTemplateSortFieldPort {
+  int get currentOrdinal;
+  List<({int ordinal, String name})> get fields;
+  bool get isCurrent;
+  Future<CardTemplateEditorDocument> changeSortField(
+    int ordinal,
+    VoidCallback verifyRoute,
+  );
+}
+
 /// The source template values displayed and edited by the Flutter surface.
 final class CardTemplateEditorDocument {
   CardTemplateEditorDocument({
@@ -94,6 +106,7 @@ final class CardTemplateEditorDocument {
     required this.styling,
     required List<CardTemplateEditorTemplate> templates,
     List<String> fieldNames = const [],
+    this.sortField,
     this.canManageTemplates = true,
     this.isCloze = false,
     this.canRestoreStock = false,
@@ -105,6 +118,7 @@ final class CardTemplateEditorDocument {
   final String styling;
   final List<CardTemplateEditorTemplate> templates;
   final List<String> fieldNames;
+  final CardTemplateSortFieldPort? sortField;
   final bool canManageTemplates;
   final bool isCloze;
   final bool canRestoreStock;
@@ -124,6 +138,7 @@ final class CardTemplateEditorDocument {
     isCloze: isCloze,
     canRestoreStock: canRestoreStock ?? this.canRestoreStock,
     fieldNames: fieldNames ?? this.fieldNames,
+    sortField: sortField,
   );
 
   bool hasSameValues(CardTemplateEditorDocument other) =>
@@ -133,6 +148,7 @@ final class CardTemplateEditorDocument {
       templates.length == other.templates.length &&
       canManageTemplates == other.canManageTemplates &&
       canRestoreStock == other.canRestoreStock &&
+      sortField?.currentOrdinal == other.sortField?.currentOrdinal &&
       fieldNames.length == other.fieldNames.length &&
       List.generate(
         fieldNames.length,
@@ -802,6 +818,120 @@ final class _CardTemplateEditorScreenState
     _updateText(updated);
   }
 
+  Future<void> _changeSortField(AppLocalizations strings) async {
+    final document = _original;
+    final port = _activePort;
+    final id = _activeNotetypeId;
+    final generation = _loadGeneration;
+    final access = document?.sortField;
+    if (document == null ||
+        access == null ||
+        _saving ||
+        _dirty ||
+        _saveReadbackFailed ||
+        _targetChangePending ||
+        !access.isCurrent) {
+      return;
+    }
+    bool routeCurrent() =>
+        mounted &&
+        generation == _loadGeneration &&
+        identical(_activePort, port) &&
+        identical(widget.port, port) &&
+        _activeNotetypeId == id &&
+        widget.notetypeId == id &&
+        identical(_original, document) &&
+        !_targetChangePending &&
+        !_dirty;
+    void verifyRoute() {
+      if (!routeCurrent() || !access.isCurrent) {
+        throw StateError('The sort field editor changed; reload first');
+      }
+    }
+
+    var selected = access.currentOrdinal;
+    final ordinal = await showDialog<int>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          scrollable: true,
+          title: const Text('Sort field'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Used for Browser sorting. Card templates and note contents are not changed.',
+              ),
+              DropdownButtonFormField<int>(
+                key: const Key('card-template-sort-field-ordinal'),
+                isExpanded: true,
+                initialValue: selected,
+                items: [
+                  for (final field in access.fields)
+                    DropdownMenuItem(
+                      value: field.ordinal,
+                      child: Text('${field.ordinal + 1}. ${field.name}'),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) update(() => selected = value);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              key: const Key('card-template-sort-field-apply'),
+              onPressed: () => Navigator.pop(dialog, selected),
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ordinal == null || !routeCurrent()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+      _savedMessage = null;
+    });
+    try {
+      verifyRoute();
+      final refreshed = await access.changeSortField(ordinal, verifyRoute);
+      if (!routeCurrent()) return;
+      final refreshedAccess = refreshed.sortField;
+      if (refreshed.notetypeId != id ||
+          refreshedAccess == null ||
+          !refreshedAccess.isCurrent ||
+          refreshedAccess.currentOrdinal != ordinal) {
+        throw StateError('Saved sort field could not be confirmed');
+      }
+      setState(() {
+        _original = refreshed;
+        _edited = refreshed;
+        _syncText(preserveUnchanged: true);
+        _saving = false;
+        if (ordinal != access.currentOrdinal) {
+          _savedMessage = 'Sort field saved';
+        }
+      });
+    } on Object catch (error) {
+      if (!routeCurrent()) return;
+      setState(() {
+        _saving = false;
+        // The operation may have committed before a failed flush/readback.
+        // Never replay an old snapshot; allow an explicit fresh reload.
+        _saveReadbackFailed = true;
+        _error =
+            'Sort field update could not be confirmed. Reload before retrying.\n$error';
+      });
+    }
+  }
+
   Future<void> _restoreStock(AppLocalizations strings) async {
     if (_saving) return;
     if (_dirty) {
@@ -987,6 +1117,26 @@ final class _CardTemplateEditorScreenState
                       label: Text(strings.cardTemplateRestoreStock),
                     ),
                   ),
+                if (document.sortField case final sortField?) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('card-template-sort-field'),
+                      onPressed:
+                          _saving ||
+                              _dirty ||
+                              _saveReadbackFailed ||
+                              _targetChangePending ||
+                              !sortField.isCurrent
+                          ? null
+                          : () => _changeSortField(strings),
+                      icon: const Icon(Icons.sort),
+                      label: Text(
+                        'Sort field: ${sortField.fields.firstWhere((field) => field.ordinal == sortField.currentOrdinal).name}',
+                      ),
+                    ),
+                  ),
+                ],
                 if (document.templates.isNotEmpty) ...[
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

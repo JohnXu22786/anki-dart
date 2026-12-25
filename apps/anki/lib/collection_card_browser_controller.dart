@@ -3962,9 +3962,102 @@ final class CollectionCardBrowserController
         ],
       );
     }
-    final notetypes = await _storage.getNotetypesByIds([
+    final storage = _storage;
+    final profile = collections.openProfileId;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.sqliteViewEpoch;
+    bool currentOwner() =>
+        profile != null &&
+        collections.openProfileId == profile &&
+        !collections.coreOwnsCollection &&
+        identical(collections.storage, storage) &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.sqliteViewEpoch, epoch) &&
+        collections.sqliteViewReady &&
+        !collections.sqliteViewTransitionPending;
+    void requireOwner() {
+      if (!currentOwner()) throw StateError('Template collection changed');
+    }
+
+    CardTemplateEditorDocument documentFor(models.Notetype notetype) {
+      final expectedBytes = List<int>.unmodifiable(
+        notetype.toProto().writeToBuffer(),
+      );
+      final ordinal = notetype.config.sortFieldIdx;
+      final validFields =
+          notetype.fields.isNotEmpty &&
+          ordinal >= 0 &&
+          ordinal < notetype.fields.length &&
+          notetype.fields.indexed.every((entry) => entry.$2.ord == entry.$1);
+      final sortField = validFields
+          ? _SqliteTemplateSortFieldPort(
+              currentOrdinal: ordinal,
+              fields: [
+                for (final (index, field) in notetype.fields.indexed)
+                  (ordinal: index, name: field.name),
+              ],
+              current: currentOwner,
+              change: (newOrdinal, verifyRoute) async {
+                void verify() {
+                  verifyRoute();
+                  requireOwner();
+                }
+
+                verify();
+                final saved = await collections.withCapturedSqliteCollection(
+                  profile!,
+                  storage,
+                  (owner) async {
+                    verify();
+                    return owner.updateNotetypeSortField(
+                      expected: models.Notetype.fromProto(
+                        notetypes_proto.Notetype.fromBuffer(expectedBytes),
+                      ),
+                      newOrdinal: newOrdinal,
+                      verifyOwner: verify,
+                    );
+                  },
+                );
+                verify();
+                _sqliteTemplateNotetypeSnapshots[notetypeId] =
+                    models.Notetype.fromProto(saved.toProto().deepCopy());
+                if (newOrdinal != ordinal) {
+                  ++_searchGeneration;
+                  _cachedRequest = null;
+                }
+                return documentFor(saved);
+              },
+            )
+          : null;
+      return CardTemplateEditorDocument(
+        notetypeId: notetype.id.value,
+        isCloze: notetype.isCloze,
+        notetypeName: notetype.name,
+        styling: notetype.config.css,
+        fieldNames: notetype.fields.map((field) => field.name).toList(),
+        sortField: sortField,
+        canManageTemplates: !notetype.isCloze,
+        canRestoreStock: _stockFor(notetype) != null,
+        templates: [
+          for (final (index, template) in notetype.templates.indexed)
+            CardTemplateEditorTemplate(
+              name: template.name,
+              question: template.config.qFormat,
+              deck: template.config.targetDeckId,
+              browserQ: template.config.qFormatBrowser,
+              browserA: template.config.aFormatBrowser,
+              answer: template.config.aFormat,
+              sourceOrdinal: index,
+            ),
+        ],
+      );
+    }
+
+    requireOwner();
+    final notetypes = await storage.getNotetypesByIds([
       models.NotetypeId(notetypeId),
     ]);
+    requireOwner();
     if (notetypes.isEmpty) {
       throw StateError('Note type $notetypeId does not exist.');
     }
@@ -3972,27 +4065,7 @@ final class CollectionCardBrowserController
     _sqliteTemplateNotetypeSnapshots[notetypeId] = models.Notetype.fromProto(
       notetype.toProto().deepCopy(),
     );
-    return CardTemplateEditorDocument(
-      notetypeId: notetype.id.value,
-      isCloze: notetype.isCloze,
-      notetypeName: notetype.name,
-      styling: notetype.config.css,
-      fieldNames: notetype.fields.map((field) => field.name).toList(),
-      canManageTemplates: !notetype.isCloze,
-      canRestoreStock: _stockFor(notetype) != null,
-      templates: [
-        for (final (index, template) in notetype.templates.indexed)
-          CardTemplateEditorTemplate(
-            name: template.name,
-            question: template.config.qFormat,
-            deck: template.config.targetDeckId,
-            browserQ: template.config.qFormatBrowser,
-            browserA: template.config.aFormatBrowser,
-            answer: template.config.aFormat,
-            sourceOrdinal: index,
-          ),
-      ],
-    );
+    return documentFor(notetype);
   }
 
   @override
@@ -6339,6 +6412,35 @@ BrowserSearchRequest _withDeckFilters(
     cardStateCodes: request.filters.cardStateCodes,
   ),
 );
+
+final class _SqliteTemplateSortFieldPort implements CardTemplateSortFieldPort {
+  _SqliteTemplateSortFieldPort({
+    required this.currentOrdinal,
+    required List<({int ordinal, String name})> fields,
+    required this.current,
+    required this.change,
+  }) : fields = List.unmodifiable(fields);
+
+  @override
+  final int currentOrdinal;
+  @override
+  final List<({int ordinal, String name})> fields;
+  final bool Function() current;
+  final Future<CardTemplateEditorDocument> Function(
+    int ordinal,
+    VoidCallback verifyRoute,
+  )
+  change;
+
+  @override
+  bool get isCurrent => current();
+
+  @override
+  Future<CardTemplateEditorDocument> changeSortField(
+    int ordinal,
+    VoidCallback verifyRoute,
+  ) => change(ordinal, verifyRoute);
+}
 
 Int64 _toInt64(Object id) => Int64.parseInt(id.toString());
 

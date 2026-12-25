@@ -2464,6 +2464,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('browser-bulk-delete')));
     await tester.pumpAndSettle();
 
+    expect(controller.bulkActions, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('browser-delete-confirm')));
+    await tester.pumpAndSettle();
     expect(controller.bulkActions.single.$1, CardBrowserBulkAction.delete);
     expect(controller.bulkActions.single.$2, [const BrowserRowId(41)]);
     expect(controller.queries, ['']);
@@ -2473,7 +2476,7 @@ void main() {
     expect(find.byKey(const ValueKey('browser-preview')), findsNothing);
   });
 
-  testWidgets('no-op bulk delete refreshes rows and preserves selection', (
+  testWidgets('no-op bulk delete preserves rows and selection without search', (
     tester,
   ) async {
     final controller = _Controller(_sample())..lastBulkActionChanged = false;
@@ -2487,8 +2490,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('browser-bulk-delete')));
     await tester.pumpAndSettle();
 
+    expect(controller.bulkActions, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('browser-delete-confirm')));
+    await tester.pumpAndSettle();
     expect(controller.bulkActions.single.$1, CardBrowserBulkAction.delete);
-    expect(controller.queries, ['']);
+    expect(controller.queries, isEmpty);
     expect(controller.selectedRows, [const BrowserRowId(41)]);
     expect(find.byKey(const ValueKey('browser-row-41')), findsOneWidget);
   });
@@ -2538,6 +2544,9 @@ void main() {
     await tester.tap(find.byTooltip('Actions for selected cards'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('browser-bulk-delete')));
+    await tester.pumpAndSettle();
+    expect(currentController.bulkActions, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('browser-delete-confirm')));
     await tester.pumpAndSettle();
     expect(currentController.bulkActions.single.$2, [const BrowserRowId(99)]);
   });
@@ -3048,7 +3057,8 @@ class _Controller
         CardBrowserAdvancedSearchController,
         CardBrowserBulkMarkController,
         CardBrowserBulkFlagController,
-        CardBrowserBulkActionOutcomeController {
+        CardBrowserBulkActionOutcomeController,
+        CardBrowserDeletePreviewController {
   _Controller(this.snapshot);
 
   CardBrowserSnapshot snapshot;
@@ -3249,6 +3259,37 @@ class _Controller
 
   @override
   Future<void> edit(BrowserRowId rowId) async => edited.add(rowId);
+
+  @override
+  bool Function() captureSnapshotOwner(CardBrowserSnapshot snapshot) =>
+      () => true;
+
+  @override
+  Future<BrowserDeletePlan> prepareBrowserDelete(
+    CardBrowserSnapshot snapshot,
+    List<BrowserRowId> rows,
+    bool Function() isCurrent,
+  ) async {
+    final selected = List<BrowserRowId>.unmodifiable(rows);
+    var used = false;
+    return BrowserDeletePlan(
+      noteCount: selected.length,
+      selectedCardCount: selected.length,
+      affectedCardCount: selected.length,
+      sampleNoteIds: const [],
+      isOwnerCurrent: () => true,
+      apply: () async {
+        if (used || !isCurrent()) throw StateError('stale deletion');
+        used = true;
+        await performBulkAction(CardBrowserBulkAction.delete, selected);
+        return BrowserDeleteReceipt(
+          changed: lastBulkActionChanged,
+          current: isCurrent(),
+          persistenceConfirmed: true,
+        );
+      },
+    );
+  }
 
   @override
   Future<void> performBulkAction(

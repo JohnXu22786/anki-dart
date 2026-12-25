@@ -3283,6 +3283,379 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
   );
 
   test(
+    'captured delete rejects selection ABA, query, mode and replacement route',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      Future<(BrowserDeletePlan, List<BrowserRowId>)> plan() async {
+        final snapshot = await controller.search('Question 1');
+        final rows = [snapshot.rows.first.id];
+        await controller.updateSelection(rows);
+        return (
+          await controller.prepareBrowserDelete(snapshot, rows, () => true),
+          rows,
+        );
+      }
+
+      final before = [
+        for (final table in ['notes', 'cards', 'revlog', 'graves'])
+          database
+              .select('SELECT * FROM $table')
+              .map((row) => Map<String, Object?>.of(row))
+              .toList(),
+      ];
+      var counter = storage.collectionUndoLastStep;
+      var generation = storage.collectionUndoGeneration;
+      void unchanged() {
+        expect([
+          for (final table in ['notes', 'cards', 'revlog', 'graves'])
+            database
+                .select('SELECT * FROM $table')
+                .map((row) => Map<String, Object?>.of(row))
+                .toList(),
+        ], before);
+        expect(storage.collectionUndoLastStep, counter);
+        expect(storage.collectionUndoGeneration, generation);
+      }
+
+      final first = await plan();
+      var deletion = first.$1;
+      final rows = first.$2;
+      await controller.updateSelection(const []);
+      await controller.updateSelection(rows);
+      await expectLater(deletion.apply(), throwsStateError);
+      await expectLater(deletion.apply(), throwsStateError);
+      unchanged();
+
+      deletion = (await plan()).$1;
+      await controller.search('Question 2');
+      await expectLater(deletion.apply(), throwsStateError);
+      unchanged();
+
+      deletion = (await plan()).$1;
+      await controller.updateMode(BrowserColumnMode.notes);
+      counter = storage.collectionUndoLastStep;
+      generation = storage.collectionUndoGeneration;
+      await expectLater(deletion.apply(), throwsStateError);
+      unchanged();
+      await controller.updateMode(BrowserColumnMode.cards);
+      counter = storage.collectionUndoLastStep;
+      generation = storage.collectionUndoGeneration;
+
+      final shown = await controller.search('Question 1');
+      final selected = [shown.rows.first.id];
+      await controller.updateSelection(selected);
+      var routeCurrent = true;
+      deletion = await controller.prepareBrowserDelete(
+        shown,
+        selected,
+        () => routeCurrent,
+      );
+      routeCurrent = false;
+      await expectLater(deletion.apply(), throwsStateError);
+      unchanged();
+    },
+  );
+
+  test(
+    'deletion receipt rejects a queued newer journal head and ABA',
+    () async {
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final shown = await controller.search('Question 1');
+      final selected = [shown.rows.first.id];
+      await controller.updateSelection(selected);
+      final preview = await controller.prepareBrowserDelete(
+        shown,
+        selected,
+        () => true,
+      );
+      final deletion = await preview.apply();
+      expect(deletion.historyAvailable, isTrue);
+      final expected = controller.collectionUndoGeneration;
+      final history = preview.history!;
+      final oldCard = (await storage.getCard(cardIds.last))!;
+      Map<String, Object?> retainedCardRow() => Map.of(
+        database.select('SELECT * FROM cards WHERE id=?', [
+          cardIds.last.toInt(),
+        ]).single,
+      );
+      final oldCardRow = retainedCardRow();
+      final updated = models.Card.fromProto(
+        oldCard.toProto()..queue = models.CardQueue.suspended.value,
+      );
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      final newer = storage.runUndoableCollectionOperation(
+        operation: CollectionUndoOperation.suspendCards,
+        apply: () async {
+          entered.complete();
+          await release.future;
+          await storage.updateCard(updated);
+        },
+      );
+      await entered.future;
+      var finished = false;
+      final queued = history(false, expected, () => true);
+      final rejected = expectLater(
+        queued,
+        throwsStateError,
+      ).whenComplete(() => finished = true);
+      try {
+        await Future<void>.delayed(Duration.zero);
+        expect(finished, isFalse);
+      } finally {
+        release.complete();
+      }
+      await newer;
+      final generationAfter = storage.collectionUndoGeneration;
+      final counterAfter = storage.collectionUndoLastStep;
+      await rejected;
+      expect(await storage.getNote(noteIds.first), isNull);
+      expect(
+        (await storage.getCard(cardIds.last))!.queue,
+        models.CardQueue.suspended,
+      );
+      expect(storage.collectionUndoGeneration, generationAfter);
+      expect(storage.collectionUndoLastStep, counterAfter);
+      await controller.undoLastCollectionOperation(); // legitimate newer change
+      expect(
+        (await storage.getCard(cardIds.last))!.toProto(),
+        oldCard.toProto(),
+      );
+      expect(retainedCardRow(), oldCardRow);
+      final abaGeneration = storage.collectionUndoGeneration;
+      final abaCounter = storage.collectionUndoLastStep;
+      await expectLater(history(false, expected, () => true), throwsStateError);
+      expect(await storage.getNote(noteIds.first), isNull);
+      expect(storage.collectionUndoGeneration, abaGeneration);
+      expect(storage.collectionUndoLastStep, abaCounter);
+      Map<String, Object> rows(sqlite.Database db) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type'),
+        ])
+          table: db
+              .select('SELECT * FROM $table ORDER BY $order')
+              .map((row) => Map<String, Object?>.of(row))
+              .toList(),
+      };
+      final live = rows(database);
+      await runtime.close();
+      final cold = sqlite.sqlite3.open(
+        '${directory.path}/collection.anki2',
+        mode: sqlite.OpenMode.readOnly,
+      );
+      try {
+        expect(rows(cold), live);
+      } finally {
+        cold.close();
+      }
+    },
+  );
+
+  for (final legacyGraves in [false, true]) {
+    test(
+      'physical Browser deletion preserves raw imported rows and keyed/legacy graves ($legacyGraves)',
+      () async {
+        // Exercise both storage schema shapes in independent disposable DBs.
+        database.execute('DROP TABLE graves');
+        database.execute(
+          'CREATE TABLE graves (usn INTEGER NOT NULL, oid INTEGER NOT NULL, '
+          'type INTEGER NOT NULL${legacyGraves ? '' : ', PRIMARY KEY (oid,type)'})',
+        );
+        expect(storage.canCaptureEmptyCardDeletionGraves, !legacyGraves);
+        const rawTags = '  zeta  Alpha  ';
+        const rawNoteData = ' { "legacy" : "opaque" } ';
+        const rawCardData = ' { "s":2, "d":3, "unknown": [1,2] } ';
+        database.execute('UPDATE notes SET flags=?,data=?,tags=? WHERE id=?', [
+          7,
+          rawNoteData,
+          rawTags,
+          noteIds.first.toInt(),
+        ]);
+        database.execute('UPDATE cards SET flags=?,data=? WHERE id=?', [
+          3,
+          rawCardData,
+          cardIds.first.toInt(),
+        ]);
+        database.execute('UPDATE cards SET data=? WHERE id=?', [
+          ' { "legacy":"control" } ',
+          cardIds.last.toInt(),
+        ]);
+        database.execute('INSERT INTO graves (oid,type,usn) VALUES (?,?,?)', [
+          cardIds[1].toInt(),
+          0,
+          37,
+        ]);
+        if (legacyGraves) {
+          database.execute('INSERT INTO graves (oid,type,usn) VALUES (?,?,?)', [
+            cardIds[1].toInt(),
+            0,
+            38,
+          ]);
+        }
+        storage.revlog.addRevlogEntry(
+          models.RevlogEntry(
+            id: models.RevlogId(Int64(1700000000200)),
+            cardId: cardIds.first,
+            usn: -1,
+            buttonChosen: 3,
+            interval: 17,
+            lastInterval: 8,
+            easeFactor: 2500,
+            takenMillis: 1234,
+            reviewKind: models.RevlogReviewKind.review,
+          ),
+        );
+        Map<String, Object> rows(sqlite.Database db) => {
+          for (final (table, order) in [
+            ('notes', 'id'),
+            ('cards', 'id'),
+            ('revlog', 'id'),
+            ('graves', 'oid,type,usn'),
+            ('col', 'id'),
+            ('decks', 'id'),
+            ('deck_config', 'id'),
+            ('config', 'key'),
+          ])
+            table: db
+                .select('SELECT * FROM $table ORDER BY $order')
+                .map((row) => Map<String, Object?>.of(row))
+                .toList(),
+        };
+        final controller = CollectionCardBrowserController(
+          runtime,
+          preferences: preferences,
+        );
+        final snapshot = await controller.search('Question 1');
+        final selected = [snapshot.rows.first.id];
+        await controller.updateSelection(selected);
+        final original = rows(database);
+        final preview = await controller.prepareBrowserDelete(
+          snapshot,
+          selected,
+          () => true,
+        );
+        expect(preview.affectedCardCount, 2);
+        final receipt = await preview.apply();
+        expect(receipt.historyAvailable, isTrue);
+        final deleted = rows(database);
+        expect(
+          database
+              .select(
+                'SELECT usn FROM graves WHERE oid=? AND type=0 ORDER BY usn',
+                [cardIds[1].toInt()],
+              )
+              .map((row) => row['usn']),
+          legacyGraves ? [37, 38] : [37],
+        );
+        final history = preview.history!;
+        final undone = await history(
+          false,
+          controller.collectionUndoGeneration,
+          () => true,
+        );
+        expect(undone.persistenceConfirmed, isTrue);
+        expect(undone.historyAvailable, isTrue);
+        expect(rows(database), original);
+        expect(
+          database
+              .select('SELECT flags,data,tags FROM notes WHERE id=?', [
+                noteIds.first.toInt(),
+              ])
+              .single
+              .values
+              .toList(),
+          [7, rawNoteData, rawTags],
+        );
+        expect(
+          database.select('SELECT data FROM cards WHERE id=?', [
+            cardIds.first.toInt(),
+          ]).single['data'],
+          rawCardData,
+        );
+        final redone = await history(
+          true,
+          controller.collectionUndoGeneration,
+          () => true,
+        );
+        expect(redone.persistenceConfirmed, isTrue);
+        expect(rows(database), deleted);
+        final secondUndo = await history(
+          false,
+          controller.collectionUndoGeneration,
+          () => true,
+        );
+        expect(secondUndo.persistenceConfirmed, isTrue);
+        expect(rows(database), original);
+        await runtime.close();
+        final cold = sqlite.sqlite3.open(
+          '${directory.path}/collection.anki2',
+          mode: sqlite.OpenMode.readOnly,
+        );
+        try {
+          expect(rows(cold), original);
+        } finally {
+          cold.close();
+        }
+      },
+    );
+  }
+
+  test(
+    'captured note-mode cardless selection is read-only and single-use',
+    () async {
+      final note =
+          models.Note.newNote(basicNotetype, randomU64: () => BigInt.from(999))
+            ..setField(0, 'Standalone zero card fixture')
+            ..setField(1, 'Answer')
+            ..prepareForUpdate(basicNotetype, normalizeText: false);
+      await storage.addNote(note);
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      await controller.load();
+      await controller.selectBrowserDeck(null);
+      await controller.updateMode(BrowserColumnMode.notes);
+      await controller.updateSort(const BrowserSortNoOrdering());
+      expect(await storage.getNote(note.id), isNotNull);
+      expect(await storage.allCardsOfNote(note.id), isEmpty);
+      final snapshot = await controller.search('nid:${note.id}');
+      expect(
+        snapshot.rows.single.id.bigValue,
+        BigInt.parse(note.id.toString()),
+      );
+      expect(snapshot.rows.single.error, BrowserRowError.databaseCheckRequired);
+      final rows = [snapshot.rows.single.id];
+      await controller.updateSelection(rows);
+      final step = storage.collectionUndoLastStep;
+      final generation = storage.collectionUndoGeneration;
+      final preview = await controller.prepareBrowserDelete(
+        snapshot,
+        rows,
+        () => true,
+      );
+      expect(preview.noteCount, 0);
+      expect(preview.selectedCardCount, 0);
+      expect(preview.affectedCardCount, 0);
+      final result = await preview.apply();
+      expect(result.changed, isFalse);
+      expect(await storage.getNote(note.id), isNotNull);
+      expect(storage.collectionUndoLastStep, step);
+      expect(storage.collectionUndoGeneration, generation);
+      await expectLater(preview.apply(), throwsStateError);
+    },
+  );
+
+  test(
     'deleting a selected card deletes its note and refreshes the active search',
     () async {
       final controller = CollectionCardBrowserController(

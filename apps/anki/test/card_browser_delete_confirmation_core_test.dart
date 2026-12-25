@@ -2,6 +2,7 @@
  * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -27,6 +28,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart';
+
+Finder _enabledHistoryAction(String label) => find.descendant(
+  of: find.byWidgetPredicate(
+    (widget) => widget is SnackBarAction && widget.label == label,
+  ),
+  matching: find.byWidgetPredicate(
+    (widget) => widget is TextButton && widget.onPressed != null,
+  ),
+);
 
 final class _NativeDeleteFixtureAsync {
   _NativeDeleteFixtureAsync(this.tester);
@@ -443,7 +453,12 @@ void main() {
         await f.settle('native cancel complete');
         await f.action('native cancel unchanged', () async {
           expect(await services.getUndoStatus(), beforeStatus);
-          expect(await services.getAllConfig(), beforeConfig);
+          // The native map's JSON serialization order is not stable; compare
+          // every decoded key and value, with the cold physical check below.
+          expect(
+            jsonDecode(utf8.decode((await services.getAllConfig()).json)),
+            jsonDecode(utf8.decode(beforeConfig.json)),
+          );
           expect(
             (await services.cardsOfNote(target)).cids.toSet(),
             siblings.toSet(),
@@ -545,8 +560,10 @@ void main() {
           );
           expect((await services.getNote(retained)).id, retained);
         });
-        expect(find.text('Undo last collection operation'), findsOneWidget);
-        await f.tap('native generic Undo', find.byType(SnackBarAction).last);
+        await f.tap(
+          'native generic Undo',
+          _enabledHistoryAction('Undo last collection operation'),
+        );
         await f.until(
           'native Undo restores both rows',
           () =>
@@ -561,8 +578,10 @@ void main() {
           );
           expect((await services.getNote(target)).id, target);
         });
-        expect(find.text('Redo last collection operation'), findsOneWidget);
-        await f.tap('native generic Redo', find.byType(SnackBarAction).last);
+        await f.tap(
+          'native generic Redo',
+          _enabledHistoryAction('Redo last collection operation'),
+        );
         await f.until(
           'native Redo removes siblings',
           () =>

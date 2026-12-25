@@ -3379,6 +3379,12 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       final expected = controller.collectionUndoGeneration;
       final history = preview.history!;
       final oldCard = (await storage.getCard(cardIds.last))!;
+      Map<String, Object?> retainedCardRow() => Map.of(
+        database.select('SELECT * FROM cards WHERE id=?', [
+          cardIds.last.toInt(),
+        ]).single,
+      );
+      final oldCardRow = retainedCardRow();
       final updated = models.Card.fromProto(
         oldCard.toProto()..queue = models.CardQueue.suspended.value,
       );
@@ -3417,7 +3423,11 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
       expect(storage.collectionUndoGeneration, generationAfter);
       expect(storage.collectionUndoLastStep, counterAfter);
       await controller.undoLastCollectionOperation(); // legitimate newer change
-      expect(await storage.getCard(cardIds.last), oldCard);
+      expect(
+        (await storage.getCard(cardIds.last))!.toProto(),
+        oldCard.toProto(),
+      );
+      expect(retainedCardRow(), oldCardRow);
       final abaGeneration = storage.collectionUndoGeneration;
       final abaCounter = storage.collectionUndoLastStep;
       await expectLater(history(false, expected, () => true), throwsStateError);
@@ -3612,8 +3622,18 @@ WHEN NEW.ord = 0 BEGIN SELECT RAISE(ABORT, 'intentional template failure'); END
         runtime,
         preferences: preferences,
       );
+      await controller.load();
+      await controller.selectBrowserDeck(null);
       await controller.updateMode(BrowserColumnMode.notes);
-      final snapshot = await controller.search('Standalone zero card fixture');
+      await controller.updateSort(const BrowserSortNoOrdering());
+      expect(await storage.getNote(note.id), isNotNull);
+      expect(await storage.allCardsOfNote(note.id), isEmpty);
+      final snapshot = await controller.search('nid:${note.id}');
+      expect(
+        snapshot.rows.single.id.bigValue,
+        BigInt.parse(note.id.toString()),
+      );
+      expect(snapshot.rows.single.error, BrowserRowError.databaseCheckRequired);
       final rows = [snapshot.rows.single.id];
       await controller.updateSelection(rows);
       final step = storage.collectionUndoLastStep;

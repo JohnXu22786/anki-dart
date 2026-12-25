@@ -25,6 +25,15 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+Finder _enabledHistoryAction(String label) => find.descendant(
+  of: find.byWidgetPredicate(
+    (widget) => widget is SnackBarAction && widget.label == label,
+  ),
+  matching: find.byWidgetPredicate(
+    (widget) => widget is TextButton && widget.onPressed != null,
+  ),
+);
+
 final class _DeleteFixtureAsync {
   _DeleteFixtureAsync(this.tester);
   final WidgetTester tester;
@@ -825,7 +834,14 @@ void main() {
         for (final table in ['decks', 'deck_config', 'config']) {
           expect(deleted[table], baseline[table]);
         }
-        await f.tap('Undo deletion', find.byType(SnackBarAction).last);
+        final strings = AppLocalizationsEn();
+        final deleteLabel = strings.collectionUndoLabelDeleteCards;
+        await f.tap(
+          'Undo deletion',
+          _enabledHistoryAction(
+            strings.browserCollectionOperationUndo(deleteLabel),
+          ),
+        );
         await f.until(
           'Undo restored actual rows',
           () =>
@@ -859,7 +875,15 @@ void main() {
               .map((row) => row['usn']),
           [37],
         );
-        await f.tap('Redo deletion', find.byType(SnackBarAction).last);
+        final beforeRedoGeneration = controller.collectionUndoGeneration;
+        expect(controller.canRedoCollectionOperation, isTrue);
+        expect(_snapshot(db), baseline);
+        await f.tap(
+          'Redo deletion',
+          _enabledHistoryAction(
+            strings.browserCollectionOperationRedo(deleteLabel),
+          ),
+        );
         await f.until(
           'Redo removed actual rows',
           () =>
@@ -867,6 +891,12 @@ void main() {
               row(cardB).evaluate().isEmpty &&
               controller.canUndoCollectionOperation,
         );
+        expect(
+          controller.collectionUndoGeneration,
+          greaterThan(beforeRedoGeneration),
+        );
+        expect(controller.canUndoCollectionOperation, isTrue);
+        expect(controller.canRedoCollectionOperation, isFalse);
         expect(_snapshot(db), deleted);
         await unmount();
         await f.action('final cold receipt', () async {

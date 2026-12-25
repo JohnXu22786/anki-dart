@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（320）
+## IMPLEMENTED（321）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -233,6 +233,7 @@
 - [A16-13](areas/A16.md) 从学习或浏览入口打开当前卡片信息 — Android通过Intent/Fragment；Dart用Destination和Flutter页面路由
 - [A16-15](areas/A16.md) 查看单卡复习日志及每次回答详情 — Core路径请求ReviewLogs；SQLite路径直接读revlog；时间/评分本地化呈现不同
 - [A16-16](areas/A16.md) 仅卡片模式单选可查看卡片信息 — 共享界面多选或笔记模式不进入此页面
+- [A16-18](areas/A16.md) 记忆保持率 — 保留 Core 原 trueRetention 统计及图表；本地 SQLite 显示六时间段的四桶保持率，All time 限于所选报告历史，明确缺能力与零值，不据此开放图表跳转、打印或 PDF。Linux、Android、macOS 通用验收及 Web 三浏览器基线不是保持率图表逐端测试；iOS 未运行。
 - [A16-19](areas/A16.md) 易度分布 — Core 原报告保留，本地 SQLite 按实际选中 Review/Relearn 卡（含非活跃）及实际记忆状态统计原始 SM-2 易度；不依赖复习历史范围。异常有效因数仅省略易度而保留其他图；本地图不据此开放难度、跳转或打印。实际 Web、同集合 Core 逐桶与各设备待验。
 - [A16-21](areas/A16.md) 查看上一张卡片信息 — 没有上一张卡时不可用
 - [A16-22](areas/A16.md) 统计图跳转搜索结果 — 依赖页面提供导航回调和可点击数据
@@ -327,7 +328,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（120）
+## PARTIAL（119）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -399,7 +400,6 @@
 - [A16-12](areas/A16.md) 打印/导出统计报表为PDF — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — Dart本地可读存储字段；Core路径卡片信息结构与Android显示字段需逐项对照
 - [A16-17](areas/A16.md) 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 — Core图完整；SQLite确有图表缺口，不能把未覆盖解释为等价
-- [A16-18](areas/A16.md) 记忆保持率 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A16-20](areas/A16.md) 复习日历 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — Android 模拟器、Linux、Windows 的 Core 真实牌组菜单已验证取消、默认不带和明确带调度，测试替代系统选择器；本地 SQLite 遇到含调度的包另行确认，既有切库拒绝测试仍保留。
 - [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — 本地快照只接受 schema 18，旧容器识别不等于旧库可导入

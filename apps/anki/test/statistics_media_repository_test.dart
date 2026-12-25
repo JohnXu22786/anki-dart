@@ -39,6 +39,122 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test('retention uses raw bounds and six half-open periods', () {
+    const day = 86400;
+    const cutoff = day * 400;
+    models.RevlogEntry event(
+      int millis,
+      int button,
+      int interval, {
+      models.RevlogReviewKind kind = models.RevlogReviewKind.review,
+      int factor = 2500,
+    }) => models.RevlogEntry(
+      id: models.RevlogId(Int64(millis)),
+      buttonChosen: button,
+      lastInterval: interval,
+      easeFactor: factor,
+      reviewKind: kind,
+    );
+    int start(int days) => (cutoff - days * day) * 1000;
+    final rows = [
+      event(start(0) - 1, 1, 20),
+      event(start(0) - 2, 2, 21),
+      event(start(1), 3, 0),
+      event(start(1) - 1, 4, 21),
+      event(start(2), 5, -1),
+      event(start(2) - 1, 1, 21),
+      event(start(7), 2, -day, kind: models.RevlogReviewKind.learning),
+      event(
+        start(7) - 1,
+        2,
+        -day + 1,
+        kind: models.RevlogReviewKind.relearning,
+      ),
+      event(start(8), 3, 1, kind: models.RevlogReviewKind.relearning),
+      event(start(8) - 1, 1, 1),
+      event(start(30), 1, 20, kind: models.RevlogReviewKind.filtered),
+      event(
+        start(30) + 1,
+        1,
+        20,
+        kind: models.RevlogReviewKind.filtered,
+        factor: 0,
+      ),
+      event(start(30) - 1, 2, 21),
+      event(start(365), 1, 21),
+      event(start(365) - 1, 2, 20),
+      event(start(0), 1, 21),
+      event(start(0) + 1, 1, 21),
+      event(start(0) - 3, 0, 21, kind: models.RevlogReviewKind.manual),
+      event(start(0) - 4, 0, 21, kind: models.RevlogReviewKind.rescheduled),
+    ];
+    GraphsResponse calculate(
+      int days,
+      List<models.RevlogEntry> entries, {
+      int nextDay = cutoff,
+    }) => localStatisticsReport(
+      entries,
+      now: DateTime.utc(2026),
+      days: days,
+      nextDayAt: nextDay,
+      localOffsetSeconds: 0,
+    );
+    List<List<int>> values(GraphsResponse report) {
+      final r = report.trueRetention;
+      return [
+        for (final p in [
+          r.today,
+          r.yesterday,
+          r.week,
+          r.month,
+          r.year,
+          r.allTime,
+        ])
+          [p.youngPassed, p.youngFailed, p.maturePassed, p.matureFailed],
+      ];
+    }
+
+    expect(values(calculate(0, rows)), [
+      [1, 1, 1, 0],
+      [1, 0, 1, 0],
+      [3, 1, 2, 1],
+      [4, 3, 2, 1],
+      [4, 3, 3, 2],
+      [5, 3, 3, 2],
+    ]);
+    expect(values(calculate(7, rows)), [
+      [1, 1, 1, 0],
+      [1, 0, 1, 0],
+      [3, 1, 2, 1],
+      [4, 1, 2, 1],
+      [4, 1, 2, 1],
+      [4, 1, 2, 1],
+    ]);
+    expect(values(calculate(31, rows)), [
+      [1, 1, 1, 0],
+      [1, 0, 1, 0],
+      [3, 1, 2, 1],
+      [4, 3, 2, 1],
+      [4, 3, 3, 1],
+      [4, 3, 3, 1],
+    ]);
+    expect(values(calculate(365, rows)), [
+      [1, 1, 1, 0],
+      [1, 0, 1, 0],
+      [3, 1, 2, 1],
+      [4, 3, 2, 1],
+      [4, 3, 3, 2],
+      [5, 3, 3, 2],
+    ]);
+    // Raw -1 ms truncates to second zero, but Core's days=0 SQL excludes it.
+    final nearEpoch = calculate(0, [
+      event(-1, 1, 21),
+      event(0, 2, 21),
+    ], nextDay: day);
+    expect(values(nearEpoch).first, [0, 0, 1, 0]);
+    expect(values(nearEpoch).last, [0, 0, 1, 0]);
+  });
+
   test('SM-2 ease uses raw factor bins and f32 median, not the mean', () {
     GraphsResponse calculate(List<int> factors) => localStatisticsReport(
       [],
@@ -232,6 +348,22 @@ void main() {
           expect(result.hasFutureDue(), isTrue);
           expect(result.hasHours(), isTrue);
           expect(result.hasButtons(), isTrue);
+          final retention = result.trueRetention;
+          expect(result.hasTrueRetention(), isTrue);
+          final selectedReview = search.isEmpty;
+          expect(retention.today.maturePassed, selectedReview ? 1 : 0);
+          expect(retention.yesterday.maturePassed, 0);
+          for (final period in [
+            retention.week,
+            retention.month,
+            retention.year,
+            retention.allTime,
+          ]) {
+            expect(period.maturePassed, selectedReview ? 1 : 0);
+            expect(period.youngPassed, 0);
+            expect(period.youngFailed, 0);
+            expect(period.matureFailed, 0);
+          }
           expect(snapshot(db), baseline);
         }
 

@@ -1640,7 +1640,9 @@ void main() {
       Future<void> tap(Finder finder) async {
         await tester.ensureVisible(finder);
         await tester.pumpAndSettle();
-        await tester.tap(finder);
+        final visible = finder.hitTestable();
+        expect(visible, findsOneWidget);
+        await tester.tap(visible);
         await tester.pumpAndSettle();
       }
 
@@ -1649,7 +1651,16 @@ void main() {
         ViewerCommand action, {
         bool confirm = true,
       }) async {
-        await tap(find.byKey(const ValueKey('review.capture')));
+        final capture = find.byKey(const ValueKey('review.capture'));
+        expect(tester.widget<ListTile>(capture).onTap, isNotNull);
+        final attemptsBefore = platform.controlWriteAttempts;
+        await tap(capture);
+        final dialog = find.byType(AlertDialog);
+        expect(dialog, findsOneWidget);
+        expect(
+          Focus.of(tester.element(dialog), createDependency: false).hasFocus,
+          isTrue,
+        );
         await tester.sendKeyEvent(key);
         await tester.pumpAndSettle();
         expect(find.byType(SimpleDialog), findsOneWidget);
@@ -1659,7 +1670,24 @@ void main() {
             matching: find.text(controlLabels(strings)[action]!),
           ),
         );
-        await tap(find.text(confirm ? strings.controlsApply : 'Cancel'));
+        await tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text(confirm ? strings.controlsApply : 'Cancel'),
+          ),
+        );
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(
+          platform.controlWriteAttempts,
+          attemptsBefore + (confirm ? 1 : 0),
+        );
+        expect(tester.widget<ListTile>(capture).onTap, isNotNull);
+        if (confirm && !platform.failWrites) {
+          expect(
+            await SharedPreferencesAsync().getStringList(controlsKey),
+            contains('review.${reviewerShortcutName(key)}=${action.name}'),
+          );
+        }
       }
 
       await settings();
@@ -2014,7 +2042,9 @@ void main() {
         Future<void> tap(Finder finder) async {
           await tester.ensureVisible(finder);
           await tester.pumpAndSettle();
-          await tester.tap(finder);
+          final visible = finder.hitTestable();
+          expect(visible, findsOneWidget);
+          await tester.tap(visible);
           await tester.pumpAndSettle();
         }
 
@@ -2036,9 +2066,17 @@ void main() {
         }
 
         Future<void> choose(ViewerCommand command) async {
+          expect(tester.widget<ListTile>(capture).onTap, isNotNull);
           await tap(capture);
+          final dialog = find.byType(AlertDialog);
+          expect(dialog, findsOneWidget);
+          expect(
+            Focus.of(tester.element(dialog), createDependency: false).hasFocus,
+            isTrue,
+          );
           await tester.sendKeyEvent(LogicalKeyboardKey.space);
           await tester.pumpAndSettle();
+          expect(find.byType(SimpleDialog), findsOneWidget);
           await tap(
             find.descendant(
               of: find.byType(SimpleDialog),
@@ -2051,6 +2089,7 @@ void main() {
               matching: find.text(strings.controlsApply),
             ),
           );
+          expect(find.byType(AlertDialog), findsNothing);
         }
 
         final revision = controlsRevision.value;

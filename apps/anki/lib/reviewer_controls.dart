@@ -17,7 +17,8 @@ const controlsKey = 'reviewControlsV1';
 final controlsRevision = ValueNotifier(0);
 // Controls pages can be reopened while the previous page is saving. Serialize
 // this single preference's writers even across independent store wrappers.
-Future<void> _controlsWriteTail = Future<void>.value();
+// Keep only active slots: a completed Future can retain its original zone.
+Future<void>? _controlsWriteTail;
 
 Map<String, String> previewLabels(AppLocalizations s) => {
   'previous': s.browserPreviewPrevious,
@@ -288,7 +289,7 @@ class _ControlsState extends State<ReviewerControls> {
     setState(() => busy = true);
     try {
       // The predecessor always releases its slot, including on failure.
-      await predecessor;
+      if (predecessor != null) await predecessor;
       if (!_ownsStore(store, generation)) return;
       if (_displayRevision != revision ||
           controlsRevision.value != revision ||
@@ -342,6 +343,11 @@ class _ControlsState extends State<ReviewerControls> {
         );
       }
     } finally {
+      // Clear an idle tail without disturbing a queued successor. Never keep
+      // a completed Future as the predecessor of a later independent page.
+      if (identical(_controlsWriteTail, done.future)) {
+        _controlsWriteTail = null;
+      }
       // Do not retain the write slot while reloading or reporting failures.
       done.complete();
       if (_ownsStore(store, generation)) {

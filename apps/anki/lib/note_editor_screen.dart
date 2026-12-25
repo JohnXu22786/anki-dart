@@ -4,7 +4,7 @@
  */
 
 import 'dart:async';
-import 'dart:convert' show HtmlEscape, HtmlEscapeMode, utf8;
+import 'dart:convert' show HtmlEscape, HtmlEscapeMode, jsonDecode, utf8;
 
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:pasteboard/pasteboard.dart' show Pasteboard;
@@ -31,12 +31,46 @@ import 'l10n/app_localizations.dart';
 import 'card_template_editor_screen.dart';
 import 'note_editor_media.dart';
 
+/// Read the AnkiDroid legacy field metadata without modifying its raw bytes.
+/// Only language[-script][-region] can be faithfully conveyed to Flutter's
+/// locale hint. Undetermined languages, variants, extensions and malformed
+/// values remain untouched. A syntactically valid hint does not guarantee
+/// an installed or supporting input method.
+Locale? noteFieldInputLocale(List<int> other) {
+  if (other.isEmpty) return null;
+  try {
+    final metadata = jsonDecode(utf8.decode(other));
+    if (metadata is! Map<String, dynamic>) return null;
+    final tag = metadata['ad-hint-locale'];
+    if (tag is! String) return null;
+    final match = RegExp(
+      r'^([A-Za-z]{2,3})(?:-([A-Za-z]{4}))?(?:-([A-Za-z]{2}|[0-9]{3}))?$',
+    ).firstMatch(tag);
+    if (match == null || match.end != tag.length) return null;
+    final language = match.group(1)!.toLowerCase();
+    if (language == 'und') return null;
+    final script = match.group(2);
+    return Locale.fromSubtags(
+      languageCode: language,
+      scriptCode: script == null
+          ? null
+          : '${script[0].toUpperCase()}${script.substring(1).toLowerCase()}',
+      countryCode: match.group(3)?.toUpperCase(),
+    );
+  } on FormatException {
+    return null;
+  }
+}
+
 /// The fields and tag choices shown for one existing collection note.
 final class NoteEditorContent {
   NoteEditorContent({
     this.owner,
     required List<String> labels,
     required List<String> values,
+    List<Locale?>? fieldInputLocales,
+    List<Int64>? fieldInputIds,
+    this.fieldInputLifecycle,
     List<String> tags = const [],
     List<String> availableTags = const [],
     this.notetypeId,
@@ -46,9 +80,24 @@ final class NoteEditorContent {
     List<NewNoteEditorNoteType> noteTypes = const [],
   }) : labels = List.unmodifiable(labels),
        values = List.unmodifiable(values),
+       fieldInputLocales = fieldInputLocales == null
+           ? null
+           : List.unmodifiable(fieldInputLocales),
+       fieldInputIds = fieldInputIds == null
+           ? null
+           : List.unmodifiable(fieldInputIds),
        tags = List.unmodifiable(tags),
        availableTags = List.unmodifiable(availableTags),
        noteTypes = List.unmodifiable(noteTypes) {
+    if (fieldInputLocales != null &&
+        fieldInputLocales.length != labels.length) {
+      throw ArgumentError('Input locale hints must align with note fields.');
+    }
+    if (fieldInputIds != null && fieldInputIds.length != labels.length) {
+      throw ArgumentError(
+        'Input field identities must align with note fields.',
+      );
+    }
     if (labels.length != values.length) {
       throw ArgumentError(
         'Note field labels and values must have equal length.',
@@ -59,6 +108,11 @@ final class NoteEditorContent {
   final Object? owner;
   final List<String> labels;
   final List<String> values;
+  final List<Locale?>? fieldInputLocales;
+  final List<Int64>? fieldInputIds;
+
+  /// Nonpersistent owner lifecycle captured with the ordered draft field IDs.
+  final Object? fieldInputLifecycle;
   final List<String> tags;
   final List<String> availableTags;
   final Int64? notetypeId;
@@ -66,6 +120,30 @@ final class NoteEditorContent {
   final bool isImageOcclusion;
   final int? imageFieldIndex;
   final List<NewNoteEditorNoteType> noteTypes;
+
+  NoteEditorContent withFieldInputLocales(List<Locale?>? locales) =>
+      NoteEditorContent(
+        owner: owner,
+        labels: labels,
+        values: values,
+        fieldInputLocales: locales,
+        fieldInputIds: fieldInputIds,
+        fieldInputLifecycle: fieldInputLifecycle,
+        tags: tags,
+        availableTags: availableTags,
+        notetypeId: notetypeId,
+        isCloze: isCloze,
+        isImageOcclusion: isImageOcclusion,
+        imageFieldIndex: imageFieldIndex,
+        noteTypes: noteTypes,
+      );
+}
+
+/// Read-only, owner-bound refresh of an existing draft's locale metadata.
+abstract interface class DraftFieldInputLocalePort {
+  Future<List<Locale?>?> refreshDraftFieldInputLocales(
+    NewNoteEditorDraft draft,
+  );
 }
 
 /// Collection boundary used by the shared editor screen and its widget tests.
@@ -102,11 +180,12 @@ final class NewNoteEditorDraft {
   NewNoteEditorDraft copyWith({
     required Int64 deckId,
     required String deckName,
+    NoteEditorContent? refreshedContent,
   }) => NewNoteEditorDraft(
     notetypeId: notetypeId,
     deckId: deckId,
     deckName: deckName,
-    content: content,
+    content: refreshedContent ?? content,
     noteTypes: noteTypes,
     note: note,
     coreNote: coreNote,
@@ -545,6 +624,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   Int64? get _currentNoteTypeId =>
       _newNoteDraft?.notetypeId ?? _content?.notetypeId;
   int _noteTypeSelectionRevision = 0;
+  int _fieldInputRefreshGeneration = 0;
   bool _committedRetryPending = false;
   bool _committedMediaReviewRequired = false;
   bool _allowPendingRecoveryExit = false;
@@ -772,12 +852,20 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
   }
 
+  List<Locale>? _fieldInputHint(int index) {
+    final content = _content!;
+    if (content.isImageOcclusion || _pendingMask?.index == index) return null;
+    final locale = content.fieldInputLocales?[index];
+    return locale == null ? null : [locale];
+  }
+
   void _duplicate() {
     final source = _content!;
     final seed = NoteEditorContent(
       owner: source.owner,
       labels: source.labels,
       values: [for (final f in _fields) f.text],
+      fieldInputLocales: source.fieldInputLocales,
       tags: _tags,
       availableTags: source.availableTags,
       notetypeId: source.notetypeId,
@@ -2272,6 +2360,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       controller: _fields[index],
                       readOnly: _pendingMask?.index == index,
                       focusNode: _focusFor(index),
+                      hintLocales: _fieldInputHint(index),
                       onChanged: (_) => setState(() {
                         _lastField = index;
                         _undoCase.remove(index);
@@ -2760,6 +2849,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             owner: refreshedContent?.owner ?? _content!.owner,
             labels: refreshedContent?.labels ?? _content!.labels,
             values: refreshedContent?.values ?? _content!.values,
+            fieldInputLocales: refreshedContent == null
+                ? _content!.fieldInputLocales
+                : refreshedContent.fieldInputLocales,
             tags: refreshedContent?.tags ?? _content!.tags,
             availableTags:
                 refreshedContent?.availableTags ?? _content!.availableTags,
@@ -2794,16 +2886,69 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   Future<void> _openCardTemplateEditor() async {
     final port = widget.port;
-    if (port is! CardTemplateEditorPort || _newNoteDraft == null) return;
+    final draft = _newNoteDraft;
+    if (port is! CardTemplateEditorPort || draft == null) return;
     final templatePort = port as CardTemplateEditorPort;
+    final generation = _generation;
+    final refreshGeneration = ++_fieldInputRefreshGeneration;
+    var attemptedRestore = false;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => CardTemplateEditorScreen(
           port: templatePort,
-          notetypeId: _newNoteDraft!.notetypeId,
+          notetypeId: draft.notetypeId,
+          onRestoreAttempted: (id) {
+            if (id == draft.notetypeId) attemptedRestore = true;
+          },
         ),
       ),
     );
+    bool isCurrent(NewNoteEditorDraft expected) =>
+        mounted &&
+        generation == _generation &&
+        refreshGeneration == _fieldInputRefreshGeneration &&
+        identical(widget.port, port) &&
+        identical(_newNoteDraft, expected) &&
+        !_saving &&
+        !_changingType &&
+        !_insertingImage &&
+        _content != null;
+    if (!attemptedRestore || !isCurrent(draft)) return;
+
+    // A restore can have committed even when its readback failed. Drop stale
+    // hints before a bounded read; never reload the draft or its live fields.
+    NewNoteEditorDraft withHints(
+      NewNoteEditorDraft current,
+      List<Locale?>? hints,
+    ) => current.copyWith(
+      deckId: current.deckId,
+      deckName: current.deckName,
+      refreshedContent: current.content.withFieldInputLocales(hints),
+    );
+    final cleared = withHints(draft, null);
+    setState(() {
+      _newNoteDraft = cleared;
+      _content = _content!.withFieldInputLocales(null);
+    });
+    if (port is! DraftFieldInputLocalePort) return;
+    try {
+      final hints = await (port as DraftFieldInputLocalePort)
+          .refreshDraftFieldInputLocales(draft)
+          .timeout(const Duration(seconds: 2));
+      if (!isCurrent(cleared) ||
+          hints == null ||
+          hints.length != draft.content.labels.length ||
+          !listEquals(_content!.labels, draft.content.labels)) {
+        return;
+      }
+      setState(() {
+        _newNoteDraft = withHints(cleared, hints);
+        _content = _content!.withFieldInputLocales(hints);
+      });
+    } catch (_) {
+      // Metadata is unavailable or belongs to a replaced collection. Manual
+      // note editing remains available, without claiming a stale hint.
+    }
   }
 }
 

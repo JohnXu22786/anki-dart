@@ -12,6 +12,7 @@ import 'app_collection_callbacks.dart';
 import 'text_export_delivery.dart';
 
 import 'dart:typed_data';
+import 'dart:ui' show Locale;
 
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
@@ -86,6 +87,7 @@ final class CollectionCardBrowserController
         MaskPort,
         CardBrowserNewNoteEditorController,
         CardTemplateEditorPort,
+        DraftFieldInputLocalePort,
         TemplateDeckPort,
         CardBrowserNoteUpdateUndoController,
         CardBrowserCollectionUndoController,
@@ -2831,6 +2833,10 @@ final class CollectionCardBrowserController
       return NoteEditorContent(
         owner: owner,
         labels: notetype.fields.map((field) => field.name).toList(),
+        fieldInputLocales: [
+          for (final field in notetype.fields)
+            noteFieldInputLocale(field.config.other),
+        ],
         values: note.fields,
         tags: note.tags,
         availableTags: availableTags.vals,
@@ -2868,6 +2874,9 @@ final class CollectionCardBrowserController
       isImageOcclusion: notetype.single.isImageOcclusion,
       imageFieldIndex: _imageIndex(notetype.single),
       labels: fields.map((field) => field.name).toList(growable: false),
+      fieldInputLocales: [
+        for (final field in fields) noteFieldInputLocale(field.config.other),
+      ],
       values: note.fields,
       tags: note.tags,
       availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
@@ -3707,8 +3716,74 @@ final class CollectionCardBrowserController
     }
   }
 
+  @override
+  Future<List<Locale?>?> refreshDraftFieldInputLocales(
+    NewNoteEditorDraft draft,
+  ) async {
+    final owner = draft.owner;
+    final profile = collections.openProfileId;
+    final lifecycle = draft.content.fieldInputLifecycle;
+    final core = collections.coreOwnsCollection;
+    final ids = draft.content.fieldInputIds;
+    bool isCurrent() =>
+        owner != null &&
+        profile != null &&
+        lifecycle != null &&
+        identical(owner, _draftOwner) &&
+        collections.openProfileId == profile &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        collections.coreOwnsCollection == core &&
+        (core ||
+            (collections.sqliteViewReady &&
+                !collections.sqliteViewTransitionPending));
+    if (!isCurrent() ||
+        ids == null ||
+        ids.any((id) => id == Int64.ZERO) ||
+        ids.toSet().length != ids.length) {
+      return null;
+    }
+    final List<(Int64, String, List<int>)> fields;
+    if (core) {
+      final current = await _core.getNotetype(draft.notetypeId);
+      if (current.id != draft.notetypeId) return null;
+      fields = [
+        for (final field in current.fields)
+          (field.config.id, field.name, field.config.other),
+      ];
+    } else {
+      final storage = _storage;
+      final types = await storage.getNotetypesByIds([
+        models.NotetypeId(draft.notetypeId),
+      ]);
+      if (types.length != 1 || types.single.id.value != draft.notetypeId) {
+        return null;
+      }
+      fields = [
+        for (final field in types.single.fields)
+          (field.config.id, field.name, field.config.other),
+      ];
+    }
+    if (!isCurrent() ||
+        !listEquals(ids, fields.map((field) => field.$1).toList()) ||
+        !listEquals(
+          draft.content.labels,
+          fields.map((field) => field.$2).toList(),
+        )) {
+      return null;
+    }
+    return [for (final field in fields) noteFieldInputLocale(field.$3)];
+  }
+
+  Object? _captureFieldInputLifecycle() =>
+      collections.coreOwnsCollection ||
+          (collections.sqliteViewReady &&
+              !collections.sqliteViewTransitionPending)
+      ? collections.pendingCollectionLifecycle
+      : null;
+
   Future<NewNoteEditorDraft> _newDraft(Int64? sourceType) async {
     final owner = _draftOwner;
+    final fieldInputLifecycle = _captureFieldInputLifecycle();
     if (collections.coreOwnsCollection) {
       final requestedDeckId = selectedNewNoteDeckId?.call() ?? Int64.ZERO;
       final defaults = await _core.defaultsForAdding();
@@ -3750,6 +3825,12 @@ final class CollectionCardBrowserController
         ),
         content: NoteEditorContent(
           labels: notetype.fields.map((field) => field.name).toList(),
+          fieldInputLocales: [
+            for (final field in notetype.fields)
+              noteFieldInputLocale(field.config.other),
+          ],
+          fieldInputIds: [for (final field in notetype.fields) field.config.id],
+          fieldInputLifecycle: fieldInputLifecycle,
           values: note.fields,
           availableTags: tags.vals,
           isCloze:
@@ -3832,6 +3913,12 @@ final class CollectionCardBrowserController
         isImageOcclusion: notetype.isImageOcclusion,
         imageFieldIndex: _imageIndex(notetype),
         labels: notetype.fields.map((field) => field.name).toList(),
+        fieldInputLocales: [
+          for (final field in notetype.fields)
+            noteFieldInputLocale(field.config.other),
+        ],
+        fieldInputIds: [for (final field in notetype.fields) field.config.id],
+        fieldInputLifecycle: fieldInputLifecycle,
         values: note.fields,
         availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
       ),
@@ -4314,6 +4401,7 @@ final class CollectionCardBrowserController
     required List<String> tags,
   }) async {
     final owner = draft.owner ?? _draftOwner;
+    final fieldInputLifecycle = _captureFieldInputLifecycle();
     _checkDraftOwner(owner);
     if (collections.coreOwnsCollection) {
       if (notetypeId == draft.notetypeId) return draft;
@@ -4346,6 +4434,12 @@ final class CollectionCardBrowserController
         ),
         content: NoteEditorContent(
           labels: notetype.fields.map((field) => field.name).toList(),
+          fieldInputLocales: [
+            for (final field in notetype.fields)
+              noteFieldInputLocale(field.config.other),
+          ],
+          fieldInputIds: [for (final field in notetype.fields) field.config.id],
+          fieldInputLifecycle: fieldInputLifecycle,
           values: note.fields,
           tags: tags,
           availableTags: availableTags.vals,
@@ -4377,6 +4471,7 @@ final class CollectionCardBrowserController
     void Function()? beforeEditorDefaults,
   }) async {
     if (notetypeId == draft.notetypeId) return draft;
+    final fieldInputLifecycle = _captureFieldInputLifecycle();
     models.Deck withDefault(models.Deck deck) {
       final common =
           deck_proto.Deck_Common.fromBuffer(deck.common.writeToBuffer())
@@ -4462,6 +4557,12 @@ final class CollectionCardBrowserController
         isImageOcclusion: notetype.isImageOcclusion,
         imageFieldIndex: _imageIndex(notetype),
         labels: notetype.fields.map((field) => field.name).toList(),
+        fieldInputLocales: [
+          for (final field in notetype.fields)
+            noteFieldInputLocale(field.config.other),
+        ],
+        fieldInputIds: [for (final field in notetype.fields) field.config.id],
+        fieldInputLifecycle: fieldInputLifecycle,
         values: note.fields,
         tags: tags,
         availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),

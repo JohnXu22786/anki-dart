@@ -690,6 +690,246 @@ void main() {
     },
   );
   test(
+    'note TEXT projections preserve leading FEFF and numeric sort fields without writes',
+    () async {
+      late Database live;
+      final driver = CollectionSqliteDriver(
+        openDatabase: (filename) => live = sqlite3.open(filename),
+      );
+      var storage = await _openLatestCollection(path, driver: driver);
+      var closed = false;
+      final ids = <Int64>[];
+      const values = <List<String>>[
+        ['\ufeffalpha', 'later\ufefftext'],
+        ['\ufeff\ufeffbeta', 'trailing\ufeff'],
+        ['normal\ufeffinner', 'ordinary'],
+        ['tail\ufeff', 'two\ufeff'],
+        ['', ''],
+        ['123', 'numeric sort affinity'],
+      ];
+      const sorts = <String>[
+        '\ufeffalpha',
+        '\ufeff\ufeffbeta',
+        'normal\ufeffinner',
+        'tail\ufeff',
+        '',
+        '123',
+      ];
+      String toHex(String value) => utf8
+          .encode(value)
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+          .join()
+          .toUpperCase();
+      Map<String, List<List<Object?>>> physical(Database db) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type,usn'),
+        ])
+          table: [
+            for (final row in db.select(
+              table == 'notes'
+                  ? 'SELECT *, typeof(flds) AS flds_type, hex(flds) AS flds_hex, '
+                        'typeof(sfld) AS sfld_type, hex(sfld) AS sfld_hex FROM notes ORDER BY $order'
+                  : 'SELECT * FROM $table ORDER BY $order',
+            ))
+              row.values.toList(),
+          ],
+      };
+      Map<String, List<List<Object?>>> cold() {
+        final db = sqlite3.open(path, mode: OpenMode.readOnly);
+        try {
+          db.createCollation(
+            name: 'unicase',
+            function: (a, b) => (a ?? '').compareTo(b ?? ''),
+          );
+          expect(db.select('PRAGMA encoding').single.columnAt(0), 'UTF-8');
+          return physical(db);
+        } finally {
+          db.close();
+        }
+      }
+
+      void assertRaw(Int64 id, List<String> fields, String sort) {
+        final row = live.select(
+          'SELECT typeof(flds) AS field_type, hex(flds) AS field_hex, '
+          'typeof(sfld) AS sort_type, hex(sfld) AS sort_hex FROM notes WHERE id=?',
+          [id.toInt()],
+        ).single;
+        expect(row['field_type'], 'text');
+        expect(row['field_hex'], toHex(fields.join('\x1f')));
+        expect(row['sort_hex'], toHex(sort));
+        expect(row['sort_type'], sort == '123' ? 'integer' : 'text');
+      }
+
+      Future<void> assertReads(
+        List<List<String>> expected,
+        List<String> expectedSorts,
+      ) async {
+        final baseline = physical(live);
+        for (final (index, id) in ids.indexed) {
+          final note = (await storage.getNote(id))!;
+          expect(note.fields, expected[index]);
+          expect(note.sortField, expectedSorts[index]);
+          final withoutFields = (await storage.getNoteWithoutFields(id))!;
+          expect(withoutFields.fields, ['']);
+          expect(withoutFields.sortField, expectedSorts[index]);
+          expect(withoutFields.guid, note.guid);
+          final matched = storage.getNoteFieldsByChecksum(
+            note.notetypeId,
+            note.checksum!,
+          );
+          expect(
+            matched.singleWhere((entry) => entry.noteId == id).firstField,
+            expected[index].first,
+          );
+          assertRaw(id, expected[index], expectedSorts[index]);
+        }
+        final ordered = [
+          ids[1],
+          ids[0],
+          ids.last,
+          ids[1],
+          ...ids.skip(2).take(3),
+        ];
+        final batch = await storage.getNotesByIds(ordered);
+        expect(batch.map((note) => note.id).toList(), ordered);
+        expect(batch.map((note) => note.fields).toList(), [
+          for (final id in ordered) expected[ids.indexOf(id)],
+        ]);
+        expect(
+          physical(live),
+          baseline,
+          reason: 'all real read APIs are no-write',
+        );
+      }
+
+      try {
+        await storage.addInitialDeckConfig(_InitialText().defaultDeckName);
+        await storage.addInitialDeck(_InitialText().defaultDeckName);
+        var random = BigInt.one;
+        await storage.addInitialStockNoteTypes(
+          names: _InitialText().stockNotetypeNames,
+          randomU64: () => random += BigInt.one,
+          now: DateTime.now(),
+        );
+        final basic = (await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        )).singleWhere((type) => type.name == 'Basic');
+        for (final (index, fields) in values.indexed) {
+          final note = Note(
+            notetypeId: basic.id.value,
+            guid: 'bom-$index',
+            fields: fields,
+            tags: const ['original'],
+          )..prepareForUpdate(basic, normalizeText: false);
+          await storage.addNote(note);
+          ids.add(note.id);
+          // A legacy numeric-affinity sfld may store an integer; other
+          // field values are actual UTF-8 TEXT persisted by SQLite.
+          live.execute('UPDATE notes SET sfld=? WHERE id=?', [
+            sorts[index],
+            note.id.toInt(),
+          ]);
+        }
+        expect(live.select('PRAGMA encoding').single.columnAt(0), 'UTF-8');
+        await assertReads(values, sorts);
+
+        // A malformed BLOB flds is rejected, not silently text-cast.
+        final target = ids.first;
+        final checksum = (await storage.getNote(target))!.checksum!;
+        live.execute('UPDATE notes SET flds=? WHERE id=?', [
+          Uint8List.fromList(utf8.encode(values.first.join('\x1f'))),
+          target.toInt(),
+        ]);
+        final malformed = physical(live);
+        await expectLater(storage.getNote(target), throwsFormatException);
+        await expectLater(
+          storage.getNotesByIds([target]),
+          throwsFormatException,
+        );
+        expect(
+          () => storage.getNoteFieldsByChecksum(basic.id.value, checksum),
+          throwsFormatException,
+        );
+        // Omitting fields is an intentional separate projection and still
+        // returns the same sort field and empty placeholder.
+        expect(
+          (await storage.getNoteWithoutFields(target))!.sortField,
+          sorts.first,
+        );
+        expect(physical(live), malformed);
+        live.execute('UPDATE notes SET flds=? WHERE id=?', [
+          values.first.join('\x1f'),
+          target.toInt(),
+        ]);
+        await assertReads(values, sorts);
+
+        // Exercise the actual GUID projection and partial-field preservation.
+        final guidUpdate = await storage.importNotesAtomically(
+          [
+            Note(
+              notetypeId: basic.id.value,
+              guid: 'bom-0',
+              fields: ['unmapped', 'GUID updated\ufeff'],
+            ),
+          ],
+          deckId: Int64.ONE,
+          guidValuesToMatch: {'bom-0'},
+          mappedFieldIndexes: {1},
+          updateTags: false,
+        );
+        expect(guidUpdate.added, 0);
+        expect(guidUpdate.updated, 1);
+        final first = (await storage.getNote(target))!;
+        expect(first.fields, ['\ufeffalpha', 'GUID updated\ufeff']);
+        expect(first.tags, ['original']);
+        // Checksum-based matching without a supplied GUID keeps the original
+        // identity and does not append a duplicate.
+        final checksumUpdate = await storage.importNotesAtomically(
+          [
+            Note(
+              notetypeId: basic.id.value,
+              guid: 'not-matched-by-guid',
+              fields: ['\ufeff\ufeffbeta', 'checksum updated'],
+            ),
+          ],
+          deckId: Int64.ONE,
+          guidValuesToMatch: const {},
+          updateTags: false,
+        );
+        expect(checksumUpdate.added, 0);
+        expect(checksumUpdate.updated, 1);
+        expect((await storage.getNote(ids[1]))!.fields, [
+          '\ufeff\ufeffbeta',
+          'checksum updated',
+        ]);
+        expect(
+          await storage.queryInt('SELECT COUNT(*) FROM notes'),
+          ids.length,
+        );
+        final committed = physical(live);
+        await storage.close();
+        closed = true;
+        expect(cold(), committed);
+        storage = await _openLatestCollection(path, driver: driver);
+        closed = false;
+        expect(physical(live), committed);
+        final reopened = await storage.getNotesByIds([ids[0], ids[1]]);
+        expect(reopened[0].fields, ['\ufeffalpha', 'GUID updated\ufeff']);
+        expect(reopened[1].fields, ['\ufeff\ufeffbeta', 'checksum updated']);
+        expect(physical(live), committed);
+        await storage.close();
+        closed = true;
+        expect(cold(), committed);
+      } finally {
+        if (!closed) await storage.close();
+      }
+    },
+  );
+
+  test(
     'per-row routing rejects a conflicting template override before writing',
     () async {
       final initial = await _openLatestCollection(path);

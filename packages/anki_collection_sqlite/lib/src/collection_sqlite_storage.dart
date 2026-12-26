@@ -4034,8 +4034,9 @@ INSERT OR REPLACE INTO cards (
         );
       }
       final rows = _database.select('''
-        SELECT n.id, n.guid, n.mid, n.mod, n.usn, n.tags, n.flds,
-          cast(n.sfld AS text) AS sfld, n.csum, n.flags, n.data
+        SELECT n.id, n.guid, n.mid, n.mod, n.usn, n.tags,
+          CASE WHEN typeof(n.flds)='text' THEN 'x'||n.flds ELSE n.flds END AS flds,
+          'x'||cast(n.sfld AS text) AS sfld, n.csum, n.flags, n.data
         FROM notes AS n
         INNER JOIN temp.csv_import_guid_keys AS g
           ON g.mid = n.mid AND g.guid = n.guid
@@ -14032,7 +14033,9 @@ WHERE queue IN (-2, -3)
   /// Returns a stored note, or null when no note has [noteId].
   Future<Note?> getNote(NoteId noteId) async {
     final rows = _database.select(
-      'SELECT id, guid, mid, mod, usn, tags, flds, cast(sfld AS text), csum '
+      'SELECT id, guid, mid, mod, usn, tags, '
+      "CASE WHEN typeof(flds)='text' THEN 'x'||flds ELSE flds END AS flds, "
+      "'x'||cast(sfld AS text) AS sfld, csum "
       'FROM notes WHERE id = ?',
       [_toSqlInt64(noteId)],
     );
@@ -14050,7 +14053,9 @@ WHERE queue IN (-2, -3)
       final chunk = orderedIds.skip(start).take(500).toList(growable: false);
       final placeholders = List.filled(chunk.length, '?').join(', ');
       final rows = _database.select(
-        'SELECT id, guid, mid, mod, usn, tags, flds, cast(sfld AS text), csum '
+        'SELECT id, guid, mid, mod, usn, tags, '
+        "CASE WHEN typeof(flds)='text' THEN 'x'||flds ELSE flds END AS flds, "
+        "'x'||cast(sfld AS text) AS sfld, csum "
         'FROM notes WHERE id IN ($placeholders)',
         chunk.map(_toSqlInt64).toList(growable: false),
       );
@@ -14074,7 +14079,9 @@ WHERE queue IN (-2, -3)
     int checksum,
   ) => _database
       .select(
-        'SELECT id, guid, mid, mod, usn, tags, flds, cast(sfld AS text), csum '
+        'SELECT id, guid, mid, mod, usn, tags, '
+        "CASE WHEN typeof(flds)='text' THEN 'x'||flds ELSE flds END AS flds, "
+        "'x'||cast(sfld AS text) AS sfld, csum "
         'FROM notes WHERE mid = ? AND csum = ?',
         [_toSqlInt64(notetypeId), checksum.toUnsigned(32)],
       )
@@ -14367,7 +14374,7 @@ WHERE queue IN (-2, -3)
   /// Returns a stored note without loading its fields.
   Future<Note?> getNoteWithoutFields(NoteId noteId) async {
     final rows = _database.select(
-      "SELECT id, guid, mid, mod, usn, tags, '', cast(sfld AS text), csum "
+      "SELECT id, guid, mid, mod, usn, tags, 'x' AS flds, 'x'||cast(sfld AS text) AS sfld, csum "
       'FROM notes WHERE id = ?',
       [_toSqlInt64(noteId)],
     );
@@ -15129,6 +15136,19 @@ String _normalizeCardDataExponent(String value) {
   return '$sign${digits.substring(0, integerDigits)}.${digits.substring(integerDigits)}';
 }
 
+// sqlite3's native TEXT decoder uses utf8.decode(), which consumes a
+// leading UTF-8 BOM even when those bytes are ordinary field content.
+// Every _noteFromRow query prefixes the two TEXT projections with one
+// ASCII sentinel; strip exactly that sentinel, not any field characters.
+// Do not coerce malformed flds BLOB/NULL values into text. sfld keeps
+// the existing numeric-affinity cast at the SQL boundary.
+String _readPrefixedNoteText(Object? raw, String column) {
+  if (raw is! String || !raw.startsWith('x')) {
+    throw FormatException('Invalid projected note text: $column');
+  }
+  return raw.substring(1);
+}
+
 Note _noteFromRow(Row row) => Note(
   id: _readInt64(row.columnAt(0)),
   guid: row.columnAt(1) as String,
@@ -15136,8 +15156,8 @@ Note _noteFromRow(Row row) => Note(
   mtimeSecs: _readInt64(row.columnAt(3)),
   usn: _requiredSigned(row.columnAt(4), 32, 'usn'),
   tags: _splitTags(row.columnAt(5) as String),
-  fields: (row.columnAt(6) as String).split('\x1f'),
-  sortField: row.columnAt(7) as String,
+  fields: _readPrefixedNoteText(row.columnAt(6), 'flds').split('\x1f'),
+  sortField: _readPrefixedNoteText(row.columnAt(7), 'sfld'),
   checksum: _optionalUnsigned(row.columnAt(8), 32) ?? 0,
 );
 

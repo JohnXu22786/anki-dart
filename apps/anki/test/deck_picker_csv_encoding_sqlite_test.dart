@@ -275,7 +275,13 @@ void main() {
           ('graves', 'oid,type,usn'),
         ])
           table: [
-            for (final row in db.select('SELECT * FROM $table ORDER BY $order'))
+            for (final row in db.select(
+              table == 'notes'
+                  ? 'SELECT *, typeof(flds) AS flds_type, hex(flds) AS flds_hex, '
+                        'typeof(sfld) AS sfld_type, hex(sfld) AS sfld_hex '
+                        'FROM notes ORDER BY $order'
+                  : 'SELECT * FROM $table ORDER BY $order',
+            ))
               row.values.toList(),
           ],
       };
@@ -295,13 +301,71 @@ void main() {
         }
       }
 
-      List<(String, String)> fieldTags(Database db, Int64 deck) => [
-        for (final row in db.select(
-          'SELECT notes.flds, notes.tags FROM notes JOIN cards ON cards.nid=notes.id WHERE cards.did=? ORDER BY notes.id',
-          [deck.toInt()],
-        ))
-          (row['flds'] as String, row['tags'] as String),
-      ];
+      String decodePhysicalUtf8(String hex) {
+        // The independent observer reads exact stored bytes, not the
+        // sqlite3 TEXT decoder which consumes a leading U+FEFF.
+        expect(hex.length.isEven, isTrue);
+        return utf8
+            .decode([
+              0x78,
+              for (var offset = 0; offset < hex.length; offset += 2)
+                int.parse(hex.substring(offset, offset + 2), radix: 16),
+            ], allowMalformed: false)
+            .substring(1);
+      }
+
+      List<(String, String)> fieldTags(Database db, Int64 deck) {
+        expect(db.select('PRAGMA encoding').single.columnAt(0), 'UTF-8');
+        return [
+          for (final row in db.select(
+            'SELECT hex(notes.flds) AS flds_hex, notes.tags FROM notes '
+            'JOIN cards ON cards.nid=notes.id WHERE cards.did=? ORDER BY notes.id',
+            [deck.toInt()],
+          ))
+            (
+              decodePhysicalUtf8(row['flds_hex'] as String),
+              row['tags'] as String,
+            ),
+        ];
+      }
+
+      List<(String, String)> coldFields(ProfileId profile, Int64 deck) {
+        final db = sqlite3.open(path(profile), mode: OpenMode.readOnly);
+        try {
+          registerUnicaseCollation(db);
+          return fieldTags(db, deck);
+        } finally {
+          db.close();
+        }
+      }
+
+      Future<void> checkRealNoteReads(
+        Int64 deck,
+        List<(String, String)> expected,
+      ) async {
+        final storage = getRuntime().storage!;
+        final ids = [
+          for (final row in active.select(
+            'SELECT notes.id FROM notes JOIN cards ON cards.nid=notes.id '
+            'WHERE cards.did=? ORDER BY notes.id',
+            [deck.toInt()],
+          ))
+            Int64.parseInt(row['id'].toString()),
+        ];
+        expect(ids.length, expected.length);
+        final beforeReads = rows(active);
+        final notes = await storage.getNotesByIds(ids);
+        expect(
+          notes.map((note) => note.fields.join('\x1f')).toList(),
+          expected.map((row) => row.$1).toList(),
+        );
+        for (final (index, id) in ids.indexed) {
+          final note = (await storage.getNote(id))!;
+          expect(note.fields.join('\x1f'), expected[index].$1);
+          expect(note.tags, expected[index].$2.trim().split(' '));
+        }
+        expect(rows(active), beforeReads);
+      }
 
       Future<void> mount(ProfileId profile) async {
         await tester.pumpWidget(
@@ -529,6 +593,7 @@ void main() {
               ('\ufeff中文\x1fÉ😀\ufeff', ' tag-one '),
               ('\ufeffquoted😀\x1fline\none, two "quote"\ufeff', ' tag-two '),
             ]);
+            await checkRealNoteReads(selectedDeck, imported);
             final exported = await getRuntime().storage!.exportText(
               cards: false,
               options: const CollectionTextExportOptions(
@@ -573,6 +638,7 @@ void main() {
             expect(afterTarget['graves'], beforeTarget['graves']);
             await getRuntime().close();
             expect(onDisk(target), afterTarget);
+            expect(coldFields(target, selectedDeck), imported);
             expect(onDisk(control), beforeControl);
             expect(media(target), targetMedia);
             expect(media(control), controlMedia);
@@ -600,6 +666,7 @@ void main() {
         late Map<String, List<List<Object?>>> afterRoundTrip;
         await real('own UTF-8 export imported through actual picker into fresh owner, cold proof', () async {
           expect(fieldTags(active, Int64.ONE), imported);
+          await checkRealNoteReads(Int64.ONE, imported);
           afterRoundTrip = rows(active);
           expect(afterRoundTrip['notes'], hasLength(2));
           expect(afterRoundTrip['cards'], hasLength(2));
@@ -607,7 +674,9 @@ void main() {
           expect(afterRoundTrip['graves'], isEmpty);
           await getRuntime().close();
           expect(onDisk(roundTrip), afterRoundTrip);
+          expect(coldFields(roundTrip, Int64.ONE), imported);
           expect(onDisk(target), afterTarget);
+          expect(coldFields(target, selectedDeck), imported);
           expect(onDisk(control), beforeControl);
           expect(media(target), targetMedia);
           expect(media(control), controlMedia);

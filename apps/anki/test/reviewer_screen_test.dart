@@ -702,19 +702,19 @@ void main() {
         );
         await stroke(.2, .25, .8, .25);
         await tool(strings.boardPen);
-        final red = find.byWidgetPredicate(
+        final redChoice = find.byWidgetPredicate(
           (w) => w is PopupMenuItem<int> && w.value == 0xffe53935,
         );
         expect(
-          find.descendant(of: red, matching: find.text(strings.boardRed)),
+          find.descendant(of: redChoice, matching: find.text(strings.boardRed)),
           findsOneWidget,
         );
-        await tester.ensureVisible(red);
+        await tester.ensureVisible(redChoice);
         await tester.pumpAndSettle();
-        expect(red.hitTestable(), findsOneWidget);
-        await tester.tap(red.hitTestable());
+        expect(redChoice.hitTestable(), findsOneWidget);
+        await tester.tap(redChoice.hitTestable());
         await tester.pumpAndSettle();
-        expect(red, findsNothing);
+        expect(redChoice, findsNothing);
         expect(
           tester.state<ReviewerBoardState>(board).tools.brushColor,
           0xffe53935,

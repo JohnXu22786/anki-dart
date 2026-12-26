@@ -717,15 +717,12 @@ void main() {
         expect(backlogControl().value, isTrue);
         await fixture.tap('actual week choice', week);
         await fixture.settle('actual weekday menu');
-        await fixture.tap(
+        await _tapActualWeekday(
+          fixture,
           'actual Friday choice',
-          find
-              .byWidgetPredicate(
-                (widget) =>
-                    widget is DropdownMenuItem<GraphPreferences_Weekday> &&
-                    widget.value == GraphPreferences_Weekday.FRIDAY,
-              )
-              .hitTestable(),
+          GraphPreferences_Weekday.FRIDAY,
+          AppLocalizations.of(tester.element(find.byType(StatisticsScreen)))!
+              .statisticsFriday,
         );
         await ready(a);
         expect(weekControl().value, GraphPreferences_Weekday.FRIDAY);
@@ -1188,14 +1185,19 @@ void main() {
         ) async {
           await fixture.tap('local week-start menu', weekStart);
           await fixture.settle('local week-start menu shown');
-          final choice = find
-              .byWidgetPredicate(
-                (widget) =>
-                    widget is DropdownMenuItem<GraphPreferences_Weekday> &&
-                    widget.value == week,
-              )
-              .hitTestable();
-          await fixture.tap('actual weekday selection $week', choice);
+          final label = switch (week) {
+            GraphPreferences_Weekday.SUNDAY => strings.statisticsSunday,
+            GraphPreferences_Weekday.MONDAY => strings.statisticsMonday,
+            GraphPreferences_Weekday.FRIDAY => strings.statisticsFriday,
+            GraphPreferences_Weekday.SATURDAY => strings.statisticsSaturday,
+            _ => throw StateError('Unexpected week start'),
+          };
+          await _tapActualWeekday(
+            fixture,
+            'actual weekday selection $week',
+            week,
+            label,
+          );
           await preferencesReady();
           expect(weekControl().value, week);
           expect(calendar().firstDayOfWeek, week);
@@ -1327,15 +1329,11 @@ void main() {
           weekStart,
         );
         await fixture.settle('week start popup on older page');
-        await fixture.tap(
+        await _tapActualWeekday(
+          fixture,
           'select Monday on older page',
-          find
-              .byWidgetPredicate(
-                (widget) =>
-                    widget is DropdownMenuItem<GraphPreferences_Weekday> &&
-                    widget.value == GraphPreferences_Weekday.MONDAY,
-              )
-              .hitTestable(),
+          GraphPreferences_Weekday.MONDAY,
+          strings.statisticsMonday,
         );
         await preferencesReady();
         expect(calendar().firstDayOfWeek, GraphPreferences_Weekday.MONDAY);
@@ -3552,6 +3550,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<IconButton>(printButton).onPressed, isNotNull);
   });
+}
+
+// Select the real text inside the typed item in the active popup, never
+// a repeated weekday label painted by the calendar beneath the popup.
+Future<void> _tapActualWeekday(
+  _RetentionFixtureAsync fixture,
+  String stage,
+  GraphPreferences_Weekday week,
+  String label,
+) async {
+  final item = find.byElementPredicate((element) {
+    final widget = element.widget;
+    if (widget is! DropdownMenuItem<GraphPreferences_Weekday> ||
+        widget.value != week) {
+      return false;
+    }
+    final route = ModalRoute.of(element);
+    return route is PopupRoute<dynamic> && route.isCurrent;
+  });
+  final choice = find.descendant(of: item, matching: find.text(label));
+  debugPrint(
+    '$stage: popup items=${item.evaluate().length}, '
+    'labels=${choice.evaluate().length}, '
+    'hit labels=${choice.hitTestable().evaluate().length}',
+  );
+  await fixture.until(
+    '$stage exact popup item',
+    () => item.evaluate().length == 1,
+  );
+  expect(item, findsOneWidget);
+  expect(choice, findsOneWidget);
+  // The fixture reveals the exact label, waits for the new geometry and
+  // insists on a real hit-testable target before sending a pointer event.
+  await fixture.tap(stage, choice);
+  await fixture.settle('$stage popup closed');
+  expect(item, findsNothing);
 }
 
 final class _RetentionFixtureAsync {

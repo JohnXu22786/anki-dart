@@ -71,6 +71,7 @@ final class NoteEditorContent {
     List<Locale?>? fieldInputLocales,
     List<Int64>? fieldInputIds,
     this.fieldInputLifecycle,
+    this.duplicateProvenance,
     List<String> tags = const [],
     List<String> availableTags = const [],
     this.notetypeId,
@@ -113,6 +114,9 @@ final class NoteEditorContent {
 
   /// Nonpersistent owner lifecycle captured with the ordered draft field IDs.
   final Object? fieldInputLifecycle;
+
+  /// Exact local read view for advisory duplicate seeds, never a write lease.
+  final NoteDuplicateProvenance? duplicateProvenance;
   final List<String> tags;
   final List<String> availableTags;
   final Int64? notetypeId;
@@ -129,6 +133,7 @@ final class NoteEditorContent {
         fieldInputLocales: locales,
         fieldInputIds: fieldInputIds,
         fieldInputLifecycle: fieldInputLifecycle,
+        duplicateProvenance: duplicateProvenance,
         tags: tags,
         availableTags: availableTags,
         notetypeId: notetypeId,
@@ -152,6 +157,62 @@ abstract interface class NoteEditorPort {
   Future<void> saveNote(Int64 noteId, List<String> fields, List<String> tags);
 }
 
+/// Immutable only-for-advisory view; independent from locale hint metadata.
+final class NoteDuplicateProvenance {
+  NoteDuplicateProvenance({
+    required this.owner,
+    required this.profileId,
+    required this.lifecycle,
+    required this.epoch,
+    required this.notetypeId,
+    required this.isCloze,
+    required this.isImageOcclusion,
+    required List<Int64> fieldIds,
+    required List<String> labels,
+    required this.isCurrent,
+  }) : fieldIds = List.unmodifiable(fieldIds),
+       labels = List.unmodifiable(labels);
+
+  final Object owner;
+  final String profileId;
+  final Object lifecycle;
+  final Object epoch;
+  final Int64 notetypeId;
+  final bool isCloze;
+  final bool isImageOcclusion;
+  final List<Int64> fieldIds;
+  final List<String> labels;
+  final bool Function() isCurrent;
+
+  bool matches(NoteDuplicateProvenance other) =>
+      isCurrent() &&
+      other.isCurrent() &&
+      identical(owner, other.owner) &&
+      profileId == other.profileId &&
+      identical(lifecycle, other.lifecycle) &&
+      identical(epoch, other.epoch) &&
+      notetypeId == other.notetypeId &&
+      isCloze == other.isCloze &&
+      isImageOcclusion == other.isImageOcclusion &&
+      listEquals(fieldIds, other.fieldIds) &&
+      listEquals(labels, other.labels);
+}
+
+/// Read-only duplicate advisory captured at actual new draft admission.
+/// It is not a save validator and never authorizes a collection mutation.
+final class NewNoteDuplicateCheck {
+  const NewNoteDuplicateCheck({
+    required this.provenance,
+    required this.changes,
+    required this.check,
+  });
+
+  final NoteDuplicateProvenance provenance;
+  bool Function() get isCurrent => provenance.isCurrent;
+  final Stream<Object> changes;
+  final Future<NoteFieldsCheckStatus?> Function(List<String>) check;
+}
+
 final class NewNoteEditorDraft {
   NewNoteEditorDraft({
     required this.notetypeId,
@@ -164,6 +225,7 @@ final class NewNoteEditorDraft {
     this.pendingImageOcclusionCreation,
     this.owner,
     this.stickyFields = const <int>{},
+    this.duplicateCheck,
   });
 
   final Int64 notetypeId;
@@ -175,6 +237,7 @@ final class NewNoteEditorDraft {
   final notes_proto.Note? coreNote;
   final Object? owner;
   final Set<int> stickyFields;
+  final NewNoteDuplicateCheck? duplicateCheck;
   PendingImageOcclusionCreation? pendingImageOcclusionCreation;
 
   NewNoteEditorDraft copyWith({
@@ -192,6 +255,7 @@ final class NewNoteEditorDraft {
     pendingImageOcclusionCreation: pendingImageOcclusionCreation,
     owner: owner,
     stickyFields: stickyFields,
+    duplicateCheck: duplicateCheck,
   );
 }
 
@@ -640,6 +704,236 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   NewNoteEditorDraft? _newNoteDraft;
   NoteEditorDraftMedia? _draftMedia;
 
+  Timer? _duplicateTimer;
+  StreamSubscription<Object>? _duplicateOwnerChanges;
+  int _duplicateRevision = 0;
+  bool _duplicateRunning = false;
+  bool _duplicateQueued = false;
+  List<String>? _duplicateLastFields;
+  bool _duplicateLastComposing = false;
+  NoteFieldsCheckStatus? _duplicateStatus;
+  bool _duplicateUnavailable = false;
+
+  bool _duplicateEligible(NewNoteEditorDraft? draft) {
+    final content = _content;
+    if (!mounted ||
+        !widget._isNewNote ||
+        draft == null ||
+        content == null ||
+        draft.duplicateCheck?.isCurrent() != true ||
+        _loading ||
+        _saving ||
+        _changingType ||
+        _insertingImage ||
+        _committedRetryPending ||
+        _committedMediaReviewRequired ||
+        _pendingMask != null ||
+        _draftMedia != null ||
+        draft.pendingImageOcclusionCreation != null ||
+        (draft.note != null && draft.note!.id != Int64.ZERO) ||
+        (draft.coreNote != null && draft.coreNote!.id != Int64.ZERO) ||
+        content.isImageOcclusion ||
+        draft.content.isImageOcclusion ||
+        content.isCloze != draft.content.isCloze ||
+        (content.owner != null && !identical(content.owner, draft.owner)) ||
+        (content.notetypeId != null &&
+            content.notetypeId != draft.notetypeId) ||
+        content.labels.isEmpty ||
+        _fields.length != content.labels.length ||
+        !listEquals(draft.content.labels, content.labels)) {
+      return false;
+    }
+    final provenance = content.duplicateProvenance;
+    final draftProvenance = draft.content.duplicateProvenance;
+    final admitted = draft.duplicateCheck!.provenance;
+    if (provenance == null ||
+        draftProvenance == null ||
+        admitted.notetypeId != draft.notetypeId ||
+        admitted.isCloze != draft.content.isCloze ||
+        !identical(admitted.owner, draft.owner) ||
+        !provenance.matches(admitted) ||
+        !draftProvenance.matches(admitted) ||
+        !listEquals(provenance.labels, content.labels)) {
+      return false;
+    }
+    final ids = provenance.fieldIds;
+    return ids.length == content.labels.length &&
+        ids.every((id) => id != Int64.ZERO) &&
+        ids.toSet().length == ids.length;
+  }
+
+  bool _duplicateComposing() => _fields.any(
+    (field) =>
+        field.value.composing.isValid && !field.value.composing.isCollapsed,
+  );
+
+  void _clearDuplicateStatus() {
+    if (_duplicateStatus == null && !_duplicateUnavailable) return;
+    if (mounted) {
+      setState(() {
+        _duplicateStatus = null;
+        _duplicateUnavailable = false;
+      });
+    } else {
+      _duplicateStatus = null;
+      _duplicateUnavailable = false;
+    }
+  }
+
+  void _invalidateDuplicateCheck({bool repaint = true}) {
+    _duplicateRevision++;
+    _duplicateTimer?.cancel();
+    _duplicateTimer = null;
+    _duplicateQueued = false;
+    _duplicateLastFields = null;
+    if (repaint) {
+      _clearDuplicateStatus();
+    } else {
+      _duplicateStatus = null;
+      _duplicateUnavailable = false;
+    }
+  }
+
+  void _unbindDuplicateCheck() {
+    _invalidateDuplicateCheck(repaint: false);
+    final subscription = _duplicateOwnerChanges;
+    _duplicateOwnerChanges = null;
+    if (subscription != null) unawaited(subscription.cancel());
+    for (final field in _fields) {
+      field.removeListener(_duplicateFieldsChanged);
+    }
+  }
+
+  void _bindDuplicateCheck() {
+    final access = _newNoteDraft?.duplicateCheck;
+    if (access == null || !widget._isNewNote) return;
+    _duplicateOwnerChanges = access.changes.listen((_) {
+      if (mounted &&
+          identical(_newNoteDraft?.duplicateCheck, access) &&
+          !access.isCurrent()) {
+        _invalidateDuplicateCheck();
+      }
+    });
+    for (final field in _fields) {
+      field.addListener(_duplicateFieldsChanged);
+    }
+    _duplicateFieldsChanged(force: true);
+  }
+
+  void _duplicateFieldsChanged({bool force = false}) {
+    if (_newNoteDraft?.duplicateCheck == null) return;
+    final values = [for (final field in _fields) field.text];
+    final composing = _duplicateComposing();
+    if (!force &&
+        listEquals(_duplicateLastFields, values) &&
+        composing == _duplicateLastComposing) {
+      return;
+    }
+    _invalidateDuplicateCheck();
+    _duplicateLastFields = values;
+    _duplicateLastComposing = composing;
+    if (!_duplicateEligible(_newNoteDraft) ||
+        composing ||
+        values.isEmpty ||
+        values.first.isEmpty) {
+      return;
+    }
+    _duplicateTimer = Timer(const Duration(milliseconds: 300), () {
+      _duplicateTimer = null;
+      if (_duplicateRunning) {
+        _duplicateQueued = true;
+      } else {
+        unawaited(_runDuplicateCheck());
+      }
+    });
+  }
+
+  Future<void> _runDuplicateCheck() async {
+    final draft = _newNoteDraft;
+    final access = draft?.duplicateCheck;
+    if (draft == null ||
+        access == null ||
+        !_duplicateEligible(draft) ||
+        _duplicateComposing()) {
+      return;
+    }
+    final revision = _duplicateRevision;
+    final generation = _generation;
+    final port = widget.port;
+    final controllers = _fields;
+    final values = List<String>.unmodifiable(
+      controllers.map((field) => field.text),
+    );
+    if (values.isEmpty || values.first.isEmpty) return;
+    final route = ModalRoute.of(context);
+    if (route?.isCurrent == false) return;
+    bool current() =>
+        _duplicateEligible(draft) &&
+        identical(draft, _newNoteDraft) &&
+        identical(port, widget.port) &&
+        identical(controllers, _fields) &&
+        revision == _duplicateRevision &&
+        generation == _generation &&
+        !_duplicateComposing() &&
+        listEquals(values, _fields.map((field) => field.text).toList()) &&
+        identical(route, ModalRoute.of(context)) &&
+        (route == null || route.isCurrent);
+
+    _duplicateRunning = true;
+    try {
+      final result = await access.check(values);
+      if (!current()) return;
+      setState(() {
+        _duplicateStatus = result;
+        _duplicateUnavailable =
+            result == null || result == NoteFieldsCheckStatus.unrecognized;
+      });
+    } catch (_) {
+      if (current()) {
+        setState(() {
+          _duplicateStatus = null;
+          _duplicateUnavailable = true;
+        });
+      }
+    } finally {
+      _duplicateRunning = false;
+      if (mounted && _duplicateQueued) {
+        _duplicateQueued = false;
+        _duplicateFieldsChanged(force: true);
+      }
+    }
+  }
+
+  Widget? _duplicateMessage() {
+    if (!_duplicateEligible(_newNoteDraft) || _duplicateComposing()) {
+      return null;
+    }
+    final duplicate = _duplicateStatus == NoteFieldsCheckStatus.duplicate;
+    if (!duplicate && !_duplicateUnavailable) return null;
+    // Translation is deferred; the warning never changes save validation.
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          duplicate
+              ? 'A note of this type has the same first field. You can still save.'
+              : 'Duplicate check unavailable. You can still save.',
+          key: ValueKey(
+            duplicate
+                ? 'note-editor-duplicate-warning'
+                : 'note-editor-duplicate-unavailable',
+          ),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: duplicate
+                ? Theme.of(context).colorScheme.error
+                : Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
   LocalNoteEditorDraftMediaPort? get _draftMediaPort =>
       widget.port is LocalNoteEditorDraftMediaPort
       ? widget.port as LocalNoteEditorDraftMediaPort
@@ -741,6 +1035,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   bool _seedConsumed = false;
   final _undoCase = <int, (TextEditingValue, String, bool)>{};
   void _disposeFields() {
+    _unbindDuplicateCheck();
     _pendingMask = null;
     _maskFloor = 0;
     for (final node in _fieldFocus.values) {
@@ -763,6 +1058,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     List<String>? saved,
   }) async {
     _invalidateCopyDialog();
+    _invalidateDuplicateCheck();
     final generation = ++_generation;
     _draftMedia = null;
     setState(() {
@@ -841,6 +1137,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       }
       _tags = List.of(content.tags);
       setState(() => _loading = false);
+      _bindDuplicateCheck();
       if (widget.openTags) await _editTags();
     } catch (_) {
       if (!mounted || generation != _generation) return;
@@ -866,6 +1163,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       labels: source.labels,
       values: [for (final f in _fields) f.text],
       fieldInputLocales: source.fieldInputLocales,
+      duplicateProvenance: source.duplicateProvenance,
       tags: _tags,
       availableTags: source.availableTags,
       notetypeId: source.notetypeId,
@@ -1504,6 +1802,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _content == null) {
       return;
     }
+    _invalidateDuplicateCheck();
     setState(() {
       _saving = true;
       _saveError = null;
@@ -1537,6 +1836,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                   localizedMessage ??
                   AppLocalizations.of(context)!.noteEditorValidationError;
             });
+            _duplicateFieldsChanged(force: true);
             return;
           }
         }
@@ -1633,6 +1933,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             ? error.message.toString()
             : strings.noteEditorSaveError;
       });
+      _duplicateFieldsChanged(force: true);
     }
   }
 
@@ -1684,6 +1985,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       }
       if (remaining < byteLimit) byteLimit = remaining;
     }
+    _invalidateDuplicateCheck();
     setState(() => _insertingImage = true);
     try {
       if (replacesImage) {
@@ -1780,7 +2082,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         );
       }
     } finally {
-      if (current()) setState(() => _insertingImage = false);
+      if (current()) {
+        setState(() => _insertingImage = false);
+        _duplicateFieldsChanged(force: true);
+      }
     }
   }
 
@@ -2409,6 +2714,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                             : null,
                       ),
                     ),
+                    if (index == 0)
+                      if (_duplicateMessage() case final warning?) warning,
                     const SizedBox(height: 20),
                   ],
                 ],
@@ -2541,6 +2848,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         );
         _saveError = null;
       });
+      _duplicateFieldsChanged(force: true);
     }
   }
 
@@ -2562,6 +2870,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       });
       return;
     }
+    _invalidateDuplicateCheck();
     setState(() {
       _changingType = true;
       _saveError = null;
@@ -2610,6 +2919,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _tags = List.of(updated.content.tags);
         _changingType = false;
       });
+      _bindDuplicateCheck();
     } catch (_) {
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -2617,6 +2927,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _noteTypeSelectionRevision++;
         _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
       });
+      _duplicateFieldsChanged(force: true);
     }
   }
 
@@ -2753,6 +3064,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       return;
     }
     List<NewNoteEditorNoteType>? copiedTypes;
+    _invalidateDuplicateCheck();
     setState(() {
       _changingType = true;
       _saveError = null;
@@ -2833,6 +3145,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           _newNoteDraft = NewNoteEditorDraft(
             owner: _newNoteDraft!.owner,
             stickyFields: _newNoteDraft!.stickyFields,
+            duplicateCheck: _newNoteDraft!.duplicateCheck,
             notetypeId: _newNoteDraft!.notetypeId,
             deckId: _newNoteDraft!.deckId,
             deckName: _newNoteDraft!.deckName,
@@ -2852,6 +3165,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             fieldInputLocales: refreshedContent == null
                 ? _content!.fieldInputLocales
                 : refreshedContent.fieldInputLocales,
+            duplicateProvenance: refreshedContent == null
+                ? _content!.duplicateProvenance
+                : refreshedContent.duplicateProvenance,
             tags: refreshedContent?.tags ?? _content!.tags,
             availableTags:
                 refreshedContent?.availableTags ?? _content!.availableTags,
@@ -2881,6 +3197,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _changingType = false;
         _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
       });
+    } finally {
+      if (mounted && generation == _generation) {
+        _duplicateFieldsChanged(force: true);
+      }
     }
   }
 
@@ -2892,6 +3212,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final generation = _generation;
     final refreshGeneration = ++_fieldInputRefreshGeneration;
     var attemptedRestore = false;
+    _invalidateDuplicateCheck();
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => CardTemplateEditorScreen(
@@ -2913,7 +3234,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         !_changingType &&
         !_insertingImage &&
         _content != null;
-    if (!attemptedRestore || !isCurrent(draft)) return;
+    if (!isCurrent(draft)) return;
+    if (!attemptedRestore) {
+      _duplicateFieldsChanged(force: true);
+      return;
+    }
 
     // A restore can have committed even when its readback failed. Drop stale
     // hints before a bounded read; never reload the draft or its live fields.
@@ -2930,7 +3255,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       _newNoteDraft = cleared;
       _content = _content!.withFieldInputLocales(null);
     });
-    if (port is! DraftFieldInputLocalePort) return;
+    if (port is! DraftFieldInputLocalePort) {
+      _duplicateFieldsChanged(force: true);
+      return;
+    }
     try {
       final hints = await (port as DraftFieldInputLocalePort)
           .refreshDraftFieldInputLocales(draft)
@@ -2948,6 +3276,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     } catch (_) {
       // Metadata is unavailable or belongs to a replaced collection. Manual
       // note editing remains available, without claiming a stale hint.
+    } finally {
+      if (mounted && generation == _generation) {
+        _duplicateFieldsChanged(force: true);
+      }
     }
   }
 }

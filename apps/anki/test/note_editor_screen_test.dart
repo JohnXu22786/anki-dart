@@ -1633,6 +1633,180 @@ void main() {
     expect(find.byTooltip("Change selected text"), findsNothing);
   });
 
+  testWidgets(
+    'duplicate advisory is latest-only, IME-safe and owner-bound without gating save',
+    (tester) async {
+      final port = _FakeNewNoteEditorPort();
+      final changes = StreamController<Object>.broadcast();
+      addTearDown(changes.close);
+      final calls = <(List<String>, Completer<NoteFieldsCheckStatus?>)>[];
+      var current = true;
+      final provenance = NoteDuplicateProvenance(
+        owner: port.owner,
+        profileId: 'fixture',
+        lifecycle: Object(),
+        epoch: Object(),
+        notetypeId: Int64(12),
+        isCloze: false,
+        isImageOcclusion: false,
+        fieldIds: [Int64.ONE, Int64(2)],
+        labels: const ['Front', 'Back'],
+        isCurrent: () => current,
+      );
+      port.duplicateCheck = NewNoteDuplicateCheck(
+        provenance: provenance,
+        changes: changes.stream,
+        check: (fields) {
+          final result = Completer<NoteFieldsCheckStatus?>();
+          calls.add((List.of(fields), result));
+          return result.future;
+        },
+      );
+      final warning = find.byKey(const Key('note-editor-duplicate-warning'));
+      final unavailable = find.byKey(
+        const Key('note-editor-duplicate-unavailable'),
+      );
+      final first = find.byKey(const Key('note-field-0'));
+      TextEditingController field() =>
+          tester.widget<TextField>(first).controller!;
+      Future<void> type(String value) async {
+        await tester.enterText(first, value);
+        await tester.pump(const Duration(milliseconds: 350));
+      }
+
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: NoteEditorScreen.newNote(newNotePort: port),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(calls, isEmpty);
+        await type('first');
+        expect(calls, hasLength(1));
+        await type('second');
+        await type('latest');
+        expect(calls, hasLength(1));
+        expect(warning, findsNothing);
+        calls.first.$2.complete(NoteFieldsCheckStatus.duplicate);
+        await tester.pump();
+        expect(warning, findsNothing);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(calls, hasLength(2));
+        expect(calls.last.$1, ['latest', '']);
+        calls.last.$2.complete(NoteFieldsCheckStatus.duplicate);
+        await tester.pump();
+        expect(warning, findsOneWidget);
+        // Actual controller composing range, including same-text transitions.
+        field().value = const TextEditingValue(
+          text: 'latest',
+          selection: TextSelection.collapsed(offset: 6),
+          composing: TextRange(start: 0, end: 6),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(warning, findsNothing);
+        expect(calls, hasLength(2));
+        field().clearComposing();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(calls, hasLength(3));
+        calls.last.$2.complete(null);
+        await tester.pump();
+        expect(warning, findsNothing);
+        expect(unavailable, findsOneWidget);
+        // Programmatic controller mutation is observed; status clears before
+        // the debounce result and the ordinary save path remains usable.
+        field().text = 'programmatic';
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(calls, hasLength(4));
+        expect(unavailable, findsNothing);
+        await _scrollToEditorSave(tester);
+        await tester.tap(find.byKey(const Key('note-editor-save')));
+        await tester.pumpAndSettle();
+        expect(port.addCalls, 1);
+        expect(port.validationCalls, 1);
+        expect(port.lastFields, ['programmatic', '']);
+        expect(warning, findsNothing);
+        current = false;
+        changes.add(Object());
+        calls.last.$2.completeError(StateError('obsolete advisory failure'));
+        await tester.pumpAndSettle();
+        expect(warning, findsNothing);
+        expect(unavailable, findsNothing);
+        expect(port.addCalls, 1);
+      } finally {
+        current = false;
+        for (final (_, pending) in calls) {
+          if (!pending.isCompleted) pending.complete(null);
+        }
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'duplicate advisory rechecks the same draft after type manager metadata refresh',
+    (tester) async {
+      final port = _DuplicateManagementPort();
+      final changes = StreamController<Object>.broadcast();
+      addTearDown(changes.close);
+      var checks = 0;
+      final provenance = NoteDuplicateProvenance(
+        owner: port.owner,
+        profileId: 'fixture',
+        lifecycle: Object(),
+        epoch: Object(),
+        notetypeId: Int64(12),
+        isCloze: false,
+        isImageOcclusion: false,
+        fieldIds: [Int64.ONE, Int64(2)],
+        labels: const ['Front', 'Back'],
+        isCurrent: () => true,
+      );
+      port.duplicateCheck = NewNoteDuplicateCheck(
+        provenance: provenance,
+        changes: changes.stream,
+        check: (values) async {
+          expect(values, ['duplicate', '']);
+          checks++;
+          return NoteFieldsCheckStatus.duplicate;
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: NoteEditorScreen.newNote(newNotePort: port),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final first = find.byKey(const Key('note-field-0'));
+      final warning = find.byKey(const Key('note-editor-duplicate-warning'));
+      await tester.enterText(first, 'duplicate');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(checks, 1);
+      expect(warning, findsOneWidget);
+      final controller = tester.widget<TextField>(first).controller!;
+      final manage = find.byKey(const Key('note-editor-manage-types'));
+      final label = AppLocalizations.of(tester.element(manage))!
+          .noteEditorAddBasicType;
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(port.added, 1);
+      expect(checks, 2);
+      expect(warning, findsOneWidget);
+      expect(tester.widget<TextField>(first).controller, same(controller));
+      expect(port.addCalls, 0);
+      expect(port.validationCalls, 0);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('new note validates and treats duplicate as nonfatal', (
     tester,
   ) async {
@@ -2639,6 +2813,7 @@ final class _FakeNewNoteEditorPort
   final _FakeNoteEditorPort _existing = _FakeNoteEditorPort();
   List<Locale?>? basicInputLocales;
   Set<int> sticky = {};
+  NewNoteDuplicateCheck? duplicateCheck;
   Object owner = Object();
   bool failDraft = false;
   int loadedDrafts = 0;
@@ -2715,6 +2890,7 @@ final class _FakeNewNoteEditorPort
     return NewNoteEditorDraft(
       owner: owner,
       stickyFields: sticky,
+      duplicateCheck: duplicateCheck,
       notetypeId: lastNotetypeId!,
       deckId: lastDeckId!,
       deckName: 'Default',
@@ -2730,6 +2906,7 @@ final class _FakeNewNoteEditorPort
         labels: const ['Front', 'Back'],
         values: const ['', ''],
         fieldInputLocales: basicInputLocales,
+        duplicateProvenance: duplicateCheck?.provenance,
         availableTags: const ['selected', 'Science::Chemistry'],
       ),
     );
@@ -2827,6 +3004,33 @@ final class _FakeNewNoteEditorPort
 
 /// Controlled management port using the existing new/existing note test
 /// harness. Each restore supplies a new metadata response through loadNote.
+final class _DuplicateManagementPort extends _FakeNewNoteEditorPort
+    implements NoteTypeManagementPort {
+  int added = 0;
+  @override
+  bool get canManageNoteTypes => true;
+  @override
+  Future<List<NewNoteEditorNoteType>> loadNoteTypes() async => [
+    NewNoteEditorNoteType(id: Int64(12), name: 'Basic'),
+    if (added != 0) NewNoteEditorNoteType(id: Int64(13), name: 'Another type'),
+  ];
+  @override
+  Future<void> addStockNoteType({required bool cloze}) async {
+    expect(cloze, isFalse);
+    added++;
+  }
+
+  @override
+  Future<void> addImageOcclusionNoteType() =>
+      Future.error(UnsupportedError('Unexpected add'));
+  @override
+  Future<void> removeNoteType(Int64 id) =>
+      Future.error(UnsupportedError('Unexpected remove'));
+  @override
+  Future<void> restoreNoteType(Int64 id) =>
+      Future.error(UnsupportedError('Unexpected restore'));
+}
+
 final class _LocaleManagementNoteEditorPort extends _FakeNewNoteEditorPort
     implements NoteTypeManagementPort {
   int restoreCalls = 0;

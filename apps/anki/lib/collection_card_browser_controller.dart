@@ -3046,6 +3046,7 @@ final class CollectionCardBrowserController
       );
     }
     final storage = _storage;
+    final duplicateCapture = _captureSqliteDuplicateCheck();
     final note = await storage.getNote(noteId);
     if (note == null) throw StateError('Note does not exist.');
     final notetypes = await storage.getNotetypesByIds([
@@ -3069,6 +3070,7 @@ final class CollectionCardBrowserController
       fieldInputLocales: [
         for (final field in fields) noteFieldInputLocale(field.config.other),
       ],
+      duplicateProvenance: duplicateCapture?.call(notetype.single)?.provenance,
       values: note.fields,
       tags: note.tags,
       availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
@@ -3973,7 +3975,103 @@ final class CollectionCardBrowserController
       ? collections.pendingCollectionLifecycle
       : null;
 
+  /// Capture the actual local view before any draft/type lookup awaits.
+  /// Native Core's same-backend replacement boundaries need a separate
+  /// read-view contract; its existing save validation remains unchanged.
+  NewNoteDuplicateCheck? Function(models.Notetype)?
+  _captureSqliteDuplicateCheck({NewNoteEditorDraft? prior}) {
+    if (collections.coreOwnsCollection ||
+        (prior != null && prior.duplicateCheck?.isCurrent() != true)) {
+      return null;
+    }
+    final storage = collections.storage;
+    final profile = collections.openProfileId;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.sqliteViewEpoch;
+    if (storage == null ||
+        profile == null ||
+        (prior != null && !identical(prior.owner, storage))) {
+      return null;
+    }
+    bool current() =>
+        !collections.coreOwnsCollection &&
+        collections.openProfileId == profile &&
+        identical(collections.storage, storage) &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.sqliteViewEpoch, epoch) &&
+        collections.sqliteViewReady &&
+        !collections.sqliteViewTransitionPending;
+    if (!current()) return null;
+    void verify() {
+      if (!current()) throw StateError('Duplicate check collection changed');
+    }
+
+    List<(int?, Int64, String)> fieldIdentity(models.Notetype type) => [
+      for (final field in type.fields) (field.ord, field.config.id, field.name),
+    ];
+    return (type) {
+      final id = type.id.value;
+      final fields = List<(int?, Int64, String)>.unmodifiable(
+        fieldIdentity(type),
+      );
+      final cloze = type.isCloze;
+      final imageOcclusion = type.isImageOcclusion;
+      final valid =
+          fields.isNotEmpty &&
+          fields.indexed.every((entry) => entry.$2.$1 == entry.$1) &&
+          fields.every((field) => field.$2 != Int64.ZERO) &&
+          fields.map((field) => field.$2).toSet().length == fields.length &&
+          fields.map((field) => field.$3).toSet().length == fields.length;
+      if (!valid || !current()) return null;
+      return NewNoteDuplicateCheck(
+        provenance: NoteDuplicateProvenance(
+          owner: storage,
+          profileId: profile.value,
+          lifecycle: lifecycle,
+          epoch: epoch,
+          notetypeId: id,
+          isCloze: cloze,
+          isImageOcclusion: imageOcclusion,
+          fieldIds: [for (final field in fields) field.$2],
+          labels: [for (final field in fields) field.$3],
+          isCurrent: current,
+        ),
+        changes: collections.sqliteViewChanges,
+        check: (supplied) async {
+          final values = List<String>.unmodifiable(supplied);
+          if (imageOcclusion || values.length != fields.length) {
+            return null;
+          }
+          verify();
+          return collections.withCapturedSqliteCollection(profile, storage, (
+            owner,
+          ) async {
+            verify();
+            final types = await owner.getNotetypesByIds([
+              models.NotetypeId(id),
+            ]);
+            verify();
+            if (types.length != 1) return null;
+            final actual = types.single;
+            if (actual.id.value != id ||
+                actual.isCloze != cloze ||
+                actual.isImageOcclusion ||
+                !listEquals(fieldIdentity(actual), fields)) {
+              return null;
+            }
+            final status = _localNoteFieldsStatus(
+              _rawSqliteNoteFieldsCheck(owner, actual, values),
+            );
+            verify();
+            return status;
+          });
+        },
+      );
+    };
+  }
+
   Future<NewNoteEditorDraft> _newDraft(Int64? sourceType) async {
+    final duplicateCheck = _captureSqliteDuplicateCheck();
     final owner = _draftOwner;
     final fieldInputLifecycle = _captureFieldInputLifecycle();
     if (collections.coreOwnsCollection) {
@@ -4089,8 +4187,10 @@ final class CollectionCardBrowserController
       },
     );
     _checkDraftOwner(owner);
+    final advisory = duplicateCheck?.call(notetype);
     return NewNoteEditorDraft(
       owner: owner,
+      duplicateCheck: advisory,
       stickyFields: {
         for (final field in notetype.fields.indexed)
           if (field.$2.config.sticky) field.$1,
@@ -4111,6 +4211,7 @@ final class CollectionCardBrowserController
         ],
         fieldInputIds: [for (final field in notetype.fields) field.config.id],
         fieldInputLifecycle: fieldInputLifecycle,
+        duplicateProvenance: advisory?.provenance,
         values: note.fields,
         availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
       ),
@@ -4997,6 +5098,7 @@ final class CollectionCardBrowserController
     void Function()? beforeEditorDefaults,
   }) async {
     if (notetypeId == draft.notetypeId) return draft;
+    final duplicateCheck = _captureSqliteDuplicateCheck(prior: draft);
     final fieldInputLifecycle = _captureFieldInputLifecycle();
     models.Deck withDefault(models.Deck deck) {
       final common =
@@ -5065,8 +5167,10 @@ final class CollectionCardBrowserController
       ..clear()
       ..addAll(tags);
     _checkDraftOwner(owner);
+    final advisory = duplicateCheck?.call(notetype);
     return NewNoteEditorDraft(
       owner: owner,
+      duplicateCheck: advisory,
       stickyFields: {
         for (final field in notetype.fields.indexed)
           if (field.$2.config.sticky) field.$1,
@@ -5089,6 +5193,7 @@ final class CollectionCardBrowserController
         ],
         fieldInputIds: [for (final field in notetype.fields) field.config.id],
         fieldInputLifecycle: fieldInputLifecycle,
+        duplicateProvenance: advisory?.provenance,
         values: note.fields,
         tags: tags,
         availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
@@ -5224,31 +5329,9 @@ final class CollectionCardBrowserController
       models.NotetypeId(notetypeId),
     ]);
     if (values.isEmpty) throw StateError('Note type does not exist.');
-    final note = models.Note(notetypeId: notetypeId, fields: fields);
-    final normalize =
-        storage.readCollectionConfig('normalize_note_text') ??
-        storage.readCollectionConfig('normalizeNoteText');
-    final state = models.noteFieldsCheck(
-      note: note,
-      getNotetype: (_) => values.single,
-      normalizeText: normalize is bool ? normalize : true,
-      loadFieldsByChecksum: storage.getNoteFieldsByChecksum,
+    final status = _localNoteFieldsStatus(
+      _rawSqliteNoteFieldsCheck(storage, values.single, fields),
     );
-    final status = switch (state) {
-      note_proto.NoteFieldsCheckResponse_State.NORMAL =>
-        NoteFieldsCheckStatus.normal,
-      note_proto.NoteFieldsCheckResponse_State.DUPLICATE =>
-        NoteFieldsCheckStatus.duplicate,
-      note_proto.NoteFieldsCheckResponse_State.EMPTY =>
-        NoteFieldsCheckStatus.empty,
-      note_proto.NoteFieldsCheckResponse_State.MISSING_CLOZE =>
-        NoteFieldsCheckStatus.missingCloze,
-      note_proto.NoteFieldsCheckResponse_State.NOTETYPE_NOT_CLOZE =>
-        NoteFieldsCheckStatus.noteTypeNotCloze,
-      note_proto.NoteFieldsCheckResponse_State.FIELD_NOT_CLOZE =>
-        NoteFieldsCheckStatus.fieldNotCloze,
-      _ => NoteFieldsCheckStatus.unrecognized,
-    };
     return projectNoteFieldsCheckResult(
       status: status,
       isImageOcclusion: values.single.isImageOcclusion,
@@ -5261,6 +5344,41 @@ final class CollectionCardBrowserController
       ),
     );
   }
+
+  note_proto.NoteFieldsCheckResponse_State _rawSqliteNoteFieldsCheck(
+    CollectionSqliteStorage storage,
+    models.Notetype type,
+    List<String> fields,
+  ) {
+    final note = models.Note(notetypeId: type.id.value, fields: fields);
+    final normalize =
+        storage.readCollectionConfig('normalize_note_text') ??
+        storage.readCollectionConfig('normalizeNoteText');
+    return models.noteFieldsCheck(
+      note: note,
+      getNotetype: (_) => type,
+      normalizeText: normalize is bool ? normalize : true,
+      loadFieldsByChecksum: storage.getNoteFieldsByChecksum,
+    );
+  }
+
+  NoteFieldsCheckStatus _localNoteFieldsStatus(
+    note_proto.NoteFieldsCheckResponse_State state,
+  ) => switch (state) {
+    note_proto.NoteFieldsCheckResponse_State.NORMAL =>
+      NoteFieldsCheckStatus.normal,
+    note_proto.NoteFieldsCheckResponse_State.DUPLICATE =>
+      NoteFieldsCheckStatus.duplicate,
+    note_proto.NoteFieldsCheckResponse_State.EMPTY =>
+      NoteFieldsCheckStatus.empty,
+    note_proto.NoteFieldsCheckResponse_State.MISSING_CLOZE =>
+      NoteFieldsCheckStatus.missingCloze,
+    note_proto.NoteFieldsCheckResponse_State.NOTETYPE_NOT_CLOZE =>
+      NoteFieldsCheckStatus.noteTypeNotCloze,
+    note_proto.NoteFieldsCheckResponse_State.FIELD_NOT_CLOZE =>
+      NoteFieldsCheckStatus.fieldNotCloze,
+    _ => NoteFieldsCheckStatus.unrecognized,
+  };
 
   @override
   Future<int> saveNewNote({

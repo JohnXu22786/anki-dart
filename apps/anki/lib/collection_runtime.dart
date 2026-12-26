@@ -129,6 +129,9 @@ final class CollectionRuntime {
   CoreBackendTransport? _coreBackend;
   bool _initialized = false;
   Object _collectionLifecycle = Object();
+  Object _coreAdvisoryEpoch = Object();
+  final Set<Object> _pendingCoreAdvisoryTransitions = {};
+  final _coreAdvisoryChanges = StreamController<Object>.broadcast();
   Object _sqliteViewEpoch = Object();
   Object? _pendingSqliteViewTransition;
   final _sqliteViewChanges = StreamController<Object>.broadcast();
@@ -182,6 +185,38 @@ final class CollectionRuntime {
       !_closeNeedsRetry &&
       _coreCallsAccepted &&
       _coreCollectionAvailable;
+
+  /// A read-only advisory view is invalidated when a Core collection may be
+  /// replaced, even if the backend and profile identities do not change.
+  /// This is neither an RPC lease nor a mutation/recovery receipt.
+  Object get coreAdvisoryEpoch => _coreAdvisoryEpoch;
+  Stream<Object> get coreAdvisoryChanges => _coreAdvisoryChanges.stream;
+  bool get coreAdvisoryReady =>
+      coreReadOnlyViewReady && _pendingCoreAdvisoryTransitions.isEmpty;
+
+  void _invalidateCoreAdvisory() {
+    if (!coreOwnsCollection) return;
+    _coreAdvisoryEpoch = Object();
+    _coreAdvisoryChanges.add(_coreAdvisoryEpoch);
+  }
+
+  /// Brackets a possible handle replacement from request admission until its
+  /// completion. Overlapping requests retain independent pending tokens. This
+  /// does not change the existing Core call or lifecycle queues.
+  Future<T> withCoreAdvisoryTransition<T>(Future<T> Function() operation) {
+    if (!coreOwnsCollection) return operation();
+    final token = Object();
+    _pendingCoreAdvisoryTransitions.add(token);
+    _invalidateCoreAdvisory();
+    return () async {
+      try {
+        return await operation();
+      } finally {
+        _pendingCoreAdvisoryTransitions.remove(token);
+        _invalidateCoreAdvisory();
+      }
+    }();
+  }
 
   /// Epoch and notifications for SQLite-only read-only Deck Picker history.
   Object get sqliteViewEpoch => _sqliteViewEpoch;
@@ -343,6 +378,7 @@ final class CollectionRuntime {
   /// Prevents new Core calls after an operation cannot restore the open
   /// collection. A later [openCore] will close and recreate the backend.
   void markCoreCollectionUnavailable() {
+    _invalidateCoreAdvisory();
     _coreCallsAccepted = false;
     _coreCollectionAvailable = false;
     _coreCollectionWasConsumed = true;
@@ -393,27 +429,29 @@ final class CollectionRuntime {
   ) async {
     bool eligible() => _isPendingCommittedReopen(recovery) && stillCurrent();
     if (recovery._opening || !eligible()) return false;
-    recovery._opening = true;
-    recovery._reopenFailed = false;
-    _committedReopenChanges.add(recovery);
-    try {
-      return await _serializeOperation(() async {
-        if (!eligible()) return false;
-        final opened = await _openCore(recovery._profile, admit: eligible);
-        if (!opened || !_isPendingCommittedReopen(recovery)) return false;
-        _pendingCommittedReopen = null;
-        recovery._reopened = true;
-        // This callback targets the stable repository, not the initiating view.
-        invalidateUndo?.call();
-        return true;
-      });
-    } on Object {
-      if (_isPendingCommittedReopen(recovery)) recovery._reopenFailed = true;
-      rethrow;
-    } finally {
-      recovery._opening = false;
+    return withCoreAdvisoryTransition(() async {
+      recovery._opening = true;
+      recovery._reopenFailed = false;
       _committedReopenChanges.add(recovery);
-    }
+      try {
+        return await _serializeOperation(() async {
+          if (!eligible()) return false;
+          final opened = await _openCore(recovery._profile, admit: eligible);
+          if (!opened || !_isPendingCommittedReopen(recovery)) return false;
+          _pendingCommittedReopen = null;
+          recovery._reopened = true;
+          // This callback targets the stable repository, not the initiating view.
+          invalidateUndo?.call();
+          return true;
+        });
+      } on Object {
+        if (_isPendingCommittedReopen(recovery)) recovery._reopenFailed = true;
+        rethrow;
+      } finally {
+        recovery._opening = false;
+        _committedReopenChanges.add(recovery);
+      }
+    });
   }
 
   /// Uses Anki Core's pinned answer comparison implementation.
@@ -753,7 +791,7 @@ final class CollectionRuntime {
   }
 
   /// Flushes and closes the active collection connection, preserving its file.
-  Future<void> close() {
+  Future<void> close() => withCoreAdvisoryTransition(() {
     final sqliteTransition = _discardCommittedReopen();
     _coreCallsAccepted = false;
     return _finishSqliteViewTransitionAfter(
@@ -763,7 +801,7 @@ final class CollectionRuntime {
         await _closeActive();
       }),
     );
-  }
+  });
 
   /// Runs a bounded mutation against the exact SQLite collection captured
   /// earlier, without letting a profile switch or close interleave.
@@ -835,7 +873,7 @@ final class CollectionRuntime {
   /// Opens the active profile with pinned Core as the only writable collection
   /// owner. SQLite-backed repositories remain unavailable until they use Core
   /// service commands.
-  Future<void> openCore(ProfileId profileId) {
+  Future<void> openCore(ProfileId profileId) => withCoreAdvisoryTransition(() {
     final sqliteTransition = _discardCommittedReopen();
     _coreCallsAccepted = false;
     return _finishSqliteViewTransitionAfter(
@@ -844,7 +882,7 @@ final class CollectionRuntime {
         await _openCore(profileId);
       }),
     );
-  }
+  });
 
   Future<bool> _openCore(ProfileId profileId, {bool Function()? admit}) async {
     await _pauseCoreCalls();
@@ -929,7 +967,7 @@ final class CollectionRuntime {
   Future<void> switchProfile(
     ProfileId targetProfileId,
     Future<void> Function() persistSelection,
-  ) {
+  ) => withCoreAdvisoryTransition(() {
     final sqliteTransition = _discardCommittedReopen();
     _coreCallsAccepted = false;
     return _finishSqliteViewTransitionAfter(
@@ -947,7 +985,7 @@ final class CollectionRuntime {
         }
       }),
     );
-  }
+  });
 
   Future<T> _serializeOperation<T>(Future<T> Function() operation) {
     final result = _operationQueue.then((_) => operation());

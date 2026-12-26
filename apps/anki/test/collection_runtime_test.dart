@@ -28,6 +28,154 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
+  test('Core advisory epochs cover overlapping lifecycle requests', () async {
+    const a = ProfileId.defaultId;
+    const b = ProfileId('p_1234');
+    final persistStarted = Completer<void>();
+    final releasePersist = Completer<void>();
+    final runtime = CollectionRuntime(
+      coreOwnsCollection: true,
+      locationForProfile: (profile) async => '${profile.value}.anki2',
+      createCoreBackend: (_) async => _FakeCoreBackend(),
+      openCoreCollectionForProfile: (_, _, _) async {},
+    );
+    final seen = <Object>[];
+    final subscription = runtime.coreAdvisoryChanges.listen(seen.add);
+    try {
+      expect(runtime.coreAdvisoryReady, isFalse);
+      await runtime.openCore(a);
+      final first = runtime.coreAdvisoryEpoch;
+      final owner = runtime.coreBackend;
+      expect(runtime.coreAdvisoryReady, isTrue);
+      final reopening = runtime.openCore(a);
+      expect(runtime.coreAdvisoryReady, isFalse);
+      expect(runtime.coreAdvisoryEpoch, isNot(same(first)));
+      final switching = runtime.switchProfile(a, () async {
+        persistStarted.complete();
+        await releasePersist.future;
+      });
+      final pending = runtime.coreAdvisoryEpoch;
+      await reopening;
+      await persistStarted.future;
+      // The queued profile switch has now paused ordinary calls; it also
+      // owns its independent advisory token after the earlier open finishes.
+      expect(runtime.coreReadOnlyViewReady, isFalse);
+      expect(runtime.coreAdvisoryReady, isFalse);
+      expect(runtime.coreBackend, same(owner));
+      expect(runtime.coreAdvisoryEpoch, isNot(same(pending)));
+      releasePersist.complete();
+      await switching;
+      expect(runtime.coreAdvisoryReady, isTrue);
+      final sameProfile = runtime.coreAdvisoryEpoch;
+      expect(sameProfile, isNot(same(first)));
+      await runtime.switchProfile(b, () async {});
+      expect(runtime.coreAdvisoryReady, isFalse);
+      await runtime.openCore(b);
+      expect(runtime.coreAdvisoryReady, isTrue);
+      await runtime.switchProfile(a, () async {});
+      await runtime.openCore(a);
+      expect(runtime.coreAdvisoryReady, isTrue);
+      expect(runtime.coreAdvisoryEpoch, isNot(same(sameProfile)));
+      expect(runtime.coreBackend, isNot(same(owner)));
+
+      final firstGate = Completer<void>();
+      final secondGate = Completer<void>();
+      final firstTransition = runtime.withCoreAdvisoryTransition(
+        () => firstGate.future,
+      );
+      final secondTransition = runtime.withCoreAdvisoryTransition(
+        () => secondGate.future,
+      );
+      try {
+        expect(runtime.coreReadOnlyViewReady, isTrue);
+        expect(runtime.coreAdvisoryReady, isFalse);
+        firstGate.complete();
+        await firstTransition;
+        expect(runtime.coreReadOnlyViewReady, isTrue);
+        expect(runtime.coreAdvisoryReady, isFalse);
+        secondGate.complete();
+        await secondTransition;
+        expect(runtime.coreAdvisoryReady, isTrue);
+      } finally {
+        if (!firstGate.isCompleted) firstGate.complete();
+        if (!secondGate.isCompleted) secondGate.complete();
+        await Future.wait([firstTransition, secondTransition]);
+      }
+
+      final beforeFailure = runtime.coreAdvisoryEpoch;
+      await expectLater(
+        runtime.withCoreAdvisoryTransition<void>(
+          () => throw StateError('advisory transition failure'),
+        ),
+        throwsStateError,
+      );
+      expect(runtime.coreAdvisoryReady, isTrue);
+      expect(runtime.coreAdvisoryEpoch, isNot(same(beforeFailure)));
+      final beforeUnavailable = runtime.coreAdvisoryEpoch;
+      runtime.markCoreCollectionUnavailable();
+      expect(runtime.coreAdvisoryReady, isFalse);
+      expect(runtime.coreAdvisoryEpoch, isNot(same(beforeUnavailable)));
+      await runtime.openCore(a);
+      expect(runtime.coreAdvisoryReady, isTrue);
+      await runtime.close();
+      expect(runtime.coreAdvisoryReady, isFalse);
+      await Future<void>.delayed(Duration.zero);
+      expect(seen, contains(first));
+      expect(seen, contains(sameProfile));
+      expect(seen.last, same(runtime.coreAdvisoryEpoch));
+      expect(seen.toSet(), hasLength(seen.length));
+    } finally {
+      if (!releasePersist.isCompleted) releasePersist.complete();
+      await subscription.cancel();
+      await runtime.close();
+    }
+  });
+
+  test(
+    'Core advisory recovery failure and retry keep recovery identity',
+    () async {
+      const a = ProfileId.defaultId;
+      var failOpen = false;
+      final runtime = CollectionRuntime(
+        coreOwnsCollection: true,
+        locationForProfile: (_) async => 'active.anki2',
+        createCoreBackend: (_) async => _FakeCoreBackend(),
+        openCoreCollectionForProfile: (_, _, _) async {
+          if (failOpen) throw StateError('native reopen failure');
+        },
+      );
+      try {
+        await runtime.openCore(a);
+        final common = runtime.pendingCollectionLifecycle;
+        final capture = runtime.captureCommittedImportReopen(
+          runtime.coreBackend!,
+        );
+        runtime.markCoreCollectionUnavailable();
+        final recovery = capture()!;
+        final unavailable = runtime.coreAdvisoryEpoch;
+        failOpen = true;
+        final failed = recovery.reopen(stillCurrent: () => true);
+        expect(runtime.coreAdvisoryReady, isFalse);
+        expect(runtime.coreAdvisoryEpoch, isNot(same(unavailable)));
+        await expectLater(failed, throwsStateError);
+        expect(recovery.isPending, isTrue);
+        expect(runtime.pendingCollectionLifecycle, same(common));
+        expect(runtime.coreAdvisoryReady, isFalse);
+        final failedEpoch = runtime.coreAdvisoryEpoch;
+        failOpen = false;
+        final retry = recovery.reopen(stillCurrent: () => true);
+        expect(runtime.coreAdvisoryReady, isFalse);
+        expect(await retry, isTrue);
+        expect(recovery.isPending, isFalse);
+        expect(runtime.pendingCollectionLifecycle, same(common));
+        expect(runtime.coreAdvisoryReady, isTrue);
+        expect(runtime.coreAdvisoryEpoch, isNot(same(failedEpoch)));
+      } finally {
+        await runtime.close();
+      }
+    },
+  );
+
   test('committed reopen cannot outlive A to B to A selection', () async {
     const a = ProfileId.defaultId;
     const b = ProfileId('p_1234');
@@ -55,8 +203,12 @@ void main() {
     final capture = runtime.captureCommittedImportReopen(runtime.coreBackend!);
     runtime.markCoreCollectionUnavailable();
     final recovery = capture()!;
+    final unavailableEpoch = runtime.coreAdvisoryEpoch;
+    expect(runtime.coreAdvisoryReady, isFalse);
     blockLocation = true;
     final attempt = recovery.reopen(stillCurrent: () => true);
+    expect(runtime.coreAdvisoryEpoch, isNot(same(unavailableEpoch)));
+    expect(runtime.coreAdvisoryReady, isFalse);
     await locationStarted.future;
     final switchAway = runtime.switchProfile(b, () async {});
     expect(recovery.isPending, isFalse);
@@ -69,6 +221,8 @@ void main() {
     await runtime.switchProfile(a, () async {});
     await runtime.openCore(a);
     expect(await recovery.reopen(stillCurrent: () => true), isFalse);
+    expect(runtime.coreAdvisoryReady, isTrue);
+    expect(runtime.coreAdvisoryEpoch, isNot(same(unavailableEpoch)));
     expect(opened, [a, b, a]);
   });
 

@@ -16,7 +16,6 @@ import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart';
-import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_backend_protocol/anki/backend.pb.dart' show BackendInit;
@@ -118,12 +117,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       final save = find.byTooltip(strings.boardSave);
-      if (save.evaluate().isEmpty)
+      if (save.evaluate().isEmpty) {
         await tester.scrollUntilVisible(
           save,
           80,
           scrollable: find.byType(Scrollable),
         );
+      }
       expect(tester.widget<IconButton>(save).onPressed, isNull);
       final canvas = find.byKey(
         const ValueKey('reviewer-whiteboard-ink-canvas'),
@@ -502,8 +502,9 @@ void main() {
               closed = true;
             });
           }
-          if ((!created || closed) && !uncertain && !saver.inFlight)
+          if ((!created || closed) && !uncertain && !saver.inFlight) {
             directory.deleteSync(recursive: true);
+          }
         }
       },
       timeout: const Timeout(Duration(minutes: 3)),
@@ -710,7 +711,7 @@ void main() {
         // Editing the live board after admission cannot alter this export.
         await stroke(.2, .85, .8, .85);
         expect(state.history.paths, hasLength(4));
-        encodeGate!.complete();
+        encodeGate.complete();
         encodeGate = null;
         await wait(
           () => !busy() && saver.files.length == 1,
@@ -813,7 +814,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Whiteboard'));
         await tester.pumpAndSettle();
-        encodeGate!.complete();
+        encodeGate.complete();
         encodeGate = null;
         await wait(() => !busy(), 'hidden stale encoder settled');
         expect(saver.calls, hasLength(beforeHide));
@@ -831,7 +832,7 @@ void main() {
         expect(busy(), isTrue);
         await shortcut();
         expect(snapshots, hasLength(beforeOwnerEncoding + 1));
-        encodeGate!.complete();
+        encodeGate.complete();
         encodeGate = null;
         await wait(() => !busy(), 'old owner encoder settled');
         expect(saver.calls, hasLength(beforeHide));
@@ -860,8 +861,9 @@ void main() {
         expect(controller.phase, ReviewSessionPhase.question);
         expect(controller.current?.schedulingSnapshot, Int64(41));
       } finally {
-        if (encodeGate != null && !encodeGate!.isCompleted)
-          encodeGate!.complete();
+        if (encodeGate != null && !encodeGate.isCompleted) {
+          encodeGate.complete();
+        }
         final held = saver.hold;
         if (held != null && !held.isCompleted) held.complete(null);
         await tester.pumpWidget(const SizedBox());
@@ -905,7 +907,7 @@ void main() {
         captures.add(snapshot);
         encoding++;
         try {
-          if (gate != null) await gate!.future;
+          if (gate != null) await gate.future;
           return await encodeWhiteboardImage(snapshot);
         } finally {
           encoding--;
@@ -1094,7 +1096,7 @@ void main() {
           expect(runtime.sqliteViewEpoch, isNot(same(oldEpoch)));
           expect(snapshot(db), baseline);
         });
-        gate!.complete();
+        gate.complete();
         gate = null;
         await wait(
           () => !tester.state<ReviewerBoardState>(board).saving,
@@ -1178,7 +1180,7 @@ void main() {
           expect(cold(), baseline);
         });
       } finally {
-        if (gate != null && !gate!.isCompleted) gate!.complete();
+        if (gate != null && !gate.isCompleted) gate.complete();
         await tester.pumpWidget(const SizedBox());
         await wait(
           () => encoding == 0 && !saver.inFlight,
@@ -1191,8 +1193,9 @@ void main() {
             closed = true;
           });
         }
-        if ((!created || closed) && !uncertain)
+        if ((!created || closed) && !uncertain) {
           directory.deleteSync(recursive: true);
+        }
       }
     },
     timeout: const Timeout(Duration(minutes: 3)),

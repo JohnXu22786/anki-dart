@@ -403,7 +403,13 @@ void main() {
         expect(clozeRead.card.templateIdx, 1);
         expect(clozeRead.details!.templateName, 'Cloze');
         expect(clozeRead.details!.fieldNames, ['Text', 'Back Extra']);
-        await tester.drag(find.byType(ListView), const Offset(0, -1000));
+        final clozeList = find.descendant(
+          of: find.byType(CardInfoScreen),
+          matching: find.byType(ListView),
+        );
+        expect(clozeList, findsOneWidget);
+        expect(clozeList.hitTestable(), findsOneWidget);
+        await tester.drag(clozeList.hitTestable(), const Offset(0, -1000));
         await f.settle('scroll actual Cloze fields');
         expect(
           fact('Field 1 (Text): Actual {{c2::second deletion}}'),
@@ -443,7 +449,13 @@ void main() {
         expect(fact('Custom data: {"memory":"stored"}'), findsOneWidget);
         expect(fact('Template index: 0'), findsOneWidget);
         expect(fact('Template name: Card 1'), findsOneWidget);
-        await tester.drag(find.byType(ListView), const Offset(0, -1000));
+        final reviewList = find.descendant(
+          of: find.byType(CardInfoScreen),
+          matching: find.byType(ListView),
+        );
+        expect(reviewList, findsOneWidget);
+        expect(reviewList.hitTestable(), findsOneWidget);
+        await tester.drag(reviewList.hitTestable(), const Offset(0, -1000));
         await f.settle('scroll ordinary named fields');
         expect(fact('Field 1 (Front): Stored memory question'), findsOneWidget);
         expect(fact('Field 2 (Back): Stored memory answer'), findsOneWidget);

@@ -52,6 +52,61 @@ List<List<String>> decodeLocalCsvBytes(
   return parseLocalCsvDocument(bytes, delimiter).rows;
 }
 
+/// An unsupported or ambiguous text encoding, distinct from CSV syntax.
+/// The local path never guesses an encoding or replaces invalid text.
+enum CsvEncodingIssue { utf16, utf32, malformedUtf8, nul, repeatedBom }
+
+final class CsvEncodingError extends FormatException {
+  const CsvEncodingError(this.issue) : super('CSV input must be valid UTF-8.');
+
+  final CsvEncodingIssue issue;
+
+  String get userMessage {
+    final problem = switch (issue) {
+      CsvEncodingIssue.utf16 => 'The file uses UTF-16.',
+      CsvEncodingIssue.utf32 => 'The file uses UTF-32.',
+      CsvEncodingIssue.malformedUtf8 => 'The file contains invalid UTF-8.',
+      CsvEncodingIssue.nul =>
+        'The file contains unsupported NUL characters. Remove them from a copy if needed.',
+      CsvEncodingIssue.repeatedBom =>
+        'The file starts with multiple UTF-8 byte-order marks.',
+    };
+    return '$problem Save it as UTF-8 text (with at most one initial BOM) and import again.';
+  }
+}
+
+String _decodeLocalCsvText(List<int> bytes) {
+  bool startsWith(List<int> signature, [int offset = 0]) =>
+      bytes.length >= offset + signature.length &&
+      signature.indexed.every((entry) => bytes[offset + entry.$1] == entry.$2);
+
+  // Check UTF-32 first: little-endian UTF-32 begins with the UTF-16
+  // little-endian signature. Do not attempt format guessing or transcoding.
+  if (startsWith(const [0xff, 0xfe, 0, 0]) ||
+      startsWith(const [0, 0, 0xfe, 0xff])) {
+    throw const CsvEncodingError(CsvEncodingIssue.utf32);
+  }
+  if (startsWith(const [0xff, 0xfe]) || startsWith(const [0xfe, 0xff])) {
+    throw const CsvEncodingError(CsvEncodingIssue.utf16);
+  }
+  const utf8Bom = [0xef, 0xbb, 0xbf];
+  if (startsWith(utf8Bom) && startsWith(utf8Bom, utf8Bom.length)) {
+    // Dart's UTF-8 decoder consumes one initial BOM. A second leading
+    // marker is ambiguous; reject explicitly instead of silently dropping
+    // potentially meaningful text. Embedded U+FEFF remains ordinary text.
+    throw const CsvEncodingError(CsvEncodingIssue.repeatedBom);
+  }
+  if (bytes.contains(0)) {
+    // BOM-less UTF-16/32 may otherwise be valid UTF-8 ASCII with NULs.
+    throw const CsvEncodingError(CsvEncodingIssue.nul);
+  }
+  try {
+    return utf8.decode(bytes, allowMalformed: false);
+  } on FormatException {
+    throw const CsvEncodingError(CsvEncodingIssue.malformedUtf8);
+  }
+}
+
 final class LocalCsvDocument {
   const LocalCsvDocument({
     required this.rows,
@@ -81,8 +136,7 @@ LocalCsvDocument parseLocalCsvDocument(
   if (bytes.length > maxLocalCsvBytes) {
     throw FormatException('CSV files are limited to 64 MiB.');
   }
-  var contents = utf8.decode(bytes, allowMalformed: false);
-  if (contents.startsWith('\ufeff')) contents = contents.substring(1);
+  final contents = _decodeLocalCsvText(bytes);
   final directives = <String, String>{};
   var offset = 0;
   while (offset < contents.length && contents.codeUnitAt(offset) == 0x23) {
@@ -140,7 +194,11 @@ LocalCsvDocument parseLocalCsvDocument(
   FormatException? firstError;
   for (final candidate in candidates) {
     try {
-      final rows = decodeLocalCsv(data, candidate);
+      final rows = decodeLocalCsv(
+        data,
+        candidate,
+        preserveLeadingFieldBom: true,
+      );
       return LocalCsvDocument(
         rows: rows,
         directives: directives,
@@ -457,6 +515,7 @@ List<List<String>> decodeLocalCsv(
   import_enum.CsvMetadata_Delimiter delimiter, {
   int maxRows = maxLocalCsvRows,
   int maxColumns = maxLocalCsvColumns,
+  bool preserveLeadingFieldBom = false,
 }) {
   if (contents.isEmpty) throw const FormatException('CSV file is empty.');
   if (maxRows < 1 || maxColumns < 1) {
@@ -464,12 +523,28 @@ List<List<String>> decodeLocalCsv(
   }
   final separator = _delimiterCharacter(delimiter);
   _validateCsvQuotes(contents, separator, maxColumns: maxColumns);
+  // csv 8.1.0 strips a leading U+FEFF even with a supplied delimiter.
+  // The byte decoder above already consumed the file BOM. Any remaining
+  // leading U+FEFF (for example after our directives) belongs to the first
+  // field. Quote just that already-validated unquoted field before handing
+  // it to the decoder. No other field, delimiter, or syntax changes.
+  var decoderInput = contents;
+  if (preserveLeadingFieldBom && contents.startsWith('\ufeff')) {
+    var end = 0;
+    while (end < contents.length &&
+        contents[end] != separator &&
+        contents[end] != '\r' &&
+        contents[end] != '\n') {
+      end++;
+    }
+    decoderInput = '"${contents.substring(0, end)}"${contents.substring(end)}';
+  }
   final rows = <List<String>>[];
   final decoder = CsvDecoder(
     fieldDelimiter: separator,
     skipEmptyLines: true,
   ).startChunkedConversion(_CsvRowCollector(rows, maxRows, maxColumns));
-  decoder.addSlice(contents, 0, contents.length, true);
+  decoder.addSlice(decoderInput, 0, decoderInput.length, true);
   if (rows.isEmpty) throw const FormatException('CSV file contains no rows.');
 
   return rows;

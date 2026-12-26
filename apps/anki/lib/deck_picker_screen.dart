@@ -34,6 +34,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
         ApkgImportCancelled,
         CollectionApkgImportRejectedException,
         CsvDestinationError,
+        CsvEncodingError,
         ImportDeckOverrideConflict,
         CollectionApkgImportRollbackException,
         CollectionImportCommittedFlushException,
@@ -5591,6 +5592,17 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             content: Text(strings.importDeckConflict(error.row, error.deck)),
           ),
         );
+      } on CsvEncodingError catch (error) {
+        if (navigator.mounted && progressRoute.isActive) {
+          navigator.removeRoute(progressRoute);
+        }
+        await progress;
+        if (!mounted) return;
+        if (!currentViewOwner()) return;
+        // This typed error comes from the local CSV parser before any import
+        // write, not from the native Core import path.
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.userMessage)));
       } on CsvDestinationError catch (error) {
         if (navigator.mounted && progressRoute.isActive) {
           navigator.removeRoute(progressRoute);

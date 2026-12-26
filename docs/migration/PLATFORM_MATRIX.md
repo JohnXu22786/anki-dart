@@ -409,7 +409,7 @@
 - [A17-14](areas/A17.md) 文件导出交付和取消 — Android文件访问框架、桌面保存对话框与Web下载行为不同；宿主文件访问失败可能发生在Core导出之后
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — [#619](https://github.com/JohnXu22786/anki-dart/pull/619) 本地预览检查普通牌组并显示行号，写入时复核目标身份；真实 Flutter SQLite 已验，Core 路径不变，未验证所有宿主。
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
-- [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 本地拒绝非 UTF-8，Core 需独立测试
+- [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — [#665](https://github.com/JohnXu22786/anki-dart/pull/665) 本地 SQLite 明确严格 UTF-8，单个起始 BOM 作为文件标记，保留真实字段 U+FEFF；拒绝 UTF-16/32 BOM、malformed UTF-8、重复起始 BOM 和 NUL，不猜测转码；Core 路径未改，需独立核验各宿主编码矩阵。
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — Dart本地扫描会尝试静态替换模板字段，但条件模板依赖卡片上下文，未能解析时保持不确定。Linux Flutter 测试覆盖真实 SQLite 和媒体检查页；使用测试垃圾箱适配器。未验证 Core、其他平台、动态/未知模板的完整解析。
 - [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — Flutter非Core路径静态扫描HTML/字段/CSS并报告不确定项；无法执行卡片脚本或动态HTML；本地临时目录防误删已有运行证据，非 Core/Web 验证
 - [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — Linux Flutter 已实测本地媒体读取层；Windows 与其他宿主未覆盖。Web 不支持 Core 文件读取和暂存，不代表本地媒体不可用。

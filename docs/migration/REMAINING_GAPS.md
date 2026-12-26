@@ -88,7 +88,7 @@
 - [A17-14](areas/A17.md) 文件导出交付和取消 — 各目标平台验证取消、权限拒绝、同名文件和下载落盘；失败时应保留活动集合并显示可恢复错误 Deferred: pending export ownership and safe recovery are not ready. Resume when an integrated candidate can verify profile switches, exact dialog ownership, and Save/Cancel without losing an export.
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — [#619](https://github.com/JohnXu22786/anki-dart/pull/619) 本地已验预览禁用、双牌组重开和陈旧目标拒绝；Core 的 CSV 解析规则仍独立；未验证所有宿主、原因反馈细分或 Core 的目标冲突行为。
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
-- [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 验证UTF-8、BOM、非UTF-8样本并记录各路径接受范围
+- [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 验证UTF-8、BOM、非UTF-8样本并记录各路径接受范围；[#665](https://github.com/JohnXu22786/anki-dart/pull/665) 本地严格 UTF-8、单个文件起始 BOM、字段内 U+FEFF 与精确文本往返已实测，明确拒绝非 UTF-8、重复起始 BOM、NUL 和 malformed UTF-8；仍需实际 Core 导入解码接受范围、Web 同一编码矩阵、目标设备系统选文件及 Apple 验收。其他直接 SQL 文本读取路径未据此验证。
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — 已验证受支持条件的仅报告路径；继续覆盖动态/未知模板及平台行为，不放宽清理保护。
 - [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — 保留“未知不可删”限制；补实际入口、生产 Core/IndexedDB 及更多条件模板覆盖
 - [A19-14](areas/A19.md) 读取Core媒体文件并安全处理平台文件句柄 — Linux Flutter 测试覆盖 worker 退出、缺失/取消和真实文件读取。仍需验证 Windows 等其他宿主的原生读取与结束、实际 Core 卡片媒体入口及仍未解决的底层 I/O 停滞；Web 不支持 Core 文件读取。

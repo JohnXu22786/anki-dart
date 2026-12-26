@@ -106,7 +106,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A18-14](areas/A18.md) 导出卡片文本 · IMPLEMENTED · 从实际牌组导出卡片并核对列、排序和限量
 - [ ] [A18-15](areas/A18.md) 生成分隔文本并正确转义分隔符、引号和换行 · IMPLEMENTED · 用含逗号、引号、多行字段样本验证导出后再导入无损
 - [ ] [A18-16](areas/A18.md) 选择保存或分享导出文件 · IMPLEMENTED · 真机验证文件名、取消保存、下载和分享目标
-- [ ] [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 · PARTIAL · 验证UTF-8、BOM、非UTF-8样本并记录各路径接受范围
+- [ ] [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 · PARTIAL · 验证UTF-8、BOM、非UTF-8样本并记录各路径接受范围；[#665](https://github.com/JohnXu22786/anki-dart/pull/665) 本地严格 UTF-8、单个文件起始 BOM、字段内 U+FEFF 与精确文本往返已实测，明确拒绝非 UTF-8、重复起始 BOM、NUL 和 malformed UTF-8；仍需实际 Core 导入解码接受范围、Web 同一编码矩阵、目标设备系统选文件及 Apple 验收。其他直接 SQL 文本读取路径未据此验证。
 - [ ] [A18-18](areas/A18.md) 文本导出中的媒体引用 · IMPLEMENTED · 同笔记分别以 HTML 和纯文本导出，核对图片及音频引用
 
 ### S04 媒体、回收站及数据一致性

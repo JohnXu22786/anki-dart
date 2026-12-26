@@ -92,6 +92,72 @@ void main() {
     },
   );
 
+  testWidgets(
+    'captured card info clears visible facts and blocks stale retry and late results',
+    (tester) async {
+      final events = StreamController<Object>.broadcast();
+      addTearDown(events.close);
+      var current = true;
+      var calls = 0;
+      final held = Completer<CardInfoData?>();
+      final admission = CardInfoAdmission(
+        isCurrent: () => current,
+        ownerChanges: events.stream,
+        loader: (_) {
+          calls++;
+          return held.future;
+        },
+      );
+      await tester.pumpWidget(
+        _app(
+          CardInfoScreen(
+            cardId: BigInt.from(12),
+            controller: (_) async => throw StateError('legacy fallback'),
+            admission: admission,
+          ),
+        ),
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      current = false;
+      events.add(Object());
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The collection changed. Reopen card info from the Browser.'),
+        findsOneWidget,
+      );
+      held.complete(_info(12));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Stored question'), findsNothing);
+      expect(find.text('Try again'), findsNothing);
+      expect(calls, 1);
+
+      // A fresh route is allowed to show data, then invalidates already
+      // displayed content, not just in-flight reads.
+      var fresh = true;
+      final next = CardInfoAdmission(
+        isCurrent: () => fresh,
+        ownerChanges: events.stream,
+        loader: (_) async => _info(13),
+      );
+      await tester.pumpWidget(
+        _app(
+          CardInfoScreen(
+            cardId: BigInt.from(13),
+            controller: (_) async => throw StateError('legacy fallback'),
+            admission: next,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Card ID: 13'), findsOneWidget);
+      fresh = false;
+      events.add(Object());
+      await tester.pumpAndSettle();
+      expect(find.text('Card ID: 13'), findsNothing);
+      expect(find.text('Try again'), findsNothing);
+    },
+  );
+
   testWidgets('shows loading, error with retry, and not-found states', (
     tester,
   ) async {

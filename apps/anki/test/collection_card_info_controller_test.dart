@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:io' as io;
 
 import 'package:anki_app/app_collection_callbacks.dart';
@@ -98,6 +99,142 @@ void main() {
     expect(_rowCounts(database), before);
   });
 
+  test('captured local card detail reads named fields and rejects same-profile ABA', () async {
+    final controller = CollectionCardBrowserController(runtime);
+    final snapshot = await controller.load();
+    final row = snapshot.rows.singleWhere((item) => item.id.bigValue == cardId);
+    await controller.updateSelection([row.id]);
+    final admission = controller.captureCardInfo(snapshot, row.id)!;
+    final before = _physicalRows(database);
+    final info = await admission.loader(cardId);
+    expect(info!.details!.fieldNames, ['Front', 'Back']);
+    expect(info.details!.templateName, isNotEmpty);
+    expect(info.details!.notetypeName, 'Basic');
+    expect(info.details!.preset, isNotEmpty);
+    expect(info.details!.duePosition, 11);
+    expect(info.details!.retrievability, isNull);
+    expect(info.details!.customData, isNull);
+    expect(_physicalRows(database), before);
+    final oldEpoch = runtime.sqliteViewEpoch;
+    final invalidated = runtime.sqliteViewChanges.first;
+    await runtime.switchProfile(ProfileId.defaultId, () async {});
+    expect(await invalidated, isNot(same(oldEpoch)));
+    expect(admission.isCurrent(), isFalse);
+    await expectLater(admission.loader(cardId), throwsStateError);
+    expect(
+      () => controller.captureCardInfo(snapshot, row.id),
+      throwsStateError,
+    );
+    final fresh = await controller.load();
+    final freshRow = fresh.rows.singleWhere(
+      (item) => item.id.bigValue == cardId,
+    );
+    await controller.updateSelection([freshRow.id]);
+    expect(
+      (await controller.captureCardInfo(fresh, freshRow.id)!.loader(cardId))!
+          .note
+          .fields,
+      ['Front value', 'Back value'],
+    );
+    expect(_physicalRows(database), before);
+  });
+
+  test('queued actual local card read rejects synchronously invalidated owner before admission', () async {
+    final controller = CollectionCardBrowserController(runtime);
+    final snapshot = await controller.load();
+    final row = snapshot.rows.singleWhere((item) => item.id.bigValue == cardId);
+    await controller.updateSelection([row.id]);
+    final admission = controller.captureCardInfo(snapshot, row.id)!;
+    final baseline = _physicalRows(database);
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    final held = runtime.withCapturedSqliteCollection(
+      ProfileId.defaultId,
+      storage,
+      (_) async {
+        entered.complete();
+        await release.future;
+      },
+    );
+    Future<void>? switching;
+    Future<void>? rejection;
+    try {
+      await entered.future.timeout(const Duration(seconds: 5));
+      // The actual read is admitted behind the real lifecycle queue.
+      final pending = admission.loader(cardId);
+      rejection = expectLater(pending, throwsStateError);
+      switching = runtime.switchProfile(ProfileId.defaultId, () async {});
+      expect(admission.isCurrent(), isFalse);
+    } finally {
+      release.complete();
+      await held;
+      await rejection;
+      await switching;
+    }
+    expect(_physicalRows(database), baseline);
+  });
+
+  test(
+    'local review card original position is distinct from original due',
+    () async {
+      final stored = (await storage.getCard(
+        Int64.parseInt(cardId.toString()),
+      ))!;
+      final proto = stored.toProto()
+        ..ctype = 2
+        ..queue = 2
+        ..originalPosition = 123
+        ..originalDue = 987;
+      await storage.updateCard(models.Card.fromProto(proto));
+      final controller = CollectionCardBrowserController(runtime);
+      final snapshot = await controller.load();
+      final row = snapshot.rows.singleWhere(
+        (item) => item.id.bigValue == cardId,
+      );
+      await controller.updateSelection([row.id]);
+      final before = _physicalRows(database);
+      final data = (await controller
+          .captureCardInfo(snapshot, row.id)!
+          .loader(cardId))!;
+      expect(data.card.ctype, models.CardType.review);
+      expect(data.card.originalDue, 987);
+      expect(data.details!.duePosition, 123);
+      expect(_physicalRows(database), before);
+      final large = data.card.toProto()..originalPosition = 0xffffffff;
+      await storage.updateCard(models.Card.fromProto(large));
+      final largeSnapshot = await controller.load();
+      final largeRow = largeSnapshot.rows.singleWhere(
+        (item) => item.id.bigValue == cardId,
+      );
+      await controller.updateSelection([largeRow.id]);
+      final largeBaseline = _physicalRows(database);
+      final largeData = (await controller
+          .captureCardInfo(largeSnapshot, largeRow.id)!
+          .loader(cardId))!;
+      expect(largeData.card.originalPosition, 0xffffffff);
+      expect(largeData.details!.duePosition, isNull);
+      expect(_physicalRows(database), largeBaseline);
+    },
+  );
+
+  test('captured local card info returns not found for actual missing note and card', () async {
+    final controller = CollectionCardBrowserController(runtime);
+    final snapshot = await controller.load();
+    final row = snapshot.rows.singleWhere((item) => item.id.bigValue == cardId);
+    await controller.updateSelection([row.id]);
+    final admission = controller.captureCardInfo(snapshot, row.id)!;
+    final actual = (await admission.loader(cardId))!;
+    // Deliberately create an orphan in this disposable database only.
+    database.execute('DELETE FROM notes WHERE id=?', [actual.note.id.toInt()]);
+    final orphan = _physicalRows(database);
+    expect(await admission.loader(cardId), isNull);
+    expect(_physicalRows(database), orphan);
+    database.execute('DELETE FROM cards WHERE id=?', [actual.card.id.toInt()]);
+    final missing = _physicalRows(database);
+    expect(await admission.loader(cardId), isNull);
+    expect(_physicalRows(database), missing);
+  });
+
   test('returns null for an absent card', () async {
     final controller = CollectionCardBrowserController(runtime);
     expect(await controller.loadCardInfo(BigInt.from(77)), isNull);
@@ -117,6 +254,18 @@ void main() {
       addTearDown(coreRuntime.close);
       final controller = CollectionCardBrowserController(coreRuntime);
 
+      // A foreign SQLite-published snapshot cannot dispatch to the
+      // legacy native reader, even though that reader remains available.
+      final localController = CollectionCardBrowserController(runtime);
+      final localSnapshot = await localController.load();
+      final localRow = localSnapshot.rows.singleWhere(
+        (item) => item.id.bigValue == cardId,
+      );
+      expect(
+        () => controller.captureCardInfo(localSnapshot, localRow.id),
+        throwsStateError,
+      );
+      expect(backend.calls, isEmpty);
       expect(controller.canLoadCardInfo, isTrue);
       final info = await controller.loadCardInfo(BigInt.from(41));
 
@@ -130,6 +279,19 @@ void main() {
     },
   );
 }
+
+Map<String, List<List<Object?>>> _physicalRows(sqlite.Database db) => {
+  for (final (table, order) in [
+    ('notes', 'id'),
+    ('cards', 'id'),
+    ('revlog', 'id'),
+    ('graves', 'oid,type'),
+  ])
+    table: [
+      for (final row in db.select('SELECT * FROM $table ORDER BY $order'))
+        row.values.toList(),
+    ],
+};
 
 Map<String, int> _rowCounts(sqlite.Database database) => {
   for (final table in ['cards', 'notes', 'revlog'])

@@ -230,6 +230,13 @@ void main() {
       }
 
       Future<void> mount({NoteEditorContent? seed, Int64? editId}) async {
+        if (seed == null && editId == null) {
+          await f.action('actual fresh owner selected Basic', () async {
+            final draft = await CollectionCardBrowserController(runtime)
+                .loadNewNote();
+            expect(draft.notetypeId, basicId);
+          });
+        }
         await tester.pumpWidget(const SizedBox());
         await tester.pump();
         await tester.pumpWidget(app(seed: seed, editId: editId));
@@ -238,6 +245,21 @@ void main() {
           () => front.evaluate().length == 1,
         );
         await f.settle('actual editor ready');
+        if (seed == null && editId == null) {
+          final type = find.descendant(
+            of: find.byKey(const Key('note-editor-select-note-type')),
+            matching: find.byType(DropdownButtonFormField<Int64>),
+          );
+          expect(type, findsOneWidget);
+          expect(
+            tester.widget<DropdownButtonFormField<Int64>>(type).initialValue,
+            basicId,
+          );
+          expect(
+            tester.widget<TextField>(front).decoration?.labelText,
+            'Front',
+          );
+        }
       }
 
       Future<void> enter(Finder target, String value) async {
@@ -247,6 +269,7 @@ void main() {
         await tester.enterText(target.hitTestable(), value);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
+        expect(field(target).text, value);
       }
 
       Future<void> warned() async {
@@ -342,7 +365,6 @@ void main() {
               Uint8List.fromList(sticky.writeToBuffer()),
               basicId.toInt(),
             ]);
-            await storage.writeCollectionConfigInt64('curModel', basicId);
             await storage.writeCollectionConfig('normalize_note_text', true);
             Future<models.Note> seed(
               models.Notetype type,
@@ -370,6 +392,12 @@ void main() {
             sourceId = source.id;
             await seed(cloze, clozeFirst, 72);
             await seed(other, 'Other type only', 73);
+            // Actual addNoteToDeck updates curModel on each seed. Set the
+            // intended ordinary draft type only after the last seeded note.
+            await storage.writeCollectionConfigInt64('curModel', basicId);
+            final selected = await CollectionCardBrowserController(runtime)
+                .loadNewNote();
+            expect(selected.notetypeId, basicId);
             // Real existing revlog and media bytes are independent controls.
             final cardIds = await storage.allCardIdsOfNoteInTemplateOrder(
               sourceId,
@@ -582,21 +610,16 @@ void main() {
         });
 
         await f.action('fresh same-owner actual duplicate status', () async {
-          final probe = (await CollectionCardBrowserController(
-            runtime,
-          ).duplicateDraft(basicId)).duplicateCheck!;
+          final draft = await CollectionCardBrowserController(runtime)
+              .loadNewNote();
+          expect(draft.notetypeId, basicId);
           expect(
-            await probe.check([sameFirst, '']),
+            await draft.duplicateCheck!.check([sameFirst, '']),
             NoteFieldsCheckStatus.duplicate,
           );
         });
         await mount();
         await enter(front, sameFirst);
-        final composing = field(front).value.composing;
-        debugPrint(
-          'Fresh duplicate input diagnostic: composing=${composing.isValid && !composing.isCollapsed} '
-          'warning=${warning.evaluate().isNotEmpty} unavailable=${unavailable.evaluate().isNotEmpty}',
-        );
         await warned();
         expect(tester.widget<TextField>(front).enabled, isTrue);
         await enter(front, 'Different first field');

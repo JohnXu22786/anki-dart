@@ -11,6 +11,7 @@ import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
+import 'package:anki_app/previewer_javascript.dart' show PreviewerScriptView;
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 // ignore: implementation_imports
@@ -349,6 +350,10 @@ void main() {
             ioTypeId = ioType.id.value;
             originalAnswer = cloze.templates.single.config.aFormat;
             originalQuestion = cloze.templates.single.config.qFormat;
+            expect(cloze.templates.single.config.qFormatBrowser, isEmpty);
+            expect(cloze.templates.single.config.aFormatBrowser, isEmpty);
+            expect(cloze.templates.single.config.hasQFormatBrowser(), isFalse);
+            expect(cloze.templates.single.config.hasAFormatBrowser(), isFalse);
             final note = models.Note.newNote(cloze, randomU64: () => BigInt.one)
               ..setField(0, '{{c1::first}} and {{c2::second}}')
               ..setField(1, 'Retained Cloze extra');
@@ -444,14 +449,28 @@ void main() {
         expect(text().text, answerA);
         final beforePreview = _physicalSnapshot(db);
         await fixture.tap('actual Cloze preview', preview);
+        final previewAnswer = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byKey(const Key('card-template-preview-answer')),
+        );
+        final previewError = find.byKey(const Key('card-template-save-error'));
         await fixture.until(
-          'preview answer actual',
+          'preview answer actual or visible error',
           () =>
-              find
-                  .byKey(const Key('card-template-preview-answer'))
-                  .evaluate()
-                  .length ==
-              1,
+              previewAnswer.evaluate().length == 1 ||
+              previewError.evaluate().length == 1,
+        );
+        expect(
+          previewError,
+          findsNothing,
+          reason: previewError.evaluate().isEmpty
+              ? null
+              : tester.widget<Text>(previewError).data,
+        );
+        expect(previewAnswer, findsOneWidget);
+        expect(
+          tester.widget<PreviewerScriptView>(previewAnswer).document,
+          contains('Retained Cloze extra'),
         );
         expect(_physicalSnapshot(db), beforePreview);
         await fixture.tap('close actual preview', find.text('Close'));
@@ -463,6 +482,8 @@ void main() {
             final actual = await currentType();
             expect(actual.templates.single.config.qFormat, originalQuestion);
             expect(actual.templates.single.config.aFormat, answerA);
+            expect(actual.templates.single.config.hasQFormatBrowser(), isFalse);
+            expect(actual.templates.single.config.hasAFormatBrowser(), isFalse);
             savedA = _physicalSnapshot(db);
             _onlyFormatRowsChanged(initial, savedA, typeId);
             expect(_coldSnapshot(path(b)), initial);
@@ -676,10 +697,65 @@ void main() {
               admittedAnswer,
             );
             expect(_physicalSnapshot(db), committed);
+            final config = (await currentType()).templates.single.config;
+            expect(config.hasQFormatBrowser(), isFalse);
+            expect(config.hasAFormatBrowser(), isFalse);
             await runtime.close();
             closed = true;
             expect(_coldSnapshot(path(a)), savedA);
             expect(_coldSnapshot(path(b)), committed);
+          },
+        );
+
+        // Additional genuine imported-metadata shape: present empty question
+        // override and nonempty answer override. Keep the preceding identical
+        // A/B fixture and all its stale/held/cold assertions intact.
+        late Map<String, Object> overrideBaseline;
+        late List<int> expectedOverrideConfig;
+        final overrideAnswer = '$admittedAnswer{{Text}}';
+        await fixture.action(
+          'seed existing browser override wire presence',
+          () async {
+            await open(b);
+            final original = (await currentType()).templates.single.config
+              ..qFormatBrowser = ''
+              ..aFormatBrowser = '{{Back Extra}}';
+            db.execute('UPDATE templates SET config=? WHERE ntid=? AND ord=0', [
+              original.writeToBuffer(),
+              typeId.toInt(),
+            ]);
+            await runtime.flushPendingWrites();
+            final seeded = (await currentType()).templates.single.config;
+            expect(seeded.hasQFormatBrowser(), isTrue);
+            expect(seeded.qFormatBrowser, isEmpty);
+            expect(seeded.hasAFormatBrowser(), isTrue);
+            expect(seeded.aFormatBrowser, '{{Back Extra}}');
+            overrideBaseline = _physicalSnapshot(db);
+            expectedOverrideConfig = (seeded..aFormat = overrideAnswer)
+                .writeToBuffer();
+          },
+        );
+        await mount(typeId);
+        await backTab();
+        await insertEnd('Text');
+        expect(text().text, overrideAnswer);
+        await confirmSave();
+        await unmount();
+        await fixture.action(
+          'browser format presence and cold exact readback',
+          () async {
+            final actual = (await currentType()).templates.single.config;
+            expect(actual.hasQFormatBrowser(), isTrue);
+            expect(actual.qFormatBrowser, isEmpty);
+            expect(actual.hasAFormatBrowser(), isTrue);
+            expect(actual.aFormatBrowser, '{{Back Extra}}');
+            expect(actual.writeToBuffer(), expectedOverrideConfig);
+            final finalSnapshot = _physicalSnapshot(db);
+            _onlyFormatRowsChanged(overrideBaseline, finalSnapshot, typeId);
+            await runtime.close();
+            closed = true;
+            expect(_coldSnapshot(path(a)), savedA);
+            expect(_coldSnapshot(path(b)), finalSnapshot);
           },
         );
       } finally {

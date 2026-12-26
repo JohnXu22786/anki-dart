@@ -4272,10 +4272,14 @@ final class CollectionCardBrowserController
         oldTemplate
           ..qFormat = draft.question
           ..aFormat = draft.answer;
-        if (draft.browserQ != null) {
+        // Match the shared editor mapper's default/presence behavior.
+        // An unchanged empty browser format may be absent on the wire.
+        if (draft.browserQ != null &&
+            draft.browserQ != oldTemplate.qFormatBrowser) {
           oldTemplate.qFormatBrowser = draft.browserQ!;
         }
-        if (draft.browserA != null) {
+        if (draft.browserA != null &&
+            draft.browserA != oldTemplate.aFormatBrowser) {
           oldTemplate.aFormatBrowser = draft.browserA!;
         }
         if (!listEquals(

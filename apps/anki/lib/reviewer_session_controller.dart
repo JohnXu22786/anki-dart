@@ -1141,7 +1141,33 @@ final class CollectionReviewerSessionController
            timeboxTimeNowMilliseconds: timeboxTimeNowMilliseconds,
            audioPlayer: audioPlayer,
          ),
-       );
+       ) {
+    // Bind only whiteboard export identity at actual controller admission.
+    // Existing scheduling and collection-action ownership semantics stay intact.
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.sqliteViewEpoch;
+    final profile = collections.openProfileId;
+    final storage = collections.storage;
+    final backend = collections.coreBackend;
+    bool ready() => backend != null
+        ? collections.coreReadOnlyViewReady
+        : collections.sqliteViewReady &&
+              !collections.sqliteViewTransitionPending;
+    final admitted = profile != null && ownsOpenCollection && ready();
+    _whiteboardExportOwner = () =>
+        admitted &&
+        !_disposed &&
+        ownsOpenCollection &&
+        ready() &&
+        collections.openProfileId == profile &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.storage, storage) &&
+        identical(collections.coreBackend, backend) &&
+        (backend != null || identical(collections.sqliteViewEpoch, epoch));
+  }
+
+  late final bool Function() _whiteboardExportOwner;
+  bool get isWhiteboardExportOwnerCurrent => _whiteboardExportOwner();
 
   bool get ownsOpenCollection =>
       (_session.scheduler as _CollectionReviewScheduler).ownsOpenCollection;

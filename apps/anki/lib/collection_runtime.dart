@@ -172,6 +172,17 @@ final class CollectionRuntime {
   /// requested. A captured operation must also check storage identity.
   Object get pendingCollectionLifecycle => _collectionLifecycle;
 
+  /// Read-only readiness for a captured Core view. This is not an RPC lease.
+  /// A requested lifecycle transition invalidates it before the handle closes.
+  bool get coreReadOnlyViewReady =>
+      coreOwnsCollection &&
+      _coreBackend != null &&
+      _openProfile != null &&
+      _initialized &&
+      !_closeNeedsRetry &&
+      _coreCallsAccepted &&
+      _coreCollectionAvailable;
+
   /// Epoch and notifications for SQLite-only read-only Deck Picker history.
   Object get sqliteViewEpoch => _sqliteViewEpoch;
   Stream<Object> get sqliteViewChanges => _sqliteViewChanges.stream;

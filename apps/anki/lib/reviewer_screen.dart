@@ -64,6 +64,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
 import 'reviewer_whiteboard.dart';
+import 'text_export_delivery.dart' show TextFileSaveAs, FileSaverTextFileSaveAs;
 import 'reviewer_card_audio.dart'
     show
         staticCardHtml,
@@ -141,6 +142,8 @@ final class ReviewerScreen extends StatefulWidget {
     this.profileId,
     this.selectedStudyDeckId,
     this.whiteboardPreferences = const ReviewerWhiteboardPreferences(),
+    this.whiteboardSaver = const FileSaverTextFileSaveAs(),
+    this.whiteboardEncoder = encodeWhiteboardImage,
     this.onShowingAnswerChanged,
     this.voiceRecording,
     this.toggleWakeLock,
@@ -156,6 +159,8 @@ final class ReviewerScreen extends StatefulWidget {
   final String? profileId;
   final Int64? selectedStudyDeckId;
   final ReviewerWhiteboardPreferences whiteboardPreferences;
+  final TextFileSaveAs whiteboardSaver;
+  final WhiteboardImageEncoder whiteboardEncoder;
   final ValueChanged<bool>? onShowingAnswerChanged;
   final ReviewerVoiceRecording? voiceRecording;
   final Future<void> Function(bool)? toggleWakeLock;
@@ -1424,6 +1429,22 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       });
       _boardKey = GlobalKey<ReviewerBoardState>();
     }
+    final boardIntent = _boardVisibilityIntent;
+    final boardKey = _boardKey;
+    final boardCard = _boardCard;
+    final boardOwner = _whiteboardOwner;
+    bool boardExportOwnerCurrent() =>
+        mounted &&
+        !_invalidControllerReplacement &&
+        _drawing &&
+        identical(widget.controller, controller) &&
+        identical(_boardKey, boardKey) &&
+        identical(controller.current?.card, boardCard) &&
+        _whiteboardOwner == boardOwner &&
+        _boardVisibilityIntent == boardIntent &&
+        ModalRoute.of(context)?.isCurrent == true &&
+        (controller is! CollectionReviewerSessionController ||
+            controller.isWhiteboardExportOwnerCurrent);
     final voiceControlsAvailable =
         controller.current?.card != null &&
         (controller.phase == ReviewSessionPhase.question ||
@@ -1498,7 +1519,13 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
               _reviewContent(content, controller),
               Offstage(
                 offstage: !_drawing,
-                child: ReviewerWhiteboard(key: _boardKey, visible: _drawing),
+                child: ReviewerWhiteboard(
+                  key: _boardKey,
+                  visible: _drawing,
+                  saver: widget.whiteboardSaver,
+                  encoder: widget.whiteboardEncoder,
+                  exportOwnerCurrent: boardExportOwnerCurrent,
+                ),
               ),
             ],
           ),

@@ -9,7 +9,7 @@
 - [A22-17](areas/A22.md) 从牌组页手动启动普通同步并显示完成或失败结果 — 仅原生 Core 路径已接通；需隔离端点实测，Web 无 Core transport
 - [A22-20](areas/A22.md) 全量下载覆盖本地前安全备份当前集合并等待完成 — 仅原生 Core 下载覆盖路径已接通；需核验可恢复及失败安全
 
-## PARTIAL（118）
+## PARTIAL（117）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 手工确认牌组计数刷新与 AnkiDroid 在空/有卡两态一致
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 端到端核对选中牌组、学习队列及返回概览恢复
@@ -33,7 +33,6 @@
 - [A08-18](areas/A08.md) 录音与保存按键 — 从实际按键和工具栏分别核验录音与保存按键
 - [A08-19](areas/A08.md) 白板命令 — 从实际按键和工具栏分别核验白板命令
 - [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — 切换父子牌组及重启后验证可见状态隔离与恢复；[#643](https://github.com/JohnXu22786/anki-dart/pull/643) 已接入按资料库和所选学习牌组保存可见状态，本地 SQLite 父子/过滤牌组、冷重开及恢复等待期间误操作保护已实测。仍待实际 Core/Web、各设备/进程重启验收；白板启用与可见状态的独立语义及其他白板操作另验。
-- [A09-05](areas/A09.md) 导出白板图片 — 核对文件类型、颜色、背景和保存取消，记录格式差异是否接受
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — 接入选择和试听，验证无声音及切换引擎的错误处理 Deferred: the local voice picker candidate can preview a fallback voice if the selected voice disappears and does not yet prove that closing or replacing the review route stops its own playback without affecting an unrelated route. Resume with exact voice identity, isolated preview/stop, actual picker/search/copy, unavailable/error states and platform capability tests.
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — 对空集合、全字段内容及字段可见性，在Core与SQLite结果集逐一对齐
 - [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — 比较未知限定符、冒号转义、字段名大小写及不存在字段在两后端行为
@@ -146,7 +145,7 @@
 - [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — [SQLite 隔离恢复测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50470285239/job/155729566741) 已验证关闭副本修复后只读重开的五表保全；该样本的 `quick_check` 不报错，仍需对齐入口检测与恢复条件、验证应用端到端且原始库不变，并接入 Core 和适用平台
 - [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — 核验两种延迟各补发一次、不改变日程，停用或删除后取消补发
 
-## IMPLEMENTED（322）
+## IMPLEMENTED（323）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — 在目标平台验证空集合、重新载入及计数刷新时机
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — 验证长层级、收起父级后的子项可见性及屏幕阅读器顺序
@@ -272,6 +271,7 @@
 - [A09-02](areas/A09.md) 白板触控笔画输入、绘制与撤销历史 — Android设备验证触控/手写笔坐标、旋转与缩放
 - [A09-03](areas/A09.md) 白板选择画笔颜色/粗细等工具状态 — 对照上游工具选项验证颜色预览、选中态及可访问性
 - [A09-04](areas/A09.md) 清除白板、切换橡皮擦及绘图中命令限制 — 验证有/无笔画、绘画中点按答案和擦除的完整状态矩阵
+- [A09-05](areas/A09.md) 导出白板图片 — 核对文件类型、颜色、背景和保存取消，记录格式差异是否接受；[#663](https://github.com/JohnXu22786/anki-dart/pull/663) 默认 JPEG95 与上游格式对齐，另保留显式透明 PNG，实际测试已覆盖共享导出编码、像素、取消/重试及资料库保护；仍待各目标宿主实际系统文件交付、Android/Apple/Web 白板导出和格式差异专项验收。
 - [A09-06](areas/A09.md) 每张卡清除白板笔画、答面/换卡生命周期 — 连续答题验证问题侧清空及答面保留/清空策略符合预期
 - [A09-07](areas/A09.md) 显示卡片上的音频播放按钮及隐藏偏好 — 验证偏好重启保留、隐藏链接时HTML原生音频标签行为
 - [A09-08](areas/A09.md) 播放问题/答面音频及重播当前可见侧 — 真机确认焦点、快速重播、错误提示与耳机/扬声器切换

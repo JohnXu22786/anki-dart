@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（322）
+## IMPLEMENTED（323）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -132,6 +132,7 @@
 - [A09-02](areas/A09.md) 白板触控笔画输入、绘制与撤销历史 — Android原生Canvas；Dart Flutter CustomPainter
 - [A09-03](areas/A09.md) 白板选择画笔颜色/粗细等工具状态 — Android提供原生调色板；Dart工具面板和工具映射需跨平台验收
 - [A09-04](areas/A09.md) 清除白板、切换橡皮擦及绘图中命令限制 — Android菜单项按笔画状态启用；Dart绘画态过滤复习命令
+- [A09-05](areas/A09.md) 导出白板图片 — [#663](https://github.com/JohnXu22786/anki-dart/pull/663) 共享 Flutter 工具栏与保存快捷键默认输出质量 95 的 JPEG（浅色白底、深色黑底），保留显式透明 PNG 导出。Linux Flutter 实测写入临时文件及取消/失败/重试；实际系统文件选择器和各目标宿主的白板导出未验收。
 - [A09-06](areas/A09.md) 每张卡清除白板笔画、答面/换卡生命周期 — 上游显式清空，Flutter 重建绘图状态
 - [A09-07](areas/A09.md) 显示卡片上的音频播放按钮及隐藏偏好 — Android preference与媒体视图；Dart设置页控制播放链接呈现
 - [A09-08](areas/A09.md) 播放问题/答面音频及重播当前可见侧 — Android音频焦点由SoundTagPlayer处理；Dart由播放器插件/宿主驱动
@@ -329,7 +330,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（118）
+## PARTIAL（117）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -353,7 +354,6 @@
 - [A08-18](areas/A08.md) 录音与保存按键 — 共享控制器，设备事件需实测
 - [A08-19](areas/A08.md) 白板命令 — 共享控制器，设备事件需实测
 - [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — 共享 Reviewer 按资料库和所选学习牌组的精确 ID 保存可见状态（不是当前卡的牌组或最上层父级）；本地 SQLite 已验证父子/过滤牌组及冷重开。恢复未决时暂停自动复习，限制会改变复习记录或卡片的相关操作；读取失败或超时后手动复习可用，自动复习待明确白板操作恢复。实际 Core/Web 和设备、进程重启及独立启用状态仍待验。
-- [A09-05](areas/A09.md) 导出白板图片 — Dart 输出 PNG，上游输出 JPEG
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — 语音合成可用不代表有声音选择界面
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — 本地查询未传入文本上下文，字段和重音差异见 A10-25
 - [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — 本地命名字段上下文已接入，见 A10-23；未知限定符、转义及各端对照仍待验

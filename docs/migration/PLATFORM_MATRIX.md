@@ -382,7 +382,7 @@
 - [A13-07](areas/A13.md) 转换时映射或丢弃卡片模板并处理有损转换资格 — Cloze转换由Core语义约束；Dart SQLite路径用显式映射
 - [A13-10](areas/A13.md) 删除模板并确认损失 — 共享对话框列出模板名，未见同等孤儿卡数量预检
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — 共享 Flutter 编辑器通过当前集合的模板编辑端口保存与读回。Linux Flutter 文件 SQLite 的改名、关库重开及卡片/复习记录不变已验；Core、Web 持久化和 Android、iOS、Windows、macOS 的实际用户操作未据此验证。
-- [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — card_template_editor_screen.dart:983–984 插入控件受 canManageTemplates 限制
+- [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — [#669](https://github.com/JohnXu22786/anki-dart/pull/669) 本地 SQLite 非图像遮挡 Cloze 仅在真实拥有者、单模板 ord 0、有效有序字段时允许插入字段标记；原普通模板插入行为及结构操作限制保留，捕获的草稿/光标/模板目标不可跨配置或旧租约使用。仍需核验原生 Core、图像遮挡、特殊字段选项、实际 Web 与设备模板插入路径及光标位置；不宣称所有类型等价。
 - [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 共享 Flutter 管理类型入口支持原生 Core 复制；新类型取得新 ID，Core 后续默认类型移至副本而当前草稿不变。重命名与本地 SQLite/Web 复制尚未接入，其他设备待验。
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — Android支持多选、逐个删除并聚合异常；Dart无批量管理页
 - [A13-25](areas/A13.md) 修改排序字段 — 本地 SQLite 排序字段入口已接入共享 Flutter 编辑器，Core 路径未启用。Linux 14 项 Core 与 8 项通用验收、Web 三浏览器基线、Android/Windows 绿色并不构成本功能 Core/Web/设备验证；Apple 两项排队未验证。

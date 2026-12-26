@@ -2714,8 +2714,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                             : null,
                       ),
                     ),
-                    if (index == 0)
-                      if (_duplicateMessage() case final warning?) warning,
+                    if (index == 0) ?_duplicateMessage(),
                     const SizedBox(height: 20),
                   ],
                 ],

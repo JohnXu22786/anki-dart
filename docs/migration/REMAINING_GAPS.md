@@ -76,7 +76,7 @@
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — 重开上游 SVG 笔记并变换。用多帧和超大图验证初次打开与变换失败后保护原文件
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — Core不可用时明确逐图缺失；以不同FSRS参数核对值与空数据处理
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — 跨日、学习日切换、牌组筛选和长区间对照AnkiDroid
-- [A16-11](areas/A16.md) 调整并保存统计图偏好 — 核对周起始日保存和本地不可用提示
+- [A16-11](areas/A16.md) 调整并保存统计图偏好 — 核对周起始日保存和本地不可用提示；本地 SQLite 现有统计入口绑定当前 profile/admission，周起始日和积压显示采用按 profile 隔离的设备本地偏好，严格读取、保存回读、错误/重试、旧 owner/ABA 防护；仅改变图表显示，不重新查询或修改集合；本地 inactive count 分离仍不可用，Core 路径不变；PR #671，formal 51932472128，App job 160564390201（1496 passed / 2 skipped）：实际 DeckPicker→Statistics 路由、周起始日选择/积压显示、保存回读与错误/不确定提交、同 profile ABA/跨 profile 隔离、12 表冷重开及图表原始报告不变；SharedPreferencesAsync 使用 in-memory platform 后端与新实例回读，非 OS 进程重启持久化；Linux 构建和一般 Core 14/验收 8、Android 两 APK 与一般验收 8、Windows/Web 三浏览器/adapter 625 等 13 项非 Apple 检查通过，Apple 排队；未核验 Core 偏好功能、OS 原生偏好持久化或设备/Web 的此功能
 - [A16-12](areas/A16.md) 打印/导出统计报表为PDF — 在Android、桌面和Web验证纸张分页、中文字体、取消及保存目标
 - [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — 对照AnkiDroid卡片信息全部字段、模板/调度状态、缺卡及已删除笔记；[#667](https://github.com/JohnXu22786/anki-dart/pull/667) 本地 SQLite 浏览器实际卡片详情补充有序字段、模板（含 c2）、过滤牌组原始牌组/预设、原始位置与原始到期日区分、已存 FSRS 稳定性/难度及原始自定义数据；同配置 ABA/切换配置使旧详情失效。仍需 AnkiDroid 全字段对照、Core 与实际 Web 卡片详情、设备验收以及计算型 FSRS 回忆概率；既有 Core 路径保持原样，未证明其只读或字段等价。
 - [A16-17](areas/A16.md) 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 — 以同一集合比较所有图、牌组过滤、天数/日界；给出缺图提示或补全实现后再关闭

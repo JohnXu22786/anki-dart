@@ -397,7 +397,7 @@
 - [A15-14](areas/A15.md) SVG、动画或不支持图像格式导入时保持可预期兼容 — Flutter预览 `maskImage` 只解码并显示首帧；只有 `MaskFrame.render` 拒绝 `frameCount != 1`，且变换输出PNG。图像编解码支持集取决于平台引擎，不能据此认定SVG可读
 - [A16-07](areas/A16.md) 查看稳定性、难度及可检索性图 — FSRS相关统计依赖Core的排程计算
 - [A16-08](areas/A16.md) 每日复习次数及耗时 — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
-- [A16-11](areas/A16.md) 调整并保存统计图偏好 — 本地后端没有注入偏好回调
+- [A16-11](areas/A16.md) 调整并保存统计图偏好 — 本地 SQLite 现有统计入口绑定当前 profile/admission，周起始日和积压显示采用按 profile 隔离的设备本地偏好，严格读取、保存回读、错误/重试、旧 owner/ABA 防护；仅改变图表显示，不重新查询或修改集合；本地 inactive count 分离仍不可用，Core 路径不变；PR #671，formal 51932472128，App job 160564390201（1496 passed / 2 skipped）：实际 DeckPicker→Statistics 路由、周起始日选择/积压显示、保存回读与错误/不确定提交、同 profile ABA/跨 profile 隔离、12 表冷重开及图表原始报告不变；SharedPreferencesAsync 使用 in-memory platform 后端与新实例回读，非 OS 进程重启持久化；Linux 构建和一般 Core 14/验收 8、Android 两 APK 与一般验收 8、Windows/Web 三浏览器/adapter 625 等 13 项非 Apple 检查通过，Apple 排队；未核验 Core 偏好功能、OS 原生偏好持久化或设备/Web 的此功能
 - [A16-12](areas/A16.md) 打印/导出统计报表为PDF — deck_picker_screen.dart:2405–2411 为本地设置 reportNotice。statistics_screen.dart:258、590–619 不显示完整图表、打印及 PDF。本地可看每日次数，耗时、保持率和日历未展示
 - [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — Dart本地可读存储字段；Core路径卡片信息结构与Android显示字段需逐项对照；[#667](https://github.com/JohnXu22786/anki-dart/pull/667) 本地 SQLite 浏览器实际卡片详情补充有序字段、模板（含 c2）、过滤牌组原始牌组/预设、原始位置与原始到期日区分、已存 FSRS 稳定性/难度及原始自定义数据；同配置 ABA/切换配置使旧详情失效。仍需 AnkiDroid 全字段对照、Core 与实际 Web 卡片详情、设备验收以及计算型 FSRS 回忆概率；既有 Core 路径保持原样，未证明其只读或字段等价。
 - [A16-17](areas/A16.md) 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 — Core图完整；SQLite确有图表缺口，不能把未覆盖解释为等价

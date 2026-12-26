@@ -374,7 +374,7 @@
 - [A12-15](areas/A12.md) 为编辑操作提供撤销并在保存或切换字段后维持正确状态 — Android系统输入法撤销/编辑器状态与Dart自建每字段撤销快照不同
 - [A12-16](areas/A12.md) 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 — AnkiDroid包含专门遮挡编辑/Activity集成；Dart通用笔记编辑screen对IO字段按Core映射处理
 - [A12-17](areas/A12.md) 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 — 普通字段未保存变更未见同样的退出确认
-- [A12-18](areas/A12.md) 新笔记重复检测与提示 — 重复投影为成功，未定位与上游相同的字段高亮
+- [A12-18](areas/A12.md) 新笔记重复检测与提示 — 本地 SQLite 新笔记同类型首字段重复的实时非阻塞警示已接入，保留原保存验证和取消路径；绑定当前 profile/storage/lifecycle/epoch 与字段 ID/顺序，旧请求和 IME composing 不显示旧警示；普通非 IO 类型使用共享首字段校验，Core 实时警示、上游同款高亮和翻译、IO 及设备/Web 功能验收仍待验证；PR #673，formal 51962296943，App job 160658081356（1499 passed / 2 skipped）：实际 SQLite 新笔记重复警示、取消不写、继续保存一次、Basic/Cloze 选择、模板返回、真实同 profile ABA/跨 profile 隔离、12 表及媒体冷重开验证；实际首字段 NFC/HTML/媒体名/校验和及同类型区分，受控 Widget 最新请求/IME/未知错误/保存和类型管理元数据刷新均通过；Linux 构建及一般 Core 14/验收 8、Android 两 APK 与一般验收 8、macOS Anki.app 构建及一般 Core 14/验收 8、Windows/Web/adapter 625 等 14 项检查通过，iOS 合并验收时排队，随后取消，未验证，未宣称原生 Core 实时重复警示或实际设备/Web 此功能通过
 - [A13-01](areas/A13.md) 从编辑器管理笔记类型并刷新 — Flutter 直接分派五项菜单操作，没有独立管理页的搜索和多选
 - [A13-02](areas/A13.md) 新增内置基础、填空及图像遮挡类型 — Core 可写，非 Core 分支抛 UnsupportedError
 - [A13-03](areas/A13.md) 删除笔记类型 — note_editor_screen.dart:1779 直接删除，无确认。非 Core 分支不可用

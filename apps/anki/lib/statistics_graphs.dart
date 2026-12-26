@@ -275,6 +275,7 @@ final class LocalStatisticsReviewCalendar extends StatefulWidget {
     required this.requestedDays,
     required this.weekdayLabels,
     required this.dayCounts,
+    this.firstDayOfWeek = GraphPreferences_Weekday.SUNDAY,
     super.key,
   });
 
@@ -283,6 +284,7 @@ final class LocalStatisticsReviewCalendar extends StatefulWidget {
   final int requestedDays;
   final List<String> weekdayLabels;
   final Map<int, int> dayCounts;
+  final GraphPreferences_Weekday firstDayOfWeek;
 
   @override
   State<LocalStatisticsReviewCalendar> createState() =>
@@ -353,7 +355,7 @@ final class _LocalStatisticsReviewCalendarState
         StatisticsReviewCalendar(
           title: widget.title,
           dayCounts: widget.dayCounts,
-          firstDayOfWeek: GraphPreferences_Weekday.SUNDAY,
+          firstDayOfWeek: widget.firstDayOfWeek,
           weekdayLabels: widget.weekdayLabels,
           calendarAnchorUtc: anchor,
           windowFirstOffset: start,

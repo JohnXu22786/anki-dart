@@ -23,10 +23,13 @@ import 'package:sqlite3/sqlite3.dart';
 // ignore: implementation_imports
 import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 
-import 'package:anki_app/deck_picker_screen.dart' show DeckPickerDeck;
+import 'package:anki_app/deck_picker_screen.dart'
+    show DeckPickerDeck, DeckPickerScreen;
+import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/statistics_screen.dart';
 import 'package:anki_app/statistics_graphs.dart';
+import 'package:anki_app/local_statistics_preferences.dart';
 import 'package:anki_app/statistics_print_host.dart';
 import 'package:anki_app/text_export_delivery.dart';
 import 'package:anki_app/text_export_ready_dialog.dart';
@@ -54,8 +57,308 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  test('local preference records use exact profile keys and strict validated values', () async {
+    final previous = SharedPreferencesAsyncPlatform.instance;
+    final platform = _StatisticsPreferencePlatform();
+    SharedPreferencesAsyncPlatform.instance = platform;
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+    final changes = StreamController<Object>.broadcast();
+    addTearDown(changes.close);
+    var aReady = true;
+    final a = LocalStatisticsRouteAdmission(() => aReady, changes.stream);
+    final b = LocalStatisticsRouteAdmission(() => true, changes.stream);
+    LocalStatisticsPreferenceStore storeA() =>
+        LocalStatisticsPreferenceStore(profileId: 'A/日本', admission: a);
+    final storeB = LocalStatisticsPreferenceStore(
+      profileId: 'A_日本',
+      admission: b,
+    );
+    final first = storeA();
+    expect(first.key, isNot(storeB.key));
+    expect(
+      () => LocalStatisticsPreferenceStore.keyForProfile(' '),
+      throwsArgumentError,
+    );
+    const defaults = LocalStatisticsPreferences();
+    const monday = LocalStatisticsPreferences(
+      weekStart: GraphPreferences_Weekday.MONDAY,
+      showBacklog: false,
+    );
+    const friday = LocalStatisticsPreferences(
+      weekStart: GraphPreferences_Weekday.FRIDAY,
+    );
+    const saturday = LocalStatisticsPreferences(
+      weekStart: GraphPreferences_Weekday.SATURDAY,
+    );
+    expect((await first.load()).matches(defaults), isTrue);
+    expect(platform.writes, 0);
+    expect(
+      (await first.save(
+        expected: defaults,
+        replacement: monday,
+      )).matches(monday),
+      isTrue,
+    );
+    expect((await storeA().load()).matches(monday), isTrue);
+    expect((await storeB.load()).matches(defaults), isTrue);
+    final prefs = SharedPreferencesAsync();
+    expect(await prefs.getString(storeB.key), isNull);
+
+    for (final invalid in [
+      '{"version":2,"weekStart":1,"showBacklog":true}',
+      '{"version":1,"weekStart":2,"showBacklog":true}',
+      '{"version":1,"weekStart":1.0,"showBacklog":true}',
+      '{"version":1,"weekStart":1,"showBacklog":1}',
+      '{"version":1,"weekStart":1,"showBacklog":true,"extra":0}',
+      '{"version":1,"weekStart":1}',
+      '{bad',
+    ]) {
+      await prefs.setString(first.key, invalid);
+      final before = platform.writes;
+      await expectLater(first.load(), throwsFormatException);
+      await expectLater(
+        first.save(expected: defaults, replacement: friday),
+        throwsFormatException,
+      );
+      expect(platform.writes, before);
+      expect(await prefs.getString(first.key), invalid);
+    }
+    await prefs.setString(first.key, monday.encode());
+    platform.failRead = true;
+    final beforeRead = platform.writes;
+    await expectLater(first.load(), throwsStateError);
+    await expectLater(
+      first.save(expected: monday, replacement: friday),
+      throwsStateError,
+    );
+    expect(platform.writes, beforeRead);
+    platform.failRead = false;
+
+    platform.failBeforeWrite = true;
+    await expectLater(
+      first.save(expected: monday, replacement: friday),
+      throwsStateError,
+    );
+    expect(platform.writes, beforeRead + 1);
+    expect((await first.load()).matches(monday), isTrue);
+    platform.throwAfterWrite = true;
+    expect(
+      (await first.save(expected: monday, replacement: friday)).matches(friday),
+      isTrue,
+    );
+    expect(platform.writes, beforeRead + 2);
+    platform.throwAfterWrite = true;
+    platform.failReadAfterWrite = true;
+    await expectLater(
+      first.save(expected: friday, replacement: saturday),
+      throwsStateError,
+    );
+    expect(platform.writes, beforeRead + 3);
+    platform.failRead = false;
+    // Authoritative fresh read, not a retry of an uncertain write.
+    expect((await storeA().load()).matches(saturday), isTrue);
+    expect(platform.writes, beforeRead + 3);
+    await expectLater(
+      first.save(expected: friday, replacement: monday),
+      throwsStateError,
+    );
+    expect(platform.writes, beforeRead + 3);
+
+    // Two independently constructed stores for A share only active admission.
+    final held = Completer<void>();
+    final entered = Completer<void>();
+    platform.holdWrite = held;
+    platform.writeEntered = entered;
+    final writing = first.save(expected: saturday, replacement: monday);
+    final writingCheck = expectLater(writing, throwsUnsupportedError);
+    Future<void>? queuedCheck;
+    try {
+      await entered.future;
+      final queued = storeA().save(expected: saturday, replacement: friday);
+      queuedCheck = expectLater(queued, throwsUnsupportedError);
+      aReady = false;
+      changes.add(Object());
+      // B can proceed while A's operation is held, using a different exact key.
+      expect(
+        (await storeB.save(
+          expected: defaults,
+          replacement: friday,
+        )).matches(friday),
+        isTrue,
+      );
+    } finally {
+      aReady = false;
+      if (!held.isCompleted) held.complete();
+      try {
+        await writingCheck;
+      } finally {
+        if (queuedCheck != null) await queuedCheck;
+      }
+    }
+    expect(await prefs.getString(first.key), monday.encode());
+    expect(await prefs.getString(storeB.key), friday.encode());
+    expect(platform.writes, beforeRead + 5);
+    // Actual fresh admission after A's old lease expired.
+    final fresh = LocalStatisticsPreferenceStore(
+      profileId: 'A/日本',
+      admission: LocalStatisticsRouteAdmission(() => true, changes.stream),
+    );
+    expect((await fresh.load()).matches(monday), isTrue);
+  });
+
+  testWidgets(
+    'local preference errors, held receipts and replacement never replay or bind stale owner',
+    (tester) async {
+      final previous = SharedPreferencesAsyncPlatform.instance;
+      final platform = _StatisticsPreferencePlatform();
+      SharedPreferencesAsyncPlatform.instance = platform;
+      addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+      final changes = StreamController<Object>.broadcast();
+      addTearDown(changes.close);
+      var aReady = true;
+      final admissionA = LocalStatisticsRouteAdmission(
+        () => aReady,
+        changes.stream,
+      );
+      final admissionB = LocalStatisticsRouteAdmission(
+        () => true,
+        changes.stream,
+      );
+      final storeA = LocalStatisticsPreferenceStore(
+        profileId: 'prefs-A',
+        admission: admissionA,
+      );
+      final storeB = LocalStatisticsPreferenceStore(
+        profileId: 'prefs-B',
+        admission: admissionB,
+      );
+      final prefs = SharedPreferencesAsync();
+      const weekKey = ValueKey('local-statistics-week-start');
+      const backlogKey = ValueKey('local-statistics-backlog');
+      const retryKey = ValueKey('local-statistics-preferences-retry');
+      const pendingKey = ValueKey('local-statistics-preferences-pending');
+      GraphsResponse report() => GraphsResponse(
+        cardCounts: GraphsResponse_CardCounts(
+          includingInactive: GraphsResponse_CardCounts_Counts(newCards: 1),
+        ),
+        futureDue: GraphsResponse_FutureDue(futureDue: {-1: 1, 2: 1}),
+      );
+      Widget route(
+        LocalStatisticsRouteAdmission owner,
+        LocalStatisticsPreferenceStore? store,
+      ) => _app(
+        () async => const [],
+        reportNotice: 'Local',
+        localAdmission: owner,
+        localPreferences: store,
+        localPreferencesRequired: true,
+        loadReport: (_, _) async => report(),
+      );
+      final week = find.byKey(weekKey);
+      final backlog = find.byKey(backlogKey);
+      final retry = find.byKey(retryKey);
+
+      // Real production store is unavailable if no exact store exists.
+      await tester.pumpWidget(route(admissionA, null));
+      await tester.pumpAndSettle();
+      expect(find.text('Local graph preferences unavailable'), findsOneWidget);
+      expect(week, findsNothing);
+      expect(backlog, findsNothing);
+      expect(retry, findsNothing);
+
+      platform.failRead = true;
+      await tester.pumpWidget(route(admissionA, storeA));
+      await tester.pumpAndSettle();
+      expect(find.text('Local graph preferences unavailable'), findsOneWidget);
+      expect(week, findsNothing);
+      expect(platform.writes, 0);
+      platform.failRead = false;
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(week, findsOneWidget);
+      expect(tester.widget<SwitchListTile>(backlog).value, isTrue);
+      expect(platform.writes, 0);
+
+      Future<void> toggle() async {
+        await tester.ensureVisible(backlog);
+        await tester.pumpAndSettle();
+        expect(backlog.hitTestable(), findsOneWidget);
+        await tester.tap(backlog.hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      platform.failBeforeWrite = true;
+      await toggle();
+      expect(platform.writes, 1);
+      expect(tester.widget<SwitchListTile>(backlog).onChanged, isNull);
+      expect(find.text('Local graph preferences unavailable'), findsOneWidget);
+      await tester.ensureVisible(retry);
+      await tester.pumpAndSettle();
+      expect(retry.hitTestable(), findsOneWidget);
+      await tester.tap(retry.hitTestable());
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(backlog).value, isTrue);
+      expect(platform.writes, 1);
+
+      platform.throwAfterWrite = true;
+      platform.failReadAfterWrite = true;
+      await toggle();
+      expect(platform.writes, 2);
+      expect(tester.widget<SwitchListTile>(backlog).onChanged, isNull);
+      expect(find.text('Local graph preferences unavailable'), findsOneWidget);
+      final oldRetry = tester.widget<TextButton>(retry).onPressed!;
+      platform.failRead = false;
+      await tester.ensureVisible(retry);
+      await tester.pumpAndSettle();
+      await tester.tap(retry.hitTestable());
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(backlog).value, isFalse);
+      expect(platform.writes, 2);
+
+      // A held read on the same mounted screen must not paint A's values over B.
+      final gate = Completer<void>();
+      final entered = Completer<void>();
+      platform.holdRead = gate;
+      platform.readEntered = entered;
+      try {
+        await tester.pumpWidget(
+          route(
+            admissionA,
+            LocalStatisticsPreferenceStore(
+              profileId: 'prefs-A',
+              admission: admissionA,
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(entered.isCompleted, isTrue);
+        expect(find.byKey(pendingKey), findsOneWidget);
+        expect(week, findsNothing);
+        aReady = false;
+        changes.add(Object());
+        await tester.pumpWidget(route(admissionB, storeB));
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(backlog).value, isTrue);
+        oldRetry();
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(backlog).value, isTrue);
+        expect(platform.writes, 2);
+        expect(await prefs.getString(storeB.key), isNull);
+      } finally {
+        aReady = false;
+        if (!gate.isCompleted) gate.complete();
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
   test('calendar date anchor follows captured cutoff fixed offset across years and DST dates', () {
     int secs(DateTime date) => date.millisecondsSinceEpoch ~/ 1000;
     expect(
@@ -286,8 +589,228 @@ void main() {
   );
 
   testWidgets(
-    'actual local calendar uses captured scheduler date, filters and history pages',
+    'actual DeckPicker Statistics captures local preferences and rejects stale visible profile',
     (tester) async {
+      final platform = _StatisticsPreferencePlatform();
+      final previous = SharedPreferencesAsyncPlatform.instance;
+      SharedPreferencesAsyncPlatform.instance = platform;
+      addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+      final fixture = _RetentionFixtureAsync(tester);
+      final dir = io.Directory.systemTemp.createTempSync(
+        'anki-stat-pref-entry-',
+      );
+      final a = ProfileId('A-stats-entry');
+      final b = ProfileId('B-stats-entry');
+      late CollectionRuntime runtime;
+      late CollectionDeckPickerRepository repository;
+      var created = false;
+      var closed = true;
+      String location(ProfileId profile) =>
+          '${dir.path}/${profile.value}.anki2';
+      Future<void> open(ProfileId profile) async {
+        await runtime.switchProfile(profile, () async {});
+        closed = false;
+        await runtime.openOrCreate(
+          profile,
+          callbacks: (storage) =>
+              appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+        );
+        expect(runtime.openProfileId, profile);
+        expect(runtime.sqliteViewReady, isTrue);
+      }
+
+      final picker = find.byKey(const ValueKey('deck-picker-statistics'));
+      final week = find.byKey(const ValueKey('local-statistics-week-start'));
+      final backlog = find.byKey(const ValueKey('local-statistics-backlog'));
+      StatisticsScreen screen() =>
+          tester.widget<StatisticsScreen>(find.byType(StatisticsScreen));
+      DropdownButton<GraphPreferences_Weekday> weekControl() =>
+          tester.widget<DropdownButton<GraphPreferences_Weekday>>(week);
+      SwitchListTile backlogControl() => tester.widget<SwitchListTile>(backlog);
+
+      Future<void> mount(ProfileId visibleProfile) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey(visibleProfile),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: DeckPickerScreen(
+              repository: repository,
+              profileId: visibleProfile.value,
+            ),
+          ),
+        );
+        await fixture.until(
+          'actual DeckPicker statistics available',
+          () =>
+              picker.evaluate().length == 1 &&
+              picker.hitTestable().evaluate().length == 1,
+        );
+      }
+
+      Future<void> openStatistics() async {
+        await fixture.tap('actual DeckPicker Statistics action', picker);
+        await fixture.until(
+          'actual Statistics route mounted',
+          () => find.byType(StatisticsScreen).evaluate().length == 1,
+        );
+      }
+
+      Future<LocalStatisticsPreferenceStore> ready(ProfileId owner) async {
+        await fixture.until(
+          'captured actual local store ready',
+          () =>
+              week.evaluate().length == 1 &&
+              backlog.evaluate().length == 1 &&
+              weekControl().onChanged != null &&
+              backlogControl().onChanged != null,
+        );
+        await fixture.settle('actual Statistics route settled');
+        final route = screen();
+        final store = route.localPreferences!;
+        expect(route.localPreferencesRequired, isTrue);
+        expect(route.localAdmission, same(store.admission));
+        expect(store.admission.isCurrent(), isTrue);
+        expect(
+          store.key,
+          LocalStatisticsPreferenceStore.keyForProfile(owner.value),
+        );
+        expect(route.loadGraphPreferences, isNull);
+        expect(route.saveGraphPreferences, isNull);
+        return store;
+      }
+
+      Future<void> closeStatistics() async {
+        final back = find.descendant(
+          of: find.byType(StatisticsScreen),
+          matching: find.byType(BackButton),
+        );
+        await fixture.tap('actual Statistics back', back);
+        await fixture.until(
+          'actual DeckPicker returned',
+          () =>
+              find.byType(StatisticsScreen).evaluate().isEmpty &&
+              picker.hitTestable().evaluate().length == 1,
+        );
+      }
+
+      try {
+        await fixture.action(
+          'real local collection runtime and picker repository',
+          () async {
+            runtime = CollectionRuntime(
+              locationForProfile: (profile) async => location(profile),
+              createDriver: () async => CollectionSqliteDriver(
+                openDatabase: (path) => sqlite3.open(path),
+              ),
+            );
+            created = true;
+            repository = CollectionDeckPickerRepository(runtime);
+            await open(a);
+          },
+        );
+        await mount(a);
+        await openStatistics();
+        final initialStore = await ready(a);
+        expect(weekControl().value, GraphPreferences_Weekday.SUNDAY);
+        expect(backlogControl().value, isTrue);
+        await fixture.tap('actual week choice', week);
+        await fixture.settle('actual weekday menu');
+        await _tapActualWeekday(
+          fixture,
+          'actual Friday choice',
+          GraphPreferences_Weekday.FRIDAY,
+          AppLocalizations.of(tester.element(find.byType(StatisticsScreen)))!
+              .statisticsFriday,
+        );
+        await ready(a);
+        expect(weekControl().value, GraphPreferences_Weekday.FRIDAY);
+        await fixture.tap('actual hide backlog choice', backlog);
+        await ready(a);
+        expect(backlogControl().value, isFalse);
+        expect(platform.writes, 2);
+        await closeStatistics();
+        await openStatistics();
+        final reopened = await ready(a);
+        expect(reopened, isNot(same(initialStore)));
+        expect(weekControl().value, GraphPreferences_Weekday.FRIDAY);
+        expect(backlogControl().value, isFalse);
+        final oldWeek = weekControl().onChanged!;
+        final oldBacklog = backlogControl().onChanged!;
+        await fixture.action(
+          'switch actual collection while old Statistics is mounted',
+          () => open(b),
+        );
+        await fixture.until(
+          'old route owner invalidated',
+          () => find.textContaining('Reopen Statistics').evaluate().isNotEmpty,
+        );
+        expect(week, findsNothing);
+        expect(backlog, findsNothing);
+        oldWeek(GraphPreferences_Weekday.SATURDAY);
+        oldBacklog(true);
+        expect(platform.writes, 2);
+        await closeStatistics();
+        // The actual existing DeckPicker widget still displays A's profile ID.
+        // It must not stamp the now-ready B collection as that visible A.
+        await openStatistics();
+        await fixture.until(
+          'mismatched visible profile unavailable',
+          () => find.textContaining('Reopen Statistics').evaluate().isNotEmpty,
+        );
+        expect(screen().localPreferences, isNull);
+        expect(screen().localPreferencesRequired, isTrue);
+        expect(screen().localAdmission!.isCurrent(), isFalse);
+        expect(week, findsNothing);
+        expect(backlog, findsNothing);
+        await closeStatistics();
+        await mount(b);
+        await openStatistics();
+        await ready(b);
+        expect(weekControl().value, GraphPreferences_Weekday.SUNDAY);
+        expect(backlogControl().value, isTrue);
+        final prefs = SharedPreferencesAsync();
+        expect(
+          await prefs.getString(reopened.key),
+          LocalStatisticsPreferences(
+            weekStart: GraphPreferences_Weekday.FRIDAY,
+            showBacklog: false,
+          ).encode(),
+        );
+        expect(await prefs.getString(screen().localPreferences!.key), isNull);
+        expect(platform.writes, 2);
+        await tester.pumpWidget(const SizedBox());
+        await fixture.settle('actual DeckPicker route unmounted');
+        await fixture.action('close real B collection', runtime.close);
+        closed = true;
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await fixture.settle('actual DeckPicker test cleanup');
+        if (created && !closed && !fixture.uncertain) {
+          await fixture.action(
+            'close actual DeckPicker test collection',
+            runtime.close,
+          );
+          closed = true;
+        }
+        if ((!created || closed) && !fixture.uncertain) {
+          dir.deleteSync(recursive: true);
+        }
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'actual local calendar uses captured scheduler date, filters, persisted preferences and history pages',
+    (tester) async {
+      final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+      final preferencePlatform = _StatisticsPreferencePlatform();
+      SharedPreferencesAsyncPlatform.instance = preferencePlatform;
+      addTearDown(
+        () => SharedPreferencesAsyncPlatform.instance = previousPreferences,
+      );
       const day = 86400;
       final fixture = _RetentionFixtureAsync(tester);
       final directory = io.Directory.systemTemp.createTempSync(
@@ -312,15 +835,22 @@ void main() {
           <(String, int, bool, Completer<StatisticsReportSnapshot>)>[];
       var deckReads = 0;
       late LocalStatisticsRouteAdmission admission;
+      late Int64 sharedCardId;
+      late Int64 sharedNoteId;
       Map<String, Object> snapshot(Database connection) => {
         for (final (table, order) in [
           ('notes', 'id'),
           ('cards', 'id'),
           ('revlog', 'id'),
-          ('graves', 'oid,type'),
+          ('graves', 'oid,type,usn'),
           ('decks', 'id'),
           ('deck_config', 'id'),
           ('config', 'key'),
+          ('col', 'id'),
+          ('notetypes', 'id'),
+          ('fields', 'ntid,ord'),
+          ('templates', 'ntid,ord'),
+          ('tags', 'tag'),
         ])
           table: [
             for (final row in connection.select(
@@ -420,6 +950,13 @@ void main() {
               ),
             );
           }
+          sharedCardId = ids.first;
+          sharedNoteId = Int64(
+            db.select('SELECT nid FROM cards WHERE id=?', [
+                  sharedCardId.toInt(),
+                ]).single['nid']
+                as int,
+          );
           db.execute('UPDATE cards SET odid=? WHERE id=?', [
             child.id.toInt(),
             ids[2].toInt(),
@@ -462,6 +999,17 @@ void main() {
               [millis, ids[index].toInt(), -1, rating, 25, 21, 2500, 500, kind],
             );
           }
+          // Real scheduled review cards: one overdue, one future. The
+          // existing revlog/date controls remain unchanged by these fixtures.
+          final elapsed = storage.timingTodayForNow(now: now).daysElapsed;
+          db.execute(
+            'UPDATE cards SET type=2, queue=2, ivl=25, due=? WHERE id=?',
+            [elapsed - 2, ids[1].toInt()],
+          );
+          db.execute(
+            'UPDATE cards SET type=2, queue=2, ivl=25, due=? WHERE id=?',
+            [elapsed + 2, ids[3].toInt()],
+          );
           await runtime.flushPendingWrites();
           baseline = snapshot(db);
         });
@@ -489,6 +1037,11 @@ void main() {
               },
               reportNotice: 'Local',
               localAdmission: admission,
+              localPreferences: LocalStatisticsPreferenceStore(
+                profileId: profile.value,
+                admission: admission,
+              ),
+              localPreferencesRequired: true,
               loadReportSnapshot: load,
               onSearch: admission.bindSearch(links.add),
             ),
@@ -586,7 +1139,32 @@ void main() {
           return complete('Calendar parent', days, expected);
         }
 
-        await complete('', 31, {0: 3, -1: 2, -8: 1});
+        final firstReport = await complete('', 31, {0: 3, -1: 2, -8: 1});
+        final weekStart = find.byKey(
+          const ValueKey('local-statistics-week-start'),
+        );
+        final backlogSwitch = find.byKey(
+          const ValueKey('local-statistics-backlog'),
+        );
+        DropdownButton<GraphPreferences_Weekday> weekControl() =>
+            tester.widget<DropdownButton<GraphPreferences_Weekday>>(weekStart);
+        SwitchListTile backlogControl() =>
+            tester.widget<SwitchListTile>(backlogSwitch);
+        Future<void> preferencesReady() async {
+          await fixture.until(
+            'actual local preference receipt ready',
+            () =>
+                weekStart.evaluate().length == 1 &&
+                backlogSwitch.evaluate().length == 1 &&
+                weekControl().onChanged != null &&
+                backlogControl().onChanged != null,
+          );
+          await fixture.settle('local preference controls stable');
+        }
+
+        await preferencesReady();
+        expect(weekControl().value, GraphPreferences_Weekday.SUNDAY);
+        expect(backlogControl().value, isTrue);
         String dateLabel(DateTime date) =>
             '${date.year.toString().padLeft(4, "0")}-${date.month.toString().padLeft(2, "0")}-${date.day.toString().padLeft(2, "0")}';
         expect(find.byTooltip('${dateLabel(anchor)}: 3'), findsOneWidget);
@@ -596,6 +1174,96 @@ void main() {
           ),
           findsOneWidget,
         );
+        // Real loaded report is reused when changing purely visual prefs.
+        final requestsBeforePreferences = requests.length;
+        final rawBeforePreferences = firstReport.response.writeToBuffer();
+        final maxBeforePreferences = calendar().globalMaxCount;
+        final dateCell = find.byTooltip('${dateLabel(anchor)}: 3');
+        Future<void> chooseWeek(
+          GraphPreferences_Weekday week,
+          int columnOrigin,
+        ) async {
+          await fixture.tap('local week-start menu', weekStart);
+          await fixture.settle('local week-start menu shown');
+          final label = switch (week) {
+            GraphPreferences_Weekday.SUNDAY => strings.statisticsSunday,
+            GraphPreferences_Weekday.MONDAY => strings.statisticsMonday,
+            GraphPreferences_Weekday.FRIDAY => strings.statisticsFriday,
+            GraphPreferences_Weekday.SATURDAY => strings.statisticsSaturday,
+            _ => throw StateError('Unexpected week start'),
+          };
+          await _tapActualWeekday(
+            fixture,
+            'actual weekday selection $week',
+            week,
+            label,
+          );
+          await preferencesReady();
+          expect(weekControl().value, week);
+          expect(calendar().firstDayOfWeek, week);
+          expect(calendar().dayCounts, {0: 3, -1: 2, -8: 1});
+          expect(calendar().calendarAnchorUtc, anchor);
+          expect(calendar().globalMaxCount, maxBeforePreferences);
+          final grid = find.descendant(
+            of: find.byType(StatisticsReviewCalendar),
+            matching: find.byType(GridView),
+          );
+          expect(grid, findsOneWidget);
+          expect(dateCell, findsOneWidget);
+          final gridRect = tester.getRect(grid);
+          final cellCenter = tester.getCenter(dateCell);
+          final column = ((cellCenter.dx - gridRect.left) * 7 / gridRect.width)
+              .floor();
+          expect(column, (anchor.weekday % 7 - columnOrigin + 7) % 7);
+          expect(requests.length, requestsBeforePreferences);
+        }
+
+        await chooseWeek(GraphPreferences_Weekday.MONDAY, 1);
+        await chooseWeek(GraphPreferences_Weekday.FRIDAY, 5);
+        await chooseWeek(GraphPreferences_Weekday.SATURDAY, 6);
+        await chooseWeek(GraphPreferences_Weekday.FRIDAY, 5);
+        final rawFuture = firstReport.response.futureDue;
+        expect(rawFuture.futureDue[-2], 1);
+        expect(rawFuture.futureDue[2], 1);
+        expect(rawFuture.haveBacklog, isTrue);
+        StatisticsBarChart dueChart() => tester
+            .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
+            .singleWhere(
+              (chart) => chart.title == strings.statisticsFutureDueGraph,
+            );
+        String? trailing(String title) =>
+            (tester
+                        .widget<ListTile>(find.widgetWithText(ListTile, title))
+                        .trailing
+                    as Text)
+                .data;
+        expect(dueChart().values.any((bucket) => bucket.key == '-2'), isTrue);
+        await fixture.tap('hide actual overdue review bars', backlogSwitch);
+        await preferencesReady();
+        expect(backlogControl().value, isFalse);
+        expect(
+          dueChart().values.any((bucket) => int.parse(bucket.key) < 0),
+          isFalse,
+        );
+        expect(dueChart().values.any((bucket) => bucket.key == '2'), isTrue);
+        expect(
+          trailing(strings.statisticsGraphDailyLoad),
+          '${rawFuture.dailyLoad}',
+        );
+        expect(trailing(strings.statisticsGraphBacklog), 'true');
+        expect(requests.length, requestsBeforePreferences);
+        expect(firstReport.response.writeToBuffer(), rawBeforePreferences);
+        await fixture.action('persisted actual owner A settings', () async {
+          final raw = await SharedPreferencesAsync().getString(
+            LocalStatisticsPreferenceStore.keyForProfile(
+              ProfileId.defaultId.value,
+            ),
+          );
+          final saved = LocalStatisticsPreferences.decode(raw);
+          expect(saved.weekStart, GraphPreferences_Weekday.FRIDAY);
+          expect(saved.showBacklog, isFalse);
+          expect(snapshot(db), baseline);
+        });
         await selectDeck('Calendar parent', 31, {0: 2, -1: 2, -8: 1});
         await range(7, {0: 2, -1: 2, -8: 1});
         final limited = await range(365, {0: 2, -1: 2, -8: 1, -366: 1});
@@ -612,6 +1280,8 @@ void main() {
         }, all: true);
         expect(full.response.writeToBuffer(), limited.response.writeToBuffer());
         expect(full.response.reviews.count.keys, isNot(contains(-500)));
+        expect(calendar().firstDayOfWeek, GraphPreferences_Weekday.FRIDAY);
+        expect(backlogControl().value, isFalse);
         final reviewChart = tester
             .widgetList<StatisticsBarChart>(find.byType(StatisticsBarChart))
             .firstWhere(
@@ -652,6 +1322,25 @@ void main() {
         );
         await fixture.settle('newer calendar loaded');
         expect(calendar().windowLastOffset, -336);
+        final pageStart = calendar().windowFirstOffset;
+        final pageCount = requests.length;
+        await fixture.tap(
+          'change week start without changing calendar page',
+          weekStart,
+        );
+        await fixture.settle('week start popup on older page');
+        await _tapActualWeekday(
+          fixture,
+          'select Monday on older page',
+          GraphPreferences_Weekday.MONDAY,
+          strings.statisticsMonday,
+        );
+        await preferencesReady();
+        expect(calendar().firstDayOfWeek, GraphPreferences_Weekday.MONDAY);
+        expect(calendar().windowLastOffset, -336);
+        expect(calendar().windowFirstOffset, pageStart);
+        expect(calendar().globalMaxCount, globalMaximum);
+        expect(requests.length, pageCount);
         await selectDeck('Calendar parent::Child', 365, {
           0: 1,
           -1: 1,
@@ -669,6 +1358,23 @@ void main() {
               )
               .onTap!;
           final oldRouteSearch = admission.bindSearch(links.add)!;
+          final oldWeekChange = weekControl().onChanged!;
+          final oldBacklogChange = backlogControl().onChanged!;
+          final writeGate = Completer<void>();
+          final writeEntered = Completer<void>();
+          final writeFinished = Completer<void>();
+          preferencePlatform.holdWrite = writeGate;
+          preferencePlatform.writeEntered = writeEntered;
+          preferencePlatform.writeFinished = writeFinished;
+          // Already admitted writes retain their old profile key. An owner
+          // transition cannot undo a platform write once it has started.
+          oldBacklogChange(true);
+          await fixture.until(
+            'actual held preference write entered',
+            () => writeEntered.isCompleted,
+          );
+          expect(weekControl().onChanged, isNull);
+          expect(backlogControl().onChanged, isNull);
           oldTileTap();
           expect(links, hasLength(1));
           links.clear();
@@ -701,10 +1407,13 @@ void main() {
               try {
                 await entered.future;
                 expect(runtime.pendingCollectionLifecycle, isNot(same(lease)));
+                writeGate.complete();
                 // A captured actual tile and the route-bound callback must both
                 // reject the old owner even before the stream causes a repaint.
                 oldTileTap();
                 oldRouteSearch('stale calendar card count');
+                oldWeekChange(GraphPreferences_Weekday.SATURDAY);
+                oldBacklogChange(true);
                 expect(links, isEmpty);
                 final outcome = await result;
                 expect(
@@ -723,12 +1432,20 @@ void main() {
             },
           );
           pending.completeError(error);
+          await fixture.until(
+            'old admitted preference write finished',
+            () => writeFinished.isCompleted,
+          );
           await fixture.settle('stale calendar failure shown');
+          expect(weekStart, findsNothing);
+          expect(backlogSwitch, findsNothing);
           expect(find.byType(StatisticsReviewCalendar), findsNothing);
           expect(find.textContaining('Reopen Statistics'), findsOneWidget);
           expect(admission.isCurrent(), isFalse);
           oldTileTap();
           oldRouteSearch('settled stale calendar card count');
+          oldWeekChange(GraphPreferences_Weekday.SATURDAY);
+          oldBacklogChange(true);
           expect(links, isEmpty);
           final beforeRequests = requests.length;
           final beforeDeckReads = deckReads;
@@ -748,10 +1465,20 @@ void main() {
         });
         await mount(ProfileId.defaultId);
         await complete('', 31, {0: 3, -1: 2, -8: 1});
+        await preferencesReady();
+        expect(weekControl().value, GraphPreferences_Weekday.MONDAY);
+        expect(calendar().firstDayOfWeek, GraphPreferences_Weekday.MONDAY);
+        expect(backlogControl().value, isTrue);
+        // Fresh owner A reads the actual previous admitted write. Make a new
+        // intentional change before the held A→B stale route case.
+        await fixture.tap('fresh A hides backlog again', backlogSwitch);
+        await preferencesReady();
+        expect(backlogControl().value, isFalse);
         await selectDeck('Calendar control', 31, {0: 1});
         final otherProfile = ProfileId('calendar-control');
         await rejectHeldCalendar(otherProfile);
         final sourceBaseline = baseline;
+        final sourceDecks = decks;
         final otherPath = '${directory.path}/control.anki2';
         await fixture.action(
           'open independent same-name calendar owner',
@@ -791,13 +1518,25 @@ void main() {
                 due: 0,
               ),
             );
+            // Independent fixture B intentionally reuses A's actual stored
+            // IDs, but has different history and preference ownership.
+            db.execute('UPDATE notes SET id=? WHERE id=?', [
+              sharedNoteId.toInt(),
+              note.id.toInt(),
+            ]);
+            db.execute('UPDATE cards SET id=?,nid=? WHERE id=?', [
+              sharedCardId.toInt(),
+              sharedNoteId.toInt(),
+              cid.toInt(),
+            ]);
+            expect((await storage.getCard(sharedCardId))!.noteId, sharedNoteId);
             final cutoff = storage.timingTodayForNow(now: now).nextDayAt;
             for (final delta in [1, 2]) {
               db.execute(
                 'INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (?,?,?,?,?,?,?,?,?)',
                 [
                   cutoff * 1000 - delta,
-                  cid.toInt(),
+                  sharedCardId.toInt(),
                   -1,
                   3,
                   25,
@@ -831,6 +1570,10 @@ void main() {
         );
         await mount(otherProfile);
         await complete('', 31, {0: 2});
+        await preferencesReady();
+        expect(weekControl().value, GraphPreferences_Weekday.SUNDAY);
+        expect(calendar().firstDayOfWeek, GraphPreferences_Weekday.SUNDAY);
+        expect(backlogControl().value, isTrue);
         await selectDeck('Calendar parent', 31, {0: 2});
         await tester.pumpWidget(const SizedBox());
         await fixture.settle('independent control unmounted');
@@ -859,6 +1602,18 @@ void main() {
           );
           expect(reopened.allCalendarCounts, full.allCalendarCounts);
           expect(snapshot(db), baseline);
+        });
+        // Fresh route + SharedPreferencesAsync instance, genuine cold-open A.
+        decks = sourceDecks;
+        await mount(ProfileId.defaultId);
+        await complete('', 31, {0: 3, -1: 2, -8: 1});
+        await preferencesReady();
+        expect(weekControl().value, GraphPreferences_Weekday.MONDAY);
+        expect(calendar().firstDayOfWeek, GraphPreferences_Weekday.MONDAY);
+        expect(backlogControl().value, isTrue);
+        await tester.pumpWidget(const SizedBox());
+        await fixture.settle('cold reopened preference route unmounted');
+        await fixture.action('cold reopened owner unchanged', () async {
           await runtime.close();
           closed = true;
           expect(cold(), baseline);
@@ -871,6 +1626,9 @@ void main() {
           }
         }
         await fixture.settle('calendar fixture cleanup');
+        final heldWrite =
+            preferencePlatform.activeHeldWrite ?? preferencePlatform.holdWrite;
+        if (heldWrite != null && !heldWrite.isCompleted) heldWrite.complete();
         if (created && !closed && !fixture.uncertain) {
           await fixture.action('calendar cleanup close', runtime.close);
           closed = true;
@@ -2794,6 +3552,42 @@ void main() {
   });
 }
 
+// Select the real text inside the typed item in the active popup, never
+// a repeated weekday label painted by the calendar beneath the popup.
+Future<void> _tapActualWeekday(
+  _RetentionFixtureAsync fixture,
+  String stage,
+  GraphPreferences_Weekday week,
+  String label,
+) async {
+  final item = find.byElementPredicate((element) {
+    final widget = element.widget;
+    if (widget is! DropdownMenuItem<GraphPreferences_Weekday> ||
+        widget.value != week) {
+      return false;
+    }
+    final route = ModalRoute.of(element);
+    return route is PopupRoute<dynamic> && route.isCurrent;
+  });
+  final choice = find.descendant(of: item, matching: find.text(label));
+  debugPrint(
+    '$stage: popup items=${item.evaluate().length}, '
+    'labels=${choice.evaluate().length}, '
+    'hit labels=${choice.hitTestable().evaluate().length}',
+  );
+  await fixture.until(
+    '$stage exact popup item',
+    () => item.evaluate().length == 1,
+  );
+  expect(item, findsOneWidget);
+  expect(choice, findsOneWidget);
+  // The fixture reveals the exact label, waits for the new geometry and
+  // insists on a real hit-testable target before sending a pointer event.
+  await fixture.tap(stage, choice);
+  await fixture.settle('$stage popup closed');
+  expect(item, findsNothing);
+}
+
 final class _RetentionFixtureAsync {
   _RetentionFixtureAsync(this.tester);
   final WidgetTester tester;
@@ -2897,6 +3691,8 @@ Widget _app(
   )?
   loadReportSnapshot,
   LocalStatisticsRouteAdmission? localAdmission,
+  LocalStatisticsPreferenceStore? localPreferences,
+  bool localPreferencesRequired = false,
   Future<GraphPreferences> Function()? loadGraphPreferences,
   Future<void> Function(GraphPreferences preferences)? saveGraphPreferences,
   StatisticsPrintHost? printHost,
@@ -2915,6 +3711,8 @@ Widget _app(
     loadReport: loadReport,
     loadReportSnapshot: loadReportSnapshot,
     localAdmission: localAdmission,
+    localPreferences: localPreferences,
+    localPreferencesRequired: localPreferencesRequired,
     loadGraphPreferences: loadGraphPreferences,
     saveGraphPreferences: saveGraphPreferences,
     printHost: printHost,
@@ -2922,6 +3720,85 @@ Widget _app(
     onSearch: onSearch,
   ),
 );
+
+// Uses the real SharedPreferencesAsync API and its pinned in-memory platform
+// implementation; fault injection never substitutes a collection operation.
+final class _StatisticsPreferencePlatform
+    extends InMemorySharedPreferencesAsync {
+  _StatisticsPreferencePlatform() : super.empty();
+
+  bool failRead = false;
+  bool failBeforeWrite = false;
+  bool throwAfterWrite = false;
+  bool failReadAfterWrite = false;
+  int writes = 0;
+  Completer<void>? holdWrite;
+  Completer<void>? activeHeldWrite;
+  Completer<void>? writeEntered;
+  Completer<void>? writeFinished;
+  Completer<void>? holdRead;
+  Completer<void>? readEntered;
+
+  @override
+  Future<String?> getString(
+    String key,
+    SharedPreferencesOptions options,
+  ) async {
+    if (!key.startsWith('anki.statistics.local.v1.')) {
+      return super.getString(key, options);
+    }
+    final gate = holdRead;
+    if (gate != null) {
+      holdRead = null;
+      readEntered?.complete();
+      await gate.future;
+    }
+    if (failRead) throw StateError('fixture preference read failure');
+    return super.getString(key, options);
+  }
+
+  @override
+  Future<bool> setString(
+    String key,
+    String value,
+    SharedPreferencesOptions options,
+  ) async {
+    if (!key.startsWith('anki.statistics.local.v1.')) {
+      return super.setString(key, value, options);
+    }
+    writes++;
+    final gate = holdWrite;
+    final entered = writeEntered;
+    final finished = writeFinished;
+    holdWrite = null;
+    writeEntered = null;
+    writeFinished = null;
+    try {
+      if (gate != null) {
+        activeHeldWrite = gate;
+        entered?.complete();
+        await gate.future;
+      }
+      if (failBeforeWrite) {
+        failBeforeWrite = false;
+        throw StateError('fixture preference write rejected');
+      }
+      final result = await super.setString(key, value, options);
+      if (failReadAfterWrite) {
+        failReadAfterWrite = false;
+        failRead = true;
+      }
+      if (throwAfterWrite) {
+        throwAfterWrite = false;
+        throw StateError('fixture preference write receipt lost');
+      }
+      return result;
+    } finally {
+      if (identical(activeHeldWrite, gate)) activeHeldWrite = null;
+      finished?.complete();
+    }
+  }
+}
 
 final class _FakeStatisticsPrintHost implements StatisticsPrintHost {
   @override

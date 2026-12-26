@@ -683,12 +683,42 @@ void main() {
           ),
         );
         await tool(strings.boardWidth);
-        await tester.tap(find.text('24 px'));
+        final width = find.byWidgetPredicate(
+          (w) => w is PopupMenuItem<double> && w.value == 24.0,
+        );
+        expect(
+          find.descendant(of: width, matching: find.text('24 px')),
+          findsOneWidget,
+        );
+        await tester.ensureVisible(width);
         await tester.pumpAndSettle();
+        expect(width.hitTestable(), findsOneWidget);
+        await tester.tap(width.hitTestable());
+        await tester.pumpAndSettle();
+        expect(width, findsNothing);
+        expect(
+          tester.state<ReviewerBoardState>(board).tools.activeStrokeWidth,
+          24.0,
+        );
         await stroke(.2, .25, .8, .25);
         await tool(strings.boardPen);
-        await tester.tap(find.text(strings.boardRed));
+        final red = find.byWidgetPredicate(
+          (w) => w is PopupMenuItem<int> && w.value == 0xffe53935,
+        );
+        expect(
+          find.descendant(of: red, matching: find.text(strings.boardRed)),
+          findsOneWidget,
+        );
+        await tester.ensureVisible(red);
         await tester.pumpAndSettle();
+        expect(red.hitTestable(), findsOneWidget);
+        await tester.tap(red.hitTestable());
+        await tester.pumpAndSettle();
+        expect(red, findsNothing);
+        expect(
+          tester.state<ReviewerBoardState>(board).tools.brushColor,
+          0xffe53935,
+        );
         await stroke(.2, .65, .8, .65);
         await tool(strings.boardErase);
         await stroke(.5, .15, .5, .35);

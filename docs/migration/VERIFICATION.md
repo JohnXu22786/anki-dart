@@ -4,7 +4,7 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（322）
+## IMPLEMENTED（323）
 - [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
 - [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
 
@@ -132,6 +132,7 @@
 - [A09-02](areas/A09.md) 白板触控笔画输入、绘制与撤销历史 — `test/whiteboard_drawing_history_test.dart`；未覆盖屏幕坐标、触控笔压力与多点设备
 - [A09-03](areas/A09.md) 白板选择画笔颜色/粗细等工具状态 — `test/whiteboard_pen_color_test.dart`、`test/whiteboard_tool_state_test.dart`只验证状态映射
 - [A09-04](areas/A09.md) 清除白板、切换橡皮擦及绘图中命令限制 — `test/reviewer_whiteboard_toggle_test.dart`；未见屏幕交互覆盖全命令矩阵
+- [A09-05](areas/A09.md) 导出白板图片 — [#663](https://github.com/JohnXu22786/anki-dart/pull/663) [Flutter app tests / 21d3bfed](https://github.com/JohnXu22786/anki-dart/actions/runs/51892402250/job/160436647139) 在 Linux Flutter 上实际通过五项白板导出专用测试（JPEG95/透明 PNG 实际文件字节、颜色/背景/擦除像素、受保护并发与取消/重试；空白及超大图拒绝；实际 SQLite 与 Core 资料库 ABA 拒绝；SQLite 文件关库重开无写入），全作业 1476 项通过、2 项跳过。Linux 和 Windows 构建及一般 Core/桌面路径、Web 构建及一般浏览器路径、SQLite adapter 作业通过；未实测各端系统保存对话框、Android/Apple 或 Web 白板导出。
 - [A09-06](areas/A09.md) 每张卡清除白板笔画、答面/换卡生命周期 — 白板状态单测未验证卡片切换生命周期
 - [A09-07](areas/A09.md) 显示卡片上的音频播放按钮及隐藏偏好 — reviewer_card_audio_test.dart 中断、替换、释放与隐藏文本，reviewer_tts_test.dart 合成。模拟测试未实机验证
 - [A09-08](areas/A09.md) 播放问题/答面音频及重播当前可见侧 — reviewer_card_audio_test.dart 中断、替换、释放与隐藏文本，reviewer_tts_test.dart 合成。模拟测试未实机验证
@@ -329,7 +330,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（118）
+## PARTIAL（117）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -353,7 +354,6 @@
 - [A08-18](areas/A08.md) 录音与保存按键 — reviewer_screen_test.dart 替身不证明硬件分发
 - [A08-19](areas/A08.md) 白板命令 — reviewer_screen_test.dart 替身不证明硬件分发
 - [A09-01](areas/A09.md) 切换白板并按父牌组保留可见状态 — [#643 实际 Linux Flutter 测试](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330448)：8 项白板用例通过，实际共享控件验证可见状态、受控启用自动复习读等待/故障、按键/菜单/固定动作、旧回调与同挂载更换资料库/控制器、串行偏好读写；真实临时 SQLite 牌组页以父级、子级、过滤牌组及两个资料库复习同一卡，冷重开核对 notes/cards/revlog/graves 不变。1426 通过、2 跳过。[Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330600)、[Web 基线](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330597) 三浏览器及 [Android 通用验收](https://github.com/JohnXu22786/anki-dart/actions/runs/51658999367/job/159683330835) 通过；不证明本项 Core/Web/设备、进程重启或描线持久化。
-- [A09-05](areas/A09.md) 导出白板图片 — 无白板文件交付专用测试；历史测试不验证PNG编码和平台文件对话框
 - [A09-15](areas/A09.md) 选择/筛选TTS语音、预览并播放 — `test/tts_voice_filter_projection_test.dart`、`test/tts_voice_playback_effects_test.dart`验证投影/效果，不证实平台语音可用
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — `anki_search_parser/test/parser_test.dart`；`anki_search_sql/test/sql_compiler_test.dart`；仅测AST/SQL生成
 - [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — `parser_test.dart`、`sql_compiler_test.dart`；本地命名字段真实查询见 A10-23；隐藏字段、所有转义及跨端对照仍待验

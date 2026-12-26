@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 322 · PARTIAL 118 · MISSING 13 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 323 · PARTIAL 117 · MISSING 13 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -185,7 +185,7 @@ VERIFIED 0 · IMPLEMENTED 322 · PARTIAL 118 · MISSING 13 · BLOCKED 0 · EXCLU
 | [A09-02](areas/A09.md) | 白板触控笔画输入、绘制与撤销历史 | IMPLEMENTED |
 | [A09-03](areas/A09.md) | 白板选择画笔颜色/粗细等工具状态 | IMPLEMENTED |
 | [A09-04](areas/A09.md) | 清除白板、切换橡皮擦及绘图中命令限制 | IMPLEMENTED |
-| [A09-05](areas/A09.md) | 导出白板图片 | PARTIAL |
+| [A09-05](areas/A09.md) | 导出白板图片 | IMPLEMENTED |
 | [A09-06](areas/A09.md) | 每张卡清除白板笔画、答面/换卡生命周期 | IMPLEMENTED |
 | [A09-07](areas/A09.md) | 显示卡片上的音频播放按钮及隐藏偏好 | IMPLEMENTED |
 | [A09-08](areas/A09.md) | 播放问题/答面音频及重播当前可见侧 | IMPLEMENTED |

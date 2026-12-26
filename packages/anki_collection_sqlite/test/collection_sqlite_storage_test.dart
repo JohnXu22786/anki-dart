@@ -696,7 +696,52 @@ void main() {
       final driver = CollectionSqliteDriver(
         openDatabase: (filename) => live = sqlite3.open(filename),
       );
-      var storage = await _openLatestCollection(path, driver: driver);
+      // Exercise the production schema migration callbacks with this one
+      // fixture. The catalog-only _Callbacks elsewhere intentionally do
+      // not execute migrations (including the four-column tags upgrade).
+      Future<CollectionSqliteStorage> openRealSchema() async {
+        final database = await CollectionSqliteStorage.open(
+          driver: driver,
+          location: path,
+          options: _schemaOptions,
+        );
+        var random = BigInt.one;
+        BigInt nextRandom() => random += BigInt.one;
+        try {
+          await openOrCreateCollection(
+            database,
+            CollectionSqliteInitializationCallbacks(
+              storage: database,
+              text: _InitialText(),
+              migrations: CollectionSqliteMigrationCallbacks(
+                storage: database,
+                randomU64: nextRandom,
+              ),
+              localMinutesWest: (_) => 0,
+              randomU64: nextRandom,
+              clock: () => DateTime.utc(2026, 5, 9, 12),
+            ),
+            serverMode: false,
+          );
+          expect(
+            await database.queryInt('SELECT ver FROM col'),
+            collectionSchemaMaximumVersion,
+          );
+          expect(
+            live
+                .select('PRAGMA table_info(tags)')
+                .map((row) => row['name'])
+                .toList(),
+            ['tag', 'usn', 'collapsed', 'config'],
+          );
+          return database;
+        } catch (_) {
+          await database.close();
+          rethrow;
+        }
+      }
+
+      var storage = await openRealSchema();
       var closed = false;
       final ids = <Int64>[];
       const values = <List<String>>[
@@ -726,6 +771,7 @@ void main() {
           ('cards', 'id'),
           ('revlog', 'id'),
           ('graves', 'oid,type,usn'),
+          ('tags', 'tag'),
         ])
           table: [
             for (final row in db.select(
@@ -806,14 +852,6 @@ void main() {
       }
 
       try {
-        await storage.addInitialDeckConfig(_InitialText().defaultDeckName);
-        await storage.addInitialDeck(_InitialText().defaultDeckName);
-        var random = BigInt.one;
-        await storage.addInitialStockNoteTypes(
-          names: _InitialText().stockNotetypeNames,
-          randomU64: () => random += BigInt.one,
-          now: DateTime.now(),
-        );
         final basic = (await storage.getNotetypesByIds(
           await storage.getAllNotetypeIds(),
         )).singleWhere((type) => type.name == 'Basic');
@@ -885,6 +923,13 @@ void main() {
         final first = (await storage.getNote(target))!;
         expect(first.fields, ['\ufeffalpha', 'GUID updated\ufeff']);
         expect(first.tags, ['original']);
+        expect(
+          live
+              .select('SELECT tag FROM tags ORDER BY tag')
+              .map((row) => row['tag'])
+              .toList(),
+          ['original'],
+        );
         // Checksum-based matching without a supplied GUID keeps the original
         // identity and does not append a duplicate.
         final checksumUpdate = await storage.importNotesAtomically(
@@ -913,12 +958,21 @@ void main() {
         await storage.close();
         closed = true;
         expect(cold(), committed);
-        storage = await _openLatestCollection(path, driver: driver);
+        storage = await openRealSchema();
         closed = false;
         expect(physical(live), committed);
         final reopened = await storage.getNotesByIds([ids[0], ids[1]]);
         expect(reopened[0].fields, ['\ufeffalpha', 'GUID updated\ufeff']);
         expect(reopened[1].fields, ['\ufeff\ufeffbeta', 'checksum updated']);
+        expect(reopened[0].tags, ['original']);
+        expect(reopened[1].tags, ['original']);
+        expect(
+          live
+              .select('SELECT tag FROM tags ORDER BY tag')
+              .map((row) => row['tag'])
+              .toList(),
+          ['original'],
+        );
         expect(physical(live), committed);
         await storage.close();
         closed = true;

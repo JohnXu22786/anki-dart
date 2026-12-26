@@ -22,6 +22,7 @@ import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'deck_picker_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'statistics_graphs.dart';
+import 'local_statistics_preferences.dart';
 import 'statistics_media_repository.dart'
     show StatisticsReportSnapshot, LocalStatisticsRouteAdmission;
 import 'statistics_pdf_report.dart';
@@ -39,6 +40,8 @@ final class StatisticsScreen extends StatefulWidget {
     this.loadReport,
     this.loadReportSnapshot,
     this.localAdmission,
+    this.localPreferences,
+    this.localPreferencesRequired = false,
     this.loadGraphPreferences,
     this.saveGraphPreferences,
     this.printHost,
@@ -57,6 +60,8 @@ final class StatisticsScreen extends StatefulWidget {
   )?
   loadReportSnapshot;
   final LocalStatisticsRouteAdmission? localAdmission;
+  final LocalStatisticsPreferenceStore? localPreferences;
+  final bool localPreferencesRequired;
   final Future<GraphPreferences> Function()? loadGraphPreferences;
   final Future<void> Function(GraphPreferences preferences)?
   saveGraphPreferences;
@@ -80,8 +85,21 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
   int _days = 31;
   bool _printing = false;
   bool _exporting = false;
-  // Match Core's default; the SQLite graph preference is local to this view.
+  // Storeless synthetic/legacy routes retain their existing view-only value.
   bool _showLocalFutureBacklog = true;
+  LocalStatisticsPreferences? _localPreferences;
+  Object? _localPreferenceError;
+  bool _localPreferenceBusy = false;
+  bool get _managedLocalPreferences =>
+      widget.localPreferencesRequired || widget.localPreferences != null;
+  bool get _localBacklogVisible => _managedLocalPreferences
+      ? _localPreferences?.showBacklog ?? true
+      : _showLocalFutureBacklog;
+  bool _ownsLocalPreferences(LocalStatisticsPreferenceStore store) =>
+      mounted &&
+      identical(widget.localPreferences, store) &&
+      identical(widget.localAdmission, store.admission) &&
+      store.admission.isCurrent();
   bool _allCalendarHistory = false;
   StreamSubscription<Object>? _ownerChanges;
   bool get _hasReport =>
@@ -92,17 +110,109 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
     super.initState();
     _decks = _loadDecks();
     _report = _hasReport ? _loadReport() : null;
-    _ownerChanges = widget.localAdmission?.changes.listen((_) {
-      if (mounted && widget.localAdmission?.isCurrent() == false) {
-        _markLocalRouteUnavailable();
-      }
-    });
+    _watchLocalAdmission();
+    if (_managedLocalPreferences) unawaited(_readLocalPreferences());
     _preferences = _loadPreferences();
     _preferences!.then((preferences) {
       if (mounted && preferences != null) {
         setState(() => _currentPreferences = preferences);
       }
     });
+  }
+
+  void _watchLocalAdmission() {
+    final admission = widget.localAdmission;
+    if (admission == null) {
+      _ownerChanges = null;
+      return;
+    }
+    _ownerChanges = admission.changes.listen((_) {
+      if (mounted &&
+          identical(widget.localAdmission, admission) &&
+          !admission.isCurrent()) {
+        _markLocalRouteUnavailable();
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant StatisticsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.localAdmission, widget.localAdmission) ||
+        !identical(oldWidget.localPreferences, widget.localPreferences) ||
+        oldWidget.localPreferencesRequired != widget.localPreferencesRequired) {
+      final ownerChanges = _ownerChanges;
+      if (ownerChanges != null) unawaited(ownerChanges.cancel());
+      _watchLocalAdmission();
+      _localPreferences = null;
+      _localPreferenceError = null;
+      _localPreferenceBusy = false;
+      _selectedDeck = null;
+      _days = 31;
+      _allCalendarHistory = false;
+      _searchController.clear();
+      _decks = _loadDecks();
+      _report = _hasReport ? _loadReport() : null;
+      if (_managedLocalPreferences) unawaited(_readLocalPreferences());
+    }
+  }
+
+  Future<void> _readLocalPreferences([
+    LocalStatisticsPreferenceStore? expectedStore,
+  ]) async {
+    final store = expectedStore ?? widget.localPreferences;
+    if (_localPreferenceBusy ||
+        store == null ||
+        !_ownsLocalPreferences(store)) {
+      return;
+    }
+    setState(() {
+      _localPreferenceBusy = true;
+      _localPreferenceError = null;
+    });
+    try {
+      final value = await store.load();
+      if (!_ownsLocalPreferences(store)) return;
+      setState(() => _localPreferences = value);
+    } catch (error) {
+      if (!_ownsLocalPreferences(store)) return;
+      setState(() => _localPreferenceError = error);
+    } finally {
+      if (_ownsLocalPreferences(store)) {
+        setState(() => _localPreferenceBusy = false);
+      }
+    }
+  }
+
+  Future<void> _saveLocalPreferences(
+    LocalStatisticsPreferenceStore store,
+    LocalStatisticsPreferences expected,
+    LocalStatisticsPreferences replacement,
+  ) async {
+    if (!_ownsLocalPreferences(store) ||
+        _localPreferenceBusy ||
+        _localPreferenceError != null ||
+        !identical(_localPreferences, expected)) {
+      return;
+    }
+    setState(() => _localPreferenceBusy = true);
+    try {
+      final saved = await store.save(
+        expected: expected,
+        replacement: replacement,
+      );
+      if (!_ownsLocalPreferences(store)) return;
+      setState(() => _localPreferences = saved);
+    } catch (error) {
+      if (!_ownsLocalPreferences(store)) return;
+      // Keep the last displayed visual values, explicitly unavailable for
+      // editing until a new authoritative read. Never replay the write.
+      setState(() => _localPreferenceError = error);
+    } finally {
+      if (_ownsLocalPreferences(store)) {
+        setState(() => _localPreferenceBusy = false);
+      }
+    }
   }
 
   Future<List<DeckPickerDeck>> _loadDecks() async {
@@ -118,6 +228,9 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
 
   void _markLocalRouteUnavailable() {
     setState(() {
+      _localPreferences = null;
+      _localPreferenceError = null;
+      _localPreferenceBusy = false;
       _selectedDeck = null;
       _decks = Future.value(const <DeckPickerDeck>[]);
       _report = Future.value(
@@ -418,6 +531,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
         Text(widget.reportNotice!),
       ],
       const SizedBox(height: 8),
+      if (_managedLocalPreferences) _localPreferenceControls(strings),
       if (widget.loadGraphPreferences != null &&
           widget.saveGraphPreferences != null)
         FutureBuilder<GraphPreferences?>(
@@ -807,6 +921,108 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
     ],
   );
 
+  Widget _localPreferenceControls(AppLocalizations strings) {
+    final store = widget.localPreferences;
+    final value = _localPreferences;
+    Widget unavailable({LocalStatisticsPreferenceStore? retryStore}) =>
+        ListTile(
+          title: const Text('Local graph preferences unavailable'),
+          subtitle: const Text('Displayed settings may not be saved.'),
+          trailing: retryStore != null
+              ? TextButton(
+                  key: const ValueKey('local-statistics-preferences-retry'),
+                  onPressed: _localPreferenceBusy
+                      ? null
+                      : () => unawaited(_readLocalPreferences(retryStore)),
+                  child: Text(strings.tryAgain),
+                )
+              : null,
+        );
+    if (store == null || !_ownsLocalPreferences(store)) return unavailable();
+    if (value == null) {
+      return _localPreferenceBusy
+          ? const LinearProgressIndicator(
+              key: ValueKey('local-statistics-preferences-pending'),
+            )
+          : unavailable(retryStore: store);
+    }
+    final editable = !_localPreferenceBusy && _localPreferenceError == null;
+    final shown = value;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InputDecorator(
+          decoration: InputDecoration(
+            labelText: strings.statisticsCalendarFirstDay,
+            enabled: editable,
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<GraphPreferences_Weekday>(
+              key: const ValueKey('local-statistics-week-start'),
+              isExpanded: true,
+              value: shown.weekStart,
+              items: [
+                DropdownMenuItem(
+                  value: GraphPreferences_Weekday.SUNDAY,
+                  child: Text(strings.statisticsSunday),
+                ),
+                DropdownMenuItem(
+                  value: GraphPreferences_Weekday.MONDAY,
+                  child: Text(strings.statisticsMonday),
+                ),
+                DropdownMenuItem(
+                  value: GraphPreferences_Weekday.FRIDAY,
+                  child: Text(strings.statisticsFriday),
+                ),
+                DropdownMenuItem(
+                  value: GraphPreferences_Weekday.SATURDAY,
+                  child: Text(strings.statisticsSaturday),
+                ),
+              ],
+              onChanged: editable
+                  ? (day) {
+                      if (day != null) {
+                        unawaited(
+                          _saveLocalPreferences(
+                            store,
+                            value,
+                            value.copyWith(weekStart: day),
+                          ),
+                        );
+                      }
+                    }
+                  : null,
+            ),
+          ),
+        ),
+        SwitchListTile(
+          key: const ValueKey('local-statistics-backlog'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(strings.statisticsShowFutureBacklog),
+          value: shown.showBacklog,
+          onChanged: editable
+              ? (show) => unawaited(
+                  _saveLocalPreferences(
+                    store,
+                    value,
+                    value.copyWith(showBacklog: show),
+                  ),
+                )
+              : null,
+        ),
+        Text('${strings.statisticsSeparateInactiveCards}: unavailable locally'),
+        if (_localPreferenceError != null)
+          unavailable(retryStore: store)
+        else if (_localPreferenceBusy)
+          const LinearProgressIndicator(
+            key: ValueKey('local-statistics-preferences-pending'),
+          )
+        else
+          const Text('Local graph preferences ready (device only)'),
+      ],
+    );
+  }
+
   Widget _localCalendar(
     AppLocalizations strings,
     _ReportLoad loaded,
@@ -834,6 +1050,8 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
             ? loaded.learningDayUtc
             : null,
         requestedDays: loaded.allCalendarHistory ? 0 : loaded.days,
+        firstDayOfWeek:
+            _localPreferences?.weekStart ?? GraphPreferences_Weekday.SUNDAY,
         weekdayLabels: [
           strings.statisticsSunday,
           strings.statisticsMonday,
@@ -863,7 +1081,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
     GraphsResponse_FutureDue future,
   ) {
     final visible = _numericBars(
-      _showLocalFutureBacklog
+      _localBacklogVisible
           ? future.futureDue
           : Map<int, int>.fromEntries(
               future.futureDue.entries.where((entry) => entry.key >= 0),
@@ -891,13 +1109,14 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
         Card(
           child: Column(
             children: [
-              SwitchListTile(
-                title: Text(strings.statisticsShowFutureBacklog),
-                value: _showLocalFutureBacklog,
-                onChanged: (value) => setState(() {
-                  _showLocalFutureBacklog = value;
-                }),
-              ),
+              if (!_managedLocalPreferences)
+                SwitchListTile(
+                  title: Text(strings.statisticsShowFutureBacklog),
+                  value: _showLocalFutureBacklog,
+                  onChanged: (value) => setState(() {
+                    _showLocalFutureBacklog = value;
+                  }),
+                ),
               ListTile(
                 title: Text(strings.statisticsGraphDailyLoad),
                 trailing: Text('${future.dailyLoad}'),

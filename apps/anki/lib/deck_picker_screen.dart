@@ -86,6 +86,7 @@ import 'card_info_screen.dart';
 import 'reviewer_screen.dart';
 import 'reviewer_session_controller.dart';
 import 'statistics_screen.dart';
+import 'local_statistics_preferences.dart';
 import 'statistics_print_host.dart';
 import 'empty_cards_screen.dart';
 import 'media_check_screen.dart';
@@ -3014,9 +3015,20 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
             provider is StatisticsReportSnapshotProvider
         ? provider as StatisticsReportSnapshotProvider
         : null;
+    final visibleProfileId = widget.profileId;
     final localAdmission = localProvider?.captureLocalStatisticsRoute(
-      widget.profileId,
+      visibleProfileId,
     );
+    final localPreferences =
+        localAdmission != null &&
+            localAdmission.isCurrent() &&
+            visibleProfileId != null &&
+            visibleProfileId.trim().isNotEmpty
+        ? LocalStatisticsPreferenceStore(
+            profileId: visibleProfileId,
+            admission: localAdmission,
+          )
+        : null;
     final localSearch = localAdmission?.bindSearch(widget.onStatisticsSearch);
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -3025,6 +3037,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               ? widget.repository.loadDecks
               : repository.loadDecks,
           localAdmission: localAdmission,
+          localPreferences: localPreferences,
+          localPreferencesRequired:
+              provider?.isCoreStatisticsAvailable == false,
           reportNotice:
               localProvider == null &&
                   (provider == null || provider.isCoreStatisticsAvailable)

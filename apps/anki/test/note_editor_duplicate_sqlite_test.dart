@@ -581,8 +581,22 @@ void main() {
           expect(mediaSnapshot(b), initialMediaB);
         });
 
+        await f.action('fresh same-owner actual duplicate status', () async {
+          final probe = (await CollectionCardBrowserController(
+            runtime,
+          ).duplicateDraft(basicId)).duplicateCheck!;
+          expect(
+            await probe.check([sameFirst, '']),
+            NoteFieldsCheckStatus.duplicate,
+          );
+        });
         await mount();
         await enter(front, sameFirst);
+        final composing = field(front).value.composing;
+        debugPrint(
+          'Fresh duplicate input diagnostic: composing=${composing.isValid && !composing.isCollapsed} '
+          'warning=${warning.evaluate().isNotEmpty} unavailable=${unavailable.evaluate().isNotEmpty}',
+        );
         await warned();
         expect(tester.widget<TextField>(front).enabled, isTrue);
         await enter(front, 'Different first field');

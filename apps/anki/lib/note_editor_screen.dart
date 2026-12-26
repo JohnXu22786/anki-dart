@@ -832,6 +832,15 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _invalidateDuplicateCheck();
     _duplicateLastFields = values;
     _duplicateLastComposing = composing;
+    assert(() {
+      debugPrint(
+        'Duplicate advisory input: revision=$_duplicateRevision force=$force '
+        'composing=$composing emptyFirst=${values.isEmpty || values.first.isEmpty} '
+        'eligible=${_duplicateEligible(_newNoteDraft)} '
+        'running=$_duplicateRunning queued=$_duplicateQueued',
+      );
+      return true;
+    }());
     if (!_duplicateEligible(_newNoteDraft) ||
         composing ||
         values.isEmpty ||
@@ -840,6 +849,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
     _duplicateTimer = Timer(const Duration(milliseconds: 300), () {
       _duplicateTimer = null;
+      assert(() {
+        debugPrint(
+          'Duplicate advisory timer: revision=$_duplicateRevision running=$_duplicateRunning',
+        );
+        return true;
+      }());
       if (_duplicateRunning) {
         _duplicateQueued = true;
       } else {
@@ -851,6 +866,14 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   Future<void> _runDuplicateCheck() async {
     final draft = _newNoteDraft;
     final access = draft?.duplicateCheck;
+    assert(() {
+      debugPrint(
+        'Duplicate advisory admission: draft=${draft != null} '
+        'access=${access != null} eligible=${_duplicateEligible(draft)} '
+        'composing=${mounted && _duplicateComposing()}',
+      );
+      return true;
+    }());
     if (draft == null ||
         access == null ||
         !_duplicateEligible(draft) ||
@@ -866,29 +889,86 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     );
     if (values.isEmpty || values.first.isEmpty) return;
     final route = ModalRoute.of(context);
+    assert(() {
+      debugPrint(
+        'Duplicate advisory admitted route: revision=$revision generation=$generation '
+        'routeCurrent=${route == null || route.isCurrent}',
+      );
+      return true;
+    }());
     if (route?.isCurrent == false) return;
-    bool current() =>
-        _duplicateEligible(draft) &&
-        identical(draft, _newNoteDraft) &&
-        identical(port, widget.port) &&
-        identical(controllers, _fields) &&
-        revision == _duplicateRevision &&
-        generation == _generation &&
-        !_duplicateComposing() &&
-        listEquals(values, _fields.map((field) => field.text).toList()) &&
-        identical(route, ModalRoute.of(context)) &&
-        (route == null || route.isCurrent);
+    bool current() {
+      assert(() {
+        if (!mounted) {
+          debugPrint('Duplicate advisory receipt guards: mounted=false');
+          return true;
+        }
+        final eligible = _duplicateEligible(draft);
+        final sameDraft = identical(draft, _newNoteDraft);
+        final samePort = identical(port, widget.port);
+        final sameControllers = identical(controllers, _fields);
+        final sameRevision = revision == _duplicateRevision;
+        final sameGeneration = generation == _generation;
+        final composing = _duplicateComposing();
+        final sameValues = listEquals(
+          values,
+          _fields.map((field) => field.text).toList(),
+        );
+        final routeIdentity =
+            eligible &&
+                sameDraft &&
+                samePort &&
+                sameControllers &&
+                sameRevision &&
+                sameGeneration &&
+                !composing &&
+                sameValues
+            ? identical(route, ModalRoute.of(context))
+            : 'not checked';
+        debugPrint(
+          'Duplicate advisory receipt guards: mounted=true '
+          'eligible=$eligible draft=$sameDraft port=$samePort '
+          'controllers=$sameControllers revision=$sameRevision '
+          'generation=$sameGeneration composing=$composing '
+          'values=$sameValues routeIdentity=$routeIdentity '
+          'routeCurrent=${route == null || route.isCurrent}',
+        );
+        return true;
+      }());
+      return _duplicateEligible(draft) &&
+          identical(draft, _newNoteDraft) &&
+          identical(port, widget.port) &&
+          identical(controllers, _fields) &&
+          revision == _duplicateRevision &&
+          generation == _generation &&
+          !_duplicateComposing() &&
+          listEquals(values, _fields.map((field) => field.text).toList()) &&
+          identical(route, ModalRoute.of(context)) &&
+          (route == null || route.isCurrent);
+    }
 
     _duplicateRunning = true;
     try {
       final result = await access.check(values);
+      assert(() {
+        debugPrint(
+          'Duplicate advisory result: revision=$revision status=$result',
+        );
+        return true;
+      }());
       if (!current()) return;
       setState(() {
         _duplicateStatus = result;
         _duplicateUnavailable =
             result == null || result == NoteFieldsCheckStatus.unrecognized;
       });
-    } catch (_) {
+    } catch (error) {
+      assert(() {
+        debugPrint(
+          'Duplicate advisory caught: revision=$revision type=${error.runtimeType}',
+        );
+        return true;
+      }());
       if (current()) {
         setState(() {
           _duplicateStatus = null;
@@ -897,6 +977,13 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       }
     } finally {
       _duplicateRunning = false;
+      assert(() {
+        debugPrint(
+          'Duplicate advisory finished: revision=$revision '
+          'mounted=$mounted queued=$_duplicateQueued',
+        );
+        return true;
+      }());
       if (mounted && _duplicateQueued) {
         _duplicateQueued = false;
         _duplicateFieldsChanged(force: true);
@@ -905,6 +992,17 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Widget? _duplicateMessage() {
+    assert(() {
+      if (_duplicateStatus != null || _duplicateUnavailable) {
+        debugPrint(
+          'Duplicate advisory paint: status=$_duplicateStatus '
+          'unavailable=$_duplicateUnavailable '
+          'eligible=${_duplicateEligible(_newNoteDraft)} '
+          'composing=${_duplicateComposing()}',
+        );
+      }
+      return true;
+    }());
     if (!_duplicateEligible(_newNoteDraft) || _duplicateComposing()) {
       return null;
     }

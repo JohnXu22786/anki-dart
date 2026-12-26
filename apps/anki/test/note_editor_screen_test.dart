@@ -1697,6 +1697,12 @@ void main() {
         expect(calls.last.$1, ['latest', '']);
         calls.last.$2.complete(NoteFieldsCheckStatus.duplicate);
         await tester.pump();
+        final composing = field().value.composing;
+        debugPrint(
+          'Controlled latest diagnostic: textMatches=${field().text == 'latest'} '
+          'composing=${composing.isValid && !composing.isCollapsed} '
+          'warning=${warning.evaluate().isNotEmpty} unavailable=${unavailable.evaluate().isNotEmpty}',
+        );
         expect(warning, findsOneWidget);
         // Actual controller composing range, including same-text transitions.
         field().value = const TextEditingValue(

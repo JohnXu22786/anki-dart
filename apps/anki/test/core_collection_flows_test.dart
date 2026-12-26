@@ -34,6 +34,76 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 
 void main() {
+  test(
+    'Core advisory sync transitions preserve offline abort ordering',
+    () async {
+      for (final upload in <bool?>[null, true, false]) {
+        final transport = _Transport();
+        final started = Completer<void>();
+        final release = Completer<void>();
+        transport.syncCollectionStarted = started;
+        transport.releaseSyncCollection = release;
+        final runtime = _runtime(transport);
+        await runtime.openCore(const ProfileId('active'));
+        final flows = CoreCollectionFlows(runtime);
+        final originalEpoch = runtime.coreAdvisoryEpoch;
+        final common = runtime.pendingCollectionLifecycle;
+        final owner = runtime.coreBackend;
+        await expectLater(
+          flows.fullUploadOrDownload(sync.SyncAuth(), upload: true),
+          throwsFormatException,
+        );
+        expect(runtime.coreAdvisoryEpoch, same(originalEpoch));
+        expect(transport.calls, isEmpty);
+        final auth = sync.SyncAuth(
+          endpoint: 'https://sync.example/',
+          hkey: 'session-key',
+        );
+        final Future<void> operation = upload == null
+            ? flows.syncCollection(auth).then<void>((_) {})
+            : flows.fullUploadOrDownload(auth, upload: upload, serverUsn: 9);
+        try {
+          await Future.any<void>([
+            started.future,
+            operation.then<void>(
+              (_) => throw StateError('Sync did not reach admission'),
+            ),
+          ]);
+          expect(runtime.coreReadOnlyViewReady, isTrue);
+          expect(runtime.coreAdvisoryReady, isFalse);
+          expect(runtime.coreAdvisoryEpoch, isNot(same(originalEpoch)));
+          expect(runtime.pendingCollectionLifecycle, same(common));
+          final method = upload == null
+              ? CoreServiceMethod.syncCollection
+              : CoreServiceMethod.fullUploadOrDownload;
+          expect(transport.calls.single.$2, method);
+          if (upload != null) {
+            final request = sync.FullUploadOrDownloadRequest.fromBuffer(
+              transport.calls.single.$3,
+            );
+            expect(request.upload, upload);
+            expect(request.serverUsn, 9);
+          }
+          await flows.abortSync();
+          await operation;
+          expect(transport.calls.map((call) => call.$2), [
+            method,
+            CoreServiceMethod.abortSync,
+          ]);
+          expect(transport.concurrency, [false, true]);
+          expect(runtime.coreAdvisoryReady, isTrue);
+          expect(runtime.coreAdvisoryEpoch, isNot(same(originalEpoch)));
+          expect(runtime.pendingCollectionLifecycle, same(common));
+          expect(runtime.coreBackend, same(owner));
+        } finally {
+          if (!release.isCompleted) release.complete();
+          await operation;
+          await runtime.close();
+        }
+      }
+    },
+  );
+
   test('backup history is scoped to the currently open profile', () async {
     final transport = _Transport();
     final locations = <String>[];
@@ -2081,6 +2151,16 @@ final class _Transport
         newEndpoint: 'https://sync.example/',
         serverMediaUsn: 23,
       ).writeToBuffer();
+    }
+    if (serviceId == CoreServiceMethod.backendSyncService &&
+        methodId == CoreServiceMethod.fullUploadOrDownload &&
+        releaseSyncCollection != null) {
+      syncCollectionRunning = true;
+      syncAbortHandleRegistered = true;
+      syncCollectionStarted?.complete();
+      await releaseSyncCollection!.future;
+      syncCollectionRunning = false;
+      return generic.Empty().writeToBuffer();
     }
     if (serviceId == CoreServiceMethod.backendSyncService &&
         methodId == CoreServiceMethod.abortSync) {

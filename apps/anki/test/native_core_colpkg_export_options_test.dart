@@ -36,6 +36,291 @@ import 'package:sembast/sembast_memory.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test(
+    'native advisory epoch rejects held and queued old reads across COLPKG',
+    () async {
+      final root = await Directory.systemTemp.createTemp('core-advisory-');
+      final donor = _Fixture(root, 'donor');
+      final target = _Fixture(root, 'target');
+      final control = _Fixture(root, 'control');
+      final runtime = target.runtime();
+      final donorRuntime = donor.runtime();
+      final pending = <Object>{};
+      Completer<void>? releaseOutstanding;
+      var calls = 0;
+      Future<T> stage<T>(String label, Future<T> Function() action) {
+        final token = Object();
+        pending.add(token);
+        final work = Future<T>.sync(action)
+            .whenComplete(() => pending.remove(token));
+        return work.timeout(
+          const Duration(seconds: 12),
+          onTimeout: () {
+            throw StateError('Native advisory stage incomplete: $label');
+          },
+        );
+      }
+
+      Future<T> replaceWithHeldCheck<T>(
+        Future<T> Function() replacement,
+        Int64 oldNoteId,
+      ) async {
+        final owner = runtime.coreBackend;
+        final lifecycle = runtime.pendingCollectionLifecycle;
+        final epoch = runtime.coreAdvisoryEpoch;
+        expect(runtime.coreAdvisoryReady, isTrue);
+        final old = await stage(
+          'get actual existing note',
+          () =>
+              CoreCollectionServices(runtime.runCoreServiceMethod)
+                  .getNote(oldNoteId),
+        );
+        bool current() =>
+            runtime.coreAdvisoryReady &&
+            identical(runtime.coreBackend, owner) &&
+            identical(runtime.pendingCollectionLifecycle, lifecycle) &&
+            identical(runtime.coreAdvisoryEpoch, epoch);
+        final returned = Completer<void>();
+        final release = Completer<void>();
+        releaseOutstanding = release;
+        Future<bool> probe({required bool hold}) => runtime.withCoreCollection((
+          backend,
+          _,
+        ) async {
+          if (!current()) return false;
+          final services = CoreCollectionServices((service, method, request) {
+            calls++;
+            return backend.runServiceMethod(service, method, request);
+          });
+          final status = await services.checkNoteFields(
+            notes.Note(
+              id: Int64.ZERO,
+              notetypeId: old.notetypeId,
+              fields: old.fields,
+            ),
+          );
+          expect(status.state, notes.NoteFieldsCheckResponse_State.DUPLICATE);
+          if (hold) {
+            returned.complete();
+            await release.future;
+          }
+          return current();
+        }, exclusive: true);
+
+        // Attach handlers at admission, before waiting for a separate gate.
+        (Object, StackTrace)? failure;
+        Future<void> observe(Future<void> work) => work.then<void>(
+          (_) {},
+          onError: (Object error, StackTrace stack) {
+            failure ??= (error, stack);
+          },
+        );
+        void verify() {
+          if (failure case final error?)
+            Error.throwWithStackTrace(error.$1, error.$2);
+        }
+
+        final before = calls;
+        final held = observe(
+          stage(
+            'held actual NoteFieldsCheck',
+            () => probe(hold: true),
+          ).then<void>((result) => expect(result, isFalse)),
+        );
+        Future<void>? queued;
+        Future<void>? replacing;
+        T? receipt;
+        try {
+          await stage(
+            'native receipt reached',
+            () => Future.any<void>([
+              returned.future,
+              held.then<void>((_) {
+                verify();
+                if (!returned.isCompleted)
+                  throw StateError('Native read did not reach receipt');
+              }),
+            ]),
+          );
+          expect(calls, before + 1);
+          queued = observe(
+            stage(
+              'queued old NoteFieldsCheck',
+              () => probe(hold: false),
+            ).then<void>((result) => expect(result, isFalse)),
+          );
+          replacing = observe(
+            stage('actual replacement', replacement).then<void>((value) {
+              receipt = value;
+            }),
+          );
+          expect(current(), isFalse);
+          expect(runtime.coreAdvisoryReady, isFalse);
+        } finally {
+          release.complete();
+          await held;
+          await queued;
+          await replacing;
+        }
+        verify();
+        expect(calls, before + 1, reason: 'old queued read made no native RPC');
+        expect(runtime.coreBackend, same(owner));
+        expect(runtime.pendingCollectionLifecycle, same(lifecycle));
+        expect(runtime.coreAdvisoryReady, isTrue);
+        expect(runtime.coreAdvisoryEpoch, isNot(same(epoch)));
+        expect(current(), isFalse);
+        return receipt as T;
+      }
+
+      try {
+        await stage('seed donor', () => _seed(donor, graded: true));
+        await stage('seed target', () => _seed(target, graded: true));
+        await stage('seed control', () => _seed(control, graded: false));
+        final original = await stage(
+          'initial target',
+          () => _read(target, target, mediaPresent: true),
+        );
+        final source = await stage(
+          'initial donor',
+          () => _read(donor, donor, mediaPresent: true),
+        );
+        final untouched = await stage(
+          'initial control',
+          () => _read(control, control, mediaPresent: true),
+        );
+        final targetRaw = _advisoryRawRows(target);
+        final donorRaw = _advisoryRawRows(donor);
+        final controlRaw = _advisoryRawRows(control);
+
+        await stage('open donor', () => donorRuntime.openCore(donor.profile));
+        final package = await stage(
+          'actual donor export',
+          () =>
+              CoreCollectionFlows(donorRuntime)
+                  .exportCollectionPackage(includeMedia: true, legacy: false),
+        );
+        await stage('close donor', donorRuntime.close);
+
+        await stage(
+          'open original target',
+          () => runtime.openCore(target.profile),
+        );
+        final oldId = Int64(original['noteId']! as int);
+        final ownPackage = await replaceWithHeldCheck(
+          () =>
+              CoreCollectionFlows(runtime)
+                  .exportCollectionPackage(includeMedia: true, legacy: false),
+          oldId,
+        );
+        expect(ownPackage, isNotEmpty);
+        await stage('close after export', runtime.close);
+        expect(
+          await stage(
+            'read original target',
+            () => _read(target, target, mediaPresent: true),
+          ),
+          original,
+        );
+        final afterExport = _advisoryRawRows(target);
+        // Export itself may change collection/config metadata. Do not mistake
+        // that legitimate operation for a read-only advisory observation.
+        for (final table in targetRaw.keys.where(
+          (name) => name != 'col' && name != 'config',
+        )) {
+          expect(afterExport[table], targetRaw[table], reason: table);
+        }
+
+        await stage(
+          'open target before import',
+          () => runtime.openCore(target.profile),
+        );
+        final imported = await replaceWithHeldCheck(
+          () => CoreCollectionFlows(runtime).importFile(
+            ImportFile.fromBytes(name: 'replacement.colpkg', bytes: package),
+          ),
+          oldId,
+        );
+        expect(imported, 'Collection replaced');
+        final services = CoreCollectionServices(runtime.runCoreServiceMethod);
+        final sourceId = Int64(source['noteId']! as int);
+        final importedNote = await stage(
+          'read actual imported note',
+          () => services.getNote(sourceId),
+        );
+        expect(importedNote.fields.first, 'Question donor');
+        await stage('close imported target', runtime.close);
+        expect(
+          await stage(
+            'read cold imported target',
+            () => _read(target, donor, mediaPresent: true),
+          ),
+          source,
+        );
+        final importedRaw = _advisoryRawRows(target);
+        // Establish the legitimate postreplacement baseline, and compare the
+        // live and cold data before/after the next read-only actual advisory.
+        await stage(
+          'open postreplacement baseline',
+          () => runtime.openCore(target.profile),
+        );
+        final live = await stage(
+          'live all twelve tables',
+          () => _advisoryLiveRows(runtime),
+        );
+        final fresh = await stage(
+          'actual postreplacement NoteFieldsCheck',
+          () => services.checkNoteFields(
+            notes.Note(
+              id: Int64.ZERO,
+              notetypeId: importedNote.notetypeId,
+              fields: importedNote.fields,
+            ),
+          ),
+        );
+        expect(fresh.state, notes.NoteFieldsCheckResponse_State.DUPLICATE);
+        expect(
+          await stage('live after advisory', () => _advisoryLiveRows(runtime)),
+          live,
+        );
+        await stage('close postreplacement', runtime.close);
+        expect(_advisoryRawRows(target), importedRaw);
+        expect(
+          await stage(
+            'read original donor',
+            () => _read(donor, donor, mediaPresent: true),
+          ),
+          source,
+        );
+        final afterDonorExport = _advisoryRawRows(donor);
+        for (final table in donorRaw.keys.where(
+          (name) => name != 'col' && name != 'config',
+        )) {
+          expect(afterDonorExport[table], donorRaw[table], reason: table);
+        }
+        expect(
+          await stage(
+            'read independent control',
+            () => _read(control, control, mediaPresent: true),
+          ),
+          untouched,
+        );
+        expect(_advisoryRawRows(control), controlRaw);
+      } finally {
+        final outstanding = releaseOutstanding;
+        if (outstanding != null && !outstanding.isCompleted) {
+          outstanding.complete();
+        }
+        // A timeout is not a native receipt: never race uncertain work with
+        // either backend close or deletion of its files.
+        if (pending.isEmpty) {
+          await stage('close native holder', runtime.close);
+          await stage('close donor holder', donorRuntime.close);
+          await root.delete(recursive: true);
+        }
+      }
+    },
+  );
+
   for (final legacy in [false, true]) {
     for (final withMedia in [false, true]) {
       final mode = legacy ? 'legacy' : 'current';
@@ -556,6 +841,87 @@ Future<Map<String, Object?>> _read(
     db.close();
   }
 }
+
+Map<String, List<String>> _advisoryRawRows(_Fixture fixture) {
+  final db = sqlite3.open(
+    path.join(fixture.directory.path, 'collection.anki2'),
+    mode: OpenMode.readOnly,
+  );
+  try {
+    return {
+      for (final table in [
+        'notes',
+        'cards',
+        'revlog',
+        'graves',
+        'notetypes',
+        'fields',
+        'templates',
+        'decks',
+        'deck_config',
+        'tags',
+        'config',
+        'col',
+      ])
+        table:
+            db
+                .select('SELECT * FROM $table')
+                .map((row) => jsonEncode(Map<String, Object?>.from(row)))
+                .toList()
+              ..sort(),
+    };
+  } finally {
+    db.close();
+  }
+}
+
+Future<Map<String, Object>> _advisoryLiveRows(CollectionRuntime runtime) =>
+    runtime.withCoreCollection((backend, _) async {
+      Future<List<Object?>> query(String sql) async {
+        final response = await backend.runDbCommand(
+          Uint8List.fromList(
+            utf8.encode(
+              jsonEncode({
+                'kind': 'query',
+                'sql': sql,
+                'args': <Object>[],
+                'first_row_only': false,
+              }),
+            ),
+          ),
+        );
+        return (jsonDecode(utf8.decode(response)) as List).cast<Object?>();
+      }
+
+      final rows = <String, Object>{};
+      for (final table in [
+        'notes',
+        'cards',
+        'revlog',
+        'graves',
+        'notetypes',
+        'fields',
+        'templates',
+        'decks',
+        'deck_config',
+        'tags',
+        'config',
+        'col',
+      ]) {
+        final names = (await query('PRAGMA table_info($table)'))
+            .map((row) => (row! as List)[1] as String);
+        final cells = names
+            .map((name) {
+              final column = '"${name.replaceAll('"', '""')}"';
+              return "typeof($column)||':'||hex($column)";
+            })
+            .join(',');
+        rows[table] = (await query(
+          'SELECT $cells FROM $table',
+        )).map(jsonEncode).toList()..sort();
+      }
+      return rows;
+    }, exclusive: true);
 
 void _checkpoint(String stage) => debugPrint('COLPKG UI: $stage');
 

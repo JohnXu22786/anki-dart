@@ -11,6 +11,7 @@ import 'package:anki_backend_models/anki_backend_models.dart';
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as config_proto;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as proto;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetype_proto;
+import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as protoScheduler;
 import 'package:anki_collection_schema/anki_collection_schema.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:fixnum/fixnum.dart';
@@ -2235,6 +2236,148 @@ END
     expect(defaultDeck.totalIncludingChildren, 4);
     await database.close();
   });
+
+  for (final nearRollover in [true, false]) {
+    test(
+      nearRollover
+          ? 'new Good shortly before rollover is interday until next day'
+          : 'new Good at noon is intraday and still counted as learning',
+      () async {
+        final now = nearRollover
+            ? DateTime(2026, 5, 9, 3, 55)
+            : DateTime(2026, 5, 9, 12);
+        final expectedCutoff = nearRollover
+            ? DateTime(2026, 5, 9, 4)
+            : DateTime(2026, 5, 10, 4);
+        final creation = DateTime(2026, 5, 7, 12);
+        late Database live;
+        Future<CollectionSqliteStorage> open() async {
+          final database = await CollectionSqliteStorage.open(
+            driver: CollectionSqliteDriver(
+              openDatabase: (location) => live = sqlite3.open(location),
+            ),
+            location: path,
+            options: _schemaOptions,
+            nowMillis: () => now.millisecondsSinceEpoch,
+          );
+          var random = BigInt.zero;
+          await openOrCreateCollection(
+            database,
+            CollectionSqliteInitializationCallbacks(
+              storage: database,
+              text: _InitialText(),
+              migrations: _Callbacks(database),
+              localMinutesWest: (value) =>
+                  -value.toLocal().timeZoneOffset.inMinutes,
+              randomU64: () => random += BigInt.one,
+              clock: () => creation,
+            ),
+            serverMode: false,
+          );
+          return database;
+        }
+
+        var database = await open();
+        try {
+          final defaults = database.deckConfigs.getDeckConfig(Int64.ONE)!;
+          expect(defaults.inner.learnSteps, [1, 10]);
+          final types = await database.getNotetypesByIds(
+            await database.getAllNotetypeIds(),
+          );
+          final basic = types.firstWhere((type) => type.name == 'Basic');
+          final note = Note.newNote(basic, randomU64: () => BigInt.from(100))
+            ..setField(0, 'Journey question')
+            ..setField(1, 'Revised answer')
+            ..prepareForUpdate(basic, normalizeText: false);
+          await database.addNote(note);
+          final cardId = await database.addCard(
+            Card.newCard(
+              noteId: note.id,
+              templateIdx: 0,
+              deckId: Int64.ONE,
+              due: 1,
+            ),
+          );
+
+          final timing = database.answerTimingForNow(now: now);
+          expect(
+            timing.nextDayAt,
+            expectedCutoff.millisecondsSinceEpoch ~/ 1000,
+          );
+          expect(timing.secsUntilDayRollover, nearRollover ? 300 : 57600);
+          final answered = await database.answerCard(
+            cardId: cardId,
+            rating: protoScheduler.CardAnswer_Rating.GOOD,
+            millisecondsTaken: 100,
+            baseContext: const ReviewSchedulingContext(fuzzFactor: 0),
+            loadBalancerEnabled: false,
+            answerTiming: timing,
+          );
+          expect(
+            answered.queue,
+            nearRollover ? CardQueue.dayLearn : CardQueue.learn,
+          );
+          if (nearRollover) {
+            expect(answered.due, timing.daysElapsed + 1);
+          }
+
+          Future<void> checkCounts() async {
+            final before = await database.deckTreeForNow(now: now);
+            final deck = before.children.singleWhere(
+              (node) => node.deckId == Int64.ONE,
+            );
+            expect(deck.newCount, 0);
+            expect(deck.learnCount, nearRollover ? 0 : 1);
+            expect(deck.reviewCount, 0);
+            if (nearRollover) {
+              final after = await database.deckTreeForNow(
+                now: expectedCutoff.add(const Duration(seconds: 1)),
+              );
+              final nextDeck = after.children.singleWhere(
+                (node) => node.deckId == Int64.ONE,
+              );
+              expect(nextDeck.newCount, 0);
+              expect(nextDeck.learnCount, 1);
+              expect(nextDeck.reviewCount, 0);
+            }
+          }
+
+          Map<String, Object> answerRows(Database connection) => {
+            for (final table in ['cards', 'revlog'])
+              table: [
+                for (final row in connection.select(
+                  'SELECT * FROM $table ORDER BY id',
+                ))
+                  row.values.toList(),
+              ],
+          };
+
+          await checkCounts();
+          final ratings = live.select('SELECT cid, ease FROM revlog');
+          expect(ratings, hasLength(1));
+          expect(ratings.single['cid'], cardId.toInt());
+          expect(ratings.single['ease'], 3);
+          final persisted = answerRows(live);
+          await database.close();
+          final cold = sqlite3.open(path, mode: OpenMode.readOnly);
+          try {
+            expect(answerRows(cold), persisted);
+          } finally {
+            cold.close();
+          }
+          database = await open();
+          final reopened = (await database.getCard(cardId))!;
+          expect(reopened.queue, answered.queue);
+          expect(reopened.due, answered.due);
+          expect(answerRows(live), persisted);
+          await checkCounts();
+          expect(answerRows(live), persisted);
+        } finally {
+          await database.close();
+        }
+      },
+    );
+  }
 
   test(
     'deckTreeForNow restores buried cards after the due day rolls over',

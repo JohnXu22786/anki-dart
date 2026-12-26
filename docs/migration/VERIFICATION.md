@@ -374,7 +374,7 @@
 - [A12-15](areas/A12.md) 为编辑操作提供撤销并在保存或切换字段后维持正确状态 — `note_editor_screen_test.dart` undo行为；没有证明Android与Dart撤销栈/生命周期等价
 - [A12-16](areas/A12.md) 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 — `core_collection_note_editor_test.dart`；单元验证未说明绘制遮挡编辑器完整链路
 - [A12-17](areas/A12.md) 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 — `note_editor_screen_test.dart`和媒体测试；未测真实导航守卫/进程恢复
-- [A12-18](areas/A12.md) 新笔记重复检测与提示 — note_editor_screen_test.dart new note validates and treats duplicate as nonfatal
+- [A12-18](areas/A12.md) 新笔记重复检测与提示 — note_editor_screen_test.dart new note validates and treats duplicate as nonfatal；PR #673，formal 51962296943，App job 160658081356（1499 passed / 2 skipped）：实际 SQLite 新笔记重复警示、取消不写、继续保存一次、Basic/Cloze 选择、模板返回、真实同 profile ABA/跨 profile 隔离、12 表及媒体冷重开验证；实际首字段 NFC/HTML/媒体名/校验和及同类型区分，受控 Widget 最新请求/IME/未知错误/保存和类型管理元数据刷新均通过；Linux 构建及一般 Core 14/验收 8、Android 两 APK 与一般验收 8、macOS Anki.app 构建及一般 Core 14/验收 8、Windows/Web/adapter 625 等 14 项检查通过，iOS 合并验收时排队，随后取消，未验证，未宣称原生 Core 实时重复警示或实际设备/Web 此功能通过
 - [A13-01](areas/A13.md) 从编辑器管理笔记类型并刷新 — `test/add_notetype_ui_model_test.dart`只验证UI模型，不能证明可达管理页
 - [A13-02](areas/A13.md) 新增内置基础、填空及图像遮挡类型 — `test/add_notetype_ui_model_test.dart`；未覆盖真实Core新建及重开集合
 - [A13-03](areas/A13.md) 删除笔记类型 — 未找到屏幕/控制器删除集成测试

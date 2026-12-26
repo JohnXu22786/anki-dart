@@ -4221,6 +4221,192 @@ final class CollectionCardBrowserController
               },
             )
           : null;
+      final validCloze =
+          notetype.isCloze &&
+          !notetype.isImageOcclusion &&
+          validFields &&
+          notetype.templates.length == 1 &&
+          notetype.templates.single.ord == 0 &&
+          notetype.fields.every(
+            (field) =>
+                field.name.isNotEmpty &&
+                !field.name.contains(RegExp(r'[{}\r\n]')),
+          ) &&
+          notetype.fields.map((field) => field.name).toSet().length ==
+              notetype.fields.length;
+      late final CardTemplateClozeFormatPort? clozeFormat;
+      models.Notetype expectedType() => models.Notetype.fromProto(
+        notetypes_proto.Notetype.fromBuffer(expectedBytes),
+      );
+      models.Notetype checkedDraft(
+        models.Notetype original,
+        CardTemplateEditorDocument edited,
+      ) {
+        if (!identical(edited.clozeFormat, clozeFormat) ||
+            !edited.canInsertClozeFields ||
+            edited.notetypeId != original.id.value ||
+            edited.notetypeName != original.name ||
+            !original.isCloze ||
+            original.isImageOcclusion ||
+            original.templates.length != 1 ||
+            original.templates.single.ord != 0 ||
+            !listEquals(
+              edited.fieldNames,
+              original.fields.map((field) => field.name).toList(),
+            ) ||
+            original.fields.indexed.any((entry) => entry.$2.ord != entry.$1) ||
+            edited.templates.length != 1 ||
+            edited.templates.single.sourceOrdinal != 0 ||
+            edited.templates.single.name != original.templates.single.name ||
+            edited.templates.single.deck !=
+                original.templates.single.config.targetDeckId) {
+          throw StateError('Cloze template structure changed');
+        }
+        final updated = _editedSqliteType(original, edited);
+        // Compare the entire proto with only supported format changes
+        // applied; opaque note/field/template properties remain untouched.
+        final exact = original.toProto().deepCopy()
+          ..config.css = edited.styling;
+        final oldTemplate = exact.templates.single.config;
+        final draft = edited.templates.single;
+        oldTemplate
+          ..qFormat = draft.question
+          ..aFormat = draft.answer;
+        // Match the shared editor mapper's default/presence behavior.
+        // An unchanged empty browser format may be absent on the wire.
+        if (draft.browserQ != null &&
+            draft.browserQ != oldTemplate.qFormatBrowser) {
+          oldTemplate.qFormatBrowser = draft.browserQ!;
+        }
+        if (draft.browserA != null &&
+            draft.browserA != oldTemplate.aFormatBrowser) {
+          oldTemplate.aFormatBrowser = draft.browserA!;
+        }
+        if (!listEquals(
+          exact.writeToBuffer(),
+          updated.toProto().writeToBuffer(),
+        )) {
+          throw StateError('Only existing Cloze formats can change');
+        }
+        return updated;
+      }
+
+      Future<models.Notetype> readExpected(
+        CollectionSqliteStorage owner,
+        VoidCallback verify,
+      ) async {
+        verify();
+        final current = await owner.getNotetypesByIds([
+          models.NotetypeId(notetypeId),
+        ]);
+        verify();
+        if (current.length != 1 ||
+            !listEquals(
+              current.single.toProto().writeToBuffer(),
+              expectedBytes,
+            )) {
+          throw StateError('Cloze note type changed while editing');
+        }
+        return current.single;
+      }
+
+      clozeFormat = validCloze
+          ? _SqliteClozeFormatPort(
+              current: currentOwner,
+              save: (edited, verifyRoute) async {
+                void verify() {
+                  verifyRoute();
+                  requireOwner();
+                }
+
+                verify();
+                return collections.withCapturedSqliteCollection(
+                  profile!,
+                  storage,
+                  (owner) async {
+                    final original = await readExpected(owner, verify);
+                    final updated = checkedDraft(original, edited);
+                    verify();
+                    try {
+                      // The real collection lifecycle lease is held to completion.
+                      // The storage transaction independently verifies the original
+                      // proto before writes, even when queued behind another mutation.
+                      await owner.updateNotetypeTemplateFormats(
+                        expected: expectedType(),
+                        edited: updated,
+                      );
+                      verify();
+                      final saved = await owner.getNotetypesByIds([
+                        models.NotetypeId(notetypeId),
+                      ]);
+                      verify();
+                      if (saved.length != 1) {
+                        throw StateError('Saved Cloze type not found');
+                      }
+                      final actual = saved.single;
+                      final actualProto = actual.toProto().deepCopy();
+                      final desiredProto = updated.toProto().deepCopy();
+                      // Existing format save updates timestamps/usn and recomputes
+                      // requirements. All other stored metadata must remain exact.
+                      actualProto
+                        ..mtimeSecs = desiredProto.mtimeSecs
+                        ..usn = desiredProto.usn;
+                      actualProto.config.reqs
+                        ..clear()
+                        ..addAll(desiredProto.config.reqs);
+                      if (actualProto.templates.length != 1) {
+                        throw StateError(
+                          'Saved Cloze template structure changed',
+                        );
+                      }
+                      actualProto.templates.single
+                        ..mtimeSecs = desiredProto.templates.single.mtimeSecs
+                        ..usn = desiredProto.templates.single.usn;
+                      if (!listEquals(
+                        actualProto.writeToBuffer(),
+                        desiredProto.writeToBuffer(),
+                      )) {
+                        throw StateError(
+                          'Saved Cloze format did not match the draft',
+                        );
+                      }
+                      verify();
+                      _sqliteTemplateNotetypeSnapshots[notetypeId] = models
+                          .Notetype.fromProto(actual.toProto().deepCopy());
+                      return documentFor(actual);
+                    } catch (error) {
+                      throw CardTemplateClozeSaveUnconfirmed(error);
+                    }
+                  },
+                );
+              },
+              preview: (edited, templateIndex, verifyRoute) async {
+                void verify() {
+                  verifyRoute();
+                  requireOwner();
+                }
+
+                verify();
+                return collections.withCapturedSqliteCollection(
+                  profile!,
+                  storage,
+                  (owner) async {
+                    final original = await readExpected(owner, verify);
+                    final updated = checkedDraft(original, edited);
+                    verify();
+                    return _previewCapturedCloze(
+                      owner,
+                      original,
+                      updated,
+                      edited,
+                      templateIndex,
+                      verify,
+                    );
+                  },
+                );
+              },
+            )
+          : null;
       return CardTemplateEditorDocument(
         notetypeId: notetype.id.value,
         isCloze: notetype.isCloze,
@@ -4228,6 +4414,8 @@ final class CollectionCardBrowserController
         styling: notetype.config.css,
         fieldNames: notetype.fields.map((field) => field.name).toList(),
         sortField: sortField,
+        canInsertClozeFields: validCloze,
+        clozeFormat: clozeFormat,
         canManageTemplates: !notetype.isCloze,
         canRestoreStock: _stockFor(notetype) != null,
         templates: [
@@ -4361,6 +4549,79 @@ final class CollectionCardBrowserController
       edited.notetypeId,
     )).deepCopy();
     _coreCanUndoNoteUpdate = false;
+  }
+
+  Future<CardTemplateEditorPreview> _previewCapturedCloze(
+    CollectionSqliteStorage storage,
+    models.Notetype source,
+    models.Notetype updated,
+    CardTemplateEditorDocument edited,
+    int templateIndex,
+    VoidCallback verify,
+  ) async {
+    verify();
+    if (templateIndex != 0) {
+      throw RangeError.index(templateIndex, edited.templates);
+    }
+    final noteQuery =
+        'SELECT CAST(id AS TEXT) FROM notes WHERE mid = ${edited.notetypeId} ORDER BY id LIMIT 1';
+    final exists = await storage.queryExists(noteQuery);
+    verify();
+    final models.Note note;
+    if (exists) {
+      final id = Int64.parseInt(await storage.queryString(noteQuery));
+      verify();
+      final stored = await storage.getNote(id);
+      verify();
+      if (stored == null || stored.notetypeId != edited.notetypeId) {
+        throw StateError('The Cloze preview note changed');
+      }
+      note = stored;
+    } else {
+      note = models.Note.newNote(source, randomU64: () => BigInt.one);
+      for (final (i, field) in source.fields.indexed) {
+        final label = '(${htmlEscape.convert(field.name)})';
+        final cloze = edited.templates.single.question.contains(
+          'cloze:${field.name}}}',
+        );
+        note.setField(i, cloze ? '{{c1::$label}}' : label);
+      }
+    }
+    final ordinal = note.id == Int64.ZERO
+        ? 0
+        : await storage.queryInt(
+            'SELECT COALESCE(MIN(ord),0) FROM cards WHERE nid = ${note.id}',
+          );
+    verify();
+    _checkSample(edited, templateIndex, ordinal);
+    final card = models.Card(
+      noteId: note.id,
+      deckId: Int64.ONE,
+      templateIdx: ordinal,
+    );
+    final rendered = const models.BrowserCardTemplateRenderer().render(
+      note: note,
+      card: card,
+      notetype: updated,
+      useBrowserFormats: false,
+      prettifyAv: false,
+      rejectCustomFilters: true,
+      includeFrontSide: true,
+      frontSideContent: (q) =>
+          reviewerFrontSideContent(q, css: edited.styling, ordinal: ordinal),
+    );
+    if (!rendered.isAvailable) {
+      throw UnsupportedError(
+        'The existing SQLite preview renderer cannot render this template (${rendered.unavailableReason}).',
+      );
+    }
+    verify();
+    return CardTemplateEditorPreview(
+      cardNumber: ordinal + 1,
+      question: rendered.questionHtml!,
+      answer: rendered.answerHtml!,
+      styling: edited.styling,
+    );
   }
 
   @override
@@ -7077,6 +7338,39 @@ BrowserSearchRequest _withDeckFilters(
     cardStateCodes: request.filters.cardStateCodes,
   ),
 );
+
+final class _SqliteClozeFormatPort implements CardTemplateClozeFormatPort {
+  const _SqliteClozeFormatPort({
+    required this.current,
+    required this.save,
+    required this.preview,
+  });
+  final bool Function() current;
+  final Future<CardTemplateEditorDocument> Function(
+    CardTemplateEditorDocument,
+    VoidCallback,
+  )
+  save;
+  final Future<CardTemplateEditorPreview> Function(
+    CardTemplateEditorDocument,
+    int,
+    VoidCallback,
+  )
+  preview;
+  @override
+  bool get isCurrent => current();
+  @override
+  Future<CardTemplateEditorDocument> saveFormats(
+    CardTemplateEditorDocument edited,
+    VoidCallback verifyRoute,
+  ) => save(edited, verifyRoute);
+  @override
+  Future<CardTemplateEditorPreview> previewFormats(
+    CardTemplateEditorDocument edited,
+    int templateIndex,
+    VoidCallback verifyRoute,
+  ) => preview(edited, templateIndex, verifyRoute);
+}
 
 final class _SqliteTemplateSortFieldPort implements CardTemplateSortFieldPort {
   _SqliteTemplateSortFieldPort({

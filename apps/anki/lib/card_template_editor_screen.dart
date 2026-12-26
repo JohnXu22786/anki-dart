@@ -98,6 +98,29 @@ abstract interface class CardTemplateSortFieldPort {
   );
 }
 
+/// Owner-bound, format-only capability for local non-IO Cloze types.
+/// A save returns the exact same-owner readback, never a fresh route lookup.
+abstract interface class CardTemplateClozeFormatPort {
+  bool get isCurrent;
+  Future<CardTemplateEditorDocument> saveFormats(
+    CardTemplateEditorDocument edited,
+    VoidCallback verifyRoute,
+  );
+  Future<CardTemplateEditorPreview> previewFormats(
+    CardTemplateEditorDocument edited,
+    int templateIndex,
+    VoidCallback verifyRoute,
+  );
+}
+
+final class CardTemplateClozeSaveUnconfirmed implements Exception {
+  const CardTemplateClozeSaveUnconfirmed(this.cause);
+  final Object cause;
+  @override
+  String toString() =>
+      'The template save was attempted, but its result could not be confirmed. Reopen the editor before retrying. $cause';
+}
+
 /// The source template values displayed and edited by the Flutter surface.
 final class CardTemplateEditorDocument {
   CardTemplateEditorDocument({
@@ -107,6 +130,8 @@ final class CardTemplateEditorDocument {
     required List<CardTemplateEditorTemplate> templates,
     List<String> fieldNames = const [],
     this.sortField,
+    this.canInsertClozeFields = false,
+    this.clozeFormat,
     this.canManageTemplates = true,
     this.isCloze = false,
     this.canRestoreStock = false,
@@ -119,6 +144,8 @@ final class CardTemplateEditorDocument {
   final List<CardTemplateEditorTemplate> templates;
   final List<String> fieldNames;
   final CardTemplateSortFieldPort? sortField;
+  final bool canInsertClozeFields;
+  final CardTemplateClozeFormatPort? clozeFormat;
   final bool canManageTemplates;
   final bool isCloze;
   final bool canRestoreStock;
@@ -139,6 +166,8 @@ final class CardTemplateEditorDocument {
     canRestoreStock: canRestoreStock ?? this.canRestoreStock,
     fieldNames: fieldNames ?? this.fieldNames,
     sortField: sortField,
+    canInsertClozeFields: canInsertClozeFields,
+    clozeFormat: clozeFormat,
   );
 
   bool hasSameValues(CardTemplateEditorDocument other) =>
@@ -147,6 +176,7 @@ final class CardTemplateEditorDocument {
       styling == other.styling &&
       templates.length == other.templates.length &&
       canManageTemplates == other.canManageTemplates &&
+      canInsertClozeFields == other.canInsertClozeFields &&
       canRestoreStock == other.canRestoreStock &&
       sortField?.currentOrdinal == other.sortField?.currentOrdinal &&
       fieldNames.length == other.fieldNames.length &&
@@ -217,6 +247,36 @@ final class CardTemplateEditorScreen extends StatefulWidget {
       _CardTemplateEditorScreenState();
 }
 
+final class _FieldInsertMenuRoute {
+  ModalRoute<dynamic>? route;
+  NavigatorState? navigator;
+  bool inconsistent = false;
+  void record(ModalRoute<dynamic>? value, ModalRoute<dynamic>? editorRoute) {
+    if (value == null ||
+        identical(value, editorRoute) ||
+        (route != null && !identical(route, value))) {
+      inconsistent = true;
+      return;
+    }
+    route = value;
+    navigator = value.navigator;
+  }
+}
+
+typedef _FieldInsertReceipt = ({
+  int token,
+  int generation,
+  int viewRevision,
+  CardTemplateEditorDocument document,
+  CardTemplateEditorPort port,
+  Int64 type,
+  CardTemplateEditorEditTab view,
+  int index,
+  TextEditingValue text,
+  ModalRoute<dynamic>? route,
+  _FieldInsertMenuRoute popup,
+});
+
 final class _CardTemplateEditorScreenState
     extends State<CardTemplateEditorScreen> {
   CardTemplateEditorDocument? _original;
@@ -231,6 +291,9 @@ final class _CardTemplateEditorScreenState
   late CardTemplateEditorPort _activePort;
   late Int64 _activeNotetypeId;
   int _loadGeneration = 0;
+  int _fieldInsertNonce = 0;
+  int _fieldInsertViewRevision = 0;
+  _FieldInsertReceipt? _fieldInsertReceipt;
   bool _targetChangePending = false;
   bool _live = false;
   final _focus = FocusNode();
@@ -329,6 +392,7 @@ final class _CardTemplateEditorScreenState
   void _selectView(CardTemplateEditorEditTab view) {
     if (_view == view) return;
     setState(() {
+      ++_fieldInsertViewRevision;
       _view = view;
       _error = null;
       _savedMessage = null;
@@ -339,6 +403,7 @@ final class _CardTemplateEditorScreenState
   void _selectTemplate(int index) {
     if (index == _templateIndex) return;
     setState(() {
+      ++_fieldInsertViewRevision;
       _templateIndex = index;
       _error = null;
       _savedMessage = null;
@@ -579,7 +644,20 @@ final class _CardTemplateEditorScreenState
   }
 
   Future<void> _save() async {
-    if (_saving || _saveReadbackFailed || !_dirty || _locateIssue()) return;
+    if (_saving ||
+        _saveReadbackFailed ||
+        !_activePort.canSave ||
+        !_dirty ||
+        _locateIssue()) {
+      return;
+    }
+    final draft = _edited!;
+    if (!_clozeOwnerCurrent(draft)) {
+      setState(
+        () => _error = 'The collection changed. Reopen the template editor.',
+      );
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -622,12 +700,36 @@ final class _CardTemplateEditorScreenState
           return;
         }
       }
-      await _activePort.saveNotetypeTemplates(edited);
-      writeCompleted = true;
-      if (!mounted) return;
-      final refreshed = await _activePort.loadNotetypeTemplates(
-        edited.notetypeId,
-      );
+      final access = edited.clozeFormat;
+      final CardTemplateEditorDocument refreshed;
+      if (access == null) {
+        await _activePort.saveNotetypeTemplates(edited);
+        writeCompleted = true;
+        if (!mounted) return;
+        refreshed = await _activePort.loadNotetypeTemplates(edited.notetypeId);
+      } else {
+        final port = _activePort;
+        final generation = _loadGeneration;
+        void verifyRoute() {
+          if (!mounted ||
+              !identical(edited, _edited) ||
+              !identical(port, _activePort) ||
+              !identical(port, widget.port) ||
+              edited.notetypeId != widget.notetypeId ||
+              generation != _loadGeneration ||
+              _targetChangePending ||
+              !_saving ||
+              !access.isCurrent) {
+            throw StateError('The template editor collection changed');
+          }
+        }
+
+        verifyRoute();
+        refreshed = await access.saveFormats(edited, verifyRoute);
+        writeCompleted = true;
+        if (!mounted) return;
+        verifyRoute();
+      }
       if (!mounted) return;
       if (refreshed.notetypeId != edited.notetypeId ||
           refreshed.templates.length != edited.templates.length) {
@@ -663,7 +765,8 @@ final class _CardTemplateEditorScreenState
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _saveReadbackFailed = writeCompleted;
+        _saveReadbackFailed =
+            writeCompleted || error is CardTemplateClozeSaveUnconfirmed;
         // A completed write may have changed card ordinals. Require a fresh
         // collection load instead of letting Save replay the old draft mapping.
         _error = writeCompleted
@@ -770,9 +873,36 @@ final class _CardTemplateEditorScreenState
     if (_locateIssue(currentOnly: true)) return;
     final draft = _edited!;
     final index = _templateIndex;
+    final access = draft.clozeFormat;
+    final port = _activePort;
+    final generation = _loadGeneration;
+    final revision = _fieldInsertViewRevision;
+    final route = ModalRoute.of(context);
+    bool sameTarget() =>
+        mounted &&
+        identical(draft, _edited) &&
+        index == _templateIndex &&
+        revision == _fieldInsertViewRevision &&
+        identical(port, _activePort) &&
+        identical(port, widget.port) &&
+        draft.notetypeId == widget.notetypeId &&
+        generation == _loadGeneration &&
+        !_targetChangePending &&
+        !_saving &&
+        identical(route, ModalRoute.of(context)) &&
+        route?.isCurrent == true;
+    void verifyRoute() {
+      if (!sameTarget() || access?.isCurrent == false) {
+        throw StateError('The template editor collection changed');
+      }
+    }
+
     try {
-      final result = await _activePort.previewNotetypeTemplate(draft, index);
+      final result = access == null
+          ? await _activePort.previewNotetypeTemplate(draft, index)
+          : await access.previewFormats(draft, index, verifyRoute);
       if (!mounted || _edited != draft || index != _templateIndex) return;
+      if (access != null) verifyRoute();
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -797,20 +927,196 @@ final class _CardTemplateEditorScreenState
         ),
       );
     } on SampleTemplateIssue catch (e) {
+      if (access != null) {
+        if (!sameTarget()) return;
+        if (!access.isCurrent) {
+          setState(
+            () =>
+                _error = 'The collection changed. Reopen the template editor.',
+          );
+          return;
+        }
+      }
       if (mounted && identical(draft, _edited) && index == _templateIndex) {
         _locateIssue(currentOnly: true, sample: e.number);
       }
     } on Object catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (access != null && !sameTarget()) return;
+      if (mounted) {
+        setState(
+          () => _error = access?.isCurrent == false
+              ? 'The collection changed. Reopen the template editor.'
+              : error.toString(),
+        );
+      }
     }
   }
 
-  void _insertField(String fieldName) {
+  VoidCallback? _retryLoadForVisibleTarget() {
+    final document = _edited;
+    final access = document?.clozeFormat;
+    if (access == null) return _load;
+    if (!access.isCurrent) return null;
+    final port = _activePort;
+    final id = _activeNotetypeId;
+    final generation = _loadGeneration;
+    final route = ModalRoute.of(context);
+    return () {
+      if (!mounted ||
+          !identical(document, _edited) ||
+          !identical(port, _activePort) ||
+          !identical(port, widget.port) ||
+          id != _activeNotetypeId ||
+          id != widget.notetypeId ||
+          generation != _loadGeneration ||
+          _targetChangePending ||
+          _saving ||
+          !identical(route, ModalRoute.of(context)) ||
+          route?.isCurrent != true ||
+          !access.isCurrent) {
+        return;
+      }
+      unawaited(_load());
+    };
+  }
+
+  bool _clozeOwnerCurrent(CardTemplateEditorDocument document) =>
+      document.clozeFormat?.isCurrent ?? true;
+
+  bool _canInsertField(CardTemplateEditorDocument document) {
+    if (_saving ||
+        _loading ||
+        _saveReadbackFailed ||
+        _targetChangePending ||
+        !_activePort.canSave ||
+        _view == CardTemplateEditorEditTab.STYLING ||
+        _templateIndex < 0 ||
+        _templateIndex >= document.templates.length ||
+        document.fieldNames.isEmpty ||
+        !identical(_edited, document) ||
+        !identical(widget.port, _activePort) ||
+        widget.notetypeId != _activeNotetypeId) {
+      return false;
+    }
+    final owner = document.sortField;
+    if (owner != null && !owner.isCurrent) return false;
+    if (document.canManageTemplates) return true;
+    return document.isCloze &&
+        document.canInsertClozeFields &&
+        document.clozeFormat?.isCurrent == true &&
+        document.templates.length == 1 &&
+        document.templates.single.sourceOrdinal == 0 &&
+        owner != null &&
+        owner.fields.length == document.fieldNames.length &&
+        owner.fields.indexed.every(
+          (entry) =>
+              entry.$2.ordinal == entry.$1 &&
+              entry.$2.name == document.fieldNames[entry.$1],
+        );
+  }
+
+  bool _validInsertText(TextEditingValue value) =>
+      (!value.selection.isValid ||
+          (value.selection.start >= 0 &&
+              value.selection.end <= value.text.length)) &&
+      (!value.composing.isValid ||
+          (value.composing.isCollapsed &&
+              value.composing.end <= value.text.length));
+
+  List<PopupMenuEntry<String>> _fieldInsertItems(
+    CardTemplateEditorDocument document,
+  ) {
+    final text = _text.value;
+    _fieldInsertReceipt = null;
+    if (!_canInsertField(document) || !_validInsertText(text)) return [];
+    final receipt = (
+      token: ++_fieldInsertNonce,
+      generation: _loadGeneration,
+      viewRevision: _fieldInsertViewRevision,
+      document: document,
+      port: _activePort,
+      type: _activeNotetypeId,
+      view: _view,
+      index: _templateIndex,
+      text: text,
+      route: ModalRoute.of(context),
+      popup: _FieldInsertMenuRoute(),
+    );
+    _fieldInsertReceipt = receipt;
+    return [
+      for (final (index, field) in document.fieldNames.indexed)
+        PopupMenuItem(
+          value: '${receipt.token}:$index',
+          child: Builder(
+            builder: (context) {
+              receipt.popup.record(ModalRoute.of(context), receipt.route);
+              return Text(field);
+            },
+          ),
+        ),
+    ];
+  }
+
+  Future<void> _insertField(String choice) async {
+    final receipt = _fieldInsertReceipt;
+    _fieldInsertReceipt = null;
+    if (receipt == null || !mounted || receipt.popup.inconsistent) return;
+    final popup = receipt.popup.route;
+    if (popup == null ||
+        receipt.route == null ||
+        !identical(receipt.popup.navigator, receipt.route!.navigator)) {
+      return;
+    }
+    await popup.completed;
+    if (!mounted ||
+        receipt.popup.inconsistent ||
+        receipt.token != _fieldInsertNonce ||
+        !identical(receipt.document, _edited) ||
+        receipt.generation != _loadGeneration ||
+        receipt.viewRevision != _fieldInsertViewRevision ||
+        !identical(receipt.port, _activePort) ||
+        !identical(receipt.port, widget.port) ||
+        receipt.type != _activeNotetypeId ||
+        receipt.type != widget.notetypeId ||
+        receipt.view != _view ||
+        receipt.index != _templateIndex ||
+        receipt.text != _text.value ||
+        receipt.route?.isCurrent != true ||
+        _targetChangePending ||
+        _saving ||
+        _loading ||
+        !_validInsertText(receipt.text)) {
+      return;
+    }
+    if (receipt.document.clozeFormat?.isCurrent == false ||
+        receipt.document.sortField?.isCurrent == false) {
+      setState(
+        () => _error = 'The collection changed. Reopen the template editor.',
+      );
+      return;
+    }
+    if (!_canInsertField(receipt.document)) return;
+    final choices = receipt.document.fieldNames;
+    final prefix = '${receipt.token}:';
+    if (!choice.startsWith(prefix)) return;
+    final index = int.tryParse(choice.substring(prefix.length));
+    if (index == null ||
+        index < 0 ||
+        index >= choices.length ||
+        choice != '$prefix$index') {
+      return;
+    }
+    final fieldName = choices[index];
+    if (fieldName.isEmpty || fieldName.contains(RegExp(r'[{}\r\n]'))) return;
     final value = '{{$fieldName}}';
-    final selection = _text.selection;
-    final start = selection.isValid ? selection.start : _text.text.length;
-    final end = selection.isValid ? selection.end : _text.text.length;
-    final updated = _text.text.replaceRange(start, end, value);
+    // Preserve the original editor's unfocused/invalid-selection append
+    // behavior, but only for the exact captured text/selection receipt.
+    final selection = receipt.text.selection;
+    final start = selection.isValid
+        ? selection.start
+        : receipt.text.text.length;
+    final end = selection.isValid ? selection.end : receipt.text.text.length;
+    final updated = receipt.text.text.replaceRange(start, end, value);
     _text.value = TextEditingValue(
       text: updated,
       selection: TextSelection.collapsed(offset: start + value.length),
@@ -1030,7 +1336,8 @@ final class _CardTemplateEditorScreenState
                   _dirty &&
                       !_saving &&
                       !_saveReadbackFailed &&
-                      _activePort.canSave
+                      _activePort.canSave &&
+                      _clozeOwnerCurrent(_edited!)
                   ? _save
                   : null,
               child: _saving
@@ -1052,7 +1359,7 @@ final class _CardTemplateEditorScreenState
                     Text(_error!, key: const Key('card-template-save-error')),
                     TextButton(
                       key: const Key('card-template-editor-reload'),
-                      onPressed: _load,
+                      onPressed: _retryLoadForVisibleTarget(),
                       child: Text(strings.tryAgain),
                     ),
                   ],
@@ -1267,12 +1574,10 @@ final class _CardTemplateEditorScreenState
                     child: PopupMenuButton<String>(
                       key: const Key('card-template-insert-field'),
                       tooltip: strings.cardTemplateInsertField,
-                      enabled: !_saving && document.canManageTemplates,
+                      enabled: _canInsertField(document),
                       onSelected: _insertField,
-                      itemBuilder: (context) => [
-                        for (final field in document.fieldNames)
-                          PopupMenuItem(value: field, child: Text(field)),
-                      ],
+                      onCanceled: () => _fieldInsertReceipt = null,
+                      itemBuilder: (context) => _fieldInsertItems(document),
                       child: TextButton.icon(
                         onPressed: null,
                         icon: Icon(Icons.input),
@@ -1293,7 +1598,9 @@ final class _CardTemplateEditorScreenState
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       key: const Key('card-template-preview'),
-                      onPressed: _saving ? null : () => _preview(strings),
+                      onPressed: _saving || !_clozeOwnerCurrent(document)
+                          ? null
+                          : () => _preview(strings),
                       icon: const Icon(Icons.visibility_outlined),
                       label: Text(strings.cardTemplate),
                     ),

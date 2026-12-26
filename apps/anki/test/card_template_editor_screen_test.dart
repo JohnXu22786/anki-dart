@@ -795,6 +795,448 @@ void main() {
     );
   });
 
+  testWidgets(
+    'normal unfocused invalid selection appends a field at the exact end',
+    (tester) async {
+      final port = _FakeCardTemplateEditorPort();
+      port.document = port.document.copyWith(
+        fieldNames: const ['Front', 'Back'],
+      );
+      await tester.pumpWidget(_app(port));
+      await tester.pumpAndSettle();
+      final input = tester.widget<TextField>(
+        find.byKey(const Key('card-template-editor-text')),
+      );
+      final editor = input.controller!;
+      expect(input.focusNode!.hasFocus, isFalse);
+      final before = editor.text;
+      editor.value = editor.value.copyWith(
+        selection: const TextSelection.collapsed(offset: -1),
+      );
+      expect(editor.selection.isValid, isFalse);
+      final insert = find.byKey(const Key('card-template-insert-field'));
+      await tester.ensureVisible(insert);
+      await tester.pumpAndSettle();
+      await tester.tap(insert.hitTestable());
+      await tester.pumpAndSettle();
+      final choice = find.widgetWithText(PopupMenuItem<String>, 'Front');
+      expect(choice.hitTestable(), findsOneWidget);
+      await tester.tap(choice.hitTestable());
+      await tester.pumpAndSettle();
+      expect(editor.text, '$before{{Front}}');
+      expect(editor.selection.baseOffset, editor.text.length);
+      expect(port.saveCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'owner-bound Cloze field insertion uses real choices and preserves disabled structure',
+    (tester) async {
+      final port = _FakeCardTemplateEditorPort();
+      final owner = _FakeClozeFormat();
+      final sort = _FakeClozeSort(owner);
+      port.document = CardTemplateEditorDocument(
+        notetypeId: Int64(12),
+        notetypeName: 'Cloze',
+        styling: '.card {}',
+        isCloze: true,
+        canManageTemplates: false,
+        canInsertClozeFields: true,
+        clozeFormat: owner,
+        sortField: sort,
+        fieldNames: const ['Text', 'Back Extra'],
+        templates: const [
+          CardTemplateEditorTemplate(
+            name: 'Cloze',
+            question: '{{cloze:Text}} tail',
+            answer: '{{cloze:Text}}',
+            sourceOrdinal: 0,
+          ),
+        ],
+      );
+      await tester.pumpWidget(_app(port));
+      await tester.pumpAndSettle();
+      final insert = find.byKey(const Key('card-template-insert-field'));
+      final input = find.byKey(const Key('card-template-editor-text'));
+      TextEditingController editor() =>
+          tester.widget<TextField>(input).controller!;
+      for (final key in const [
+        'add',
+        'rename',
+        'remove',
+        'move-up',
+        'move-down',
+      ]) {
+        expect(
+          tester
+              .widget<IconButton>(find.byKey(Key('card-template-$key')))
+              .onPressed,
+          isNull,
+        );
+      }
+      Future<void> choose(String field) async {
+        await tester.ensureVisible(insert);
+        await tester.pumpAndSettle();
+        expect(insert.hitTestable(), findsOneWidget);
+        await tester.tap(insert.hitTestable());
+        await tester.pumpAndSettle();
+        final item = find.widgetWithText(PopupMenuItem<String>, field);
+        expect(item.hitTestable(), findsOneWidget);
+        await tester.tap(item.hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      editor().selection = TextSelection(
+        baseOffset: editor().text.length,
+        extentOffset: 15,
+      );
+      await choose('Text');
+      expect(editor().text, '{{cloze:Text}} {{Text}}');
+      expect(editor().selection.baseOffset, editor().text.length);
+      await tester.tap(find.byKey(const Key('card-template-tab-back')));
+      await tester.pumpAndSettle();
+      editor().selection = TextSelection.collapsed(
+        offset: editor().text.length,
+      );
+      await choose('Back Extra');
+      expect(editor().text, '{{cloze:Text}}{{Back Extra}}');
+      expect(port.saveCalls, 0);
+      expect(owner.saves, 0);
+
+      // CSS has no insertion control; returning to back maintains live draft.
+      await tester.tap(find.byKey(const Key('card-template-tab-styling')));
+      await tester.pumpAndSettle();
+      expect(insert, findsNothing);
+      await tester.tap(find.byKey(const Key('card-template-tab-back')));
+      await tester.pumpAndSettle();
+      final back = editor().text;
+      await tester.tap(insert);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(editor().text, back);
+      expect(owner.saves, 0);
+
+      // A programmatic tab ABA while the actual popup is open expires its
+      // original target even when the final tab and text look identical.
+      await tester.tap(insert);
+      await tester.pumpAndSettle();
+      final tabs = tester.widget<SegmentedButton<CardTemplateEditorEditTab>>(
+        find.byWidgetPredicate(
+          (w) => w is SegmentedButton<CardTemplateEditorEditTab>,
+          skipOffstage: false,
+        ),
+      );
+      tabs.onSelectionChanged!({CardTemplateEditorEditTab.FRONT});
+      await tester.pump();
+      tabs.onSelectionChanged!({CardTemplateEditorEditTab.BACK});
+      await tester.pump();
+      final abaItem = find.widgetWithText(PopupMenuItem<String>, 'Text');
+      expect(abaItem.hitTestable(), findsOneWidget);
+      await tester.tap(abaItem.hitTestable());
+      await tester.pumpAndSettle();
+      expect(editor().text, back);
+
+      // The actual popup remains visible while its owner is invalidated.
+      await tester.tap(insert);
+      await tester.pumpAndSettle();
+      owner.current = false;
+      final staleItem = find.widgetWithText(PopupMenuItem<String>, 'Text');
+      expect(staleItem.hitTestable(), findsOneWidget);
+      await tester.tap(staleItem.hitTestable());
+      await tester.pumpAndSettle();
+      expect(editor().text, back);
+      expect(owner.saves, 0);
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('card-template-save')))
+            .onPressed,
+        isNull,
+      );
+    },
+  );
+
+  testWidgets('old popup cannot insert into a replaced clean target', (
+    tester,
+  ) async {
+    final old = _FakeCardTemplateEditorPort();
+    old.document = CardTemplateEditorDocument(
+      notetypeId: Int64(12),
+      notetypeName: 'Old type',
+      styling: '',
+      fieldNames: const ['Front'],
+      templates: const [
+        CardTemplateEditorTemplate(
+          name: 'First',
+          question: 'old',
+          answer: 'old back',
+          sourceOrdinal: 0,
+        ),
+      ],
+    );
+    final replacement = _FakeCardTemplateEditorPort(notetypeId: Int64(99));
+    replacement.document = CardTemplateEditorDocument(
+      notetypeId: Int64(99),
+      notetypeName: 'Replacement type',
+      styling: '',
+      fieldNames: const ['New'],
+      templates: const [
+        CardTemplateEditorTemplate(
+          name: 'First',
+          question: 'fresh question',
+          answer: 'fresh answer',
+          sourceOrdinal: 0,
+        ),
+      ],
+    );
+    CardTemplateEditorPort active = old;
+    Int64 id = Int64(12);
+    late StateSetter rebuild;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            rebuild = setState;
+            return CardTemplateEditorScreen(port: active, notetypeId: id);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final insert = find.byKey(const Key('card-template-insert-field'));
+    await tester.tap(insert);
+    await tester.pumpAndSettle();
+    final oldItem = find.widgetWithText(PopupMenuItem<String>, 'Front');
+    expect(oldItem.hitTestable(), findsOneWidget);
+    rebuild(() {
+      active = replacement;
+      id = Int64(99);
+    });
+    await tester.pumpAndSettle();
+    expect(oldItem.hitTestable(), findsOneWidget);
+    await tester.tap(oldItem.hitTestable());
+    await tester.pumpAndSettle();
+    final controller = tester
+        .widget<TextField>(find.byKey(const Key('card-template-editor-text')))
+        .controller!;
+    expect(controller.text, 'fresh question');
+    expect(old.saveCalls, 0);
+    expect(replacement.saveCalls, 0);
+  });
+
+  testWidgets(
+    'invalid old owner popup cannot paint an error on a clean replacement target',
+    (tester) async {
+      final owner = _FakeClozeFormat();
+      final old = _FakeCardTemplateEditorPort()
+        ..document = _clozeDocument(owner);
+      final replacement = _FakeCardTemplateEditorPort(notetypeId: Int64(99));
+      replacement.document = CardTemplateEditorDocument(
+        notetypeId: Int64(99),
+        notetypeName: 'Fresh target',
+        styling: '',
+        fieldNames: const ['New'],
+        templates: const [
+          CardTemplateEditorTemplate(
+            name: 'Fresh',
+            question: 'new question',
+            answer: 'new answer',
+            sourceOrdinal: 0,
+          ),
+        ],
+      );
+      CardTemplateEditorPort active = old;
+      var id = Int64(12);
+      late StateSetter rebuild;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              return CardTemplateEditorScreen(port: active, notetypeId: id);
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final insert = find.byKey(const Key('card-template-insert-field'));
+      await tester.ensureVisible(insert);
+      await tester.pumpAndSettle();
+      await tester.tap(insert.hitTestable());
+      await tester.pumpAndSettle();
+      final oldChoice = find.widgetWithText(
+        PopupMenuItem<String>,
+        'Back Extra',
+      );
+      expect(oldChoice.hitTestable(), findsOneWidget);
+      owner.current = false;
+      rebuild(() {
+        active = replacement;
+        id = Int64(99);
+      });
+      await tester.pumpAndSettle();
+      expect(oldChoice.hitTestable(), findsOneWidget);
+      await tester.tap(oldChoice.hitTestable());
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('card-template-editor-text')),
+            )
+            .controller!
+            .text,
+        'new question',
+      );
+      expect(find.textContaining('The collection changed'), findsNothing);
+      expect(old.saveCalls, 0);
+      expect(replacement.saveCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'held obsolete Cloze preview failure does not paint replacement error',
+    (tester) async {
+      final owner = _FakeClozeFormat()
+        ..previewGate = Completer<CardTemplateEditorPreview>();
+      final old = _FakeCardTemplateEditorPort()
+        ..document = _clozeDocument(owner);
+      final replacement = _FakeCardTemplateEditorPort(notetypeId: Int64(99));
+      replacement.document = CardTemplateEditorDocument(
+        notetypeId: Int64(99),
+        notetypeName: 'Fresh preview target',
+        styling: '',
+        templates: const [
+          CardTemplateEditorTemplate(
+            name: 'Fresh',
+            question: 'fresh preview question',
+            answer: 'fresh answer',
+            sourceOrdinal: 0,
+          ),
+        ],
+      );
+      CardTemplateEditorPort active = old;
+      var id = Int64(12);
+      late StateSetter rebuild;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              return CardTemplateEditorScreen(port: active, notetypeId: id);
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final preview = find.byKey(const Key('card-template-preview'));
+      await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
+      await tester.tap(preview.hitTestable());
+      await tester.pump();
+      expect(owner.previews, 1);
+      owner.current = false;
+      rebuild(() {
+        active = replacement;
+        id = Int64(99);
+      });
+      await tester.pumpAndSettle();
+      owner.previewGate!.completeError(StateError('obsolete preview failure'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('card-template-editor-text')),
+            )
+            .controller!
+            .text,
+        'fresh preview question',
+      );
+      expect(find.textContaining('obsolete preview failure'), findsNothing);
+      expect(find.textContaining('The collection changed'), findsNothing);
+      expect(
+        find.byKey(const Key('card-template-preview-answer')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'previously captured unconfirmed retry cannot reload a different owner',
+    (tester) async {
+      final owner = _FakeClozeFormat()..failSaveUnconfirmed = true;
+      final port = _FakeCardTemplateEditorPort()
+        ..document = _clozeDocument(owner);
+      await tester.pumpWidget(_app(port));
+      await tester.pumpAndSettle();
+      final input = find.byKey(const Key('card-template-editor-text'));
+      await tester.ensureVisible(input);
+      await tester.enterText(input, '{{cloze:Text}} changed');
+      await tester.pumpAndSettle();
+      final save = find.byKey(const Key('card-template-save'));
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(owner.saves, 1);
+      final retry = find.byKey(const Key('card-template-editor-reload'));
+      final lateRetry = tester.widget<TextButton>(retry).onPressed!;
+      final loads = port.loadCalls;
+      owner.current = false;
+      lateRetry();
+      await tester.pumpAndSettle();
+      expect(port.loadCalls, loads);
+      expect(owner.saves, 1);
+      expect(find.byKey(const Key('card-template-save-error')), findsOneWidget);
+      expect(
+        find.textContaining('result could not be confirmed'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Cloze without explicit owner capability and readonly Cloze remain disabled',
+    (tester) async {
+      final port = _FakeCardTemplateEditorPort();
+      final owner = _FakeClozeFormat();
+      CardTemplateEditorDocument doc({required bool enabled}) =>
+          CardTemplateEditorDocument(
+            notetypeId: Int64(12),
+            notetypeName: 'Cloze or IO',
+            styling: '',
+            isCloze: true,
+            canManageTemplates: false,
+            canInsertClozeFields: enabled,
+            clozeFormat: enabled ? owner : null,
+            sortField: _FakeClozeSort(owner),
+            fieldNames: const ['Text', 'Back Extra'],
+            templates: const [
+              CardTemplateEditorTemplate(
+                name: 'Only',
+                question: '{{cloze:Text}}',
+                answer: '{{Back Extra}}',
+                sourceOrdinal: 0,
+              ),
+            ],
+          );
+      final insert = find.byKey(const Key('card-template-insert-field'));
+      port.document = doc(enabled: false);
+      await tester.pumpWidget(_app(port));
+      await tester.pumpAndSettle();
+      expect(tester.widget<PopupMenuButton<String>>(insert).enabled, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      port.document = doc(enabled: true);
+      port.savingAvailable = false;
+      await tester.pumpWidget(_app(port));
+      await tester.pumpAndSettle();
+      expect(tester.widget<PopupMenuButton<String>>(insert).enabled, isFalse);
+    },
+  );
+
   testWidgets('a newer target load wins when an older load completes last', (
     tester,
   ) async {
@@ -932,6 +1374,85 @@ Widget _app(
     ),
   ),
 );
+
+CardTemplateEditorDocument _clozeDocument(_FakeClozeFormat owner) =>
+    CardTemplateEditorDocument(
+      notetypeId: Int64(12),
+      notetypeName: 'Cloze',
+      styling: '',
+      isCloze: true,
+      canManageTemplates: false,
+      canInsertClozeFields: true,
+      clozeFormat: owner,
+      sortField: _FakeClozeSort(owner),
+      fieldNames: const ['Text', 'Back Extra'],
+      templates: const [
+        CardTemplateEditorTemplate(
+          name: 'Cloze',
+          question: '{{cloze:Text}}',
+          answer: '{{cloze:Text}}',
+          sourceOrdinal: 0,
+        ),
+      ],
+    );
+
+final class _FakeClozeFormat implements CardTemplateClozeFormatPort {
+  bool current = true;
+  bool failSaveUnconfirmed = false;
+  Completer<CardTemplateEditorPreview>? previewGate;
+  int saves = 0;
+  int previews = 0;
+  @override
+  bool get isCurrent => current;
+  @override
+  Future<CardTemplateEditorDocument> saveFormats(
+    CardTemplateEditorDocument edited,
+    VoidCallback verifyRoute,
+  ) async {
+    verifyRoute();
+    saves++;
+    if (failSaveUnconfirmed) {
+      throw const CardTemplateClozeSaveUnconfirmed('held fixture save');
+    }
+    return edited;
+  }
+
+  @override
+  Future<CardTemplateEditorPreview> previewFormats(
+    CardTemplateEditorDocument edited,
+    int templateIndex,
+    VoidCallback verifyRoute,
+  ) async {
+    verifyRoute();
+    previews++;
+    final gate = previewGate;
+    if (gate != null) return gate.future;
+    return CardTemplateEditorPreview(
+      question: edited.templates[templateIndex].question,
+      answer: edited.templates[templateIndex].answer,
+      styling: edited.styling,
+    );
+  }
+}
+
+final class _FakeClozeSort implements CardTemplateSortFieldPort {
+  const _FakeClozeSort(this.owner);
+  final _FakeClozeFormat owner;
+  @override
+  int get currentOrdinal => 0;
+  @override
+  List<({int ordinal, String name})> get fields => const [
+    (ordinal: 0, name: 'Text'),
+    (ordinal: 1, name: 'Back Extra'),
+  ];
+  @override
+  bool get isCurrent => owner.isCurrent;
+  @override
+  Future<CardTemplateEditorDocument> changeSortField(
+    int ordinal,
+    VoidCallback verifyRoute,
+  ) => throw UnsupportedError('Not part of the field insertion fixture');
+}
 
 final class _FakeCardTemplateEditorPort implements CardTemplateEditorPort {
   _FakeCardTemplateEditorPort({

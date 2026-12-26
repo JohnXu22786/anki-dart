@@ -289,6 +289,13 @@ abstract interface class CardBrowserCardInfoController {
   Future<CardInfoData?> loadCardInfo(BigInt cardId);
 }
 
+abstract interface class CardBrowserCapturedCardInfoController {
+  CardInfoAdmission? captureCardInfo(
+    CardBrowserSnapshot snapshot,
+    BrowserRowId row,
+  );
+}
+
 abstract interface class CardBrowserCardInfoAvailability {
   bool get canLoadCardInfo;
 }
@@ -1724,12 +1731,26 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         widget.controller is! CardBrowserCardInfoController) {
       return;
     }
-    final cardId = _selectedRows.single.bigValue;
+    final row = _selectedRows.single;
+    final cardId = row.bigValue;
     final controller = widget.controller as CardBrowserCardInfoController;
+    final CardInfoAdmission? admission;
+    try {
+      admission = controller is CardBrowserCapturedCardInfoController
+          ? (controller as CardBrowserCapturedCardInfoController)
+                .captureCardInfo(_snapshot!, row)
+          : null;
+    } catch (error) {
+      if (mounted) _showActionError(error);
+      return;
+    }
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            CardInfoScreen(cardId: cardId, controller: controller.loadCardInfo),
+        builder: (_) => CardInfoScreen(
+          cardId: cardId,
+          controller: controller.loadCardInfo,
+          admission: admission,
+        ),
       ),
     );
   }

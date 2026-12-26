@@ -75,6 +75,7 @@ final class CollectionCardBrowserController
         BrowserConversionController,
         DuplicateDraftPort,
         CardBrowserCardInfoController,
+        CardBrowserCapturedCardInfoController,
         CardBrowserCardInfoAvailability,
         CardBrowserNoteEditorController,
         ExistingNoteTypeChangePort,
@@ -202,6 +203,155 @@ final class CollectionCardBrowserController
   @override
   bool get canLoadCardInfo =>
       collections.coreOwnsCollection || collections.storage != null;
+
+  @override
+  CardInfoAdmission? captureCardInfo(
+    CardBrowserSnapshot snapshot,
+    BrowserRowId row,
+  ) {
+    // Resolve capability from this controller's actually published snapshot,
+    // never from an unbound row or a newly current owner. An old SQLite row
+    // must not fall through to a legacy reader on a replacement controller.
+    if (!identical(_lastSnapshot, snapshot)) {
+      throw StateError('Card info selection changed');
+    }
+    // This controller's runtime backend kind is immutable. A genuine
+    // Core-published snapshot keeps the existing legacy route unchanged.
+    if (collections.coreOwnsCollection) return null;
+    if (snapshot.mode != BrowserColumnMode.cards ||
+        !snapshot.rows.any((entry) => entry.id == row) ||
+        _selectedRows.length != 1 ||
+        !_selectedRows.contains(row)) {
+      throw StateError('Card info selection changed');
+    }
+    final stamp = captureSnapshotOwner(snapshot);
+    if (!stamp()) throw StateError('Card info collection changed');
+    // Native GetCardStats can persist timing/last_review_time, so the
+    // read-only enhancement below is SQLite-only.
+    final profile = collections.openProfileId;
+    final storage = collections.storage;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.sqliteViewEpoch;
+    bool current() =>
+        stamp() &&
+        profile != null &&
+        collections.openProfileId == profile &&
+        !collections.coreOwnsCollection &&
+        identical(collections.storage, storage) &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.sqliteViewEpoch, epoch) &&
+        collections.sqliteViewReady &&
+        !collections.sqliteViewTransitionPending;
+    void verify() {
+      if (!current()) throw StateError('Card info collection changed');
+    }
+
+    verify();
+    return CardInfoAdmission(
+      isCurrent: current,
+      ownerChanges: collections.sqliteViewChanges,
+      loader: (id) async {
+        verify();
+        if (id != row.bigValue) throw StateError('Card info target changed');
+        return collections.withCapturedSqliteCollection(profile!, storage!, (
+          owner,
+        ) async {
+          verify();
+          return _readCapturedLocalCardInfo(owner, id, verify);
+        });
+      },
+    );
+  }
+
+  static int? _cardInfoPosition(models.Card card) {
+    final original = card.originalPosition;
+    if (original != null) return original <= 0x7fffffff ? original : null;
+    return card.ctype == models.CardType.newCard ? card.due : null;
+  }
+
+  static double? _validInfoNumber(
+    double? value,
+    double minimum,
+    double maximum,
+  ) => value != null && value.isFinite && value >= minimum && value <= maximum
+      ? value
+      : null;
+
+  Future<CardInfoData?> _readCapturedLocalCardInfo(
+    CollectionSqliteStorage storage,
+    BigInt cardId,
+    VoidCallback verify,
+  ) async {
+    verify();
+    final card = await storage.getCard(Int64.parseInt(cardId.toString()));
+    verify();
+    if (card == null) return null;
+    if (card.id.toString() != cardId.toString()) {
+      throw StateError('Card info identity changed');
+    }
+    final note = await storage.getNote(card.noteId);
+    verify();
+    if (note == null) return null;
+    if (note.id != card.noteId) throw StateError('Card info note changed');
+    final types = await storage.getNotetypesByIds([
+      models.NotetypeId(note.notetypeId),
+    ]);
+    verify();
+    final type = types.singleOrNull;
+    if (type != null && type.id.value != note.notetypeId) {
+      throw StateError('Card info note type changed');
+    }
+    final deck = storage.decks.getDeck(card.deckId);
+    final original = card.originalDeckId == Int64.ZERO
+        ? null
+        : storage.decks.getDeck(card.originalDeckId);
+    final presetId = card.originalDeckId == Int64.ZERO
+        ? deck?.configId
+        : original?.configId;
+    final preset = presetId == null
+        ? null
+        : storage.deckConfigs.getDeckConfig(presetId);
+    // Core reuses the first template for every Cloze card ordinal.
+    // Only a valid single ordinal-zero template supplies this name.
+    final template = type == null
+        ? null
+        : type.isCloze
+        ? (type.templates.length == 1 && type.templates.single.ord == 0
+              ? type.templates.single
+              : null)
+        : type.templates
+              .where((item) => item.ord == card.templateIdx)
+              .singleOrNull;
+    final details = CardInfoSchedulingDetails(
+      templateName: template?.name,
+      notetypeName: type?.name,
+      fieldNames:
+          type != null &&
+              type.fields.length == note.fields.length &&
+              type.fields.indexed.every((entry) => entry.$1 == entry.$2.ord)
+          ? type.fields.map((field) => field.name).toList()
+          : null,
+      originalDeck: original?.name.replaceAll('\x1f', '::'),
+      preset: preset?.name,
+      duePosition: _cardInfoPosition(card),
+      stability: _validInfoNumber(
+        card.memoryState?.stability,
+        double.minPositive,
+        double.infinity,
+      ),
+      difficulty: _validInfoNumber(card.memoryState?.difficulty, 1, 10),
+      customData: card.customData.isEmpty ? null : card.customData,
+    );
+    final logs = storage.revlog.getRevlogEntriesForCard(card.id);
+    verify();
+    return CardInfoData(
+      details: details,
+      card: card,
+      note: note,
+      deckName: deck?.name,
+      reviewLogs: logs,
+    );
+  }
 
   @override
   Future<CardInfoData?> loadCardInfo(BigInt cardId) async {

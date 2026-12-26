@@ -116,7 +116,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final save = find.byTooltip(strings.boardSave);
+      final save = find.byWidgetPredicate(
+        (w) => w is IconButton && w.tooltip == strings.boardSave,
+      );
       if (save.evaluate().isEmpty) {
         await tester.scrollUntilVisible(
           save,
@@ -315,8 +317,11 @@ void main() {
             await draw();
             final save = find.descendant(
               of: board,
-              matching: find.byTooltip(
-                '${strings.boardSave} · Review session changed',
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is IconButton &&
+                    w.tooltip ==
+                        '${strings.boardSave} · Review session changed',
               ),
             );
             if (save.evaluate().isEmpty) {
@@ -648,7 +653,9 @@ void main() {
         expect(board, findsOneWidget);
         final emptySave = find.descendant(
           of: board,
-          matching: find.byTooltip(strings.boardSave),
+          matching: find.byWidgetPredicate(
+            (w) => w is IconButton && w.tooltip == strings.boardSave,
+          ),
         );
         if (emptySave.evaluate().isEmpty) {
           await tester.scrollUntilVisible(
@@ -1113,8 +1120,10 @@ void main() {
         );
         final stale = find.descendant(
           of: board,
-          matching: find.byTooltip(
-            '${strings.boardSave} · Review session changed',
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is IconButton &&
+                w.tooltip == '${strings.boardSave} · Review session changed',
           ),
         );
         expect(tester.widget<IconButton>(stale).onPressed, isNull);

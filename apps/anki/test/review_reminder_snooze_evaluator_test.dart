@@ -415,7 +415,17 @@ void main() {
         bool first = false,
       }) async {
         if (!first) generation++;
+        // A real edited reminder retains its scope. The test deliberately
+        // switches scope for the missing-deck case, so remove the old exact
+        // stored rule before reusing this fixture ID in a different group.
+        final saved = await reminders.load(profile);
+        expect(saved.length, lessThanOrEqualTo(1));
+        if (saved.isNotEmpty && saved.single.scope != reminder.scope) {
+          await reminders.delete(profile, saved.single);
+          expect(await reminders.load(profile), isEmpty);
+        }
         await reminders.save(profile, reminder);
+        expect(await reminders.load(profile), [reminder]);
         await preferences.setString(generationKey, '$generation');
       }
 
@@ -598,6 +608,7 @@ void main() {
         await configure(rule(noReviews: false, enabled: false));
         expect(await evaluate(snooze()), ReviewReminderFireResult.stale);
         await reminders.delete(profile, rule(noReviews: false, enabled: false));
+        expect(await reminders.load(profile), isEmpty);
         expect(await evaluate(snooze()), ReviewReminderFireResult.stale);
         await configure(rule(noReviews: false));
         host.permission = false;

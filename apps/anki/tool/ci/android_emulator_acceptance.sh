@@ -75,6 +75,16 @@ verify_emulator() {
 }
 grant_reminder_permissions() {
   verify_emulator
+  # Gradle's connected test cleanup can uninstall the target package.
+  # Verify this exact user-0 package and UID before any permission mutation.
+  local package_path package_uid
+  package_path="$(adb -s "$serial" shell pm path --user 0 net.anki.anki_app | tr -d '\r')"
+  package_uid="$(adb -s "$serial" shell cmd package list packages -U --user 0 net.anki.anki_app | tr -d '\r')"
+  if [[ "$package_path" != package:* ]] ||
+     ! grep -Eq '^package:net\.anki\.anki_app uid:[0-9]+$' <<< "$package_uid"; then
+    echo 'Refusing reminder permission setup: exact target package/UID absent.' >&2
+    return 1
+  fi
   adb -s "$serial" shell appops set net.anki.anki_app SCHEDULE_EXACT_ALARM allow
   adb -s "$serial" shell pm grant net.anki.anki_app android.permission.POST_NOTIFICATIONS
 }
@@ -104,6 +114,10 @@ fi
   fi
 )
 if [[ "$ci_reminder_setup" == true ]]; then
+  # connectedDebugAndroidTest removed the package on the actual API-35
+  # emulator. Reinstall only the same verified APK before the next grant.
+  verify_emulator
+  adb -s "$serial" install -r "$apk"
   grant_reminder_permissions
 fi
 

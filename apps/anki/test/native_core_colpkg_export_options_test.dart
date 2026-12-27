@@ -116,8 +116,9 @@ void main() {
           },
         );
         void verify() {
-          if (failure case final error?)
+          if (failure case final error?) {
             Error.throwWithStackTrace(error.$1, error.$2);
+          }
         }
 
         final before = calls;
@@ -137,8 +138,9 @@ void main() {
               returned.future,
               held.then<void>((_) {
                 verify();
-                if (!returned.isCompleted)
+                if (!returned.isCompleted) {
                   throw StateError('Native read did not reach receipt');
+                }
               }),
             ]),
           );

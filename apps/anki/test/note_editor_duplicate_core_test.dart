@@ -479,8 +479,9 @@ void main() {
         await f.settle('actual Core type popup');
         final item = find.byElementPredicate((element) {
           final widget = element.widget;
-          if (widget is! DropdownMenuItem<Int64> || widget.value != id)
+          if (widget is! DropdownMenuItem<Int64> || widget.value != id) {
             return false;
+          }
           final route = ModalRoute.of(element);
           return route is PopupRoute<dynamic> && route.isCurrent;
         });
@@ -944,10 +945,12 @@ void main() {
         await unmount();
         expect(tester.takeException(), isNull);
       } finally {
-        if (heldGate != null && !heldGate.release.isCompleted)
+        if (heldGate != null && !heldGate.release.isCompleted) {
           heldGate.release.complete();
-        if (releaseProfile != null && !releaseProfile.isCompleted)
+        }
+        if (releaseProfile != null && !releaseProfile.isCompleted) {
           releaseProfile.complete();
+        }
         await tester.pumpWidget(const SizedBox());
         await tester.pump();
         try {

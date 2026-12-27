@@ -3018,11 +3018,20 @@ final class CollectionCardBrowserController
   Future<NoteEditorContent> loadNote(Int64 noteId) async {
     final owner = _draftOwner;
     if (collections.coreOwnsCollection) {
+      final duplicateCapture = _captureCoreDuplicateCheck();
       final note = await _core.getNote(noteId);
       final notetype = await _core.getNotetype(note.notetypeId);
       final imageFieldIndex = await _imageOcclusionImageFieldIndex(notetype.id);
       final availableTags = await _core.getAllTags();
+      final noteTypes = await _core.getNotetypeNames();
+      final advisory =
+          note.id == noteId &&
+              note.notetypeId == notetype.id &&
+              note.fields.length == notetype.fields.length
+          ? duplicateCapture?.call(notetype)
+          : null;
       return NoteEditorContent(
+        duplicateProvenance: advisory?.provenance,
         owner: owner,
         labels: notetype.fields.map((field) => field.name).toList(),
         fieldInputLocales: [
@@ -3039,7 +3048,7 @@ final class CollectionCardBrowserController
         isImageOcclusion: imageFieldIndex != null,
         imageFieldIndex: imageFieldIndex,
         noteTypes: _sortedCoreNoteTypes(
-          (await _core.getNotetypeNames()).entries.map(
+          noteTypes.entries.map(
             (type) => NewNoteEditorNoteType(id: type.id, name: type.name),
           ),
         ),
@@ -3975,9 +3984,116 @@ final class CollectionCardBrowserController
       ? collections.pendingCollectionLifecycle
       : null;
 
+  /// Capture Core advisory ownership before any metadata lookup awaits. This
+  /// receipt permits read-only validation, never a new note or a save.
+  NewNoteDuplicateCheck? Function(notetypes_proto.Notetype)?
+  _captureCoreDuplicateCheck({NewNoteEditorDraft? prior}) {
+    if (!collections.coreOwnsCollection ||
+        (prior != null && prior.duplicateCheck?.isCurrent() != true)) {
+      return null;
+    }
+    final backend = collections.coreBackend;
+    final profile = collections.openProfileId;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.coreAdvisoryEpoch;
+    if (backend == null ||
+        profile == null ||
+        (prior != null && !identical(prior.owner, backend))) {
+      return null;
+    }
+    bool current() =>
+        collections.coreOwnsCollection &&
+        collections.openProfileId == profile &&
+        identical(collections.coreBackend, backend) &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.coreAdvisoryEpoch, epoch) &&
+        collections.coreAdvisoryReady;
+    if (!current()) return null;
+
+    return (type) {
+      if (!type.hasConfig()) return null;
+      final id = type.id;
+      final cloze =
+          type.config.kind == notetypes_proto.Notetype_Config_Kind.KIND_CLOZE;
+      final imageOcclusion =
+          type.config.originalStockKind ==
+          notetypes_proto
+              .StockNotetype_OriginalStockKind
+              .ORIGINAL_STOCK_KIND_IMAGE_OCCLUSION;
+      final fields = type.fields;
+      final valid =
+          id != Int64.ZERO &&
+          (type.config.kind ==
+                  notetypes_proto.Notetype_Config_Kind.KIND_NORMAL ||
+              cloze) &&
+          !imageOcclusion &&
+          fields.isNotEmpty &&
+          fields.indexed.every(
+            (entry) =>
+                entry.$2.hasOrd() &&
+                entry.$2.ord.val == entry.$1 &&
+                entry.$2.hasConfig() &&
+                entry.$2.config.hasId() &&
+                entry.$2.config.id != Int64.ZERO,
+          ) &&
+          fields.map((field) => field.config.id).toSet().length ==
+              fields.length &&
+          fields.map((field) => field.name).toSet().length == fields.length;
+      if (!valid || !current()) return null;
+      final fingerprint = List<int>.unmodifiable(type.writeToBuffer());
+      final labels = List<String>.unmodifiable(
+        fields.map((field) => field.name),
+      );
+      final ids = List<Int64>.unmodifiable(
+        fields.map((field) => field.config.id),
+      );
+      return NewNoteDuplicateCheck(
+        provenance: NoteDuplicateProvenance(
+          owner: backend,
+          profileId: profile.value,
+          lifecycle: lifecycle,
+          epoch: epoch,
+          notetypeId: id,
+          isCloze: cloze,
+          isImageOcclusion: false,
+          fieldIds: ids,
+          labels: labels,
+          isCurrent: current,
+        ),
+        changes: collections.coreAdvisoryChanges,
+        check: (supplied) async {
+          final values = List<String>.unmodifiable(supplied);
+          if (!current() || values.length != ids.length) return null;
+          try {
+            return await collections.withCoreCollection((owner, _) async {
+              if (!current() || !identical(owner, backend)) return null;
+              final services = _coreServicesFor(owner);
+              final actual = await services.getNotetype(id);
+              if (!current() ||
+                  actual.id != id ||
+                  !listEquals(actual.writeToBuffer(), fingerprint)) {
+                return null;
+              }
+              final result = await services.checkNoteFields(
+                notes_proto.Note(
+                  id: Int64.ZERO,
+                  notetypeId: id,
+                  fields: values,
+                ),
+              );
+              return current() ? _coreNoteFieldsStatus(result.state) : null;
+            }, exclusive: true);
+          } on Object {
+            if (!current()) return null;
+            rethrow;
+          }
+        },
+      );
+    };
+  }
+
   /// Capture the actual local view before any draft/type lookup awaits.
-  /// Native Core's same-backend replacement boundaries need a separate
-  /// read-view contract; its existing save validation remains unchanged.
+  /// Its existing save validation remains unchanged.
   NewNoteDuplicateCheck? Function(models.Notetype)?
   _captureSqliteDuplicateCheck({NewNoteEditorDraft? prior}) {
     if (collections.coreOwnsCollection ||
@@ -4072,6 +4188,7 @@ final class CollectionCardBrowserController
 
   Future<NewNoteEditorDraft> _newDraft(Int64? sourceType) async {
     final duplicateCheck = _captureSqliteDuplicateCheck();
+    final coreDuplicateCheck = _captureCoreDuplicateCheck();
     final owner = _draftOwner;
     final fieldInputLifecycle = _captureFieldInputLifecycle();
     if (collections.coreOwnsCollection) {
@@ -4098,8 +4215,16 @@ final class CollectionCardBrowserController
       final types = await _core.getNotetypeNames();
       final tags = await _core.getAllTags();
       _checkDraftOwner(owner);
+      final advisory =
+          note.id == Int64.ZERO &&
+              note.notetypeId == notetype.id &&
+              notetype.id == (sourceType ?? defaults.notetypeId) &&
+              note.fields.length == notetype.fields.length
+          ? coreDuplicateCheck?.call(notetype)
+          : null;
       return NewNoteEditorDraft(
         owner: owner,
+        duplicateCheck: advisory,
         stickyFields: {
           for (final field in notetype.fields.indexed)
             if (field.$2.config.sticky) field.$1,
@@ -4121,6 +4246,7 @@ final class CollectionCardBrowserController
           ],
           fieldInputIds: [for (final field in notetype.fields) field.config.id],
           fieldInputLifecycle: fieldInputLifecycle,
+          duplicateProvenance: advisory?.provenance,
           values: note.fields,
           availableTags: tags.vals,
           isCloze:
@@ -5032,6 +5158,7 @@ final class CollectionCardBrowserController
     _checkDraftOwner(owner);
     if (collections.coreOwnsCollection) {
       if (notetypeId == draft.notetypeId) return draft;
+      final duplicateCheck = _captureCoreDuplicateCheck(prior: draft);
       final notetype = await _core.getNotetype(notetypeId);
       final imageFieldIndex = await _imageOcclusionImageFieldIndex(notetype.id);
       final note = await _core.newNote(notetypeId);
@@ -5044,8 +5171,16 @@ final class CollectionCardBrowserController
       final types = await _core.getNotetypeNames();
       final availableTags = await _core.getAllTags();
       _checkDraftOwner(owner);
+      final advisory =
+          note.id == Int64.ZERO &&
+              note.notetypeId == notetypeId &&
+              notetype.id == notetypeId &&
+              note.fields.length == notetype.fields.length
+          ? duplicateCheck?.call(notetype)
+          : null;
       return NewNoteEditorDraft(
         owner: owner,
+        duplicateCheck: advisory,
         stickyFields: {
           for (final field in notetype.fields.indexed)
             if (field.$2.config.sticky) field.$1,
@@ -5067,6 +5202,7 @@ final class CollectionCardBrowserController
           ],
           fieldInputIds: [for (final field in notetype.fields) field.config.id],
           fieldInputLifecycle: fieldInputLifecycle,
+          duplicateProvenance: advisory?.provenance,
           values: note.fields,
           tags: tags,
           availableTags: availableTags.vals,
@@ -5319,6 +5455,24 @@ final class CollectionCardBrowserController
     }
     return _validateSqliteNewNote(_storage, notetypeId, fields);
   }
+
+  NoteFieldsCheckStatus _coreNoteFieldsStatus(
+    note_proto.NoteFieldsCheckResponse_State state,
+  ) => switch (state) {
+    note_proto.NoteFieldsCheckResponse_State.NORMAL =>
+      NoteFieldsCheckStatus.normal,
+    note_proto.NoteFieldsCheckResponse_State.DUPLICATE =>
+      NoteFieldsCheckStatus.duplicate,
+    note_proto.NoteFieldsCheckResponse_State.EMPTY =>
+      NoteFieldsCheckStatus.empty,
+    note_proto.NoteFieldsCheckResponse_State.MISSING_CLOZE =>
+      NoteFieldsCheckStatus.missingCloze,
+    note_proto.NoteFieldsCheckResponse_State.NOTETYPE_NOT_CLOZE =>
+      NoteFieldsCheckStatus.noteTypeNotCloze,
+    note_proto.NoteFieldsCheckResponse_State.FIELD_NOT_CLOZE =>
+      NoteFieldsCheckStatus.fieldNotCloze,
+    _ => NoteFieldsCheckStatus.unrecognized,
+  };
 
   Future<NoteFieldsCheckResult> _validateSqliteNewNote(
     CollectionSqliteStorage storage,

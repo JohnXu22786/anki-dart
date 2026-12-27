@@ -166,54 +166,56 @@ final class CoreCollectionFlows implements BackupHistoryActions {
   ) async {
     _requireAvailable();
     final expectedBackend = collections.coreBackend;
-    await collections.withCoreCollection((backend, collectionPath) async {
-      if (!identical(expectedBackend, backend)) {
-        throw StateError('The active collection changed before restore.');
-      }
-      final backupFolder = await collections
-          .ensureCoreBackupDirectoryForCollection(collectionPath);
-      final expectedPath = path.normalize(selectedBackup.path);
-      final root = path.normalize(backupFolder);
-      final parent = path.dirname(expectedPath);
-      final managed =
-          path.dirname(parent) == root &&
-          RegExp(r'^(automatic|protected|manual-[A-Za-z0-9_-]+)$')
-              .hasMatch(path.basename(parent));
-      if (parent != root && !managed) {
-        throw StateError('The selected backup is not in the active profile.');
-      }
-      final currentHistory = await collections.listCoreBackupsForCollection(
-        collectionPath,
-      );
-      final matchingHistory = currentHistory.where(
-        (entry) =>
-            path.normalize(entry.path) == expectedPath &&
-            entry.size == selectedBackup.size &&
-            entry.modified == selectedBackup.modified,
-      );
-      if (matchingHistory.isEmpty) {
-        throw StateError(
-          'The selected backup changed or is no longer available.',
-        );
-      }
-      final verifiedBackup = matchingHistory.first;
-      await files.withStagedBackupFile(verifiedBackup, (stagedPath) async {
-        if (!await _createBackupWithBackend(
-          backend,
-          collectionPath,
-          force: true,
-        )) {
-          throw StateError('A safety backup could not be created.');
+    await collections.withCoreAdvisoryTransition(() {
+      return collections.withCoreCollection((backend, collectionPath) async {
+        if (!identical(expectedBackend, backend)) {
+          throw StateError('The active collection changed before restore.');
         }
-        await _importCollectionPackageWithBackend(
-          backend,
+        final backupFolder = await collections
+            .ensureCoreBackupDirectoryForCollection(collectionPath);
+        final expectedPath = path.normalize(selectedBackup.path);
+        final root = path.normalize(backupFolder);
+        final parent = path.dirname(expectedPath);
+        final managed =
+            path.dirname(parent) == root &&
+            RegExp(r'^(automatic|protected|manual-[A-Za-z0-9_-]+)$')
+                .hasMatch(path.basename(parent));
+        if (parent != root && !managed) {
+          throw StateError('The selected backup is not in the active profile.');
+        }
+        final currentHistory = await collections.listCoreBackupsForCollection(
           collectionPath,
-          stagedPath,
-          mediaFolder: path.join(path.dirname(stagedPath), 'isolated-media'),
-          mediaDb: path.join(path.dirname(stagedPath), 'isolated-media.db'),
         );
-      });
-    }, exclusive: true);
+        final matchingHistory = currentHistory.where(
+          (entry) =>
+              path.normalize(entry.path) == expectedPath &&
+              entry.size == selectedBackup.size &&
+              entry.modified == selectedBackup.modified,
+        );
+        if (matchingHistory.isEmpty) {
+          throw StateError(
+            'The selected backup changed or is no longer available.',
+          );
+        }
+        final verifiedBackup = matchingHistory.first;
+        await files.withStagedBackupFile(verifiedBackup, (stagedPath) async {
+          if (!await _createBackupWithBackend(
+            backend,
+            collectionPath,
+            force: true,
+          )) {
+            throw StateError('A safety backup could not be created.');
+          }
+          await _importCollectionPackageWithBackend(
+            backend,
+            collectionPath,
+            stagedPath,
+            mediaFolder: path.join(path.dirname(stagedPath), 'isolated-media'),
+            mediaDb: path.join(path.dirname(stagedPath), 'isolated-media.db'),
+          );
+        });
+      }, exclusive: true);
+    });
   }
 
   Future<String> importFile(
@@ -225,32 +227,38 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     final importProfile = collections.openProfileId;
     if (file.name.toLowerCase().endsWith('.colpkg')) {
       onProgress?.call(ImportProgress(completed: 0));
-      await collections.withCoreCollection((backend, collectionPath) async {
-        if (!identical(backend, importBackend) ||
-            collections.openProfileId != importProfile) {
-          throw StateError('The active collection changed. Import was cancelled.');
-        }
-        final captureReopen = collections.captureCommittedImportReopen(backend);
-        CollectionImportCommittedReopenException? committed;
-        try {
-          await files.withStagedImportFile(file, (packagePath) async {
-            try {
-              await _importCollectionPackageWithBackend(
-                backend,
-                collectionPath,
-                packagePath,
-                captureReopen: captureReopen,
-              );
-            } on CollectionImportCommittedReopenException catch (error) {
-              committed = error;
-            }
-          });
-        } on Object {
-          if (committed == null) rethrow;
-        }
-        final recovery = committed;
-        if (recovery != null) throw recovery;
-      }, exclusive: true);
+      await collections.withCoreAdvisoryTransition(() {
+        return collections.withCoreCollection((backend, collectionPath) async {
+          if (!identical(backend, importBackend) ||
+              collections.openProfileId != importProfile) {
+            throw StateError(
+              'The active collection changed. Import was cancelled.',
+            );
+          }
+          final captureReopen = collections.captureCommittedImportReopen(
+            backend,
+          );
+          CollectionImportCommittedReopenException? committed;
+          try {
+            await files.withStagedImportFile(file, (packagePath) async {
+              try {
+                await _importCollectionPackageWithBackend(
+                  backend,
+                  collectionPath,
+                  packagePath,
+                  captureReopen: captureReopen,
+                );
+              } on CollectionImportCommittedReopenException catch (error) {
+                committed = error;
+              }
+            });
+          } on Object {
+            if (committed == null) rethrow;
+          }
+          final recovery = committed;
+          if (recovery != null) throw recovery;
+        }, exclusive: true);
+      });
       onProgress?.call(ImportProgress(completed: 1, total: 1));
       return 'Collection replaced';
     }
@@ -475,44 +483,46 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     required bool legacy,
   }) async {
     _requireAvailable();
-    return collections.withCoreCollection((backend, collectionPath) async {
-      Uint8List? exportedBytes;
-      Object? exportError;
-      StackTrace? exportStackTrace;
-      try {
-        exportedBytes = await files.withTemporaryOutputFile('colpkg', (
-          outPath,
-        ) async {
-          await backend.runServiceMethod(
-            CoreServiceMethod.backendImportExportService,
-            CoreServiceMethod.exportCollectionPackage,
-            io.ExportCollectionPackageRequest(
-              outPath: outPath,
-              includeMedia: includeMedia,
-              legacy: legacy,
-            ).writeToBuffer(),
-          );
-        });
-      } on Object catch (error, stackTrace) {
-        exportError = error;
-        exportStackTrace = stackTrace;
-      }
+    return collections.withCoreAdvisoryTransition(() {
+      return collections.withCoreCollection((backend, collectionPath) async {
+        Uint8List? exportedBytes;
+        Object? exportError;
+        StackTrace? exportStackTrace;
+        try {
+          exportedBytes = await files.withTemporaryOutputFile('colpkg', (
+            outPath,
+          ) async {
+            await backend.runServiceMethod(
+              CoreServiceMethod.backendImportExportService,
+              CoreServiceMethod.exportCollectionPackage,
+              io.ExportCollectionPackageRequest(
+                outPath: outPath,
+                includeMedia: includeMedia,
+                legacy: legacy,
+              ).writeToBuffer(),
+            );
+          });
+        } on Object catch (error, stackTrace) {
+          exportError = error;
+          exportStackTrace = stackTrace;
+        }
 
-      try {
-        await _ensureCoreCollectionOpen(backend, collectionPath);
-      } on Object catch (error, stackTrace) {
-        collections.markCoreCollectionUnavailable();
-        final message = exportError == null
-            ? 'The collection package was created, but the collection could not be reopened: $error'
-            : 'Collection package export failed ($exportError), and reopening the collection also failed ($error).';
-        Error.throwWithStackTrace(StateError(message), stackTrace);
-      }
+        try {
+          await _ensureCoreCollectionOpen(backend, collectionPath);
+        } on Object catch (error, stackTrace) {
+          collections.markCoreCollectionUnavailable();
+          final message = exportError == null
+              ? 'The collection package was created, but the collection could not be reopened: $error'
+              : 'Collection package export failed ($exportError), and reopening the collection also failed ($error).';
+          Error.throwWithStackTrace(StateError(message), stackTrace);
+        }
 
-      if (exportError != null) {
-        Error.throwWithStackTrace(exportError, exportStackTrace!);
-      }
-      return exportedBytes!;
-    }, exclusive: true);
+        if (exportError != null) {
+          Error.throwWithStackTrace(exportError, exportStackTrace!);
+        }
+        return exportedBytes!;
+      }, exclusive: true);
+    });
   }
 
   /// Core takes its open collection out of the backend while exporting a
@@ -660,20 +670,22 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     final local = sync.SyncAuth.fromBuffer(auth.writeToBuffer())
       ..endpoint = await syncTransport(auth.endpoint);
     check();
-    final result = await collections.runCoreServiceMethod(
-      CoreServiceMethod.backendSyncService,
-      CoreServiceMethod.syncCollection,
-      sync.SyncCollectionRequest(
-        auth: local,
-        syncMedia: syncMedia,
-      ).writeToBuffer(),
-      operationKey: 'collectionSync',
-    );
-    final response = sync.SyncCollectionResponse.fromBuffer(result);
-    if (response.hasNewEndpoint() && response.newEndpoint.isNotEmpty) {
-      checkServerResponse(auth.endpoint, response.newEndpoint);
-    }
-    return response;
+    return collections.withCoreAdvisoryTransition(() async {
+      final result = await collections.runCoreServiceMethod(
+        CoreServiceMethod.backendSyncService,
+        CoreServiceMethod.syncCollection,
+        sync.SyncCollectionRequest(
+          auth: local,
+          syncMedia: syncMedia,
+        ).writeToBuffer(),
+        operationKey: 'collectionSync',
+      );
+      final response = sync.SyncCollectionResponse.fromBuffer(result);
+      if (response.hasNewEndpoint() && response.newEndpoint.isNotEmpty) {
+        checkServerResponse(auth.endpoint, response.newEndpoint);
+      }
+      return response;
+    });
   }
 
   Future<void> abortSync() async {
@@ -734,16 +746,18 @@ final class CoreCollectionFlows implements BackupHistoryActions {
     final local = sync.SyncAuth.fromBuffer(auth.writeToBuffer())
       ..endpoint = await syncTransport(auth.endpoint);
     check();
-    await collections.runCoreServiceMethod(
-      CoreServiceMethod.backendSyncService,
-      CoreServiceMethod.fullUploadOrDownload,
-      sync.FullUploadOrDownloadRequest(
-        auth: local,
-        upload: upload,
-        serverUsn: serverUsn,
-      ).writeToBuffer(),
-      operationKey: 'collectionSync',
-    );
+    await collections.withCoreAdvisoryTransition(() {
+      return collections.runCoreServiceMethod(
+        CoreServiceMethod.backendSyncService,
+        CoreServiceMethod.fullUploadOrDownload,
+        sync.FullUploadOrDownloadRequest(
+          auth: local,
+          upload: upload,
+          serverUsn: serverUsn,
+        ).writeToBuffer(),
+        operationKey: 'collectionSync',
+      );
+    });
   }
 }
 

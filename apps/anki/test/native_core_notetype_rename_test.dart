@@ -258,8 +258,9 @@ void main() {
                         throw StateError('Rename stage incomplete: $label'),
                   ),
         );
-        if (result == null)
+        if (result == null) {
           throw tester.takeException() ?? StateError('No receipt: $label');
+        }
         return result;
       }
 
@@ -831,8 +832,9 @@ void main() {
                   : 'Confirmed lost Cloze response',
             );
             for (var j = 0; j < columns.length; j++) {
-              if (j != nameIndex && j != mtimeIndex && j != usnIndex)
+              if (j != nameIndex && j != mtimeIndex && j != usnIndex) {
                 expect(next[j], previous[j]);
+              }
             }
           } else {
             expect(next, previous);

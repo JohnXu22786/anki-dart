@@ -3326,11 +3326,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final originalContent = _content;
     final generation = _generation;
     final editorRoute = ModalRoute.of(context);
-    if (port is! CoreNoteTypeRenamePort ||
-        provenance == null ||
+    if (port is! CoreNoteTypeRenamePort) return;
+    final renamePort = port as CoreNoteTypeRenamePort;
+    if (provenance == null ||
         displayedName == null ||
         originalContent == null ||
-        !port.canRenameCoreNoteType(provenance) ||
+        !renamePort.canRenameCoreNoteType(provenance) ||
         editorRoute?.isCurrent != true) {
       return;
     }
@@ -3353,13 +3354,13 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       _saveError = null;
     });
     try {
-      final target = await port.prepareCoreNoteTypeRename(
+      final target = await renamePort.prepareCoreNoteTypeRename(
         provenance: provenance,
         displayedName: displayedName,
         originalDraft: draft,
         isCurrentEditor: current,
       );
-      if (!current()) return;
+      if (!mounted || !current()) return;
       final navigator = Navigator.of(context, rootNavigator: true);
       late final DialogRoute<CoreNoteTypeRenameReceipt> route;
       route = DialogRoute<CoreNoteTypeRenameReceipt>(
@@ -3769,8 +3770,9 @@ final class _RenameCoreNoteTypeDialogState
                   errorText: fieldError,
                 ),
                 onChanged: (_) {
-                  if (_error != null && _canRetry)
+                  if (_error != null && _canRetry) {
                     setState(() => _error = null);
+                  }
                 },
                 onSubmitted: (_) => unawaited(_submit()),
               ),

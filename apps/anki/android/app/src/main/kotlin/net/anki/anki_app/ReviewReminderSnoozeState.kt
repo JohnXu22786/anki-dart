@@ -511,11 +511,16 @@ internal class ReviewReminderSnoozeState(
         return true
     }
 
-    fun claim(profile: String, reminder: Int, requested: SnoozePending,
-              dartGeneration: Int, actualRule: ReminderRuleSnapshot): Boolean {
-        if (admission(profile, reminder, requested, dartGeneration, actualRule) != SnoozeAdmission.CURRENT) return false
+    fun claimAdmission(profile: String, reminder: Int, requested: SnoozePending,
+                       dartGeneration: Int, actualRule: ReminderRuleSnapshot): SnoozeAdmission {
+        val decision = admission(profile, reminder, requested, dartGeneration, actualRule)
+        if (decision != SnoozeAdmission.CURRENT) return decision
         // Terminal before any later OS post: a crash may lose the post but
         // cannot cause this receipt to deliver twice.
-        return discard(profile, reminder, requested)
+        return if (discard(profile, reminder, requested)) SnoozeAdmission.CURRENT else SnoozeAdmission.STALE
     }
+
+    fun claim(profile: String, reminder: Int, requested: SnoozePending,
+              dartGeneration: Int, actualRule: ReminderRuleSnapshot): Boolean =
+        claimAdmission(profile, reminder, requested, dartGeneration, actualRule) == SnoozeAdmission.CURRENT
 }

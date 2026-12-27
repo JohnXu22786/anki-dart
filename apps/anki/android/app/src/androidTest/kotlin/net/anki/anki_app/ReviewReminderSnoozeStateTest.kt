@@ -129,9 +129,15 @@ class ReviewReminderSnoozeStateTest {
             assertFalse(hasAlarm(port, "B", first))
             assertEquals(SnoozeRequestResult.STALE, records.request("A", 7, visible, 5))
             assertEquals(SnoozeAdmission.NOT_DUE, records.admission("A", 7, first, 1, initial))
+            assertEquals(SnoozeAdmission.NOT_DUE, records.claimAdmission("A", 7, first, 1, initial))
+            assertEquals(first, records.pending("A", 7))
+            assertTrue(hasAlarm(port, "A", first))
             simulatedNow = first.due
             assertEquals(SnoozeAdmission.RECONCILE_RETRY, records.admission("A", 7, first, 2, initial))
             assertFalse(records.claim("A", 7, first, 2, initial))
+            assertEquals(SnoozeAdmission.RECONCILE_RETRY, records.claimAdmission("A", 7, first, 2, initial))
+            assertEquals(first, records.pending("A", 7))
+            assertTrue(hasAlarm(port, "A", first))
             assertEquals(SnoozeAdmission.STALE, records.admission("A", 7, first, 2, rule("A", 3)))
             // Crash after Dart persisted gen2 but before native registration;
             // next unchanged startup advances to gen3 from actual native1.
@@ -176,6 +182,19 @@ class ReviewReminderSnoozeStateTest {
             reopened.restore()
             assertNull(reopened.pending("A", 7))
             assertFalse(hasAlarm(port, "A", outgoing))
+
+            active = "A"
+            generation = 5
+            reopened.configured(initial, null, 4, 5, false)
+            val finalVisible = receipt(5)
+            assertTrue(reopened.recordVisible("A", 7, finalVisible, initial))
+            assertEquals(SnoozeRequestResult.SCHEDULED, reopened.request("A", 7, finalVisible, 5))
+            val typed = reopened.pending("A", 7)!!.also { alarms += it }
+            simulatedNow = typed.due
+            assertEquals(SnoozeAdmission.CURRENT, reopened.claimAdmission("A", 7, typed, 5, initial))
+            assertNull(reopened.pending("A", 7))
+            assertFalse(hasAlarm(port, "A", typed))
+            assertEquals(SnoozeAdmission.STALE, reopened.claimAdmission("A", 7, typed, 5, initial))
         } finally {
             for (alarm in alarms) port.cancel("A", 7, alarm)
             prefs.edit().clear().commit()
@@ -221,6 +240,8 @@ class ReviewReminderSnoozeStateTest {
             writeProfile(profileFile, profileJson("A", version = 2))
             assertNull(ReminderActiveProfile.read(context))
             assertEquals(SnoozeAdmission.PROFILE_UNAVAILABLE, records.fireAdmission("A", 7, originalPending))
+            assertEquals(SnoozeAdmission.PROFILE_UNAVAILABLE, records.claimAdmission("A", 7, originalPending, 1, initial))
+            assertEquals(originalPending, records.pending("A", 7))
             assertTrue(records.retryEvaluation("A", 7, originalPending))
             val first = records.pending("A", 7)!!
             assertEquals(originalPending.token, first.token)

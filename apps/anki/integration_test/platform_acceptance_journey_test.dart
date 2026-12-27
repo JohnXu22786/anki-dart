@@ -203,6 +203,9 @@ void main() {
               fabricated,
               reminder,
               generation,
+              // Deliberately admit the controlled owner: the real native
+              // bridge must reject the fabricated token, not this callback.
+              ownerCurrent: () => true,
             ),
             ReminderSnoozeResult.stale,
           );

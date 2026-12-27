@@ -299,8 +299,9 @@ final class ReviewReminderCoreEvaluator {
         reminder,
         currentGeneration,
       );
-      if (admission != ReminderSnoozeResult.current)
+      if (admission != ReminderSnoozeResult.current) {
         return _snoozeOutcome(admission);
+      }
       if (!liveSnoozeAdmissionCurrent()) return ReviewReminderFireResult.retry;
     } else {
       final deliveredOccurrence =
@@ -396,10 +397,12 @@ final class ReviewReminderCoreEvaluator {
         int method,
         Uint8List request,
       ) {
-        if (snooze == null)
+        if (snooze == null) {
           return runtime.runCoreServiceMethod(service, method, request);
-        if (!snoozeOwnerCurrent())
+        }
+        if (!snoozeOwnerCurrent()) {
           throw StateError('Stale reminder collection');
+        }
         return runtime.withCoreCollection((backend, _) async {
           if (!snoozeOwnerCurrent() || !identical(backend, owner)) {
             throw StateError('Stale reminder collection');
@@ -409,23 +412,26 @@ final class ReviewReminderCoreEvaluator {
             method,
             request,
           );
-          if (!snoozeOwnerCurrent())
+          if (!snoozeOwnerCurrent()) {
             throw StateError('Stale reminder collection');
+          }
           return result;
         }, exclusive: true);
       }
 
       Future<Uint8List> coreDb(Uint8List request) {
         if (snooze == null) return runtime.runCoreDbCommand(request);
-        if (!snoozeOwnerCurrent())
+        if (!snoozeOwnerCurrent()) {
           throw StateError('Stale reminder collection');
+        }
         return runtime.withCoreCollection((backend, _) async {
           if (!snoozeOwnerCurrent() || !identical(backend, owner)) {
             throw StateError('Stale reminder collection');
           }
           final result = await backend.runDbCommand(request);
-          if (!snoozeOwnerCurrent())
+          if (!snoozeOwnerCurrent()) {
             throw StateError('Stale reminder collection');
+          }
           return result;
         }, exclusive: true);
       }
@@ -530,8 +536,9 @@ final class ReviewReminderCoreEvaluator {
           reminder,
           finalGeneration,
         );
-        if (admission != ReminderSnoozeResult.current)
+        if (admission != ReminderSnoozeResult.current) {
           return _snoozeOutcome(admission);
+        }
         final beforePostProfile = await services.profiles.load();
         final beforePostRules = await services.reviewReminders!.load(active.id);
         final beforePostGeneration = int.tryParse(

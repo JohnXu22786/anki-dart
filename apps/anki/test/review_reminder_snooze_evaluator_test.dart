@@ -706,8 +706,9 @@ void main() {
       } finally {
         if (!host.release.isCompleted) host.release.complete();
         final lastRelease = host.finalRelease;
-        if (lastRelease != null && !lastRelease.isCompleted)
+        if (lastRelease != null && !lastRelease.isCompleted) {
           lastRelease.complete();
+        }
         try {
           if (pendingNative.isEmpty) {
             await runtime.close();

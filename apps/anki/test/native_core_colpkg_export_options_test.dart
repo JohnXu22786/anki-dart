@@ -27,6 +27,8 @@ import 'package:anki_backend_protocol/anki/import_export.pb.dart' as archive;
 import 'package:anki_backend_protocol/anki/media.pb.dart' as media;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
+// ignore: implementation_imports
+import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -850,6 +852,7 @@ Map<String, List<String>> _advisoryRawRows(_Fixture fixture) {
     mode: OpenMode.readOnly,
   );
   try {
+    registerUnicaseCollation(db);
     return {
       for (final table in [
         'notes',

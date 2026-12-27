@@ -330,7 +330,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（117）
+## PARTIAL（118）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -439,6 +439,7 @@
 - [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — 重启及安装更新接收器与时区切换不同，后者另见 A23-11
 - [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — Web、Linux、Windows 依赖前台评估。Android 使用 AlarmManager，Apple 按规则分流
 - [A23-17](areas/A23.md) Apple 无条件与条件提醒 — iOS、macOS 指定牌组、阈值大于零或仅未复习时提醒均需前台检查
+- [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — Android 通知新增 5 分钟/1 小时操作，经独立持久化一次性 token、alarm 和 generation 进行准入及消费，不改变常规日程和当天投递标记；对编辑、停用、删除和旧 owner 失效，重试及启动重协调保留原到期边界，当前 profile、规则及集合 epoch 校验；同一提醒只允许一个待补发，新常规通知不替换已有待补发，其余平台通知动作仍待接入；PR #677，formal 52142630276，App job 161234897050（1510 passed / 2 skipped，analyzer clean）：实际 SQLite/Core 复习资格、同 profile ABA、同 backend COLPKG 消耗式导出期间旧回调拒绝和冷重开、真实 12 表及媒体、规则 mutation 和 adapter 标记不变测试通过；Android job 161234897080 API35 两次 APK 构建，原生 instrumentation 9 项通过（含 6 项 snooze 状态及真实 OS NotificationManager、不可变 PendingIntent send、5/60 分钟绝对 due、独立闹钟、早到/重放、失败、取消、重协调受控时钟验证），Flutter 9 项通过（真实 profile DB 路径及 native bridge 未登记 token 拒绝、常规投递标记不变，另 8 项一般验收）；Linux/Windows 各 14 项原生及 8 项一般验收、Web、adapter 625 等 13 项非 Apple 检查通过，iOS/macOS 合并验收时排队；正向 OS→实际 Dart timed callback→补发通知的组合端到端、实际等待 5/60 分钟、普通进程死亡/系统重启/force-stop 各场景、实体设备、其他平台、翻译及完整上游多操作一致性仍待验收；原生正向 OS 测试采用受控 evaluator，真实 SQLite/Core Dart 资格与 Android 负向 bridge 分别验收，未宣称完整一致
 - [A24-03](areas/A24.md) 快速重复答题不产生重复提交或队列/统计偏差 — Flutter 控件、本地 SQLite，以及 Linux、Windows 上真实 Core 的评分响应丢失后界面重试已测；Web、Android、iOS、macOS、真机输入和统计页未计入此次验证。
 - [A24-08](areas/A24.md) 卡片浏览失败展示可理解反馈并允许恢复 — Snackbar/dialog呈现方式及数据库错误包装不同
 - [A24-09](areas/A24.md) 大型卡片集合的列表加载和滚动开销可控 — RecyclerView回收与Flutter lazy list/本地快照成本不同
@@ -450,7 +451,7 @@
 - [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — Flutter 控件的受控历史恢复与搜索竞态已测；真实后端和设备上的查询、选择及持久化仍待验收。
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — Android日志与Dart错误通道、用户反馈方式不同
 
-## MISSING（13）
+## MISSING（12）
 
 - [A13-21](areas/A13.md) 新增字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
 - [A13-22](areas/A13.md) 删除字段 — 共享 Flutter 编辑流程缺入口，底层协议能力另计
@@ -464,4 +465,3 @@
 - [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 共享协议模型 ankidroid_js_api_contract.dart 没有接入复习页面。预览导航不等于方法调用
 - [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — 有独立 SQLite 纯 Dart 内核，但无应用内错误入口，未接 Core/各平台；因此用户功能仍缺失
-- [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — 共享层与 Android 接收器未见对应处理，其他平台需评估通知动作支持

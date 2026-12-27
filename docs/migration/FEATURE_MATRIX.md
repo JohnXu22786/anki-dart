@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 323 · PARTIAL 117 · MISSING 13 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 0 · IMPLEMENTED 323 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -474,7 +474,7 @@ VERIFIED 0 · IMPLEMENTED 323 · PARTIAL 117 · MISSING 13 · BLOCKED 0 · EXCLU
 | [A23-15](areas/A23.md) | 牌组范围提醒可在牌组操作中发起，保存后保持范围一致 | IMPLEMENTED |
 | [A23-16](areas/A23.md) | 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 | PARTIAL |
 | [A23-17](areas/A23.md) | Apple 无条件与条件提醒 | PARTIAL |
-| [A23-18](areas/A23.md) | 通知操作中稍后 5 分钟或 1 小时再提醒 | MISSING |
+| [A23-18](areas/A23.md) | 通知操作中稍后 5 分钟或 1 小时再提醒 | PARTIAL |
 | [A24-01](areas/A24.md) | 复习会话加载/自动推进失败时保存错误并允许恢复 | IMPLEMENTED |
 | [A24-02](areas/A24.md) | 答题提交前失败可重试，提交后失败不重复评分 | IMPLEMENTED |
 | [A24-03](areas/A24.md) | 快速重复答题不产生重复提交或队列/统计偏差 | PARTIAL |

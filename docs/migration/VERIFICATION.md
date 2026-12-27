@@ -330,7 +330,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — 源码存在释放调用，未测反复打开关闭
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — 局部加载/投影测试可验证变换，不能证明Core提交与页面刷新端到端一致
 
-## PARTIAL（117）
+## PARTIAL（118）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — deck_picker_screen_test.dart 覆盖牌组操作，未见独立概览流验证
@@ -442,6 +442,7 @@
 - [A23-09](areas/A23.md) 重启、系统时区变更或应用恢复时重建/协调已存闹钟 — review_reminder_service_test.dart startup detects revoked delivery without replacing a live alarm on retry，重启接收器待测
 - [A23-16](areas/A23.md) 桌面、Web等缺少原生定时能力时明确告知提醒仅前台可用或不支持 — review_reminder_service_test.dart notification adapter localizes platform availability and errors
 - [A23-17](areas/A23.md) Apple 无条件与条件提醒 — review_reminder_service_test.dart Darwin checks conditional rules in foreground and schedules simple rules
+- [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — Android 通知新增 5 分钟/1 小时操作，经独立持久化一次性 token、alarm 和 generation 进行准入及消费，不改变常规日程和当天投递标记；对编辑、停用、删除和旧 owner 失效，重试及启动重协调保留原到期边界，当前 profile、规则及集合 epoch 校验；同一提醒只允许一个待补发，新常规通知不替换已有待补发，其余平台通知动作仍待接入；PR #677，formal 52142630276，App job 161234897050（1510 passed / 2 skipped，analyzer clean）：实际 SQLite/Core 复习资格、同 profile ABA、同 backend COLPKG 消耗式导出期间旧回调拒绝和冷重开、真实 12 表及媒体、规则 mutation 和 adapter 标记不变测试通过；Android job 161234897080 API35 两次 APK 构建，原生 instrumentation 9 项通过（含 6 项 snooze 状态及真实 OS NotificationManager、不可变 PendingIntent send、5/60 分钟绝对 due、独立闹钟、早到/重放、失败、取消、重协调受控时钟验证），Flutter 9 项通过（真实 profile DB 路径及 native bridge 未登记 token 拒绝、常规投递标记不变，另 8 项一般验收）；Linux/Windows 各 14 项原生及 8 项一般验收、Web、adapter 625 等 13 项非 Apple 检查通过，iOS/macOS 合并验收时排队；正向 OS→实际 Dart timed callback→补发通知的组合端到端、实际等待 5/60 分钟、普通进程死亡/系统重启/force-stop 各场景、实体设备、其他平台、翻译及完整上游多操作一致性仍待验收；原生正向 OS 测试采用受控 evaluator，真实 SQLite/Core Dart 资格与 Android 负向 bridge 分别验收，未宣称完整一致
 - [A24-03](areas/A24.md) 快速重复答题不产生重复提交或队列/统计偏差 — [`e5e7ac1` 两条实际 SQLite 用例](https://github.com/JohnXu22786/anki-dart/actions/runs/50397190339/job/155490124694)：点 Easy 后在写回等待期间发送 Good 快捷键并推进时钟越过 Hard 期限；另在提交后让下一张卡渲染失败，修复夹具后点重试。两例关闭并重开数据库后均只有一条评分记录，首卡 reps 仅加一，次卡未变且队列剩一张新卡。
 - [A24-03](areas/A24.md) Core 已提交评分但测试丢弃成功响应 — `Reviewer retry does not replay a committed native rating` 在 [Linux](https://github.com/JohnXu22786/anki-dart/actions/runs/50559024516/job/156005055375)、[Windows](https://github.com/JohnXu22786/anki-dart/actions/runs/50559024516/job/156005055535) 及 [Flutter 应用测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50559024516/job/156005055299) 运行（`434be7877973eae0f1d8b67125cab8731be365c5`）。真实 Reviewer 对普通卡提交 Easy；测试在真实 Core 成功返回后丢弃一次响应，随后点击出错卡片界面内的重试按钮。仅发出一次评分调用，随后显示另一张未评分的卡。关闭原 runtime 后用新 runtime 重开同一路径，首卡 reps 加一、次卡不变；再次关闭后用 SQLite 只读核对，评分日志恰有一条首卡 Easy。未模拟实际网络故障，不代表进程重启、过滤牌组、统计页或 Android、iOS、macOS、Web 验证。
 - [A24-08](areas/A24.md) 卡片浏览失败展示可理解反馈并允许恢复 — card_browser_screen_test.dart:1544、1608、2076 保存搜索、查询及批量撤销失败路径
@@ -454,7 +455,7 @@
 - [A24-16](areas/A24.md) 异步搜索与选择变化不展示过期卡片结果 — [`4818a28b` Flutter 应用测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50808786326/job/156801248833) 中六条 `card_browser_screen_test.dart` 用例通过：迟到的历史恢复不能覆盖新提交查询、同一界面换控制器后的新选区或已确认换牌组；过期错误不掩盖新查询失败，当前错误仍可见；编辑历史时仅把实际换行平铺为空格，并保留字面反斜杠。测试使用受控控制器，没有验证真实 Core、SQLite 或 Web 的并发和持久化。
 - [A24-17](areas/A24.md) 错误上报保留诊断信息且不泄露卡片私密内容 — 可定位错误保存及捕获路径；未核验日志过滤和遥测隐私策略
 
-## MISSING（13）
+## MISSING（12）
 
 - [A13-21](areas/A13.md) 新增字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
 - [A13-22](areas/A13.md) 删除字段 — 反查 apps/anki/lib 的模板保存与 sortFieldIdx 读取，未发现可触发此操作的控件
@@ -468,4 +469,3 @@
 - [A14-22](areas/A14.md) 卡片脚本 API · 翻面与评分 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 静态核对方法名及页面桥接，未执行卡片脚本
 - [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — [SQLite CI 作业](https://github.com/JohnXu22786/anki-dart/actions/runs/50470285239/job/155729566741) 通过 `collection_recovery_test.dart` 的 `reopens recovered snapshot with all collection records preserved` 用例：仅破坏关闭的临时 schema-11 副本索引，`quick_check` 返回 `[ok]`，`integrity_check` 返回 `[row 1 missing from index ix_notes_usn]`。恢复副本独立存在，只读重开后完整性检查通过，`col/notes/cards/revlog/graves` 全行全列与基线一致；健康原件和损坏输入的字节均不变，健康库被拒绝且不生成恢复文件。仅验证隔离内核，未验证用户入口、Core、媒体或平台端到端恢复，状态仍为 MISSING。
-- [A23-18](areas/A23.md) 通知操作中稍后 5 分钟或 1 小时再提醒 — 检索 apps/anki/lib 和 android/app/src/main 未见 snooze，点击路由测试未覆盖延迟投递

@@ -3399,6 +3399,13 @@ void main() {
           of: chart,
           matching: find.text('${strings.statisticsReviewTimeGraph}: 125 ms'),
         ),
+        findsNWidgets(2),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('local-review-kind-learning')),
+          matching: find.text('${strings.statisticsReviewTimeGraph}: 125 ms'),
+        ),
         findsOneWidget,
       );
       final older = find.byKey(const ValueKey('local-review-day--1'));
@@ -3414,7 +3421,16 @@ void main() {
             '${strings.statisticsReviewTimeGraph}: 1 min 0.999 s',
           ),
         ),
-        findsWidgets,
+        findsNWidgets(2),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('local-review-kind-mature')),
+          matching: find.text(
+            '${strings.statisticsReviewTimeGraph}: 1 min 0.999 s',
+          ),
+        ),
+        findsOneWidget,
       );
       final absent = find.byKey(const ValueKey('local-review-day--2'));
       await tester.ensureVisible(absent);

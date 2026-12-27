@@ -27,6 +27,13 @@ import 'package:anki_app/l10n/app_localization_delegates.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/reviewer_screen.dart';
 import 'package:anki_app/study_preferences.dart';
+import 'package:anki_app/profile_manager.dart';
+import 'package:anki_app/shared_profile_runtime.dart';
+import 'package:anki_app/review_reminder_background.dart';
+import 'package:anki_app/review_reminder_notifications.dart';
+import 'package:anki_app/review_reminder_service.dart';
+import 'package:anki_dart/anki_dart.dart'
+    show ReviewReminder, ReviewReminderId, ReviewReminderTime;
 import 'package:anki_backend_protocol/anki/backend.pb.dart' show BackendInit;
 import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as deck_config;
@@ -41,6 +48,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -98,6 +106,120 @@ except sqlite3.OperationalError as error:
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'Android reminder profile store and production native snooze bridge reject an unarmed receipt',
+    (tester) async {
+      if (!Platform.isAndroid) return;
+      final result = await tester.runAsync(() async {
+        final repository = SharedProfileRuntime(
+          SharedPreferencesKeyValueStore(SharedPreferencesAsync()),
+        );
+        final profile = (await ProfileManager(
+          repository,
+        ).initializeActiveProfile()).active!.id;
+        final support = await getApplicationSupportDirectory();
+        final file = File(path.join(support.path, 'profiles.sqlite3'));
+        expect(await file.exists(), isTrue);
+        final before = await file.readAsBytes();
+        const channel = MethodChannel('net.anki/review_reminders_background');
+        Future<bool?> verify(String directory, String id) =>
+            channel.invokeMethod<bool>('verifySnoozeProfileStore', {
+              'profileSupportDirectory': directory,
+              'profileId': id,
+            });
+        expect(await verify(support.path, profile.value), isTrue);
+        expect(
+          await verify(
+            path.join(support.path, 'wrong-directory'),
+            profile.value,
+          ),
+          isFalse,
+        );
+        expect(await verify(support.path, '${profile.value}-wrong'), isFalse);
+        expect(await file.readAsBytes(), before);
+
+        // A real Android adapter registers the ordinary alarm against the exact
+        // actual profile store and posts an eligible notification. A fabricated
+        // snooze token cannot bypass its normal day marker in the native bridge.
+        final preferences = SharedPreferencesAsync();
+        var id =
+            0x3f000000 | (DateTime.now().millisecondsSinceEpoch & 0x00ffffff);
+        while (await preferences.getString(
+              reviewReminderGenerationKey(profile.value, id),
+            ) !=
+            null) {
+          id++;
+        }
+        final generationKey = reviewReminderGenerationKey(profile.value, id);
+        final deliveredKey = reviewReminderDeliveredGenerationKey(
+          profile.value,
+          id,
+        );
+        final dayKey = '$deliveredKey.local-day';
+        final adapter = LocalReviewReminderNotifications();
+        final reminder = ReviewReminder.createReviewReminder(
+          id: ReviewReminderId(id),
+          time: ReviewReminderTime(hour: 8, minute: 0),
+          latestNotifTime: BigInt.zero,
+          profileID: profile.value,
+        );
+        try {
+          expect(await adapter.notificationsEnabled(), isTrue);
+          await adapter.schedule(profile.value, reminder);
+          final generation = int.parse(
+            (await preferences.getString(generationKey))!,
+          );
+          final occurrence = DateTime.now().millisecondsSinceEpoch;
+          expect(
+            await adapter.showEvaluated(
+              profileId: profile.value,
+              reminder: reminder,
+              generation: generation,
+              occurrenceAtMillis: occurrence,
+            ),
+            isTrue,
+          );
+          final day = await preferences.getString(dayKey);
+          final delivered = await preferences.getString(deliveredKey);
+          expect(day, isNotNull);
+          expect(delivered, '$generation:$occurrence');
+          final fabricated = ReviewReminderSnoozeRequest.parse({
+            'profileId': profile.value,
+            'reminderId': id,
+            'generation': generation,
+            'occurrenceAtMillis': occurrence,
+            'snoozeToken': '00000000-0000-4000-8000-000000000001',
+            'snoozeAttempt': 0,
+            'snoozeDueAtMillis': occurrence,
+            'snoozeOriginalDueAtMillis': occurrence,
+          })!;
+          expect(
+            await adapter.validateSnoozed(fabricated, reminder, generation),
+            ReminderSnoozeResult.stale,
+          );
+          expect(
+            await adapter.showSnoozedEvaluated(
+              fabricated,
+              reminder,
+              generation,
+            ),
+            ReminderSnoozeResult.stale,
+          );
+          expect(await preferences.getString(deliveredKey), delivered);
+          expect(await preferences.getString(dayKey), day);
+          expect(await file.readAsBytes(), before);
+        } finally {
+          await adapter.cancel(profile.value, reminder.id);
+          await preferences.remove(generationKey);
+          await preferences.remove(deliveredKey);
+          await preferences.remove(dayKey);
+        }
+        return true;
+      });
+      expect(result, isTrue);
+    },
+  );
 
   testWidgets('COLPKG cancel leaves both profiles intact after reopen', (
     tester,

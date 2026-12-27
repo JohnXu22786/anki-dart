@@ -226,7 +226,41 @@ class MainActivity : FlutterActivity() {
                     result.error("reminder_delivery_failed", error.message, null)
                 }
             }
+            "invalidateSnooze" -> {
+                val request = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
+                try {
+                    result.success(ReviewReminderAlarms.invalidateSnooze(this, request))
+                } catch (error: Throwable) {
+                    result.error("reminder_snooze_invalidation_failed", error.message, null)
+                }
+            }
+            "validateSnooze" -> {
+                val request = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
+                try {
+                    result.success(ReviewReminderAlarms.validateSnooze(this, request))
+                } catch (error: Throwable) {
+                    result.error("reminder_snooze_validation_failed", error.message, null)
+                }
+            }
+            "deliverSnoozed" -> {
+                val request = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
+                try {
+                    result.success(ReviewReminderAlarms.deliverSnoozed(this, request))
+                } catch (error: Throwable) {
+                    result.error("reminder_snooze_delivery_failed", error.message, null)
+                }
+            }
             "takeReminderTap" -> result.success(takePendingReminderTap())
+            // Verifies the actual Dart path-provider/application profile
+            // mapping without exposing the database path or profile contents.
+            "verifySnoozeProfileStore" -> {
+                val args = call.arguments as? Map<*, *>
+                val support = args?.get("profileSupportDirectory") as? String
+                val profile = args?.get("profileId") as? String
+                result.success(support != null && profile != null &&
+                    ReminderActiveProfile.matchesSupportPath(this, support) &&
+                    ReminderActiveProfile.read(this) == profile)
+            }
             "schedule" -> {
                 val args = call.arguments as? Map<*, *> ?: run {
                     result.error("invalid_arguments", "Missing reminder schedule arguments", null)
@@ -246,9 +280,13 @@ class MainActivity : FlutterActivity() {
                     return
                 }
                 try {
-                    ReviewReminderAlarms.schedule(
+                    ReviewReminderAlarms.scheduleConfigured(
                         this, profileId, reminderId, generation, atMillis,
-                        hour = hour, minute = minute,
+                        hour, minute,
+                        (args["previousGeneration"] as? Number)?.toInt(),
+                        args["snoozeRule"] as? String,
+                        args["snoozeReconcile"] == true,
+                        args["profileSupportDirectory"] as? String,
                     )
                     result.success(null)
                 } catch (error: Throwable) {

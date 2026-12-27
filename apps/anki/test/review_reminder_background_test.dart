@@ -67,7 +67,7 @@ void main() {
     expect(reviewReminderDecksServiceId, 7);
     expect(reviewReminderDeckTreeMethodId, 4);
     expect(reviewReminderSchedulerServiceId, 13);
-    expect(reviewReminderTimingTodayMethodId, 2);
+    expect(reviewReminderTimingTodayMethodId, 5);
   });
 
   test('global due total sums only top-level aggregates once', () {

@@ -4,6 +4,7 @@
  */
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
@@ -57,6 +58,77 @@ void main() {
     notifications = _FakeNotifications();
     service = ReviewReminderService(store, notifications);
   });
+
+  test(
+    'Android rule fingerprint contains all exact stable equality fields',
+    () {
+      final reminder = ReviewReminder.createReviewReminder(
+        id: ReviewReminderId(12),
+        time: ReviewReminderTime(hour: 8, minute: 15),
+        latestNotifTime: BigInt.from(7),
+        scope: DeckSpecificReminderScope(BigInt.parse('9007199254740993')),
+        cardTriggerThreshold: ReviewReminderCardTriggerThreshold(2),
+        profileID: profile.value,
+        onlyNotifyIfNoReviews: true,
+      );
+      final wire = reviewReminderRuleSnapshot(reminder);
+      expect(jsonDecode(wire), [
+        1,
+        profile.value,
+        12,
+        'deck',
+        '9007199254740993',
+        8,
+        15,
+        2,
+        true,
+        '7',
+        true,
+      ]);
+      reminder.enabled = false;
+      expect(reviewReminderRuleSnapshot(reminder), isNot(wire));
+      reminder.enabled = true;
+      expect(reviewReminderRuleSnapshot(reminder), wire);
+      reminder.updateLatestNotifTime(currentTimestamp: BigInt.from(8));
+      expect(reviewReminderRuleSnapshot(reminder), isNot(wire));
+    },
+  );
+
+  test(
+    'only exact same active startup passes snooze reconciliation mode',
+    () async {
+      final adapter = _ReconcileNotifications();
+      final real = ReviewReminderService(store, adapter);
+      final first = _reminder(profile, 5, const GlobalReminderScope());
+      final second = _reminder(otherProfile, 5, const GlobalReminderScope());
+      await real.save(profile, first);
+      await real.save(otherProfile, second);
+      expect(adapter.reconciliations, isEmpty);
+      await real.reconcileProfileChange(
+        previousProfile: null,
+        activeProfile: profile,
+      );
+      expect(adapter.reconciliations, [(profile.value, false)]);
+      final restarted = ReviewReminderService(store, adapter);
+      await restarted.reconcileProfileChange(
+        previousProfile: null,
+        activeProfile: profile,
+      );
+      expect(adapter.reconciliations.last, (profile.value, true));
+      await restarted.save(profile, first);
+      expect(adapter.reconciliations, hasLength(2));
+      await restarted.reconcileProfileChange(
+        previousProfile: profile,
+        activeProfile: otherProfile,
+      );
+      expect(adapter.reconciliations.last, (otherProfile.value, false));
+      await restarted.reconcileProfileChange(
+        previousProfile: otherProfile,
+        activeProfile: profile,
+      );
+      expect(adapter.reconciliations.last, (profile.value, false));
+    },
+  );
 
   testWidgets('Android resume observes a changed scheduling zone', (tester) async {
     const channel = MethodChannel('flutter_timezone');
@@ -681,6 +753,139 @@ void main() {
       expect(calls.single.arguments, contains('atMillis'));
     },
   );
+
+  test('Android snooze adapter never writes daily markers or falls back on reconciliation', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    final previous = SharedPreferencesAsyncPlatform.instance;
+    final generationKey = reviewReminderGenerationKey(profile.value, 93);
+    final deliveredKey =
+        'anki.review-reminders.${profile.value}.93.delivered-generation';
+    final dayKey = '$deliveredKey.local-day';
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData({
+          generationKey: '4',
+          deliveredKey: '4:123456',
+          dayKey: '2026-12-27',
+        });
+    const background = MethodChannel('net.anki/review_reminders_background');
+    const plugin = MethodChannel('dexterous.com/flutter/local_notifications');
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      plugin,
+      (call) async => call.method == 'areNotificationsEnabled' ? true : null,
+    );
+    messenger.setMockMethodCallHandler(background, (call) async {
+      calls.add(call);
+      final args = call.arguments as Map;
+      if (call.method == 'validateSnooze') {
+        return args['currentGeneration'] == 4 ? 'CURRENT' : 'RECONCILE_RETRY';
+      }
+      if (call.method == 'deliverSnoozed') return 'DELIVERED';
+      if (call.method == 'invalidateSnooze') return true;
+      throw StateError('Unexpected daily delivery or scheduling');
+    });
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      SharedPreferencesAsyncPlatform.instance = previous;
+      messenger.setMockMethodCallHandler(plugin, null);
+      messenger.setMockMethodCallHandler(background, null);
+    });
+    final adapter = LocalReviewReminderNotifications(
+      initializePlugin: () async {},
+      backgroundChannel: background,
+    );
+    final rule = _reminder(profile, 93, const GlobalReminderScope());
+    final request = ReviewReminderSnoozeRequest.parse({
+      'profileId': profile.value,
+      'reminderId': 93,
+      'generation': 4,
+      'occurrenceAtMillis': 123456,
+      'snoozeToken': '00000000-0000-4000-8000-000000000001',
+      'snoozeAttempt': 0,
+      'snoozeDueAtMillis': 123456,
+      'snoozeOriginalDueAtMillis': 123456,
+    })!;
+    expect(
+      await adapter.validateSnoozed(request, rule, 4),
+      ReminderSnoozeResult.current,
+    );
+    expect(
+      await adapter.showSnoozedEvaluated(
+        request,
+        rule,
+        4,
+        ownerCurrent: () => true,
+      ),
+      ReminderSnoozeResult.delivered,
+    );
+    expect(calls.map((call) => call.method), [
+      'validateSnooze',
+      'deliverSnoozed',
+    ]);
+    expect(
+      calls.last.arguments,
+      containsPair('snoozeRule', reviewReminderRuleSnapshot(rule)),
+    );
+    expect(calls.last.arguments, containsPair('snoozeToken', request.token));
+    final preferences = SharedPreferencesAsync();
+    expect(await preferences.getString(deliveredKey), '4:123456');
+    expect(await preferences.getString(dayKey), '2026-12-27');
+    await preferences.setString(generationKey, '5');
+    expect(
+      await adapter.showSnoozedEvaluated(
+        request,
+        rule,
+        4,
+        ownerCurrent: () => true,
+      ),
+      ReminderSnoozeResult.reconcilePending,
+    );
+    expect(calls.last.method, 'validateSnooze');
+    expect(calls.last.arguments, containsPair('currentGeneration', 5));
+    expect(
+      calls.where((call) => call.method == 'deliverSnoozed'),
+      hasLength(1),
+    );
+    expect(await preferences.getString(deliveredKey), '4:123456');
+    expect(await preferences.getString(dayKey), '2026-12-27');
+    await adapter.invalidateSnoozeBeforeMutation(profile.value, rule.id);
+    expect(calls.last.method, 'invalidateSnooze');
+    expect(calls.last.arguments, {
+      'profileId': profile.value,
+      'reminderId': 93,
+    });
+    expect(await preferences.getString(generationKey), '5');
+    expect(await preferences.getString(deliveredKey), '4:123456');
+    expect(await preferences.getString(dayKey), '2026-12-27');
+    expect(
+      await adapter.showSnoozedEvaluated(
+        request,
+        rule,
+        5,
+        ownerCurrent: () => false,
+      ),
+      ReminderSnoozeResult.retry,
+    );
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    expect(
+      await adapter.validateSnoozed(request, rule, 5),
+      ReminderSnoozeResult.stale,
+    );
+    expect(
+      await adapter.showSnoozedEvaluated(
+        request,
+        rule,
+        5,
+        ownerCurrent: () => true,
+      ),
+      ReminderSnoozeResult.stale,
+    );
+    expect(calls, hasLength(4));
+  });
 
   test(
     'eligible Android delivery uses the existing reminder tap route',
@@ -1698,6 +1903,21 @@ final class _FakeNotifications implements ReviewReminderNotifications {
     required int generation,
     required int occurrenceAtMillis,
   }) async => true;
+}
+
+final class _ReconcileNotifications extends _FakeNotifications
+    implements ReminderScheduleReconciliation {
+  final reconciliations = <(String, bool)>[];
+
+  @override
+  Future<void> reconcileSchedule(
+    String profileId,
+    ReviewReminder reminder, {
+    required bool unchangedActiveProfile,
+  }) {
+    reconciliations.add((profileId, unchangedActiveProfile));
+    return schedule(profileId, reminder);
+  }
 }
 
 final class _LocalizedReminderStrings extends AppLocalizationsEn {

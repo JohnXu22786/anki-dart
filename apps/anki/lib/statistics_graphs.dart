@@ -7,7 +7,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:anki_backend_protocol/anki/stats.pb.dart'
-    show GraphPreferences_Weekday;
+    show
+        GraphPreferences_Weekday,
+        GraphsResponse_ReviewCountsAndTimes,
+        GraphsResponse_ReviewCountsAndTimes_Reviews;
 
 enum StatisticsSearchGraph {
   added,
@@ -394,6 +397,238 @@ final class _LocalStatisticsReviewCalendarState
 }
 
 /// Scrollable Core data bars that preserve each source bucket and its value.
+/// Preserve exact milliseconds and the report's five distinct review kinds.
+enum LocalReviewKind { learning, relearning, young, mature, filtered }
+
+int _reviewKindValue(
+  GraphsResponse_ReviewCountsAndTimes_Reviews value,
+  LocalReviewKind kind,
+) => switch (kind) {
+  LocalReviewKind.learning => value.learn,
+  LocalReviewKind.relearning => value.relearn,
+  LocalReviewKind.young => value.young,
+  LocalReviewKind.mature => value.mature,
+  LocalReviewKind.filtered => value.filtered,
+};
+
+final class LocalReviewDay {
+  const LocalReviewDay(this.offset, this.counts, this.times);
+  final int offset;
+  final Map<LocalReviewKind, int>? counts;
+  final Map<LocalReviewKind, int>? times;
+
+  int? get totalCount => counts?.values.fold<int>(0, (sum, n) => sum + n);
+  int? get totalMillis => times?.values.fold<int>(0, (sum, n) => sum + n);
+}
+
+List<LocalReviewDay> localReviewDays(
+  GraphsResponse_ReviewCountsAndTimes reviews,
+) {
+  Map<LocalReviewKind, int>? extract(
+    GraphsResponse_ReviewCountsAndTimes_Reviews? entry,
+  ) {
+    if (entry == null) return null;
+    final fields = {
+      for (final kind in LocalReviewKind.values)
+        kind: _reviewKindValue(entry, kind),
+    };
+    // Malformed negative values are unavailable rather than false zero.
+    if (fields.values.any((value) => value < 0)) return null;
+    return Map.unmodifiable(fields);
+  }
+
+  final offsets = {...reviews.count.keys, ...reviews.time.keys}.toList()
+    ..sort();
+  return List.unmodifiable([
+    for (final offset in offsets)
+      LocalReviewDay(
+        offset,
+        extract(reviews.count[offset]),
+        extract(reviews.time[offset]),
+      ),
+  ]);
+}
+
+/// Human-readable units with no rounding; even a subsecond answer remains
+/// distinct from zero. The exact raw millisecond value is also in tooltips.
+String localReviewDuration(int? millis) {
+  if (millis == null || millis < 0) return '—';
+  if (millis < 1000) return '$millis ms';
+  final seconds = (millis ~/ 1000) % 60;
+  final minutes = (millis ~/ 60000) % 60;
+  final hours = millis ~/ 3600000;
+  final fraction = millis % 1000;
+  return [
+    if (hours != 0) '$hours h',
+    if (minutes != 0 || hours != 0) '$minutes min',
+    '$seconds${fraction == 0 ? '' : '.${fraction.toString().padLeft(3, '0')}'} s',
+  ].join(' ');
+}
+
+/// Local-only finite-range time bars. Choosing a day changes the detail
+/// within this card; it never dispatches a Browser search.
+final class LocalStatisticsDailyReviews extends StatefulWidget {
+  const LocalStatisticsDailyReviews({
+    required this.days,
+    required this.timeTitle,
+    required this.countTitle,
+    required this.kindLabels,
+    required this.dayLabel,
+    required this.emptyLabel,
+    required this.unavailableLabel,
+    super.key,
+  });
+
+  final List<LocalReviewDay> days;
+  final String timeTitle;
+  final String countTitle;
+  final Map<LocalReviewKind, String> kindLabels;
+  final String Function(int) dayLabel;
+  final String emptyLabel;
+  final String unavailableLabel;
+
+  @override
+  State<LocalStatisticsDailyReviews> createState() =>
+      _LocalStatisticsDailyReviewsState();
+}
+
+final class _LocalStatisticsDailyReviewsState
+    extends State<LocalStatisticsDailyReviews> {
+  int? _selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = widget.days;
+    final selected = days.isEmpty
+        ? null
+        : days.firstWhere(
+            (day) => day.offset == _selected,
+            orElse: () => days.last,
+          );
+    final maxMillis = days.fold<int>(
+      0,
+      (max, day) => math.max(max, day.totalMillis ?? 0),
+    );
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      key: const ValueKey('local-daily-review-activity'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.timeTitle, style: textTheme.titleMedium),
+            if (selected == null)
+              Text(widget.emptyLabel)
+            else ...[
+              if (days.every((day) => day.totalMillis == null))
+                Text(widget.unavailableLabel),
+              const SizedBox(height: 8),
+              // History is limited to the selected finite report range.
+              // Horizontal scrolling preserves the actual chronological keys.
+              SizedBox(
+                height: 126,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  itemCount: days.length,
+                  itemBuilder: (context, index) {
+                    final day = days[days.length - 1 - index];
+                    final millis = day.totalMillis;
+                    final label = widget.dayLabel(day.offset);
+                    final value = localReviewDuration(millis);
+                    final tooltip =
+                        '$label: $value${millis != null && millis >= 1000 ? ' ($millis ms)' : ''}';
+                    return Tooltip(
+                      message: tooltip,
+                      child: Semantics(
+                        button: true,
+                        selected: day.offset == selected.offset,
+                        label: '${widget.timeTitle}, $tooltip',
+                        child: InkWell(
+                          key: ValueKey('local-review-day-${day.offset}'),
+                          onTap: () => setState(() => _selected = day.offset),
+                          child: SizedBox(
+                            width: 76,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                if (millis != null)
+                                  Container(
+                                    width: 22,
+                                    height: maxMillis == 0
+                                        ? 2
+                                        : math
+                                              .max(2, 86 * millis / maxMillis)
+                                              .toDouble(),
+                                    color: day.offset == selected.offset
+                                        ? colors.primary
+                                        : colors.secondary,
+                                  )
+                                else
+                                  const Icon(Icons.help_outline, size: 16),
+                                const SizedBox(height: 4),
+                                SizedBox(
+                                  height: 28,
+                                  width: 72,
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        label,
+                                        style: textTheme.labelSmall,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                widget.dayLabel(selected.offset),
+                style: textTheme.titleSmall,
+              ),
+              Text('${widget.countTitle}: ${selected.totalCount ?? '—'}'),
+              Text(
+                '${widget.timeTitle}: ${localReviewDuration(selected.totalMillis)}',
+              ),
+              const Divider(),
+              for (final kind in LocalReviewKind.values)
+                Padding(
+                  key: ValueKey('local-review-kind-${kind.name}'),
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.kindLabels[kind]!,
+                        style: textTheme.titleSmall,
+                      ),
+                      Text(
+                        '${widget.countTitle}: ${selected.counts?[kind] ?? '—'}',
+                      ),
+                      Text(
+                        '${widget.timeTitle}: ${localReviewDuration(selected.times?[kind])}',
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 final class StatisticsBarChart extends StatelessWidget {
   const StatisticsBarChart({
     required this.title,

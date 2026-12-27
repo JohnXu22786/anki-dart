@@ -39,6 +39,80 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test('daily local count and elapsed milliseconds use existing finite eligibility and day boundaries', () {
+    const day = 86400;
+    const cutoff = 800 * day;
+    int start(int days) => (cutoff - days * day) * 1000;
+    models.RevlogEntry event(
+      int id,
+      int millis,
+      models.RevlogReviewKind kind, {
+      int rating = 3,
+      int last = 21,
+    }) => models.RevlogEntry(
+      id: models.RevlogId(Int64(id)),
+      buttonChosen: rating,
+      takenMillis: millis,
+      reviewKind: kind,
+      lastInterval: last,
+    );
+    final rows = [
+      event(start(0) - 1, 125, models.RevlogReviewKind.learning),
+      event(start(0) - 2, 1250, models.RevlogReviewKind.review, last: 20),
+      event(start(0) - 3, 60999, models.RevlogReviewKind.review),
+      event(start(1), 0, models.RevlogReviewKind.relearning),
+      event(start(1) - 1, 15, models.RevlogReviewKind.filtered),
+      event(start(8), 250, models.RevlogReviewKind.review),
+      event(start(8) - 1, 500, models.RevlogReviewKind.review),
+      event(start(366), 999, models.RevlogReviewKind.review),
+      event(start(366) - 1, 1000, models.RevlogReviewKind.review),
+      event(start(0), 999999, models.RevlogReviewKind.review),
+      event(start(0) + 1, 999999, models.RevlogReviewKind.review),
+      event(start(0) - 4, 999999, models.RevlogReviewKind.manual),
+      event(start(0) - 5, 999999, models.RevlogReviewKind.rescheduled),
+      event(start(0) - 6, 999999, models.RevlogReviewKind.review, rating: 0),
+      event(start(0) - 7, 999999, models.RevlogReviewKind.review, rating: 5),
+    ];
+    GraphsResponse report(int days) => localStatisticsReport(
+      rows,
+      now: DateTime.utc(2026),
+      nextDayAt: cutoff,
+      localOffsetSeconds: 0,
+      days: days,
+    );
+    Map<int, List<int>> project(
+      GraphsResponse response, {
+      required bool time,
+    }) => {
+      for (final entry
+          in (time ? response.reviews.time : response.reviews.count).entries)
+        entry.key: [
+          entry.value.learn,
+          entry.value.relearn,
+          entry.value.young,
+          entry.value.mature,
+          entry.value.filtered,
+        ],
+    };
+    final week = report(7);
+    expect(project(week, time: false), {
+      0: [1, 0, 1, 1, 0],
+      -1: [0, 1, 0, 0, 1],
+      -8: [0, 0, 0, 1, 0],
+    });
+    expect(project(week, time: true), {
+      0: [125, 0, 1250, 60999, 0],
+      -1: [0, 0, 0, 0, 15],
+      -8: [0, 0, 0, 250, 0],
+    });
+    expect(project(report(31), time: true)[-8], [0, 0, 0, 750, 0]);
+    expect(project(report(365), time: true)[-366], [0, 0, 0, 999, 0]);
+    expect(project(report(0), time: true)[-366], [0, 0, 0, 1999, 0]);
+    // The local summary intentionally retains its existing future/rating
+    // policy; this is not claimed to match Core's broader raw history.
+    expect(project(week, time: true)[0], [125, 0, 1250, 60999, 0]);
+  });
+
   test('retention uses raw bounds and six half-open periods', () {
     const day = 86400;
     const cutoff = day * 400;

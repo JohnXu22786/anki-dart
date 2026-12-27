@@ -708,11 +708,51 @@ void main() {
             created = true;
             repository = CollectionDeckPickerRepository(runtime);
             await open(a);
+            final storage = runtime.storage!;
+            final basic = (await storage.getNotetypesByIds(
+              await storage.getAllNotetypeIds(),
+            )).firstWhere((type) => type.name == 'Basic');
+            final note =
+                models.Note.newNote(basic, randomU64: () => BigInt.from(1608))
+                  ..setField(0, 'Actual statistic review duration')
+                  ..setField(1, 'Answer')
+                  ..prepareForUpdate(basic, normalizeText: false);
+            await storage.addNote(note);
+            final card = await storage.addCard(
+              models.Card.newCard(
+                noteId: note.id,
+                templateIdx: 0,
+                deckId: Int64.ONE,
+                due: 0,
+              ),
+            );
+            await storage.answerCard(
+              cardId: card,
+              rating: scheduler_proto.CardAnswer_Rating.GOOD,
+              millisecondsTaken: 125,
+              baseContext: const models.ReviewSchedulingContext(fuzzFactor: 0),
+              loadBalancerEnabled: false,
+              answerTiming: storage.answerTimingForNow(now: DateTime.now()),
+            );
+            await runtime.flushPendingWrites();
           },
         );
         await mount(a);
         await openStatistics();
         final initialStore = await ready(a);
+        await fixture.until(
+          'actual DeckPicker review time loaded',
+          () => find.byType(LocalStatisticsDailyReviews).evaluate().length == 1,
+        );
+        final realDay = tester
+            .widget<LocalStatisticsDailyReviews>(
+              find.byType(LocalStatisticsDailyReviews),
+            )
+            .days
+            .single;
+        expect(realDay.totalCount, 1);
+        expect(realDay.totalMillis, 125);
+        expect(realDay.times![LocalReviewKind.learning], 125);
         expect(weekControl().value, GraphPreferences_Weekday.SUNDAY);
         expect(backlogControl().value, isTrue);
         await fixture.tap('actual week choice', week);
@@ -748,6 +788,7 @@ void main() {
         );
         expect(week, findsNothing);
         expect(backlog, findsNothing);
+        expect(find.byType(LocalStatisticsDailyReviews), findsNothing);
         oldWeek(GraphPreferences_Weekday.SATURDAY);
         oldBacklog(true);
         expect(platform.writes, 2);
@@ -768,6 +809,18 @@ void main() {
         await mount(b);
         await openStatistics();
         await ready(b);
+        await fixture.until(
+          'actual DeckPicker B empty report loaded',
+          () => find.byType(LocalStatisticsDailyReviews).evaluate().length == 1,
+        );
+        expect(
+          tester
+              .widget<LocalStatisticsDailyReviews>(
+                find.byType(LocalStatisticsDailyReviews),
+              )
+              .days,
+          isEmpty,
+        );
         expect(weekControl().value, GraphPreferences_Weekday.SUNDAY);
         expect(backlogControl().value, isTrue);
         final prefs = SharedPreferencesAsync();
@@ -982,21 +1035,31 @@ void main() {
             ]).single['ease'],
             3,
           );
-          for (final (index, millis, kind, rating) in [
-            (1, cutoff * 1000 - 1, 1, 2),
-            (2, (cutoff - day) * 1000 - 1, 3, 3),
-            (0, (cutoff - day) * 1000, 2, 1),
-            (0, (cutoff - 8 * day) * 1000, 1, 4),
-            (0, (cutoff - 366 * day) * 1000, 1, 2),
-            (0, (cutoff - 500 * day) * 1000, 1, 4),
-            (3, cutoff * 1000 - 2, 1, 3),
-            (0, cutoff * 1000 - 3, 4, 3),
-            (0, cutoff * 1000 - 4, 5, 3),
-            (0, cutoff * 1000, 1, 3),
+          for (final (index, millis, kind, rating, lastIvl, time) in [
+            (1, cutoff * 1000 - 1, 1, 2, 20, 125),
+            (2, (cutoff - day) * 1000 - 1, 3, 3, 21, 60999),
+            (0, (cutoff - day) * 1000, 2, 1, 21, 1250),
+            (0, (cutoff - 8 * day) * 1000, 1, 4, 21, 500),
+            (0, (cutoff - 366 * day) * 1000, 1, 2, 21, 500),
+            (0, (cutoff - 500 * day) * 1000, 1, 4, 21, 500),
+            (3, cutoff * 1000 - 2, 1, 3, 21, 500),
+            (0, cutoff * 1000 - 3, 4, 3, 21, 90000),
+            (0, cutoff * 1000 - 4, 5, 3, 21, 90000),
+            (0, cutoff * 1000, 1, 3, 21, 90000),
           ]) {
             db.execute(
               'INSERT INTO revlog (id,cid,usn,ease,ivl,lastIvl,factor,time,type) VALUES (?,?,?,?,?,?,?,?,?)',
-              [millis, ids[index].toInt(), -1, rating, 25, 21, 2500, 500, kind],
+              [
+                millis,
+                ids[index].toInt(),
+                -1,
+                rating,
+                25,
+                lastIvl,
+                2500,
+                time,
+                kind,
+              ],
             );
           }
           // Real scheduled review cards: one overdue, one future. The
@@ -1096,6 +1159,38 @@ void main() {
           );
           await fixture.settle('calendar loaded');
           expect(calendar().dayCounts, expected);
+          final activity = tester.widget<LocalStatisticsDailyReviews>(
+            find.byType(LocalStatisticsDailyReviews),
+          );
+          final finite = report.response.reviews;
+          expect(
+            activity.days.map((day) => day.offset).toSet(),
+            finite.count.keys.toSet(),
+          );
+          expect(
+            activity.days.map((day) => day.offset).toSet(),
+            finite.time.keys.toSet(),
+          );
+          // The visual report must consume exact per-day raw milliseconds,
+          // not rounded minutes or the independent all-history calendar.
+          for (final day in activity.days) {
+            final counts = finite.count[day.offset]!;
+            final times = finite.time[day.offset]!;
+            expect(day.counts!.values.toList(), [
+              counts.learn,
+              counts.relearn,
+              counts.young,
+              counts.mature,
+              counts.filtered,
+            ]);
+            expect(day.times!.values.toList(), [
+              times.learn,
+              times.relearn,
+              times.young,
+              times.mature,
+              times.filtered,
+            ]);
+          }
           expect(calendar().calendarAnchorUtc, anchor);
           expect(calendar().onSearch, isNull);
           expect(calendar().windowLastOffset, 0);
@@ -1140,6 +1235,61 @@ void main() {
         }
 
         final firstReport = await complete('', 31, {0: 3, -1: 2, -8: 1});
+        LocalStatisticsDailyReviews activity() =>
+            tester.widget<LocalStatisticsDailyReviews>(
+              find.byType(LocalStatisticsDailyReviews),
+            );
+        final todayReview = activity().days.singleWhere(
+          (day) => day.offset == 0,
+        );
+        final yesterdayReview = activity().days.singleWhere(
+          (day) => day.offset == -1,
+        );
+        expect(todayReview.counts!.values.toList(), [1, 0, 1, 1, 0]);
+        expect(todayReview.times!.values.toList(), [120, 0, 125, 500, 0]);
+        expect(yesterdayReview.counts!.values.toList(), [0, 1, 0, 0, 1]);
+        expect(yesterdayReview.times!.values.toList(), [0, 1250, 0, 0, 60999]);
+        expect(todayReview.totalMillis, 745);
+        expect(yesterdayReview.totalMillis, 62249);
+        final graph = find.byKey(const ValueKey('local-daily-review-activity'));
+        expect(
+          find.descendant(
+            of: graph,
+            matching: find.text('${strings.statisticsReviewTimeGraph}: 745 ms'),
+          ),
+          findsOneWidget,
+        );
+        await fixture.tap(
+          'select real yesterday review breakdown',
+          find.byKey(const ValueKey('local-review-day--1')),
+        );
+        await fixture.settle('real local review day selected');
+        expect(
+          find.byTooltip(
+            '${strings.statisticsYesterday}: 1 min 2.249 s (62249 ms)',
+          ),
+          findsOneWidget,
+        );
+        final filteredReview = find.byKey(
+          const ValueKey('local-review-kind-filtered'),
+        );
+        expect(
+          find.descendant(
+            of: filteredReview,
+            matching: find.text(
+              '${strings.statisticsReviewTimeGraph}: 1 min 0.999 s',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: filteredReview,
+            matching: find.text('${strings.statisticsReviewCountsGraph}: 1'),
+          ),
+          findsOneWidget,
+        );
+        expect(links, isEmpty);
         final weekStart = find.byKey(
           const ValueKey('local-statistics-week-start'),
         );
@@ -1383,6 +1533,7 @@ void main() {
             find.byTooltip(strings.refreshDecks).first,
           );
           expect(find.byType(StatisticsReviewCalendar), findsNothing);
+          expect(find.byType(LocalStatisticsDailyReviews), findsNothing);
           final (search, days, allHistory, pending) = requests.last;
           final error = await fixture.real<Object>(
             'actual owner transition invalidates Calendar',
@@ -1440,6 +1591,7 @@ void main() {
           expect(weekStart, findsNothing);
           expect(backlogSwitch, findsNothing);
           expect(find.byType(StatisticsReviewCalendar), findsNothing);
+          expect(find.byType(LocalStatisticsDailyReviews), findsNothing);
           expect(find.textContaining('Reopen Statistics'), findsOneWidget);
           expect(admission.isCurrent(), isFalse);
           oldTileTap();
@@ -1562,6 +1714,7 @@ void main() {
         expect(requests.length, beforeOldRequests);
         expect(deckReads, beforeOldDeckReads);
         expect(find.byType(StatisticsReviewCalendar), findsNothing);
+        expect(find.byType(LocalStatisticsDailyReviews), findsNothing);
         expect(
           repository
               .captureLocalStatisticsRoute(ProfileId.defaultId.value)
@@ -3179,6 +3332,254 @@ void main() {
     expect(find.byType(TextExportReadyDialog), findsOneWidget);
   });
 
+  testWidgets(
+    'local daily review time chart keeps exact units and unavailable separate on narrow large text',
+    (tester) async {
+      final strings = AppLocalizationsEn();
+      tester.view.physicalSize = const Size(360, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.view.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+      GraphsResponse_ReviewCountsAndTimes_Reviews values({
+        int learn = 0,
+        int mature = 0,
+      }) => GraphsResponse_ReviewCountsAndTimes_Reviews(
+        learn: learn,
+        mature: mature,
+      );
+      final recorded = GraphsResponse(
+        reviews: GraphsResponse_ReviewCountsAndTimes(
+          count: {
+            0: values(learn: 1),
+            -1: values(mature: 2),
+            -2: values(learn: 1),
+            -3: values(learn: 1),
+          },
+          time: {
+            0: values(learn: 125),
+            -1: values(mature: 60999),
+            -3: values(),
+          },
+        ),
+      );
+      var pending = Completer<GraphsResponse>();
+      Future<void> mountAndComplete(
+        GraphsResponse? result, {
+        bool fail = false,
+      }) async {
+        pending = Completer<GraphsResponse>();
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          _app(
+            () async => const [],
+            reportNotice: 'Local',
+            loadReport: (_, _) => pending.future,
+          ),
+        );
+        expect(find.byType(LocalStatisticsDailyReviews), findsNothing);
+        if (fail) {
+          pending.completeError(StateError('Fixture report failure'));
+        } else {
+          pending.complete(result!);
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await mountAndComplete(recorded);
+      final chart = find.byType(LocalStatisticsDailyReviews);
+      expect(chart, findsOneWidget);
+      expect(
+        find.byTooltip('${strings.statisticsToday}: 125 ms'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: chart,
+          matching: find.text('${strings.statisticsReviewTimeGraph}: 125 ms'),
+        ),
+        findsNWidgets(2),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('local-review-kind-learning')),
+          matching: find.text('${strings.statisticsReviewTimeGraph}: 125 ms'),
+        ),
+        findsOneWidget,
+      );
+      final older = find.byKey(const ValueKey('local-review-day--1'));
+      await tester.ensureVisible(older);
+      await tester.pumpAndSettle();
+      expect(older.hitTestable(), findsOneWidget);
+      await tester.tap(older);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: chart,
+          matching: find.text(
+            '${strings.statisticsReviewTimeGraph}: 1 min 0.999 s',
+          ),
+        ),
+        findsNWidgets(2),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('local-review-kind-mature')),
+          matching: find.text(
+            '${strings.statisticsReviewTimeGraph}: 1 min 0.999 s',
+          ),
+        ),
+        findsOneWidget,
+      );
+      final absent = find.byKey(const ValueKey('local-review-day--2'));
+      await tester.ensureVisible(absent);
+      await tester.pumpAndSettle();
+      expect(absent.hitTestable(), findsOneWidget);
+      await tester.tap(absent);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: chart,
+          matching: find.text('${strings.statisticsReviewTimeGraph}: —'),
+        ),
+        findsNWidgets(6),
+      );
+      // The same actual chart shows a real recorded zero separately from a
+      // missing time bucket, even when the review count is positive.
+      final knownZero = find.byKey(const ValueKey('local-review-day--3'));
+      final horizontal = find.descendant(
+        of: chart,
+        matching: find.byType(Scrollable),
+      );
+      expect(horizontal, findsOneWidget);
+      if (knownZero.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          knownZero,
+          100,
+          scrollable: horizontal,
+          maxScrolls: 5,
+        );
+      }
+      await tester.ensureVisible(knownZero);
+      await tester.pumpAndSettle();
+      expect(knownZero.hitTestable(), findsOneWidget);
+      await tester.tap(knownZero);
+      await tester.pumpAndSettle();
+      expect(
+        find.byTooltip('${strings.statisticsDaysAgo(3)}: 0 ms'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: chart,
+          matching: find.text('${strings.statisticsReviewTimeGraph}: 0 ms'),
+        ),
+        findsNWidgets(6),
+      );
+      expect(
+        find.descendant(
+          of: chart,
+          matching: find.text('${strings.statisticsReviewCountsGraph}: 1'),
+        ),
+        findsNWidgets(2),
+      );
+      expect(tester.takeException(), isNull);
+
+      await mountAndComplete(
+        GraphsResponse(reviews: GraphsResponse_ReviewCountsAndTimes()),
+      );
+      expect(
+        find.descendant(of: chart, matching: find.text(strings.localNoReviews)),
+        findsOneWidget,
+      );
+      await mountAndComplete(GraphsResponse());
+      expect(chart, findsNothing);
+      final unsupported = find.byKey(
+        const ValueKey('local-daily-review-activity-unavailable'),
+      );
+      expect(
+        find.descendant(
+          of: unsupported,
+          matching: find.text(strings.statisticsReportUnavailable),
+        ),
+        findsOneWidget,
+      );
+      await mountAndComplete(null, fail: true);
+      expect(chart, findsNothing);
+      expect(unsupported, findsNothing);
+      expect(find.text(strings.statisticsReportFailed), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'daily review activity lazily scrolls to the exact oldest finite day',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final report = GraphsResponse_ReviewCountsAndTimes(
+        count: {
+          for (var offset = -366; offset <= 0; offset++)
+            offset: GraphsResponse_ReviewCountsAndTimes_Reviews(learn: 1),
+        },
+        time: {
+          for (var offset = -366; offset <= 0; offset++)
+            offset: GraphsResponse_ReviewCountsAndTimes_Reviews(
+              learn: -offset + 125,
+            ),
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: LocalStatisticsDailyReviews(
+                days: localReviewDays(report),
+                timeTitle: 'Daily time',
+                countTitle: 'Daily counts',
+                kindLabels: {
+                  for (final kind in LocalReviewKind.values) kind: kind.name,
+                },
+                dayLabel: (offset) => 'Day $offset',
+                emptyLabel: 'No reviews',
+                unavailableLabel: 'Unavailable',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final chart = find.byType(LocalStatisticsDailyReviews);
+      final old = find.byKey(const ValueKey('local-review-day--366'));
+      expect(find.byTooltip('Day 0: 125 ms'), findsOneWidget);
+      expect(old, findsNothing);
+      final scroll = find.descendant(
+        of: chart,
+        matching: find.byType(Scrollable),
+      );
+      expect(scroll, findsOneWidget);
+      await tester.scrollUntilVisible(
+        old,
+        320,
+        scrollable: scroll,
+        maxScrolls: 100,
+      );
+      await tester.pumpAndSettle();
+      expect(old.hitTestable(), findsOneWidget);
+      await tester.tap(old);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Day -366: 491 ms'), findsOneWidget);
+      expect(
+        find.descendant(of: chart, matching: find.text('Daily time: 491 ms')),
+        findsNWidgets(2),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('loads and displays Core graph and review data', (tester) async {
     final report = Completer<GraphsResponse>();
     await tester.pumpWidget(
@@ -3208,6 +3609,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Review report'), findsOneWidget);
+    expect(find.byType(LocalStatisticsDailyReviews), findsNothing);
     expect(find.text('Answers today'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
     expect(find.text('80%'), findsOneWidget);

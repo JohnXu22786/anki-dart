@@ -721,6 +721,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                     : Text(strings.localNoCards),
                 if (report.hasEases() || report.hasFutureDue())
                   _localEaseGraph(report),
+                _localDailyReviews(strings, report),
                 ..._localRetentionCharts(strings, report, _days),
                 _localCalendar(strings, loaded, report),
               ],
@@ -852,6 +853,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                         ),
                     ],
                   ),
+                _localDailyReviews(strings, report),
                 if (report.hasAdded())
                   if (report.added.added.isEmpty)
                     Card(
@@ -1020,6 +1022,36 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
         else
           const Text('Local graph preferences ready (device only)'),
       ],
+    );
+  }
+
+  Widget _localDailyReviews(AppLocalizations strings, GraphsResponse report) {
+    if (!report.hasReviews()) {
+      return Card(
+        key: const ValueKey('local-daily-review-activity-unavailable'),
+        child: ListTile(
+          title: Text(strings.statisticsReviewTimeGraph),
+          subtitle: Text(strings.statisticsReportUnavailable),
+        ),
+      );
+    }
+    return LocalStatisticsDailyReviews(
+      // Reset day selection on a new report/search/range/owner, not on a
+      // visual-only preference change of the same report.
+      key: ObjectKey(report),
+      days: localReviewDays(report.reviews),
+      timeTitle: strings.statisticsReviewTimeGraph,
+      countTitle: strings.statisticsReviewCountsGraph,
+      kindLabels: {
+        LocalReviewKind.learning: strings.statisticsTypeLearning,
+        LocalReviewKind.relearning: strings.statisticsTypeRelearning,
+        LocalReviewKind.young: strings.statisticsTypeYoung,
+        LocalReviewKind.mature: strings.statisticsTypeMature,
+        LocalReviewKind.filtered: strings.statisticsTypeFiltered,
+      },
+      dayLabel: (offset) => _reviewDayLabel(strings, offset),
+      emptyLabel: strings.localNoReviews,
+      unavailableLabel: strings.statisticsReportUnavailable,
     );
   }
 

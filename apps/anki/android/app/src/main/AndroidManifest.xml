@@ -68,6 +68,9 @@
             android:name=".ReviewReminderAlarmReceiver"
             android:exported="false" />
         <receiver
+            android:name=".ReviewReminderSnoozeActionReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".ReviewReminderBootReceiver"
             android:exported="false">
             <intent-filter>

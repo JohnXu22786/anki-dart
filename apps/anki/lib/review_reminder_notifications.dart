@@ -13,6 +13,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
@@ -154,7 +155,12 @@ timezone.TZDateTime appleRepeatReference(
 /// firing time. Darwin schedules unconditional alerts. Rules requiring a
 /// collection are evaluated in the foreground on other platforms.
 final class LocalReviewReminderNotifications
-    implements ReviewReminderNotifications, AppReminderTapSource, ReminderZoneSource {
+    implements
+        ReviewReminderNotifications,
+        AppReminderTapSource,
+        ReminderZoneSource,
+        ReminderScheduleReconciliation,
+        AndroidReminderSnoozeDelivery {
   @override
   Future<String?> refreshZone() => refreshScheduledReminderZone();
 
@@ -387,7 +393,25 @@ final class LocalReviewReminderNotifications
   }
 
   @override
-  Future<void> schedule(String profileId, ReviewReminder reminder) async {
+  Future<void> schedule(String profileId, ReviewReminder reminder) =>
+      _schedule(profileId, reminder, reconcile: false);
+
+  @override
+  Future<void> reconcileSchedule(
+    String profileId,
+    ReviewReminder reminder, {
+    required bool unchangedActiveProfile,
+  }) => _schedule(
+    profileId,
+    reminder,
+    reconcile: _android && unchangedActiveProfile,
+  );
+
+  Future<void> _schedule(
+    String profileId,
+    ReviewReminder reminder, {
+    required bool reconcile,
+  }) async {
     if (!_supported) {
       throw UnsupportedError(availabilityMessage);
     }
@@ -402,8 +426,9 @@ final class LocalReviewReminderNotifications
         profileId,
         reminder.id.value,
       );
-      final generation =
-          (int.tryParse(await store.getString(generationKey) ?? '') ?? 0) + 1;
+      final previousGeneration =
+          int.tryParse(await store.getString(generationKey) ?? '') ?? 0;
+      final generation = previousGeneration + 1;
       await store.setString(generationKey, '$generation');
       if (_apple) {
         // Keep a recurring alarm until a replacement can be registered
@@ -435,6 +460,13 @@ final class LocalReviewReminderNotifications
         time: reminder.time,
       );
       if (_android) {
+        String? support;
+        try {
+          support = (await getApplicationSupportDirectory()).path;
+        } on Object {
+          // Do not change the established daily scheduling path if the
+          // advisory-only profile store cannot be verified.
+        }
         await _backgroundChannel.invokeMethod<void>('schedule', {
           'profileId': profileId,
           'reminderId': reminder.id.value,
@@ -442,6 +474,10 @@ final class LocalReviewReminderNotifications
           'atMillis': fireAt.millisecondsSinceEpoch,
           'hour': reminder.time.hour,
           'minute': reminder.time.minute,
+          'previousGeneration': previousGeneration,
+          'snoozeRule': reviewReminderRuleSnapshot(reminder),
+          'snoozeReconcile': reconcile,
+          'profileSupportDirectory': support,
         });
       } else {
         // Repeating calendar triggers ignore the starting date. Do not
@@ -652,6 +688,7 @@ final class LocalReviewReminderNotifications
         'reminderId': reminder.id.value,
         'generation': generation,
         'occurrenceAtMillis': occurrenceAtMillis,
+        'snoozeRule': reviewReminderRuleSnapshot(reminder),
         'title': strings.reviewReminderNotificationTitle,
         'body': strings.reviewReminderNotificationBody,
         'channelName': strings.reviewReminderChannelName,
@@ -668,6 +705,106 @@ final class LocalReviewReminderNotifications
       // process restarts before the delivery marker can be stored.
     }
     return true;
+  });
+
+  ReminderSnoozeResult _decodeSnooze(String? result) => switch (result) {
+    'CURRENT' => ReminderSnoozeResult.current,
+    'DELIVERED' => ReminderSnoozeResult.delivered,
+    'SKIPPED' => ReminderSnoozeResult.skipped,
+    'STALE' => ReminderSnoozeResult.stale,
+    'RECONCILE_RETRY' => ReminderSnoozeResult.reconcilePending,
+    'PROFILE_UNAVAILABLE' => ReminderSnoozeResult.profileUnavailable,
+    'NOT_DUE' => ReminderSnoozeResult.notDue,
+    _ => ReminderSnoozeResult.retry,
+  };
+
+  bool _validSnoozeRule(
+    ReviewReminderSnoozeRequest request,
+    ReviewReminder reminder,
+  ) =>
+      _android &&
+      reminder.enabled &&
+      reminder.profileID == request.profileId &&
+      reminder.id.value == request.reminderId;
+
+  @override
+  Future<void> invalidateSnoozeBeforeMutation(
+    String profileId,
+    ReviewReminderId id,
+  ) async {
+    if (!_android) return;
+    await _withReminderLock(profileId, id.value, () async {
+      final invalidated = await _backgroundChannel.invokeMethod<bool>(
+        'invalidateSnooze',
+        {'profileId': profileId, 'reminderId': id.value},
+      );
+      if (invalidated != true) {
+        throw StateError('Native snooze invalidation was not confirmed');
+      }
+    });
+  }
+
+  @override
+  Future<ReminderSnoozeResult> validateSnoozed(
+    ReviewReminderSnoozeRequest request,
+    ReviewReminder reminder,
+    int currentGeneration,
+  ) async {
+    if (!_validSnoozeRule(request, reminder)) return ReminderSnoozeResult.stale;
+    return _decodeSnooze(
+      await _backgroundChannel.invokeMethod<String>('validateSnooze', {
+        ...request.toMap(),
+        'currentGeneration': currentGeneration,
+        'snoozeRule': reviewReminderRuleSnapshot(reminder),
+      }),
+    );
+  }
+
+  @override
+  Future<ReminderSnoozeResult> showSnoozedEvaluated(
+    ReviewReminderSnoozeRequest request,
+    ReviewReminder reminder,
+    int currentGeneration, {
+    required bool Function() ownerCurrent,
+  }) => _withReminderLock(request.profileId, request.reminderId, () async {
+    if (!_validSnoozeRule(request, reminder)) return ReminderSnoozeResult.stale;
+    if (!ownerCurrent()) return ReminderSnoozeResult.retry;
+    await _initialize();
+    final store = SharedPreferencesAsync();
+    final current = int.tryParse(
+      await store.getString(
+            reviewReminderGenerationKey(request.profileId, request.reminderId),
+          ) ??
+          '',
+    );
+    if (current == null) return ReminderSnoozeResult.stale;
+    if (current != currentGeneration || current != request.generation) {
+      // A reconciliation may have advanced Dart before the native durable
+      // generation. Ask the exact native token, never fall back to daily.
+      final result = await validateSnoozed(request, reminder, current);
+      return result == ReminderSnoozeResult.current
+          ? ReminderSnoozeResult.reconcilePending
+          : result;
+    }
+    if (!await notificationsEnabled()) return ReminderSnoozeResult.skipped;
+    final strings = lookupAppLocalizations(
+      resolveReviewReminderLocale(PlatformDispatcher.instance.locale),
+    );
+    // These native one-shot calls never read/write day or delivered markers.
+    // The actual collection owner must still match after the awaited checks.
+    if (!ownerCurrent()) return ReminderSnoozeResult.retry;
+    return _decodeSnooze(
+      await _backgroundChannel.invokeMethod<String>('deliverSnoozed', {
+        ...request.toMap(),
+        'currentGeneration': current,
+        'snoozeRule': reviewReminderRuleSnapshot(reminder),
+        'title': strings.reviewReminderNotificationTitle,
+        'body': strings.reviewReminderNotificationBody,
+        'channelName': strings.reviewReminderChannelName,
+        'channelDescription': strings.reviewReminderChannelDescription,
+        'payload': '${request.profileId}:${request.reminderId}',
+      }),
+    );
   });
 
   Future<T> _withReminderLock<T>(

@@ -17,12 +17,15 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_services.dart';
+import 'core_collection_services.dart';
 import 'shared_profile_runtime.dart';
+import 'review_reminder_service.dart';
 
 const reviewReminderDecksServiceId = 7;
 const reviewReminderDeckTreeMethodId = 4;
 const reviewReminderSchedulerServiceId = 13;
-const reviewReminderTimingTodayMethodId = 2;
+const reviewReminderTimingTodayMethodId =
+    CoreCollectionServices.backendSchedulerTimingTodayMethodId;
 
 String reviewReminderGenerationKey(String profileId, int reminderId) =>
     'anki.review-reminders.$profileId.$reminderId.generation';
@@ -31,7 +34,29 @@ String reviewReminderDeliveredGenerationKey(String profileId, int reminderId) =>
 
 /// Core-backed result at alarm firing. Retry means the collection was busy or
 /// Core failed; native code must not post a notification for that attempt.
-enum ReviewReminderFireResult { delivered, skipped, stale, retry }
+enum ReviewReminderFireResult {
+  delivered,
+  skipped,
+  stale,
+  retry,
+  reconcilePending,
+  profileUnavailable,
+  notDue,
+}
+
+ReviewReminderFireResult _snoozeOutcome(ReminderSnoozeResult result) =>
+    switch (result) {
+      ReminderSnoozeResult.delivered => ReviewReminderFireResult.delivered,
+      ReminderSnoozeResult.skipped => ReviewReminderFireResult.skipped,
+      ReminderSnoozeResult.stale => ReviewReminderFireResult.stale,
+      ReminderSnoozeResult.reconcilePending =>
+        ReviewReminderFireResult.reconcilePending,
+      ReminderSnoozeResult.profileUnavailable =>
+        ReviewReminderFireResult.profileUnavailable,
+      ReminderSnoozeResult.notDue => ReviewReminderFireResult.notDue,
+      ReminderSnoozeResult.current ||
+      ReminderSnoozeResult.retry => ReviewReminderFireResult.retry,
+    };
 
 bool isReviewReminderGenerationCurrent(int? current, int requested) =>
     current != null && current == requested;
@@ -180,6 +205,44 @@ final class ReviewReminderCoreEvaluator {
     final reminderId = request['reminderId'];
     final generation = request['generation'];
     final occurrenceAtMillis = request['occurrenceAtMillis'];
+    final hasSnooze = ReviewReminderSnoozeRequest.hasFields(request);
+    final snooze = hasSnooze
+        ? ReviewReminderSnoozeRequest.parse(request)
+        : null;
+    if (hasSnooze && (snooze == null || foregroundPoll)) {
+      return ReviewReminderFireResult.stale;
+    }
+    final admissionRuntime = services.collections;
+    final admissionLifecycle = admissionRuntime.pendingCollectionLifecycle;
+    final admissionOwner = admissionRuntime.coreOwnsCollection
+        ? admissionRuntime.coreBackend
+        : admissionRuntime.storage;
+    final admissionEpoch = admissionRuntime.sqliteViewEpoch;
+    final admissionCoreEpoch = admissionRuntime.coreAdvisoryEpoch;
+    final admissionCoreReady = admissionRuntime.coreAdvisoryReady;
+    bool liveSnoozeAdmissionCurrent() =>
+        snooze == null ||
+        closeCollectionWhenFinished ||
+        (admissionOwner != null &&
+            identical(
+              admissionRuntime.pendingCollectionLifecycle,
+              admissionLifecycle,
+            ) &&
+            (admissionRuntime.coreOwnsCollection
+                ? admissionCoreReady &&
+                      admissionRuntime.coreAdvisoryReady &&
+                      identical(admissionRuntime.coreBackend, admissionOwner) &&
+                      identical(
+                        admissionRuntime.coreAdvisoryEpoch,
+                        admissionCoreEpoch,
+                      )
+                : identical(admissionRuntime.storage, admissionOwner) &&
+                      admissionRuntime.sqliteViewReady &&
+                      !admissionRuntime.sqliteViewTransitionPending &&
+                      identical(
+                        admissionRuntime.sqliteViewEpoch,
+                        admissionEpoch,
+                      )));
     if (profileId is! String ||
         reminderId is! int ||
         generation is! int ||
@@ -192,7 +255,12 @@ final class ReviewReminderCoreEvaluator {
       await store.read(reviewReminderGenerationKey(profileId, reminderId)) ??
           '',
     );
-    if (!isReviewReminderGenerationCurrent(currentGeneration, generation)) {
+    if (currentGeneration == null ||
+        (snooze == null &&
+            !isReviewReminderGenerationCurrent(
+              currentGeneration,
+              generation,
+            ))) {
       return ReviewReminderFireResult.stale;
     }
 
@@ -225,21 +293,69 @@ final class ReviewReminderCoreEvaluator {
                 occurrenceAtMillis)) {
       return ReviewReminderFireResult.stale;
     }
-    final deliveredOccurrence =
-        await store.read(
-          reviewReminderDeliveredGenerationKey(profileId, reminderId),
-        ) ??
-        '';
-    if (isReviewReminderOccurrenceDelivered(
-      deliveredOccurrence,
-      generation,
-      occurrenceAtMillis,
-    )) {
-      return ReviewReminderFireResult.skipped;
+    if (snooze != null) {
+      final admission = await services.reviewReminders!.validateSnoozed(
+        snooze,
+        reminder,
+        currentGeneration,
+      );
+      if (admission != ReminderSnoozeResult.current) {
+        return _snoozeOutcome(admission);
+      }
+      if (!liveSnoozeAdmissionCurrent()) return ReviewReminderFireResult.retry;
+    } else {
+      final deliveredOccurrence =
+          await store.read(
+            reviewReminderDeliveredGenerationKey(profileId, reminderId),
+          ) ??
+          '';
+      if (isReviewReminderOccurrenceDelivered(
+        deliveredOccurrence,
+        generation,
+        occurrenceAtMillis,
+      )) {
+        return ReviewReminderFireResult.skipped;
+      }
+    }
+
+    final evaluatedReminder = reminder;
+    Future<ReviewReminderFireResult> skipAfterSnoozeAdmission({
+      bool Function()? ownerCurrent,
+    }) async {
+      final requested = snooze;
+      if (requested == null) return ReviewReminderFireResult.skipped;
+      if (!liveSnoozeAdmissionCurrent() || ownerCurrent?.call() == false) {
+        return ReviewReminderFireResult.retry;
+      }
+      final latestGeneration = int.tryParse(
+        await store.read(reviewReminderGenerationKey(profileId, reminderId)) ??
+            '',
+      );
+      final latestProfile = await services.profiles.load();
+      if (latestGeneration == null || latestProfile.active?.id != active.id) {
+        return ReviewReminderFireResult.stale;
+      }
+      final latestRules = await services.reviewReminders!.load(active.id);
+      if (!latestRules.any((candidate) => candidate == evaluatedReminder)) {
+        return ReviewReminderFireResult.stale;
+      }
+      final admission = await services.reviewReminders!.validateSnoozed(
+        requested,
+        evaluatedReminder,
+        latestGeneration,
+      );
+      if (!liveSnoozeAdmissionCurrent() || ownerCurrent?.call() == false) {
+        return ReviewReminderFireResult.retry;
+      }
+      return admission == ReminderSnoozeResult.current
+          ? ReviewReminderFireResult.skipped
+          : _snoozeOutcome(admission);
     }
 
     if (!await services.reviewReminders!.notificationsEnabled()) {
-      return ReviewReminderFireResult.skipped;
+      return snooze == null
+          ? ReviewReminderFireResult.skipped
+          : await skipAfterSnoozeAdmission();
     }
 
     try {
@@ -249,10 +365,81 @@ final class ReviewReminderCoreEvaluator {
       } else if (!services.collections.isOpenFor(active.id)) {
         return ReviewReminderFireResult.retry;
       }
+      final runtime = services.collections;
+      final owner = runtime.coreOwnsCollection
+          ? runtime.coreBackend
+          : runtime.storage;
+      final lifecycle = runtime.pendingCollectionLifecycle;
+      final sqliteEpoch = runtime.sqliteViewEpoch;
+      final coreEpoch = runtime.coreAdvisoryEpoch;
+      final coreReady = runtime.coreAdvisoryReady;
+      bool snoozeOwnerCurrent() =>
+          snooze == null ||
+          (liveSnoozeAdmissionCurrent() &&
+              owner != null &&
+              runtime.isOpenFor(active.id) &&
+              identical(runtime.pendingCollectionLifecycle, lifecycle) &&
+              (runtime.coreOwnsCollection
+                  ? coreReady &&
+                        runtime.coreAdvisoryReady &&
+                        identical(runtime.coreBackend, owner) &&
+                        identical(runtime.coreAdvisoryEpoch, coreEpoch)
+                  : identical(runtime.storage, owner) &&
+                        runtime.sqliteViewReady &&
+                        !runtime.sqliteViewTransitionPending &&
+                        identical(runtime.sqliteViewEpoch, sqliteEpoch)));
+      if (!snoozeOwnerCurrent()) return ReviewReminderFireResult.retry;
+      // Recheck the exact admission *inside* the actual Core queue as well
+      // as after its response. A replacement may be requested while a
+      // previously admitted read still waits for the lease.
+      Future<Uint8List> coreService(
+        int service,
+        int method,
+        Uint8List request,
+      ) {
+        if (snooze == null) {
+          return runtime.runCoreServiceMethod(service, method, request);
+        }
+        if (!snoozeOwnerCurrent()) {
+          throw StateError('Stale reminder collection');
+        }
+        return runtime.withCoreCollection((backend, _) async {
+          if (!snoozeOwnerCurrent() || !identical(backend, owner)) {
+            throw StateError('Stale reminder collection');
+          }
+          final result = await backend.runServiceMethod(
+            service,
+            method,
+            request,
+          );
+          if (!snoozeOwnerCurrent()) {
+            throw StateError('Stale reminder collection');
+          }
+          return result;
+        }, exclusive: true);
+      }
+
+      Future<Uint8List> coreDb(Uint8List request) {
+        if (snooze == null) return runtime.runCoreDbCommand(request);
+        if (!snoozeOwnerCurrent()) {
+          throw StateError('Stale reminder collection');
+        }
+        return runtime.withCoreCollection((backend, _) async {
+          if (!snoozeOwnerCurrent() || !identical(backend, owner)) {
+            throw StateError('Stale reminder collection');
+          }
+          final result = await backend.runDbCommand(request);
+          if (!snoozeOwnerCurrent()) {
+            throw StateError('Stale reminder collection');
+          }
+          return result;
+        }, exclusive: true);
+      }
+
       final now = DateTime.now();
       final treeBytes = sqlite != null
           ? null
-          : await services.collections.runCoreServiceMethod(
+          : await coreService(
               reviewReminderDecksServiceId,
               reviewReminderDeckTreeMethodId,
               decks.DeckTreeRequest(
@@ -262,9 +449,14 @@ final class ReviewReminderCoreEvaluator {
       final tree = treeBytes == null
           ? await sqlite!.deckTreeForNow(now: now)
           : decks.DeckTreeNode.fromBuffer(treeBytes);
+      if (!snoozeOwnerCurrent()) return ReviewReminderFireResult.retry;
       if (reminder.scope case final DeckSpecificReminderScope scope) {
         if (findReminderDeck(tree, scope.deckId) == null) {
-          return ReviewReminderFireResult.skipped;
+          return snooze == null
+              ? ReviewReminderFireResult.skipped
+              : await skipAfterSnoozeAdmission(
+                  ownerCurrent: snoozeOwnerCurrent,
+                );
         }
       }
 
@@ -281,7 +473,7 @@ final class ReviewReminderCoreEvaluator {
             'SELECT 1 FROM cards JOIN revlog ON revlog.cid=cards.id WHERE revlog.id > $cutoff$clause LIMIT 1',
           );
         } else {
-          final timingBytes = await services.collections.runCoreServiceMethod(
+          final timingBytes = await coreService(
             reviewReminderSchedulerServiceId,
             reviewReminderTimingTodayMethodId,
             generic.Empty().writeToBuffer(),
@@ -290,13 +482,15 @@ final class ReviewReminderCoreEvaluator {
             timingBytes,
           );
           final cutoffMs = previousReminderRollover(timing.nextDayAt.toInt());
+          if (!snoozeOwnerCurrent()) return ReviewReminderFireResult.retry;
           reviewedToday = await _reviewedSince(
-            services,
+            coreDb,
             cutoffMs,
             reminder.scope,
           );
         }
       }
+      if (!snoozeOwnerCurrent()) return ReviewReminderFireResult.retry;
       final due = reminderDueTotal(tree, reminder.scope);
       if (!shouldNotifyForReminder(
         dueTotal: due,
@@ -304,7 +498,9 @@ final class ReviewReminderCoreEvaluator {
         reviewedToday: reviewedToday,
         onlyNotifyIfNoReviews: reminder.onlyNotifyIfNoReviews,
       )) {
-        return ReviewReminderFireResult.skipped;
+        return snooze == null
+            ? ReviewReminderFireResult.skipped
+            : await skipAfterSnoozeAdmission(ownerCurrent: snoozeOwnerCurrent);
       }
 
       // Revalidate saved configuration and active profile immediately before
@@ -315,7 +511,12 @@ final class ReviewReminderCoreEvaluator {
             '',
       );
       final finalProfile = await services.profiles.load();
-      if (!isReviewReminderGenerationCurrent(finalGeneration, generation) ||
+      if (finalGeneration == null ||
+          (snooze == null &&
+              !isReviewReminderGenerationCurrent(
+                finalGeneration,
+                generation,
+              )) ||
           finalProfile.active?.id.value != profileId) {
         return ReviewReminderFireResult.stale;
       }
@@ -324,7 +525,41 @@ final class ReviewReminderCoreEvaluator {
         return ReviewReminderFireResult.stale;
       }
       if (!await services.reviewReminders!.notificationsEnabled()) {
-        return ReviewReminderFireResult.skipped;
+        return snooze == null
+            ? ReviewReminderFireResult.skipped
+            : await skipAfterSnoozeAdmission(ownerCurrent: snoozeOwnerCurrent);
+      }
+      if (snooze != null) {
+        if (!snoozeOwnerCurrent()) return ReviewReminderFireResult.retry;
+        final admission = await services.reviewReminders!.validateSnoozed(
+          snooze,
+          reminder,
+          finalGeneration,
+        );
+        if (admission != ReminderSnoozeResult.current) {
+          return _snoozeOutcome(admission);
+        }
+        final beforePostProfile = await services.profiles.load();
+        final beforePostRules = await services.reviewReminders!.load(active.id);
+        final beforePostGeneration = int.tryParse(
+          await store.read(
+                reviewReminderGenerationKey(profileId, reminderId),
+              ) ??
+              '',
+        );
+        if (beforePostProfile.active?.id != active.id ||
+            !beforePostRules.any((candidate) => candidate == reminder) ||
+            beforePostGeneration == null) {
+          return ReviewReminderFireResult.stale;
+        }
+        if (!snoozeOwnerCurrent()) return ReviewReminderFireResult.retry;
+        final delivered = await services.reviewReminders!.showSnoozedEvaluated(
+          snooze,
+          reminder,
+          beforePostGeneration,
+          ownerCurrent: snoozeOwnerCurrent,
+        );
+        return _snoozeOutcome(delivered);
       }
       if (int.tryParse(
             await store.read(
@@ -359,7 +594,7 @@ final class ReviewReminderCoreEvaluator {
   }
 
   static Future<bool> _reviewedSince(
-    AppServices services,
+    Future<Uint8List> Function(Uint8List) runDbCommand,
     int cutoffMs,
     ReviewReminderScope scope,
   ) async {
@@ -370,7 +605,7 @@ final class ReviewReminderCoreEvaluator {
     };
     final sql =
         '''SELECT EXISTS(SELECT 1 FROM cards JOIN revlog ON revlog.cid = cards.id WHERE revlog.id > ?$deckClause)''';
-    final bytes = await services.collections.runCoreDbCommand(
+    final bytes = await runDbCommand(
       Uint8List.fromList(
         utf8.encode(
           jsonEncode({

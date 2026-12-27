@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:convert';
+
 import 'package:anki_dart/anki_dart.dart';
 import 'package:flutter/foundation.dart' show PlatformDispatcher;
 
@@ -49,6 +51,145 @@ abstract interface class ReviewReminderNotifications {
     required int occurrenceAtMillis,
   });
 }
+
+/// Immutable native one-shot identity. Its existence is not authorization;
+/// Android validates the exact durable token before evaluation and posting.
+final class ReviewReminderSnoozeRequest {
+  const ReviewReminderSnoozeRequest._({
+    required this.profileId,
+    required this.reminderId,
+    required this.generation,
+    required this.token,
+    required this.attempt,
+    required this.dueAtMillis,
+    required this.originalDueAtMillis,
+  });
+
+  final String profileId;
+  final int reminderId;
+  final int generation;
+  final String token;
+  final int attempt;
+  final int dueAtMillis;
+  final int originalDueAtMillis;
+
+  static bool hasFields(Map<Object?, Object?> data) => const [
+    'snoozeToken',
+    'snoozeAttempt',
+    'snoozeDueAtMillis',
+    'snoozeOriginalDueAtMillis',
+  ].any(data.containsKey);
+
+  static ReviewReminderSnoozeRequest? parse(Map<Object?, Object?> data) {
+    final profile = data['profileId'];
+    final reminder = data['reminderId'];
+    final generation = data['generation'];
+    final token = data['snoozeToken'];
+    final attempt = data['snoozeAttempt'];
+    final due = data['snoozeDueAtMillis'];
+    final original = data['snoozeOriginalDueAtMillis'];
+    if (profile is! String ||
+        profile.isEmpty ||
+        reminder is! int ||
+        reminder < 0 ||
+        generation is! int ||
+        generation < 0 ||
+        token is! String ||
+        !RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+        ).hasMatch(token) ||
+        attempt is! int ||
+        attempt < 0 ||
+        attempt > 3 ||
+        due is! int ||
+        original is! int ||
+        original <= 0 ||
+        due < original ||
+        data['occurrenceAtMillis'] != original) {
+      return null;
+    }
+    return ReviewReminderSnoozeRequest._(
+      profileId: profile,
+      reminderId: reminder,
+      generation: generation,
+      token: token,
+      attempt: attempt,
+      dueAtMillis: due,
+      originalDueAtMillis: original,
+    );
+  }
+
+  Map<String, Object> toMap() => {
+    'profileId': profileId,
+    'reminderId': reminderId,
+    'generation': generation,
+    'occurrenceAtMillis': originalDueAtMillis,
+    'snoozeToken': token,
+    'snoozeAttempt': attempt,
+    'snoozeDueAtMillis': dueAtMillis,
+    'snoozeOriginalDueAtMillis': originalDueAtMillis,
+  };
+}
+
+enum ReminderSnoozeResult {
+  current,
+  delivered,
+  skipped,
+  stale,
+  reconcilePending,
+  profileUnavailable,
+  notDue,
+  retry,
+}
+
+/// Optional Android-only native port; existing desktop/Web/old test adapters
+/// cannot accidentally bypass the ordinary occurrence/day deduplication.
+abstract interface class AndroidReminderSnoozeDelivery {
+  Future<void> invalidateSnoozeBeforeMutation(
+    String profileId,
+    ReviewReminderId id,
+  );
+  Future<ReminderSnoozeResult> validateSnoozed(
+    ReviewReminderSnoozeRequest request,
+    ReviewReminder reminder,
+    int currentGeneration,
+  );
+  Future<ReminderSnoozeResult> showSnoozedEvaluated(
+    ReviewReminderSnoozeRequest request,
+    ReviewReminder reminder,
+    int currentGeneration, {
+    required bool Function() ownerCurrent,
+  });
+}
+
+/// Android-only schedule reconciliation can preserve an exact pending
+/// one-shot snooze while the ordinary daily alarm receives a new generation.
+abstract interface class ReminderScheduleReconciliation {
+  Future<void> reconcileSchedule(
+    String profileId,
+    ReviewReminder reminder, {
+    required bool unchangedActiveProfile,
+  });
+}
+
+/// Canonical versioned wire value for every ReviewReminder equality field.
+/// Regular daily delivery updates separate day markers, not latestNotifTime.
+String reviewReminderRuleSnapshot(ReviewReminder reminder) => jsonEncode([
+  1,
+  reminder.profileID,
+  reminder.id.value,
+  reminder.scope is GlobalReminderScope ? 'global' : 'deck',
+  switch (reminder.scope) {
+    GlobalReminderScope() => null,
+    DeckSpecificReminderScope(:final deckId) => deckId.toString(),
+  },
+  reminder.time.hour,
+  reminder.time.minute,
+  reminder.cardTriggerThreshold.threshold,
+  reminder.enabled,
+  reminder.latestNotifTime.toString(),
+  reminder.onlyNotifyIfNoReviews,
+]);
 
 /// Honest default until a target has a native notification implementation.
 final class UnavailableReviewReminderNotifications
@@ -165,6 +306,13 @@ final class ReviewReminderService {
       late final Map<String, ReviewReminderGroup> groups;
       try {
         groups = await _loadGroups(profile);
+        // Fence the separate native authority before changing persisted rules.
+        // Failure leaves the old persisted rule and regular alarm unchanged.
+        final adapter = _notifications;
+        if (adapter is AndroidReminderSnoozeDelivery) {
+          await (adapter as AndroidReminderSnoozeDelivery)
+              .invalidateSnoozeBeforeMutation(profile.value, reminder.id);
+        }
         final key = reviewReminderScopeStorageKey(reminder.scope);
         final group = groups[key] ??= ReviewReminderGroup();
         group[reminder.id] = reminder;
@@ -323,6 +471,55 @@ final class ReviewReminderService {
 
   Future<bool> notificationsEnabled() => _notifications.notificationsEnabled();
 
+  Future<ReminderSnoozeResult> validateSnoozed(
+    ReviewReminderSnoozeRequest request,
+    ReviewReminder reminder,
+    int currentGeneration,
+  ) {
+    final adapter = _notifications;
+    if (adapter is! AndroidReminderSnoozeDelivery) {
+      return Future.value(ReminderSnoozeResult.stale);
+    }
+    return (adapter as AndroidReminderSnoozeDelivery).validateSnoozed(
+      request,
+      reminder,
+      currentGeneration,
+    );
+  }
+
+  Future<ReminderSnoozeResult> showSnoozedEvaluated(
+    ReviewReminderSnoozeRequest request,
+    ReviewReminder reminder,
+    int currentGeneration, {
+    required bool Function() ownerCurrent,
+  }) => _serialize(ProfileId(request.profileId), () async {
+    final adapter = _notifications;
+    if (adapter is! AndroidReminderSnoozeDelivery ||
+        reminder.profileID != request.profileId ||
+        reminder.id.value != request.reminderId ||
+        !reminder.enabled) {
+      return ReminderSnoozeResult.stale;
+    }
+    if (!ownerCurrent()) return ReminderSnoozeResult.retry;
+    // Already inside the profile queue: do not reenter it through load().
+    final groups = await _loadGroups(ProfileId(request.profileId));
+    final current =
+        groups[reviewReminderScopeStorageKey(reminder.scope)]?[reminder.id];
+    if (current == null ||
+        !current.enabled ||
+        reviewReminderRuleSnapshot(current) !=
+            reviewReminderRuleSnapshot(reminder)) {
+      return ReminderSnoozeResult.stale;
+    }
+    if (!ownerCurrent()) return ReminderSnoozeResult.retry;
+    return (adapter as AndroidReminderSnoozeDelivery).showSnoozedEvaluated(
+      request,
+      current,
+      currentGeneration,
+      ownerCurrent: ownerCurrent,
+    );
+  });
+
   Future<bool> showEvaluated({
     required String profileId,
     required ReviewReminder reminder,
@@ -382,7 +579,21 @@ final class ReviewReminderService {
         try {
           if (reminder.enabled) {
             _pending.add((activeProfile.value, reminder.id));
-            await _notifications.schedule(activeProfile.value, reminder);
+            final adapter = _notifications;
+            if (adapter is ReminderScheduleReconciliation) {
+              await (adapter as ReminderScheduleReconciliation)
+                  .reconcileSchedule(
+                    activeProfile.value,
+                    reminder,
+                    unchangedActiveProfile:
+                        outgoingProfiles.isEmpty &&
+                        persistedPrevious == activeProfile.value &&
+                        (previousProfile == null ||
+                            previousProfile == activeProfile),
+                  );
+            } else {
+              await adapter.schedule(activeProfile.value, reminder);
+            }
             scheduled = true;
             _pending.remove((activeProfile.value, reminder.id));
           } else {

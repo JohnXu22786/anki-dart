@@ -1182,7 +1182,7 @@ final class CollectionReviewerSessionController
     _linkNavigationOwner = (visibleProfile) =>
         linkAdmitted &&
         !_disposed &&
-        visibleProfile == profile?.value &&
+        visibleProfile == profile.value &&
         ownsOpenCollection &&
         collections.coreOwnsCollection == core &&
         collections.openProfileId == profile &&

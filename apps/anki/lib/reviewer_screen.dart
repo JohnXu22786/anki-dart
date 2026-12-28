@@ -52,7 +52,6 @@ import 'package:anki_dart/anki_dart.dart'
         filterReviewerTypeAnswerQuestion,
         filterTypeAnswerAnswer,
         typeAnswerDeclarationForQuestion;
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_html/flutter_html.dart'

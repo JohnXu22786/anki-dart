@@ -1175,8 +1175,9 @@ void main() {
           await h.unmount();
           unmountedOld?.dispose();
           final gate = outstandingGate;
-          if (gate != null && !gate.release.isCompleted)
+          if (gate != null && !gate.release.isCompleted) {
             gate.release.complete();
+          }
           if (outstandingRotation != null) {
             await finishRotation();
           }

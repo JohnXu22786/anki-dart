@@ -374,7 +374,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A07-12](areas/A07.md) 自动显示答案、自动评分或自动转到下一张卡 · IMPLEMENTED · 分别验收自动答题开关、切卡取消、前后台切换及媒体等待；媒体播放本身归A08/09
 - [ ] [A07-13](areas/A07.md) 离开卡片编辑器返回时恢复当前题面、队列和计时 · IMPLEMENTED · 验证编辑返回及进程重建分别恢复卡面、输入状态、答案计时与队列位置
 - [ ] [A07-14](areas/A07.md) 结束复习、重新载入下一卡或从错误状态重试 · IMPLEMENTED · 注入队列为空、collection切换、服务失败及页面dispose竞态，确认不会提交旧卡或泄漏计时器
-- [ ] [A07-15](areas/A07.md) 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 · PARTIAL · 明确支持的链接协议与目标行为，逐类验证外部链接、卡内锚点及未知scheme的处理策略。音频播放细节归 A09
+- [ ] [A07-15](areas/A07.md) 处理卡面链接：音频分流、卡内锚点及确认后的受限外链导航 · PARTIAL · 明确支持的链接协议与目标行为，逐类验证外部链接、卡内锚点及未知scheme的处理策略。音频播放细节归 A09 [#685](https://github.com/JohnXu22786/anki-dart/pull/685) 真正接通共享卡面限定锚点、确认外链及拒绝路径；原生Core/SQLite实际App证据通过，整机/真实浏览器/完整上游行为仍待验收。
 - [ ] [A07-16](areas/A07.md) 恢复复习检查点 · PARTIAL · 补问题面恢复并验证切换配置后旧检查点失效 Deferred: the question-side restoration candidate does not yet prove that stale runtime checkpoints are rejected after a profile or backend replacement, including switching away and back to the same profile. A legitimate persisted checkpoint must still resume on a normal cold start; an interrupted grade must not be submitted twice. Resume with actual question and answer restoration, owner-switch/replacement, normal cold reopen and in-flight grade cases; confirm queue and review-log persistence on the disposable collection.
 - [ ] [A07-17](areas/A07.md) 重做上一步 · IMPLEMENTED · 撤销后重做并检查队列位置
 - [ ] [A07-18](areas/A07.md) 重置进度 · IMPLEMENTED · 验证确认、取消和不支持的卡片提示

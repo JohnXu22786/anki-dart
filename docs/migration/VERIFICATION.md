@@ -341,7 +341,7 @@
 - [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — 静态追踪；未运行
 - [A05-15](areas/A05.md) 浏览器批量手动评分限制 — 静态追踪；未运行
 - [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 静态检索；未运行
-- [A07-15](areas/A07.md) 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 — 代码可见分支，仅证明音频链接分流；未验证其它URL导航/安全行为
+- [A07-15](areas/A07.md) 处理卡面链接：音频分流、卡内锚点及确认后的受限外链导航 — 原审计代码分支仅证明音频链接分流；[#685](https://github.com/JohnXu22786/anki-dart/pull/685) [正式CI 52331451314](https://github.com/JohnXu22786/anki-dart/actions/runs/52331451314) App161851338834 与 [push 52331439785](https://github.com/JohnXu22786/anki-dart/actions/runs/52331439785) App161851300243 均静态分析无问题、1523通过/2跳过。实际 `reviewer_link_navigation_test.dart` 六项命名用例通过：协议分类、同卡片实际视口/HTML变化及换卡陈旧确认、真实SQLite/Core卡面链接只读、实际SQLite ABA及Core同后端消耗式COLPKG导出替换使旧确认失效。真实卡面命中唯一锚点滚动、缺失/重复拒绝、外链明确确认与取消/覆盖路由/键盘/单次提交/失败、危险/未知/相对链接拒绝、实际WAV字节音频分流一次（注入设备播放器），当前问题/答案面不额外评分；实际12表和媒体冷重开一致，Core导出本身的col/config元数据与独立的导出后只读基线区分。测试launcher只验证请求URI和次数，不访问外部站点。正式及push各13非Apple检查通过：Linux/Windows Core14及9个集成记录（8个一般实际旅程、另1个Android专属早返回）；Android模拟器原生9及Flutter9；Web Chromium/Firefox/WebKit真实一般smoke；adapter625。合并时正式macOS排队、iOS仍运行，push两者排队。系统浏览器真实启动及返回、Web实际锚点/外链操作、Android/iOS/macOS实体设备、完整上游自定义scheme/Intent和界面/翻译一致性仍待验证；不以测试launcher代替系统交付，音频细节仍归A09。
 - [A07-16](areas/A07.md) 恢复复习检查点 — deck_picker_reviewer_route_test.dart 路由层，未验证杀进程
 - [A07-19](areas/A07.md) 改到期日 — reviewer_screen_test.dart 页面测试不证明真实存储
 - [A08-07](areas/A08.md) 手势绑定映射到复习命令 — `test/gesture_parser_test.dart`、`test/gesture_command_router_test.dart`

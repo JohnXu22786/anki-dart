@@ -341,7 +341,7 @@
 - [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — SQLite 不支持的带记忆状态卡会触发 BrowserSchedulingLimit.fsrs，不能泛化为 Core 一律拒绝
 - [A05-15](areas/A05.md) 浏览器批量手动评分限制 — SQLite 不支持时报告 FSRS 限制。RESCHEDULE_NOTE 是改期命令，不能证明改评分
 - [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 稳定度、难度及可提取性等图表要求 Core，本地统计覆盖有限
-- [A07-15](areas/A07.md) 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 — Android由卡片WebView的桥接命令处理；Flutter明确过滤链接协议后交音频服务
+- [A07-15](areas/A07.md) 处理卡面链接：音频分流、卡内锚点及确认后的受限外链导航 — 原Android由卡片WebView的桥接命令处理；[#685](https://github.com/JohnXu22786/anki-dart/pull/685) 共享Flutter保留 `playsound:` 转音频服务，同一卡片当前HTML唯一有效锚点可滚动定位，缺失/重复锚点明确不可用；仅格式有效、无凭据的绝对HTTP(S)目标在用户明确确认后交launcher，未知/危险/相对协议拒绝。真实Core和SQLite测试使用实际卡面及注入launcher（不访问外部站点）；Linux/Windows/Android/Web其余运行仅为平台基线。系统浏览器真实启动及返回、Web实际锚点/外链操作、Android/iOS/macOS实体设备、完整上游自定义scheme/Intent和界面/翻译一致性仍待验证；不以测试launcher代替系统交付，音频细节仍归A09。
 - [A07-16](areas/A07.md) 恢复复习检查点 — deck_picker_screen.dart:1697–1710 只重建同配置有效卡 ID 的答案面，问题面返回 null
 - [A07-19](areas/A07.md) 改到期日 — 共享页面，集合命令见 reviewer_session_controller.dart:1253–1339、2199
 - [A08-07](areas/A08.md) 手势绑定映射到复习命令 — reviewer_controls.dart:26–40 仅提供 A–Z、1–7、F5、左右滑动与双击。reviewer_screen.dart:2079–2106 可另读序列化绑定，设置界面不能编辑全部输入

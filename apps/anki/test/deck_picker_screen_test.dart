@@ -45,6 +45,7 @@ import 'package:anki_backend_protocol/anki/import_export.pb.dart'
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart'
     show DeckConfig_Config_LeechAction;
 import 'package:anki_dart/anki_dart.dart';
+import 'package:anki_search_parser/anki_search_parser.dart' as search_parser;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
         CollectionApkgImportRejectedException,
@@ -268,6 +269,7 @@ void main() {
       late Int64 separateId;
       late Int64 decoyId;
       late Int64 fixtureCardId;
+      late Int64 filteredFixtureDeckId;
       late Int64 normalFixtureCardId;
       late Int64 controlFixtureCardId;
       final presetId = Int64.parseInt('9007199254740995');
@@ -365,6 +367,7 @@ void main() {
               kind: models.DeckKind.filtered(deck_proto.Deck_Filtered()),
             ),
           );
+          filteredFixtureDeckId = filtered.id;
           final types = await storage.getNotetypesByIds(
             await storage.getAllNotetypeIds(),
           );
@@ -621,7 +624,13 @@ void main() {
             final browser = CollectionCardBrowserController(runtime);
             await browser.loadSelectedBrowserDeck();
             await browser.selectBrowserDeck(null);
-            final query = '"preset:${name.replaceAll('"', '\\"')}"';
+            final escaped = name.replaceAll('"', r'\"');
+            final query = '"preset:$escaped"';
+            final parsed =
+                search_parser.parse(query).single as search_parser.Search;
+            // Pinned Core parser preserves escape bytes for preset arguments.
+            // A quote-bearing physical name cannot be found by that text query.
+            expect((parsed.value as search_parser.Preset).name, escaped);
             final result = await browser.search(query);
             final ids = result.rows.map((row) => row.id).toSet();
             expect(
@@ -651,7 +660,40 @@ void main() {
           });
         }
 
-        await browserMatches('Preset "A" special', true);
+        final expectedPresetDecks = {
+          for (final id in [rootId, childId, separateId])
+            BigInt.parse(id.toString()),
+        };
+        void expectRawPresetMembership(String name, bool found) {
+          final mapping = runtime.storage!.resolveDeckPresetSearchIds([name]);
+          if (found) {
+            expect(mapping.keys, [name]);
+            expect(mapping[name]!.toSet(), expectedPresetDecks);
+            expect(mapping[name]!.length, expectedPresetDecks.length);
+            expect(
+              mapping[name],
+              isNot(contains(BigInt.parse(decoyId.toString()))),
+            );
+          } else {
+            expect(mapping, isEmpty);
+          }
+          for (final (cid, did, odid) in [
+            (fixtureCardId, filteredFixtureDeckId, childId),
+            (normalFixtureCardId, rootId, Int64.ZERO),
+            (controlFixtureCardId, decoyId, Int64.ZERO),
+          ]) {
+            final row = db.select('SELECT did,odid FROM cards WHERE id=?', [
+              cid.toInt(),
+            ]).single;
+            expect(row['did'], did.toInt());
+            expect(row['odid'], odid.toInt());
+          }
+        }
+
+        expectRawPresetMembership('Preset "A" special', true);
+        expectRawPresetMembership('Renamed shared preset', false);
+        await browserMatches('Preset "A" special', false);
+        await browserMatches('Renamed shared preset', false);
         await native('reject malformed raw names and trigger effects', () async {
           final snapshotBefore = fullSnapshot(db, first);
           final row = db.select(
@@ -796,6 +838,8 @@ void main() {
           expect(fullRenamed[key], fullBefore[key], reason: 'full rename $key');
         }
         expect(coldFull(first), fullRenamed);
+        expectRawPresetMembership('Preset "A" special', false);
+        expectRawPresetMembership('Renamed shared preset', true);
         await browserMatches('Preset "A" special', false);
         await browserMatches('Renamed shared preset', true);
         expect(fullSnapshot(db, first), fullRenamed);
@@ -805,10 +849,20 @@ void main() {
         });
         expect(snapshot(db), before);
         expect(fullSnapshot(db, first), fullBefore);
+        expectRawPresetMembership('Preset "A" special', true);
+        expectRawPresetMembership('Renamed shared preset', false);
+        await browserMatches('Preset "A" special', false);
+        await browserMatches('Renamed shared preset', false);
+        expect(fullSnapshot(db, first), fullBefore);
         await drainNative('redo physical preset rename', () async {
           await runtime.storage!.redoLastCollectionOperation();
         });
         expect(snapshot(db), renamed);
+        expect(fullSnapshot(db, first), fullRenamed);
+        expectRawPresetMembership('Preset "A" special', false);
+        expectRawPresetMembership('Renamed shared preset', true);
+        await browserMatches('Preset "A" special', false);
+        await browserMatches('Renamed shared preset', true);
         expect(fullSnapshot(db, first), fullRenamed);
         await drainNative(
           'undo physical preset rename for existing test',
@@ -1574,6 +1628,288 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );
+
+  test('actual disposable plain SQLite preset rename switches Browser predicate without changing card ownership', () async {
+    final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final directory = io.Directory.systemTemp.createTempSync(
+      'anki-plain-preset-search-',
+    );
+    final media = io.Directory('${directory.path}/media')..createSync();
+    final path = '${directory.path}/collection.anki2';
+    const profile = ProfileId('plain-preset-browser');
+    late sqlite.Database db;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => path,
+      createDriver: () async => CollectionSqliteDriver(
+        openDatabase: (location) => db = sqlite.sqlite3.open(location),
+        mediaStorage: DirectoryCollectionMediaStorage(media),
+      ),
+    );
+    final repo = CollectionDeckPickerRepository(runtime);
+    final unconfirmed = <Object>{};
+    var uncertain = false;
+    Future<T> stage<T>(String name, Future<T> Function() work) {
+      final token = Object();
+      unconfirmed.add(token);
+      return Future<T>.sync(work)
+          .whenComplete(() => unconfirmed.remove(token))
+          .timeout(
+            const Duration(seconds: 12),
+            onTimeout: () {
+              uncertain = true;
+              throw TimeoutException('Plain preset fixture: $name');
+            },
+          );
+    }
+
+    Future<void> open() async {
+      await runtime.openOrCreate(
+        profile,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      expect(runtime.openProfileId, profile);
+    }
+
+    Map<String, Object> snapshot(sqlite.Database connection) => {
+      for (final table in [
+        'notes',
+        'cards',
+        'revlog',
+        'graves',
+        'decks',
+        'deck_config',
+        'config',
+        'notetypes',
+        'fields',
+        'templates',
+        'tags',
+        'col',
+      ])
+        table: connection.select('SELECT * FROM $table').map((row) {
+          final values = Map<String, Object?>.of(row);
+          if (table == 'col') values.remove('mod');
+          return jsonEncode(values);
+        }).toList()..sort(),
+      'media': {
+        for (final entry in media.listSync().whereType<io.File>())
+          entry.uri.pathSegments.last: entry.readAsBytesSync(),
+      },
+    };
+    Map<String, Object> cold() {
+      final connection = sqlite.sqlite3.open(
+        path,
+        mode: sqlite.OpenMode.readOnly,
+      );
+      try {
+        registerUnicaseCollation(connection);
+        return snapshot(connection);
+      } finally {
+        connection.close();
+      }
+    }
+
+    try {
+      await stage('open disposable owner', open);
+      final presetId = Int64.parseInt('9007199254741901');
+      final controlPresetId = Int64.parseInt('9007199254741902');
+      const oldName = 'Plain old preset';
+      const newName = 'Plain renamed preset';
+      const controlName = 'Plain control preset';
+      late Int64 rootId;
+      late Int64 childId;
+      late Int64 controlId;
+      late Int64 filteredId;
+      late Int64 normalCard;
+      late Int64 filteredCard;
+      late Int64 controlCard;
+      await stage(
+        'seed independent physical presets and normal/filtered/control cards',
+        () async {
+          final storage = runtime.storage!;
+          for (final (pid, name) in [
+            (presetId, oldName),
+            (controlPresetId, controlName),
+          ]) {
+            storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+              models.DeckConfig(
+                id: pid,
+                name: name,
+                inner: models.DeckConfig.defaults().inner..newPerDay = 17,
+              ),
+            );
+          }
+          Future<Int64> deck(String name, Int64 pid) async {
+            final original = await storage.getOrCreateNormalDeck(name);
+            storage.decks.updateDeck(
+              models.Deck(
+                id: original.id,
+                name: original.name,
+                mtimeSecs: original.mtimeSecs,
+                usn: original.usn,
+                common: original.common,
+                kind: models.DeckKind.normal(
+                  (original.kind as models.NormalDeckKind).value.deepCopy()
+                    ..configId = pid,
+                ),
+              ),
+            );
+            return original.id;
+          }
+
+          rootId = await deck('Plain root', presetId);
+          childId = await deck('Plain root::Child', presetId);
+          controlId = await deck('Plain control', controlPresetId);
+          filteredId = storage.decks
+              .addDeck(
+                models.Deck(
+                  name: 'Plain filtered',
+                  kind: models.DeckKind.filtered(deck_proto.Deck_Filtered()),
+                ),
+              )
+              .id;
+          final types = await storage.getNotetypesByIds(
+            await storage.getAllNotetypeIds(),
+          );
+          final basic = types.firstWhere((type) => type.name == 'Basic');
+          Future<Int64> addCard(Int64 did, int marker) async {
+            final note =
+                models.Note.newNote(basic, randomU64: () => BigInt.from(marker))
+                  ..setField(0, 'Plain fixture $marker')
+                  ..setField(1, 'Answer')
+                  ..prepareForUpdate(basic, normalizeText: false);
+            await storage.addNote(note);
+            return storage.addCard(
+              models.Card.newCard(
+                noteId: note.id,
+                templateIdx: 0,
+                deckId: did,
+                due: 0,
+              ),
+            );
+          }
+
+          normalCard = await addCard(rootId, 101);
+          filteredCard = await addCard(filteredId, 102);
+          controlCard = await addCard(controlId, 103);
+          expect({normalCard, filteredCard, controlCard}, hasLength(3));
+          db.execute('UPDATE cards SET odid=? WHERE id=?', [
+            childId.toInt(),
+            filteredCard.toInt(),
+          ]);
+          io.File('${media.path}/plain-preset-media.bin')
+              .writeAsBytesSync([7, 3, 0, 255]);
+          await runtime.flushPendingWrites();
+        },
+      );
+      final owner = repo.capturePresetAssociation(
+        DeckPickerDeck(id: rootId.toInt(), exactId: rootId, name: 'Plain root'),
+        visibleProfileId: profile.value,
+      );
+      final oldAssociation = await stage(
+        'load physical old preset',
+        owner.load,
+      );
+      expect(oldAssociation.presetId, presetId);
+      expect(oldAssociation.presetName, oldName);
+      expect(oldAssociation.decks.map((deck) => deck.id).toSet(), {
+        rootId,
+        childId,
+      });
+      expect(oldAssociation.decks, hasLength(2));
+      final expected = {
+        BrowserRowId.bigInt(BigInt.parse(normalCard.toString())),
+        BrowserRowId.bigInt(BigInt.parse(filteredCard.toString())),
+      };
+      final control = {
+        BrowserRowId.bigInt(BigInt.parse(controlCard.toString())),
+      };
+      Future<void> browserMatches(String name, Set<BrowserRowId> ids) async {
+        await stage('actual Browser predicate $name', () async {
+          final browser = CollectionCardBrowserController(runtime);
+          await browser.loadSelectedBrowserDeck();
+          await browser.selectBrowserDeck(null);
+          final result = await browser.search('"preset:$name"');
+          expect(result.rows.map((row) => row.id).toSet(), ids);
+        });
+      }
+
+      await browserMatches(oldName, expected);
+      await browserMatches(newName, {});
+      await browserMatches(controlName, control);
+      final before = snapshot(db);
+      final originalRows = db
+          .select(
+            'SELECT id,name,mtime_secs,usn,hex(config) AS bytes FROM deck_config ORDER BY id',
+          )
+          .map((row) => row.values.toList())
+          .toList();
+      expect(cold(), before);
+      final rename = await stage(
+        'prepare real plain rename',
+        () => owner.prepareRename!(oldAssociation),
+      );
+      expect(
+        await stage(
+          'commit real plain rename',
+          () => rename(newName, () => true),
+        ),
+        CurrentPresetRenameOutcome.committed,
+      );
+      final current = await stage('read real new preset', owner.load);
+      expect(current.presetId, presetId);
+      expect(current.presetName, newName);
+      expect(current.decks, oldAssociation.decks);
+      final after = snapshot(db);
+      for (final key in before.keys.where((key) => key != 'deck_config')) {
+        expect(after[key], before[key], reason: key);
+      }
+      final finalRows = db
+          .select(
+            'SELECT id,name,mtime_secs,usn,hex(config) AS bytes FROM deck_config ORDER BY id',
+          )
+          .map((row) => row.values.toList())
+          .toList();
+      expect(finalRows.length, originalRows.length);
+      for (var i = 0; i < originalRows.length; i++) {
+        final old = originalRows[i];
+        final updated = finalRows[i];
+        if (old.first == presetId.toInt()) {
+          expect(updated[0], old[0]);
+          expect(updated[1], newName);
+          expect(updated[3], -1);
+          expect(updated[4], old[4]);
+        } else {
+          expect(updated, old);
+        }
+      }
+      await browserMatches(oldName, {});
+      await browserMatches(newName, expected);
+      await browserMatches(controlName, control);
+      expect(snapshot(db), after);
+      await stage('close renamed plain fixture', runtime.close);
+      expect(cold(), after);
+      await stage('cold reopen renamed plain fixture', open);
+      expect(snapshot(db), after);
+      await browserMatches(oldName, {});
+      await browserMatches(newName, expected);
+      await browserMatches(controlName, control);
+      expect(snapshot(db), after);
+      await stage('final close plain fixture', runtime.close);
+      expect(cold(), after);
+    } finally {
+      try {
+        if (!uncertain && unconfirmed.isEmpty) {
+          await stage('cleanup close plain fixture', runtime.close);
+          directory.deleteSync(recursive: true);
+        }
+      } finally {
+        SharedPreferencesAsyncPlatform.instance = previousPreferences;
+      }
+    }
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   testWidgets(
     'preset association error retries, mismatched empty result and unavailable stay distinct',

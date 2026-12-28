@@ -81,6 +81,7 @@ final class CollectionCardBrowserController
         ExistingNoteTypeChangePort,
         NoteTypeManagementPort,
         CoreNoteTypeCopyPort,
+        CoreNoteTypeRenamePort,
         NoteEditorMediaPort,
         LocalNoteEditorDraftMediaPort,
         LocalNoteEditorDraftConversionPort,
@@ -3802,6 +3803,314 @@ final class CollectionCardBrowserController
             // issue a second Add to recover an uncertain result.
             throw const CoreNoteTypeCopyException(
               CoreNoteTypeCopyError.unconfirmed,
+            );
+          }
+        }, exclusive: true);
+      },
+    );
+  }
+
+  @override
+  bool canRenameCoreNoteType(NoteDuplicateProvenance provenance) =>
+      collections.coreOwnsCollection &&
+      collections.coreAdvisoryReady &&
+      provenance.isCurrent() &&
+      !provenance.isImageOcclusion &&
+      collections.openProfileId?.value == provenance.profileId &&
+      identical(collections.coreBackend, provenance.owner) &&
+      identical(collections.pendingCollectionLifecycle, provenance.lifecycle) &&
+      identical(collections.coreAdvisoryEpoch, provenance.epoch);
+
+  @override
+  Future<CoreNoteTypeRenameTarget> prepareCoreNoteTypeRename({
+    required NoteDuplicateProvenance provenance,
+    required String displayedName,
+    required NewNoteEditorDraft? originalDraft,
+    required bool Function() isCurrentEditor,
+  }) async {
+    final owner = collections.coreBackend;
+    final profile = collections.openProfileId;
+    final sourceId = provenance.notetypeId;
+    void requireCurrent(CoreBackendTransport? backend) {
+      if (!isCurrentEditor() ||
+          !canRenameCoreNoteType(provenance) ||
+          owner == null ||
+          profile == null ||
+          !identical(backend, owner) ||
+          collections.openProfileId != profile ||
+          (originalDraft != null &&
+              (originalDraft.notetypeId != sourceId ||
+                  !identical(originalDraft.owner, owner) ||
+                  originalDraft.duplicateCheck?.provenance.matches(
+                        provenance,
+                      ) !=
+                      true ||
+                  originalDraft.content.duplicateProvenance?.matches(
+                        provenance,
+                      ) !=
+                      true))) {
+        throw const CoreNoteTypeRenameException(
+          CoreNoteTypeRenameError.changed,
+        );
+      }
+    }
+
+    requireCurrent(owner);
+    // The read-only advisory factory captures the original lease identity
+    // before any preparation await. It is not authority to update the type.
+    final refreshAdvisory = _captureCoreDuplicateCheck(prior: originalDraft);
+    if (refreshAdvisory == null) {
+      throw const CoreNoteTypeRenameException(CoreNoteTypeRenameError.changed);
+    }
+    bool canonicalName(String name) =>
+        name.isNotEmpty && unorm.nfc(name) == name && !name.contains('"');
+    // Pinned Core fix_name would otherwise rewrite field names during even
+    // a name-only UpdateNotetype. Reject these before any mutation.
+    bool canonicalFieldName(String name) =>
+        canonicalName(name) &&
+        name.trim() == name &&
+        !RegExp(r'[:{}]').hasMatch(name) &&
+        !RegExp(r'^[#/^\s]').hasMatch(name);
+    // Exact subset of pinned template.rs:695–706 and 635–665:
+    // a single Replacement renders iff its key is nonempty, so requirements
+    // are Any([that ordinal]), including the cloze filter. Core recomputes
+    // this cache on every UpdateNotetype. Reject anything we cannot prove
+    // before mutation, rather than discover a changed configuration after commit.
+    bool canonicalRequirements(notetypes_proto.Notetype type) {
+      if (type.templates.length != 1 || type.config.reqs.length != 1) {
+        return false;
+      }
+      // For ASCII names, lowercasing is equivalent to Core UniCase for the
+      // unique-name pass. Non-ASCII field/template names are not covered by
+      // this bounded proof (the note type name itself remains Unicode).
+      bool asciiName(String name) =>
+          RegExp(r'^[A-Za-z0-9][A-Za-z0-9 _-]{0,127}$').hasMatch(name);
+      if (!type.fields.every((field) => asciiName(field.name)) ||
+          !type.templates.every((template) => asciiName(template.name))) {
+        return false;
+      }
+      final front = type.templates.single.config.qFormat;
+      final cloze =
+          type.config.kind == notetypes_proto.Notetype_Config_Kind.KIND_CLOZE;
+      final matches = type.fields.indexed
+          .where(
+            (entry) =>
+                front ==
+                (cloze ? '{{cloze:${entry.$2.name}}}' : '{{${entry.$2.name}}}'),
+          )
+          .toList();
+      if (matches.length != 1) return false;
+      final ord = matches.single.$1;
+      final expected = notetypes_proto.Notetype_Config_CardRequirement(
+        kind: notetypes_proto.Notetype_Config_CardRequirement_Kind.KIND_ANY,
+        fieldOrds: [ord],
+      );
+      // card_ord is zero in the one-template subset; pinned prost emits
+      // no explicit default scalar. Also compare all encoded fields so
+      // unknown/malformed/noncanonical requirements fail closed.
+      return listEquals(
+        type.config.reqs.single.writeToBuffer(),
+        expected.writeToBuffer(),
+      );
+    }
+
+    bool valid(notetypes_proto.Notetype type) {
+      final fields = type.fields;
+      final templates = type.templates;
+      return type.id == sourceId &&
+          type.hasConfig() &&
+          canonicalName(type.name) &&
+          type.config.originalStockKind !=
+              notetypes_proto
+                  .StockNotetype_OriginalStockKind
+                  .ORIGINAL_STOCK_KIND_IMAGE_OCCLUSION &&
+          type.config.kind ==
+              (provenance.isCloze
+                  ? notetypes_proto.Notetype_Config_Kind.KIND_CLOZE
+                  : notetypes_proto.Notetype_Config_Kind.KIND_NORMAL) &&
+          fields.isNotEmpty &&
+          templates.isNotEmpty &&
+          type.config.sortFieldIdx >= 0 &&
+          type.config.sortFieldIdx < fields.length &&
+          fields.indexed.every(
+            (entry) =>
+                entry.$2.hasOrd() &&
+                entry.$2.ord.val == entry.$1 &&
+                entry.$2.hasConfig() &&
+                entry.$2.config.hasId() &&
+                entry.$2.config.id != Int64.ZERO &&
+                canonicalFieldName(entry.$2.name),
+          ) &&
+          templates.indexed.every(
+            (entry) =>
+                entry.$2.hasOrd() &&
+                entry.$2.ord.val == entry.$1 &&
+                entry.$2.hasConfig() &&
+                entry.$2.config.hasId() &&
+                entry.$2.config.id != Int64.ZERO &&
+                canonicalName(entry.$2.name),
+          ) &&
+          fields.map((f) => f.config.id).toSet().length == fields.length &&
+          templates.map((t) => t.config.id).toSet().length ==
+              templates.length &&
+          fields.map((f) => f.name.toLowerCase()).toSet().length ==
+              fields.length &&
+          templates.map((t) => t.name.toLowerCase()).toSet().length ==
+              templates.length &&
+          listEquals(
+            fields.map((f) => f.config.id).toList(),
+            provenance.fieldIds,
+          ) &&
+          listEquals(fields.map((f) => f.name).toList(), provenance.labels) &&
+          canonicalRequirements(type);
+    }
+
+    final source = await collections.withCoreCollection((backend, _) async {
+      requireCurrent(backend);
+      final current = await _coreServicesFor(backend).getNotetype(sourceId);
+      requireCurrent(backend);
+      if (current.id != sourceId ||
+          current.name != displayedName ||
+          !listEquals(
+            current.fields.map((field) => field.config.id).toList(),
+            provenance.fieldIds,
+          ) ||
+          !listEquals(
+            current.fields.map((field) => field.name).toList(),
+            provenance.labels,
+          )) {
+        throw const CoreNoteTypeRenameException(
+          CoreNoteTypeRenameError.changed,
+        );
+      }
+      if (!valid(current)) {
+        throw const CoreNoteTypeRenameException(
+          CoreNoteTypeRenameError.unsupported,
+        );
+      }
+      return current.deepCopy();
+    }, exclusive: true);
+    final fingerprint = List<int>.unmodifiable(source.writeToBuffer());
+    var updateAttempted = false;
+    return (
+      sourceName: source.name,
+      save: (requestedName) async {
+        final name = unorm.nfc(requestedName.trim().replaceAll('"', ''));
+        if (name.trim().isEmpty) {
+          throw const CoreNoteTypeRenameException(
+            CoreNoteTypeRenameError.blank,
+          );
+        }
+        return collections.withCoreCollection((backend, _) async {
+          requireCurrent(backend);
+          if (updateAttempted) {
+            throw const CoreNoteTypeRenameException(
+              CoreNoteTypeRenameError.unconfirmed,
+            );
+          }
+          final services = _coreServicesFor(backend);
+          final actual = await services.getNotetype(sourceId);
+          requireCurrent(backend);
+          if (!listEquals(actual.writeToBuffer(), fingerprint)) {
+            throw const CoreNoteTypeRenameException(
+              CoreNoteTypeRenameError.changed,
+            );
+          }
+          try {
+            final hit = await services.getNotetypeIdByName(name);
+            if (hit.ntid != sourceId) {
+              throw const CoreNoteTypeRenameException(
+                CoreNoteTypeRenameError.duplicate,
+              );
+            }
+          } on CoreBackendException catch (error) {
+            if (error.status != 2 ||
+                backend_proto.BackendError.fromBuffer(error.bytes).kind !=
+                    backend_proto.BackendError_Kind.NOT_FOUND_ERROR) {
+              rethrow;
+            }
+          }
+          requireCurrent(backend);
+          Future<(bool, Object?)> currentDefault() async {
+            final bytes = await services.getAllConfig();
+            final config =
+                jsonDecode(utf8.decode(bytes.json)) as Map<String, Object?>;
+            return (config.containsKey('curModel'), config['curModel']);
+          }
+
+          final beforeDefault = await currentDefault();
+          requireCurrent(backend);
+          Future<CoreNoteTypeRenameReceipt> confirm(
+            notetypes_proto.Notetype readBack,
+          ) async {
+            requireCurrent(backend);
+            final expected = source.deepCopy();
+            if (name != source.name) {
+              expected.name = name;
+              // Core owns the transaction's modification metadata only.
+              // Preserve the actual wire presence as well as its values.
+              if (readBack.hasMtimeSecs()) {
+                expected.mtimeSecs = readBack.mtimeSecs;
+              } else {
+                expected.clearMtimeSecs();
+              }
+              if (readBack.hasUsn()) {
+                expected.usn = readBack.usn;
+              } else {
+                expected.clearUsn();
+              }
+            }
+            if (!valid(readBack) ||
+                readBack.id != sourceId ||
+                readBack.name != name ||
+                !listEquals(
+                  expected.writeToBuffer(),
+                  readBack.writeToBuffer(),
+                ) ||
+                await currentDefault() != beforeDefault) {
+              throw StateError(
+                'Core rename did not preserve the source type/default.',
+              );
+            }
+            requireCurrent(backend);
+            final catalog = await services.getNotetypeNames();
+            requireCurrent(backend);
+            final matches = catalog.entries
+                .where((entry) => entry.id == sourceId)
+                .toList();
+            final advisory = refreshAdvisory(readBack);
+            if (matches.length != 1 ||
+                matches.single.name != name ||
+                advisory == null ||
+                !advisory.provenance.matches(provenance)) {
+              throw StateError('Core rename catalog or advisory changed.');
+            }
+            requireCurrent(backend);
+            return CoreNoteTypeRenameReceipt(
+              id: sourceId,
+              name: name,
+              advisory: advisory,
+              noteTypes: _sortedCoreNoteTypes(
+                catalog.entries.map(
+                  (entry) =>
+                      NewNoteEditorNoteType(id: entry.id, name: entry.name),
+                ),
+              ),
+            );
+          }
+
+          if (name == source.name) return confirm(actual);
+          final renamed = source.deepCopy()..name = name;
+          updateAttempted = true;
+          _coreCanUndoNoteUpdate = false;
+          try {
+            await services.updateNotetype(renamed);
+            requireCurrent(backend);
+            return await confirm(await services.getNotetype(sourceId));
+          } on Object {
+            // A lost reply may have committed. Never repair or replay it.
+            throw const CoreNoteTypeRenameException(
+              CoreNoteTypeRenameError.unconfirmed,
             );
           }
         }, exclusive: true);

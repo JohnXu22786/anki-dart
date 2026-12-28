@@ -367,6 +367,49 @@ abstract interface class CoreNoteTypeCopyPort {
   });
 }
 
+/// A rename receipt is separate from Copy: the source ID and draft layout
+/// must remain unchanged, and the refreshed advisory is bound to that owner.
+final class CoreNoteTypeRenameReceipt {
+  CoreNoteTypeRenameReceipt({
+    required this.id,
+    required this.name,
+    required List<NewNoteEditorNoteType> noteTypes,
+    required this.advisory,
+  }) : noteTypes = List.unmodifiable(noteTypes);
+  final Int64 id;
+  final String name;
+  final List<NewNoteEditorNoteType> noteTypes;
+  final NewNoteDuplicateCheck advisory;
+}
+
+typedef CoreNoteTypeRenameTarget = ({
+  String sourceName,
+  Future<CoreNoteTypeRenameReceipt> Function(String name) save,
+});
+
+enum CoreNoteTypeRenameError {
+  blank,
+  duplicate,
+  changed,
+  unsupported,
+  unconfirmed,
+}
+
+final class CoreNoteTypeRenameException implements Exception {
+  const CoreNoteTypeRenameException(this.reason);
+  final CoreNoteTypeRenameError reason;
+}
+
+abstract interface class CoreNoteTypeRenamePort {
+  bool canRenameCoreNoteType(NoteDuplicateProvenance provenance);
+  Future<CoreNoteTypeRenameTarget> prepareCoreNoteTypeRename({
+    required NoteDuplicateProvenance provenance,
+    required String displayedName,
+    required NewNoteEditorDraft? originalDraft,
+    required bool Function() isCurrentEditor,
+  });
+}
+
 abstract interface class MaskOwnerGuard {
   void checkMaskOwner(Object? owner);
   Future<void> discardUnusedMask(
@@ -668,6 +711,50 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   bool _changingType = false;
   bool _copyTypeRequiresReopen = false;
   DialogRoute<List<NewNoteEditorNoteType>>? _copyDialog;
+  DialogRoute<CoreNoteTypeRenameReceipt>? _renameDialog;
+  bool _renameTypeRequiresReopen = false;
+
+  void _invalidateRenameDialog() {
+    final route = _renameDialog;
+    _renameDialog = null;
+    if (route == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navigator = route.navigator;
+      if (navigator != null && navigator.mounted && route.isActive) {
+        navigator.removeRoute(route);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  NoteDuplicateProvenance? get _renameProvenance {
+    final content = _content;
+    final provenance = content?.duplicateProvenance;
+    if (content == null ||
+        provenance == null ||
+        !provenance.isCurrent() ||
+        provenance.isImageOcclusion ||
+        !identical(provenance.owner, _currentNoteTypeOwner) ||
+        provenance.notetypeId != _currentNoteTypeId ||
+        !listEquals(provenance.labels, content.labels) ||
+        provenance.isCloze != content.isCloze) {
+      return null;
+    }
+    final draft = _newNoteDraft;
+    if (draft != null &&
+        (draft.duplicateCheck?.provenance.matches(provenance) != true ||
+            draft.content.duplicateProvenance?.matches(provenance) != true)) {
+      return null;
+    }
+    return provenance;
+  }
+
+  String? get _renameDisplayedName {
+    final id = _currentNoteTypeId;
+    final types = _newNoteDraft?.noteTypes ?? _content?.noteTypes ?? const [];
+    final matches = types.where((type) => type.id == id).toList();
+    return matches.length == 1 ? matches.single.name : null;
+  }
 
   void _invalidateCopyDialog() {
     final route = _copyDialog;
@@ -978,6 +1065,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       _saving = false;
       _changingType = false;
       _copyTypeRequiresReopen = false;
+      _renameTypeRequiresReopen = false;
       _newNoteDraft = null;
       _discardStagedImages();
       _draftMedia = null;
@@ -989,6 +1077,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   @override
   void dispose() {
     _invalidateCopyDialog();
+    _invalidateRenameDialog();
     _discardStagedImages();
     _draftMedia = null;
     _disposeFields();
@@ -1058,6 +1147,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     List<String>? saved,
   }) async {
     _invalidateCopyDialog();
+    _invalidateRenameDialog();
     _invalidateDuplicateCheck();
     final generation = ++_generation;
     _draftMedia = null;
@@ -2428,6 +2518,19 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                         '${strings.browserFilterNoteTypes}',
                       ),
                     ),
+                  if (_renameProvenance case final provenance?)
+                    if (_renameDisplayedName != null &&
+                        widget.port is CoreNoteTypeRenamePort &&
+                        (widget.port as CoreNoteTypeRenamePort)
+                            .canRenameCoreNoteType(provenance))
+                      PopupMenuItem(
+                        key: const Key('note-editor-rename-note-type'),
+                        enabled: !_renameTypeRequiresReopen,
+                        value: 'rename-core',
+                        child: Text(
+                          '${strings.rename}: ${strings.browserFilterNoteTypes}',
+                        ),
+                      ),
                   if (_newNoteDraft == null &&
                       _content?.notetypeId != null) ...[
                     PopupMenuItem(
@@ -3037,6 +3140,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _manageNoteTypes(String action) async {
+    if (action == 'rename-core') {
+      await _renameCoreNoteType();
+      return;
+    }
     final generation = _generation;
     if (_saving || _changingType || _insertingImage || _committedRetryPending) {
       return;
@@ -3198,6 +3305,159 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       });
     } finally {
       if (mounted && generation == _generation) {
+        _duplicateFieldsChanged(force: true);
+      }
+    }
+  }
+
+  Future<void> _renameCoreNoteType() async {
+    if (_saving ||
+        _changingType ||
+        _insertingImage ||
+        _pendingMask != null ||
+        _committedRetryPending ||
+        _renameTypeRequiresReopen) {
+      return;
+    }
+    final port = widget.port;
+    final provenance = _renameProvenance;
+    final displayedName = _renameDisplayedName;
+    final draft = _newNoteDraft;
+    final originalContent = _content;
+    final generation = _generation;
+    final editorRoute = ModalRoute.of(context);
+    if (port is! CoreNoteTypeRenamePort) return;
+    final renamePort = port as CoreNoteTypeRenamePort;
+    if (provenance == null ||
+        displayedName == null ||
+        originalContent == null ||
+        !renamePort.canRenameCoreNoteType(provenance) ||
+        editorRoute?.isCurrent != true) {
+      return;
+    }
+    bool sameEditor() =>
+        mounted &&
+        generation == _generation &&
+        identical(widget.port, port) &&
+        identical(_newNoteDraft, draft) &&
+        identical(_content, originalContent) &&
+        editorRoute?.isActive == true;
+    bool current() =>
+        sameEditor() &&
+        provenance.isCurrent() &&
+        (_renameDialog == null
+            ? editorRoute?.isCurrent == true
+            : _renameDialog?.isCurrent == true);
+    _invalidateDuplicateCheck();
+    setState(() {
+      _changingType = true;
+      _saveError = null;
+    });
+    try {
+      final target = await renamePort.prepareCoreNoteTypeRename(
+        provenance: provenance,
+        displayedName: displayedName,
+        originalDraft: draft,
+        isCurrentEditor: current,
+      );
+      if (!mounted || !current()) return;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      late final DialogRoute<CoreNoteTypeRenameReceipt> route;
+      route = DialogRoute<CoreNoteTypeRenameReceipt>(
+        context: context,
+        barrierDismissible: false,
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+        builder: (_) => _RenameCoreNoteTypeDialog(
+          target: target,
+          onClose: (receipt) {
+            if (sameEditor() &&
+                identical(_renameDialog, route) &&
+                navigator.mounted &&
+                route.isActive) {
+              navigator.removeRoute(route, receipt);
+            }
+          },
+          onUnconfirmed: () {
+            if (sameEditor()) setState(() => _renameTypeRequiresReopen = true);
+          },
+        ),
+      );
+      _renameDialog = route;
+      CoreNoteTypeRenameReceipt? receipt;
+      try {
+        receipt = await navigator.push(route);
+      } finally {
+        if (identical(_renameDialog, route)) _renameDialog = null;
+      }
+      final result = receipt;
+      if (!sameEditor() || result == null) return;
+      if (!current() ||
+          result.id != provenance.notetypeId ||
+          !result.advisory.provenance.matches(provenance)) {
+        if (sameEditor()) {
+          setState(() {
+            _renameTypeRequiresReopen = true;
+            _saveError = 'The rename receipt could not be applied to this editor. Reopen and check note types.';
+          });
+        }
+        return;
+      }
+      NoteEditorContent withReceipt(NoteEditorContent content) =>
+          NoteEditorContent(
+            owner: content.owner,
+            labels: content.labels,
+            values: content.values,
+            fieldInputLocales: content.fieldInputLocales,
+            fieldInputIds: content.fieldInputIds,
+            fieldInputLifecycle: content.fieldInputLifecycle,
+            duplicateProvenance: result.advisory.provenance,
+            tags: content.tags,
+            availableTags: content.availableTags,
+            notetypeId: content.notetypeId,
+            isCloze: content.isCloze,
+            isImageOcclusion: content.isImageOcclusion,
+            imageFieldIndex: content.imageFieldIndex,
+            noteTypes: result.noteTypes,
+          );
+      _unbindDuplicateCheck();
+      setState(() {
+        _content = withReceipt(originalContent);
+        if (draft != null) {
+          _newNoteDraft = NewNoteEditorDraft(
+            owner: draft.owner,
+            stickyFields: draft.stickyFields,
+            duplicateCheck: result.advisory,
+            notetypeId: draft.notetypeId,
+            deckId: draft.deckId,
+            deckName: draft.deckName,
+            content: withReceipt(draft.content),
+            noteTypes: result.noteTypes,
+            note: draft.note,
+            coreNote: draft.coreNote,
+            pendingImageOcclusionCreation: draft.pendingImageOcclusionCreation,
+          );
+        }
+      });
+      _bindDuplicateCheck();
+    } on CoreNoteTypeRenameException catch (error) {
+      if (sameEditor()) {
+        setState(
+          () => _saveError = error.reason == CoreNoteTypeRenameError.unsupported
+              ? 'Renaming is unavailable for this note type. Its existing field/template names or required-field metadata cannot be safely preserved.'
+              : AppLocalizations.of(context)!.noteEditorSaveError,
+        );
+      }
+    } on Object {
+      if (sameEditor()) {
+        setState(
+          () => _saveError = AppLocalizations.of(context)!.noteEditorSaveError,
+        );
+      }
+    } finally {
+      if (mounted &&
+          generation == _generation &&
+          identical(widget.port, port)) {
+        setState(() => _changingType = false);
         _duplicateFieldsChanged(force: true);
       }
     }
@@ -3404,6 +3664,137 @@ final class _CopyCoreNoteTypeDialogState
             key: const Key('note-type-copy-submit'),
             onPressed: _busy || !_canRetry ? null : _submit,
             child: Text(platform.copyButtonLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _RenameCoreNoteTypeDialog extends StatefulWidget {
+  const _RenameCoreNoteTypeDialog({
+    required this.target,
+    required this.onClose,
+    required this.onUnconfirmed,
+  });
+  final CoreNoteTypeRenameTarget target;
+  final ValueChanged<CoreNoteTypeRenameReceipt?> onClose;
+  final VoidCallback onUnconfirmed;
+  @override
+  State<_RenameCoreNoteTypeDialog> createState() =>
+      _RenameCoreNoteTypeDialogState();
+}
+
+final class _RenameCoreNoteTypeDialogState
+    extends State<_RenameCoreNoteTypeDialog> {
+  late final TextEditingController _name;
+  bool _busy = false;
+  CoreNoteTypeRenameError? _error;
+  bool get _canRetry =>
+      _error != CoreNoteTypeRenameError.changed &&
+      _error != CoreNoteTypeRenameError.unsupported &&
+      _error != CoreNoteTypeRenameError.unconfirmed;
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.target.sourceName);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_canRetry) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final onClose = widget.onClose;
+    final onUnconfirmed = widget.onUnconfirmed;
+    try {
+      final receipt = await widget.target.save(_name.text);
+      onClose(receipt);
+    } on CoreNoteTypeRenameException catch (error) {
+      if (error.reason == CoreNoteTypeRenameError.unconfirmed) onUnconfirmed();
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = error.reason;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = CoreNoteTypeRenameError.changed;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final platform = MaterialLocalizations.of(context);
+    final fieldError = switch (_error) {
+      CoreNoteTypeRenameError.blank => strings.cardTemplateNameEmpty,
+      CoreNoteTypeRenameError.duplicate =>
+        'A note type with this name already exists.',
+      _ => null,
+    };
+    final status = switch (_error) {
+      CoreNoteTypeRenameError.changed =>
+        'The source note type or collection changed. Reopen the editor.',
+      CoreNoteTypeRenameError.unsupported =>
+        'The current note type metadata cannot be safely preserved.',
+      CoreNoteTypeRenameError.unconfirmed => 'The rename may already be committed. Close this editor and check note types before trying again.',
+      _ => null,
+    };
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text('${strings.rename}: ${widget.target.sourceName}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                key: const Key('note-type-rename-name'),
+                controller: _name,
+                enabled: !_busy && _canRetry,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: strings.newDeckName,
+                  errorText: fieldError,
+                ),
+                onChanged: (_) {
+                  if (_error != null && _canRetry) {
+                    setState(() => _error = null);
+                  }
+                },
+                onSubmitted: (_) => unawaited(_submit()),
+              ),
+              if (_busy) const LinearProgressIndicator(),
+              if (status != null)
+                Semantics(liveRegion: true, child: Text(status)),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => widget.onClose(null),
+            child: Text(
+              _canRetry
+                  ? platform.cancelButtonLabel
+                  : platform.closeButtonLabel,
+            ),
+          ),
+          FilledButton(
+            key: const Key('note-type-rename-submit'),
+            onPressed: _busy || !_canRetry ? null : _submit,
+            child: Text(strings.rename),
           ),
         ],
       ),

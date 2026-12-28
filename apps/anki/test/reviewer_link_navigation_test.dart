@@ -43,6 +43,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter_html/flutter_html.dart' show Html;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -598,6 +599,26 @@ void main() {
       final controller = ReviewSessionControllerAdapter(scheduler);
       final launcher = _LaunchBoundary();
       final h = _Harness(tester);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(900, 1050);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      void assertViewport(Size expected, {required bool marker}) {
+        final html = find.descendant(
+          of: find.byType(ReviewerScreen),
+          matching: find.byType(Html),
+        );
+        expect(html, findsOneWidget);
+        expect(MediaQuery.sizeOf(tester.element(html)), expected);
+        expect(
+          tester.widget<Html>(html).data,
+          marker
+              ? contains('Viewport-only marker')
+              : isNot(contains('Viewport-only marker')),
+        );
+      }
+
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('en'),
@@ -615,32 +636,33 @@ void main() {
           ),
         ),
       );
-      await tester.binding.setSurfaceSize(const Size(900, 1050));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
       await h.until('synthetic first card', () => controller.current != null);
       await tester.pumpAndSettle();
       final sameCard = controller.current!.card;
       expect(h.text('Viewport-only marker'), findsOneWidget);
+      assertViewport(const Size(900, 1050), marker: true);
       await h.prompt('Question link 1', _url);
       final staleContentConfirm = tester
           .widget<FilledButton>(h.confirm)
           .onPressed!;
-      await tester.binding.setSurfaceSize(const Size(360, 640));
+      tester.view.physicalSize = const Size(360, 640);
       await h.until(
         'rendered HTML changed on the same card',
         () =>
             h.text('Viewport-only marker').evaluate().isEmpty &&
             h.confirm.evaluate().isEmpty,
       );
+      assertViewport(const Size(360, 640), marker: false);
       expect(controller.current!.card, same(sameCard));
       expect(controller.phase, ReviewSessionPhase.question);
       staleContentConfirm();
       await tester.pumpAndSettle();
       expect(launcher.calls, isEmpty);
       expect(scheduler.ratings, isEmpty);
-      await tester.binding.setSurfaceSize(const Size(900, 1050));
+      tester.view.physicalSize = const Size(900, 1050);
       await tester.pumpAndSettle();
       expect(h.text('Viewport-only marker'), findsOneWidget);
+      assertViewport(const Size(900, 1050), marker: true);
       await controller.showAnswer();
       await tester.pumpAndSettle();
       await h.prompt('Answer link 1', _answerUrl);

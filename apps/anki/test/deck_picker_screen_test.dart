@@ -14,6 +14,9 @@ import 'dart:ui' show Tristate;
 import 'package:anki_app/deck_picker_screen.dart';
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/collection_card_browser_controller.dart';
+import 'package:anki_collection_sqlite/anki_collection_sqlite_native.dart'
+    show DirectoryCollectionMediaStorage;
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
@@ -45,6 +48,7 @@ import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
         CollectionApkgImportRejectedException,
+        CurrentPresetRenameOutcome,
         CollectionSqliteDriver,
         CollectionCsvImportCommittedFlushException,
         CsvDestinationError,
@@ -77,6 +81,11 @@ void main() {
       final second = const ProfileId('preset-other');
       String file(ProfileId profile) =>
           '${directory.path}/${profile.value}.anki2';
+      io.Directory mediaDir(ProfileId owner) =>
+          io.Directory('${directory.path}/${owner.value}.media');
+      var failNextPresetFlush = false;
+      Completer<void>? holdNextPresetFlush;
+      Completer<void>? enteredPresetFlush;
       late sqlite.Database db;
       late CollectionRuntime runtime;
       late CollectionDeckPickerRepository repository;
@@ -208,6 +217,39 @@ void main() {
               row.values.toList(),
           ],
       };
+      Map<String, Object> fullSnapshot(
+        sqlite.Database connection,
+        ProfileId owner,
+      ) => {
+        ...snapshot(connection),
+        'tags':
+            connection
+                .select('SELECT * FROM tags')
+                .map((row) => jsonEncode(row.values.toList()))
+                .toList()
+              ..sort(),
+        'col': [
+          for (final row in connection.select('SELECT * FROM col'))
+            Map<String, Object?>.of(row)..remove('mod'),
+        ],
+        'media': {
+          for (final entry in mediaDir(owner).listSync().whereType<io.File>())
+            entry.uri.pathSegments.last: entry.readAsBytesSync(),
+        },
+      };
+      Map<String, Object> coldFull(ProfileId profile) {
+        final connection = sqlite.sqlite3.open(
+          file(profile),
+          mode: sqlite.OpenMode.readOnly,
+        );
+        try {
+          registerUnicaseCollation(connection);
+          return fullSnapshot(connection, profile);
+        } finally {
+          connection.close();
+        }
+      }
+
       Map<String, Object> cold(ProfileId profile) {
         final connection = sqlite.sqlite3.open(
           file(profile),
@@ -225,6 +267,9 @@ void main() {
       late Int64 childId;
       late Int64 separateId;
       late Int64 decoyId;
+      late Int64 fixtureCardId;
+      late Int64 normalFixtureCardId;
+      late Int64 controlFixtureCardId;
       final presetId = Int64.parseInt('9007199254740995');
       final decoyPresetId = Int64.parseInt('9007199254740996');
       late List<int> decoyConfigBytes;
@@ -233,9 +278,26 @@ void main() {
         await native('seed and reopen first collection', () async {
           runtime = CollectionRuntime(
             locationForProfile: (profile) async => file(profile),
-            createDriver: () async => CollectionSqliteDriver(
-              openDatabase: (path) => db = sqlite.sqlite3.open(path),
-            ),
+            createDriverForProfile: (owner) async {
+              final media = mediaDir(owner)..createSync(recursive: true);
+              return CollectionSqliteDriver(
+                openDatabase: (path) => db = sqlite.sqlite3.open(path),
+                mediaStorage: DirectoryCollectionMediaStorage(media),
+                flush: () async {
+                  if (holdNextPresetFlush case final gate?) {
+                    holdNextPresetFlush = null;
+                    enteredPresetFlush?.complete();
+                    await gate.future;
+                  }
+                  if (failNextPresetFlush) {
+                    failNextPresetFlush = false;
+                    throw StateError(
+                      'injected preset rename persistence failure',
+                    );
+                  }
+                },
+              );
+            },
           );
           repository = CollectionDeckPickerRepository(runtime);
           created = true;
@@ -245,7 +307,9 @@ void main() {
             models.DeckConfig(
               id: presetId,
               name: 'Preset "A" special',
-              inner: models.DeckConfig.defaults().inner..newPerDay = 37,
+              inner: models.DeckConfig.defaults().inner
+                ..newPerDay = 37
+                ..initialEase = 0.25, // Raw legacy value; read-normalization must not rewrite it on rename.
             ),
           );
           storage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
@@ -318,10 +382,37 @@ void main() {
               due: 0,
             ),
           );
+          fixtureCardId = card;
+          Future<Int64> addSearchCard(Int64 did, int marker) async {
+            final fixture =
+                models.Note.newNote(basic, randomU64: () => BigInt.from(marker))
+                  ..setField(0, 'Search fixture $marker')
+                  ..setField(1, 'Answer')
+                  ..prepareForUpdate(basic, normalizeText: false);
+            await storage.addNote(fixture);
+            return storage.addCard(
+              models.Card.newCard(
+                noteId: fixture.id,
+                templateIdx: 0,
+                deckId: did,
+                due: 0,
+              ),
+            );
+          }
+
+          normalFixtureCardId = await addSearchCard(rootId, 2);
+          controlFixtureCardId = await addSearchCard(decoyId, 3);
+          expect({
+            fixtureCardId,
+            normalFixtureCardId,
+            controlFixtureCardId,
+          }, hasLength(3));
           db.execute('UPDATE cards SET odid=? WHERE id=?', [
             childId.toInt(),
             card.toInt(),
           ]);
+          io.File('${mediaDir(first).path}/preset-owner-media.bin')
+              .writeAsBytesSync([1, 5, 33, 255]);
           await runtime.flushPendingWrites();
           before = snapshot(db);
           await runtime.close();
@@ -461,7 +552,10 @@ void main() {
         );
         await settle('collapse original association');
         final input = find.byKey(const ValueKey('deck-new-limit'));
-        final save = find.widgetWithText(FilledButton, 'Save');
+        final save = find.descendant(
+          of: find.byType(DeckOptionsEditor),
+          matching: find.widgetWithText(FilledButton, 'Save'),
+        );
         Future<void> requireEnabledSave(String stage, String value) async {
           await tester.pump();
           await until(
@@ -490,6 +584,280 @@ void main() {
         );
         await settle('expand dirty association');
         expect(tester.widget<TextField>(input).controller!.text, '38');
+        final renameTile = find.byKey(const ValueKey('rename-current-preset'));
+        final renameField = find.byKey(
+          const ValueKey('rename-current-preset-name'),
+        );
+        final renameDialog = find.ancestor(
+          of: renameField,
+          matching: find.byType(AlertDialog),
+        );
+        Finder renameAction(String label) =>
+            find.descendant(of: renameDialog, matching: find.text(label));
+        Future<void> showRename({
+          String expectedName = 'Preset "A" special',
+        }) async {
+          await tester.ensureVisible(renameTile);
+          await until(
+            'rename enabled',
+            () => tester.widget<ListTile>(renameTile).onTap != null,
+          );
+          await tap('current preset rename', renameTile);
+          await until(
+            'rename dialog loaded',
+            () => renameField.evaluate().length == 1,
+          );
+          await settle('rename dialog animation');
+          expect(
+            tester.widget<TextFormField>(renameField).initialValue,
+            expectedName,
+          );
+        }
+
+        final initialGeneration = repository.collectionUndoGeneration;
+        final fullBefore = fullSnapshot(db, first);
+        Future<void> browserMatches(String name, bool expected) async {
+          await native('Browser preset predicate $name', () async {
+            final browser = CollectionCardBrowserController(runtime);
+            await browser.loadSelectedBrowserDeck();
+            await browser.selectBrowserDeck(null);
+            final query = '"preset:${name.replaceAll('"', '\\"')}"';
+            final result = await browser.search(query);
+            final ids = result.rows.map((row) => row.id).toSet();
+            expect(
+              ids,
+              expected
+                  ? {
+                      BrowserRowId.bigInt(
+                        BigInt.parse(fixtureCardId.toString()),
+                      ),
+                      BrowserRowId.bigInt(
+                        BigInt.parse(normalFixtureCardId.toString()),
+                      ),
+                    }
+                  : isEmpty,
+            );
+            expect(
+              ids,
+              isNot(
+                contains(
+                  BrowserRowId.bigInt(
+                    BigInt.parse(controlFixtureCardId.toString()),
+                  ),
+                ),
+              ),
+            );
+            return true;
+          });
+        }
+
+        await browserMatches('Preset "A" special', true);
+        await native('reject malformed raw names and trigger effects', () async {
+          final snapshotBefore = fullSnapshot(db, first);
+          final row = db.select(
+            'SELECT hex(CAST(name AS BLOB)) AS raw FROM deck_config WHERE id=?',
+            [presetId.toInt()],
+          ).single['raw'];
+          db.execute(
+            "UPDATE deck_config SET name=CAST(X'EFBBBF' || CAST(name AS BLOB) AS TEXT) WHERE id=?",
+            [presetId.toInt()],
+          );
+          try {
+            final aliased = await source.load();
+            await expectLater(source.prepareRename!(aliased), throwsStateError);
+            expect(
+              db.select(
+                'SELECT hex(CAST(name AS BLOB)) AS raw FROM deck_config WHERE id=?',
+                [presetId.toInt()],
+              ).single['raw'],
+              'EFBBBF$row',
+            );
+          } finally {
+            db.execute('UPDATE deck_config SET name=? WHERE id=?', [
+              'Preset "A" special',
+              presetId.toInt(),
+            ]);
+          }
+          expect(fullSnapshot(db, first), snapshotBefore);
+          db.execute(
+            "UPDATE deck_config SET name=CAST(X'EFBBBF' || CAST(name AS BLOB) AS TEXT) WHERE id=?",
+            [decoyPresetId.toInt()],
+          );
+          try {
+            final beforeMalformedDuplicate = fullSnapshot(db, first);
+            final prepared = await source.prepareRename!(await source.load());
+            await expectLater(
+              prepared('New unique preset', () => true),
+              throwsStateError,
+            );
+            expect(fullSnapshot(db, first), beforeMalformedDuplicate);
+          } finally {
+            db.execute('UPDATE deck_config SET name=? WHERE id=?', [
+              'Preset "A" special decoy',
+              decoyPresetId.toInt(),
+            ]);
+          }
+          expect(fullSnapshot(db, first), snapshotBefore);
+          db.execute(
+            'CREATE TRIGGER preset_fixture_side_effect AFTER UPDATE ON deck_config BEGIN UPDATE cards SET flags=99; END',
+          );
+          try {
+            final prepared = await source.prepareRename!(await source.load());
+            await expectLater(
+              prepared('Must not fire trigger', () => true),
+              throwsStateError,
+            );
+            expect(fullSnapshot(db, first), snapshotBefore);
+            expect(repository.collectionUndoGeneration, initialGeneration);
+          } finally {
+            db.execute('DROP TRIGGER preset_fixture_side_effect');
+          }
+          return true;
+        });
+        final staleParentSave = tester.widget<FilledButton>(save).onPressed;
+        await showRename();
+        staleParentSave?.call();
+        expect(snapshot(db), before);
+        await tap('cancel rename', renameAction('Cancel'));
+        await settle('cancel rename dialog');
+        expect(snapshot(db), before);
+        expect(repository.collectionUndoGeneration, initialGeneration);
+        await showRename();
+        await tap('save exact unchanged rename', renameAction('Save'));
+        await settle('unchanged rename finished');
+        expect(snapshot(db), before);
+        expect(repository.collectionUndoGeneration, initialGeneration);
+        await showRename();
+        await tester.enterText(renameField, '   ');
+        await tap('reject blank rename', renameAction('Save'));
+        await until(
+          'blank rejected',
+          () => find
+              .text('Preset rename could not be completed')
+              .evaluate()
+              .isNotEmpty,
+        );
+        expect(snapshot(db), before);
+        expect(repository.collectionUndoGeneration, initialGeneration);
+        await showRename();
+        await tester.enterText(renameField, 'preset "a" special decoy');
+        await tap('reject duplicate rename', renameAction('Save'));
+        await until(
+          'duplicate rejected',
+          () => find
+              .text('Preset rename could not be completed')
+              .evaluate()
+              .isNotEmpty,
+        );
+        expect(snapshot(db), before);
+        expect(repository.collectionUndoGeneration, initialGeneration);
+
+        await showRename();
+        expect(tester.widget<FilledButton>(save).onPressed, isNull);
+        await tester.enterText(renameField, 'Renamed shared preset');
+        await tap('commit separate rename', renameAction('Save'));
+        await until(
+          'renamed preset visible',
+          () =>
+              find
+                  .text('Current preset: Renamed shared preset')
+                  .evaluate()
+                  .length ==
+              1,
+        );
+        expect(tester.widget<TextField>(input).controller!.text, '38');
+        expect(
+          runtime.storage!.deckConfigs.getDeckConfig(presetId)!.name,
+          'Renamed shared preset',
+        );
+        final renamed = snapshot(db);
+        for (final key in before.keys.where((key) => key != 'deck_config')) {
+          expect(renamed[key], before[key], reason: key);
+        }
+        final oldConfigs = before['deck_config'] as List;
+        final newConfigs = renamed['deck_config'] as List;
+        expect(newConfigs.length, oldConfigs.length);
+        for (var i = 0; i < oldConfigs.length; i++) {
+          final original = oldConfigs[i] as List;
+          final updated = newConfigs[i] as List;
+          if (original[0] == presetId.toInt()) {
+            expect(updated[0], original[0]);
+            expect(updated[1], 'Renamed shared preset');
+            expect(updated[3], -1);
+            expect(updated[4], original[4], reason: 'raw config BLOB');
+          } else {
+            expect(updated, original);
+          }
+        }
+        final fullRenamed = fullSnapshot(db, first);
+        for (final key in fullBefore.keys.where(
+          (key) => key != 'deck_config',
+        )) {
+          expect(fullRenamed[key], fullBefore[key], reason: 'full rename $key');
+        }
+        expect(coldFull(first), fullRenamed);
+        await browserMatches('Preset "A" special', false);
+        await browserMatches('Renamed shared preset', true);
+        expect(fullSnapshot(db, first), fullRenamed);
+        expect(cold(first), renamed);
+        await drainNative('undo physical preset rename', () async {
+          await runtime.storage!.undoLastCollectionOperation();
+        });
+        expect(snapshot(db), before);
+        expect(fullSnapshot(db, first), fullBefore);
+        await drainNative('redo physical preset rename', () async {
+          await runtime.storage!.redoLastCollectionOperation();
+        });
+        expect(snapshot(db), renamed);
+        expect(fullSnapshot(db, first), fullRenamed);
+        await drainNative(
+          'undo physical preset rename for existing test',
+          () async {
+            await runtime.storage!.undoLastCollectionOperation();
+          },
+        );
+        expect(snapshot(db), before);
+        expect(fullSnapshot(db, first), fullBefore);
+        await native(
+          'precommit capture rejects before commit and preserves prior redo',
+          () async {
+            final owner = runtime.storage!;
+            final generation = repository.collectionUndoGeneration;
+            final hadUndo = repository.canUndoCollectionOperation;
+            final hadRedo = repository.canRedoCollectionOperation;
+            expect(hadRedo, isTrue);
+            for (final noWrite in [true, false]) {
+              var reachedVerifier = false;
+              await expectLater(
+                owner.runUndoableCollectionOperation(
+                  label: 'Fixture rejected capture',
+                  advanceCounterOnCommitOnly: true,
+                  apply: () async {
+                    if (!noWrite) {
+                      db.execute('UPDATE deck_config SET name=? WHERE id=?', [
+                        'Never commit',
+                        presetId.toInt(),
+                      ]);
+                    }
+                  },
+                  verifyCapturedChangesetBeforeCommit: (changeset) {
+                    reachedVerifier = true;
+                    expect(changeset?.isNotEmpty, !noWrite);
+                    throw StateError('fixture capture rejection');
+                  },
+                ),
+                throwsStateError,
+              );
+              expect(reachedVerifier, isTrue);
+              expect(fullSnapshot(db, first), fullBefore);
+              expect(repository.collectionUndoGeneration, generation);
+              expect(repository.canUndoCollectionOperation, hadUndo);
+              expect(repository.canRedoCollectionOperation, hadRedo);
+            }
+            return true;
+          },
+        );
+        expect(tester.widget<TextField>(input).controller!.text, '38');
         await tap('close options', find.text('Close'));
         await until(
           'show discard confirmation',
@@ -509,7 +877,48 @@ void main() {
         await tester.ensureVisible(input);
         await tester.enterText(input, '38');
         await requireEnabledSave('ordinary preset edit', '38');
-        await tap('save ordinary options', save);
+        await tester.ensureVisible(
+          find.text('Current preset: Preset "A" special'),
+        );
+        await tap(
+          'expand for rename before ordinary Save',
+          find.text('Current preset: Preset "A" special'),
+        );
+        await settle('expand rename before Save');
+        await showRename();
+        await tester.enterText(renameField, 'Renamed shared preset');
+        await tap('rename before ordinary Save', renameAction('Save'));
+        await until(
+          'second rename visible',
+          () =>
+              find
+                  .text('Current preset: Renamed shared preset')
+                  .evaluate()
+                  .length ==
+              1,
+        );
+        await requireEnabledSave('dirty draft after independent rename', '38');
+        // The same preset-keyed expansion survives the name refresh.
+        final staleRename = tester.widget<ListTile>(renameTile).onTap!;
+        final flushGate = Completer<void>.sync();
+        final flushEntered = Completer<void>.sync();
+        holdNextPresetFlush = flushGate;
+        enteredPresetFlush = flushEntered;
+        try {
+          await tap('save ordinary options', save);
+          await until(
+            'ordinary Save holds driver flush',
+            () => flushEntered.isCompleted,
+          );
+          expect(tester.widget<ListTile>(renameTile).onTap, isNull);
+          staleRename();
+          await tester.pump();
+          expect(renameField, findsNothing);
+        } finally {
+          if (!flushGate.isCompleted) flushGate.complete();
+          holdNextPresetFlush = null;
+          enteredPresetFlush = null;
+        }
         try {
           await until(
             'ordinary preset save persisted',
@@ -578,7 +987,12 @@ void main() {
           expect(storage.decks.getDeck(id)!.configId, presetId);
         }
         expect(storage.decks.getDeck(decoyId)!.configId, decoyPresetId);
+        expect(
+          storage.deckConfigs.getDeckConfig(presetId)!.name,
+          'Renamed shared preset',
+        );
         final saved = snapshot(db);
+        final savedFull = fullSnapshot(db, first);
         for (final table in [
           'notes',
           'cards',
@@ -611,6 +1025,39 @@ void main() {
           ),
           visibleProfileId: first.value,
         );
+        final abaRename = await native(
+          'prepare rename before ABA',
+          () async => original.prepareRename!(await original.load()),
+        );
+        await tester.ensureVisible(
+          find.text('Current preset: Renamed shared preset'),
+        );
+        await tap(
+          'expand stale rename association',
+          find.text('Current preset: Renamed shared preset'),
+        );
+        await settle('expand same-profile rename');
+        await showRename(expectedName: 'Renamed shared preset');
+        await tester.enterText(renameField, 'Old dialog must not write');
+        final staleRenameButton = tester
+            .widget<FilledButton>(
+              find.descendant(
+                of: renameDialog,
+                matching: find.widgetWithText(FilledButton, 'Save'),
+              ),
+            )
+            .onPressed!;
+        final popupContext = tester.element(renameField);
+        final coveringRoute = DialogRoute<void>(
+          context: popupContext,
+          builder: (_) =>
+              const AlertDialog(title: Text('Unrelated cover route')),
+        );
+        final coverNavigator = Navigator.of(popupContext, rootNavigator: true);
+        final coverReceipt = coverNavigator.push(coveringRoute);
+        await settle('cover old preset rename');
+        staleRenameButton();
+        expect(coveringRoute.isCurrent, isTrue);
         Completer<void>? release;
         Future<void>? switching;
         try {
@@ -625,6 +1072,16 @@ void main() {
             return true;
           });
           await until(
+            'unrelated cover remains',
+            () => find.text('Unrelated cover route').evaluate().length == 1,
+          );
+          await settle('invalidate exact old rename dialog under cover');
+          expect(coveringRoute.isCurrent, isTrue);
+          staleRenameButton();
+          expect(coveringRoute.isCurrent, isTrue);
+          coverNavigator.removeRoute(coveringRoute);
+          await coverReceipt;
+          await until(
             'transition invalidates existing panel',
             () =>
                 find.text('Preset association unavailable').evaluate().length ==
@@ -634,7 +1091,10 @@ void main() {
           expect(original.isCurrent(), isFalse);
           expect(panel, findsNothing);
           expect(find.text('Preset association unavailable'), findsOneWidget);
-          expect(find.text('Current preset: Preset "A" special'), findsNothing);
+          expect(
+            find.text('Current preset: Renamed shared preset'),
+            findsNothing,
+          );
           expect(tester.widget<FilledButton>(save).onPressed, isNull);
           staleSave();
           await settle('try stale Save');
@@ -652,6 +1112,14 @@ void main() {
         expect(runtime.storage, same(storage));
         expect(original.isCurrent(), isFalse);
         expect(tester.widget<FilledButton>(save).onPressed, isNull);
+        await native('reject rename after settled same-profile ABA', () async {
+          await expectLater(
+            abaRename('Must not rename after ABA', () => true),
+            throwsStateError,
+          );
+          expect(fullSnapshot(db, first), savedFull);
+          return true;
+        });
         expect(snapshot(db), saved);
         await tap('close options', find.text('Close'));
         await until(
@@ -665,9 +1133,24 @@ void main() {
 
         // Admit and release the held SQLite lease in real async stages.
         // The panel can open but its membership read queues behind that lease.
+        final queuedSource = repository.capturePresetAssociation(
+          DeckPickerDeck(
+            id: rootId.toInt(),
+            exactId: rootId,
+            name: 'Options root',
+          ),
+          visibleProfileId: first.value,
+        );
+        final queuedRename = await native(
+          'prepare rename before held lease',
+          () async => queuedSource.prepareRename!(await queuedSource.load()),
+        );
         Completer<void>? held;
         Future<void>? blockingReceipt;
         Future<void>? switchedReceipt;
+        Future<void>? queuedRenameReceipt;
+        var queuedRenameSettled = false;
+        Object? queuedRenameError;
         var blockingSettled = false;
         var switchedSettled = false;
         (Object, StackTrace)? blockingError;
@@ -700,6 +1183,16 @@ void main() {
           await showOptions(loading: true);
           expect(find.text('Loading preset association'), findsOneWidget);
           await native('start transition with membership queued', () async {
+            queuedRenameReceipt =
+                queuedRename('Queued stale rename', () => true).then<void>(
+                  (_) {
+                    queuedRenameSettled = true;
+                  },
+                  onError: (Object error, StackTrace _) {
+                    queuedRenameError = error;
+                    queuedRenameSettled = true;
+                  },
+                );
             final switched = runtime.switchProfile(first, () async {});
             switchedReceipt = switched.then<void>(
               (_) {
@@ -718,7 +1211,10 @@ void main() {
                 find.text('Preset association unavailable').evaluate().length ==
                 1,
           );
-          expect(find.text('Current preset: Preset "A" special'), findsNothing);
+          expect(
+            find.text('Current preset: Renamed shared preset'),
+            findsNothing,
+          );
           expect(find.text('Preset association unavailable'), findsOneWidget);
         } finally {
           try {
@@ -733,13 +1229,17 @@ void main() {
               'held lease and queued transition receipts',
               () =>
                   (blockingReceipt == null || blockingSettled) &&
-                  (switchedReceipt == null || switchedSettled),
+                  (switchedReceipt == null || switchedSettled) &&
+                  (queuedRenameReceipt == null || queuedRenameSettled),
             );
             await native(
               'join settled lease and transition receipts',
               () async {
                 await blockingReceipt;
                 await switchedReceipt;
+                await queuedRenameReceipt;
+                if (queuedRenameReceipt != null)
+                  expect(queuedRenameError, isA<StateError>());
                 if (blockingError case final failure?) {
                   Error.throwWithStackTrace(failure.$1, failure.$2);
                 }
@@ -753,7 +1253,8 @@ void main() {
             // A deadline cannot cancel an operation. Do not close/delete if
             // either receipt is still outstanding.
             if ((blockingReceipt != null && !blockingSettled) ||
-                (switchedReceipt != null && !switchedSettled)) {
+                (switchedReceipt != null && !switchedSettled) ||
+                (queuedRenameReceipt != null && !queuedRenameSettled)) {
               uncertain = true;
             }
             rethrow;
@@ -769,19 +1270,80 @@ void main() {
         // same preset; no stale result can repopulate the invalidated dialog.
         await showOptions();
         expect(panel, findsOneWidget);
-        expect(find.text('Current preset: Preset "A" special'), findsOneWidget);
+        expect(
+          find.text('Current preset: Renamed shared preset'),
+          findsOneWidget,
+        );
         expect(find.text('Associated normal decks: 3'), findsOneWidget);
         await tester.ensureVisible(input);
         await tester.enterText(input, '101');
         await requireEnabledSave('cross-profile stale edit', '101');
         final wrongProfileSave = tester.widget<FilledButton>(save).onPressed!;
+        final wrongProfileSource = repository.capturePresetAssociation(
+          DeckPickerDeck(
+            id: rootId.toInt(),
+            exactId: rootId,
+            name: 'Options root',
+          ),
+          visibleProfileId: first.value,
+        );
+        final wrongProfileRename = await native(
+          'prepare exact A rename before B',
+          () async => wrongProfileSource.prepareRename!(
+            await wrongProfileSource.load(),
+          ),
+        );
+        final queuedCrossRename = await native(
+          'prepare queued A rename before B',
+          () async => wrongProfileSource.prepareRename!(
+            await wrongProfileSource.load(),
+          ),
+        );
         late Map<String, Object> otherBefore;
+        late Map<String, Object> otherFullBefore;
         final otherPresetId = Int64.parseInt('9007199254740997');
         // The held lease and transition have both been joined. Open the physical
         // collection in runAsync, then inspect the original still-mounted dialog.
-        await drainNative('open second owner', () => open(second));
+        await native(
+          'queue A rename then admit B transition behind held lease',
+          () async {
+            final gate = Completer<void>.sync();
+            final entered = Completer<void>.sync();
+            final held = runtime.withCapturedSqliteCollection(first, storage, (
+              _,
+            ) async {
+              entered.complete();
+              await gate.future;
+            });
+            await entered.future;
+            try {
+              final rejected = expectLater(
+                queuedCrossRename(
+                  'Queued stale cross-profile rename',
+                  () => true,
+                ),
+                throwsStateError,
+              );
+              final switching = open(second);
+              gate.complete();
+              await Future.wait<void>([held, rejected, switching]);
+            } finally {
+              if (!gate.isCompleted) gate.complete();
+            }
+            return true;
+          },
+        );
         await native('seed second collection', () async {
           final otherStorage = runtime.storage!;
+          otherStorage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
+            models.DeckConfig(
+              id: presetId,
+              name: 'B same-number control preset',
+              inner: models.DeckConfig.defaults().inner..newPerDay = 73,
+            ),
+          );
+          io.File('${mediaDir(second).path}/preset-owner-media.bin')
+              .writeAsBytesSync([2, 6, 44, 255]);
           otherStorage.deckConfigs.addOrUpdateDeckConfigWithExistingId(
             models.DeckConfig(
               id: otherPresetId,
@@ -818,7 +1380,9 @@ void main() {
           expect(otherStorage.decks.getDeck(rootId)!.configId, otherPresetId);
           expect(otherPresetId, isNot(presetId));
           otherBefore = snapshot(db);
+          otherFullBefore = fullSnapshot(db, second);
           expect(cold(first), saved);
+          expect(coldFull(first), savedFull);
           return true;
         });
         await until(
@@ -829,10 +1393,23 @@ void main() {
         );
         expect(panel, findsNothing);
         expect(find.text('Preset association unavailable'), findsOneWidget);
-        expect(find.text('Current preset: Preset "A" special'), findsNothing);
+        expect(
+          find.text('Current preset: Renamed shared preset'),
+          findsNothing,
+        );
         expect(tester.widget<FilledButton>(save).onPressed, isNull);
         wrongProfileSave();
         await settle('try wrong-profile Save');
+        await native('reject settled A to B exact rename', () async {
+          await expectLater(
+            wrongProfileRename('Must not rename B', () => true),
+            throwsStateError,
+          );
+          expect(snapshot(db), otherBefore);
+          expect(fullSnapshot(db, second), otherFullBefore);
+          expect(coldFull(first), savedFull);
+          return true;
+        });
         expect(snapshot(db), otherBefore);
         await tap('close options', find.text('Close'));
         await until(
@@ -910,7 +1487,10 @@ void main() {
           find.descendant(of: panel, matching: find.text('B-only sibling')),
           findsOneWidget,
         );
-        expect(find.text('Current preset: Preset "A" special'), findsNothing);
+        expect(
+          find.text('Current preset: Renamed shared preset'),
+          findsNothing,
+        );
         expect(snapshot(db), otherBefore);
         await tap('close options', find.text('Close'));
         await settle('close second owner editor');
@@ -926,6 +1506,7 @@ void main() {
           runtime.close,
         );
         await native('cold reopen and final snapshot', () async {
+          expect(coldFull(second), otherFullBefore);
           expect(cold(first), saved);
           await open(first);
           expect(snapshot(db), saved);
@@ -937,10 +1518,46 @@ void main() {
             ),
             visibleProfileId: first.value,
           );
-          expect((await again.load()).presetId, presetId);
+          final reopened = await again.load();
+          expect(reopened.presetId, presetId);
+          expect(reopened.presetName, 'Renamed shared preset');
+          expect(fullSnapshot(db, first), savedFull);
+          expect(coldFull(first), savedFull);
+
+          // The injected driver failure occurs only after the native SQL commit.
+          // An uncertain receipt must not be replayed or authorize a fresh
+          // prepare from the same owner-bound route.
+          final uncertainRename = await again.prepareRename!(reopened);
+          final beforeUncertain = repository.collectionUndoGeneration;
+          failNextPresetFlush = true;
+          final outcome = await uncertainRename(
+            'Unconfirmed final name',
+            () => true,
+          );
+          expect(outcome, CurrentPresetRenameOutcome.persistenceUnconfirmed);
+          expect(repository.collectionUndoGeneration, beforeUncertain + 1);
+          final afterUncertain = fullSnapshot(db, first);
+          expect(
+            runtime.storage!.deckConfigs.getDeckConfig(presetId)!.name,
+            'Unconfirmed final name',
+          );
+          await expectLater(
+            uncertainRename('Replay must fail', () => true),
+            throwsStateError,
+          );
+          await expectLater(
+            again.prepareRename!(await again.load()),
+            throwsStateError,
+          );
+          expect(fullSnapshot(db, first), afterUncertain);
+          expect(repository.collectionUndoGeneration, beforeUncertain + 1);
+          await runtime.close().timeout(const Duration(seconds: 10));
+          expect(coldFull(first), afterUncertain);
+          await open(first);
+          expect(fullSnapshot(db, first), afterUncertain);
           await runtime.close().timeout(const Duration(seconds: 10));
           safelyClosed = true;
-          expect(cold(first), saved);
+          expect(coldFull(first), afterUncertain);
           return true;
         });
       } finally {

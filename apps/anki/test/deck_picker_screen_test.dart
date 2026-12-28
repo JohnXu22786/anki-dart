@@ -955,7 +955,32 @@ void main() {
               1,
         );
         await requireEnabledSave('dirty draft after independent rename', '38');
-        // The same preset-keyed expansion survives the name refresh.
+        // A loading FutureBuilder may remove the prior expansion tile during
+        // the name refresh. Reopen the actual renamed panel if necessary.
+        await settle('renamed association settled before ordinary Save');
+        final renamedHeader = find.text(
+          'Current preset: Renamed shared preset',
+        );
+        expect(panel, findsOneWidget);
+        expect(renamedHeader, findsOneWidget);
+        if (renameTile.evaluate().isEmpty) {
+          await tester.ensureVisible(renamedHeader);
+          await tap(
+            'reopen renamed association before ordinary Save',
+            renamedHeader,
+          );
+          await settle('renamed association expanded before ordinary Save');
+        }
+        await tester.ensureVisible(renameTile);
+        await until(
+          'unique enabled renamed action before ordinary Save',
+          () =>
+              renameTile.hitTestable().evaluate().length == 1 &&
+              renameTile.evaluate().length == 1 &&
+              tester.widget<ListTile>(renameTile).onTap != null,
+        );
+        expect(renameTile, findsOneWidget);
+        expect(renameTile.hitTestable(), findsOneWidget);
         final staleRename = tester.widget<ListTile>(renameTile).onTap!;
         final flushGate = Completer<void>.sync();
         final flushEntered = Completer<void>.sync();

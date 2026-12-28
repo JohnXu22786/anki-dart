@@ -148,7 +148,7 @@ VERIFIED 0 · IMPLEMENTED 323 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A07-12](areas/A07.md) | 自动显示答案、自动评分或自动转到下一张卡 | IMPLEMENTED |
 | [A07-13](areas/A07.md) | 离开卡片编辑器返回时恢复当前题面、队列和计时 | IMPLEMENTED |
 | [A07-14](areas/A07.md) | 结束复习、重新载入下一卡或从错误状态重试 | IMPLEMENTED |
-| [A07-15](areas/A07.md) | 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 | PARTIAL |
+| [A07-15](areas/A07.md) | 处理卡面链接：音频分流、卡内锚点及确认后的受限外链导航 | PARTIAL |
 | [A07-16](areas/A07.md) | 恢复复习检查点 | PARTIAL |
 | [A07-17](areas/A07.md) | 重做上一步 | IMPLEMENTED |
 | [A07-18](areas/A07.md) | 重置进度 | IMPLEMENTED |

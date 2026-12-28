@@ -20,7 +20,7 @@
 - [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — 逐项验证单卡/批量 set due 在 FSRS 下的允许范围、提示和记忆状态更新
 - [A05-15](areas/A05.md) 浏览器批量手动评分限制 — 分别在两后端尝试批量评分并核对 revlog、稳定度和到期日
 - [A05-16](areas/A05.md) 统计中查看 FSRS 记忆相关数据 — 对同一集合逐图比对，确认不支持时给出明确提示
-- [A07-15](areas/A07.md) 处理卡面链接：仅将 `playsound:` 链接转为音频播放调用 — 明确支持的链接协议与目标行为，逐类验证外部链接、卡内锚点及未知scheme的处理策略。音频播放细节归 A09
+- [A07-15](areas/A07.md) 处理卡面链接：音频分流、卡内锚点及确认后的受限外链导航 — 明确支持的链接协议与目标行为，逐类验证外部链接、卡内锚点及未知scheme的处理策略。音频播放细节归 A09 [#685](https://github.com/JohnXu22786/anki-dart/pull/685) 完成上述限定本地路径；系统浏览器真实启动及返回、Web实际锚点/外链操作、Android/iOS/macOS实体设备、完整上游自定义scheme/Intent和界面/翻译一致性仍待验证；不以测试launcher代替系统交付，音频细节仍归A09。
 - [A07-16](areas/A07.md) 恢复复习检查点 — 补问题面恢复并验证切换配置后旧检查点失效 Deferred: the question-side restoration candidate does not yet prove that stale runtime checkpoints are rejected after a profile or backend replacement, including switching away and back to the same profile. A legitimate persisted checkpoint must still resume on a normal cold start; an interrupted grade must not be submitted twice. Resume with actual question and answer restoration, owner-switch/replacement, normal cold reopen and in-flight grade cases; confirm queue and review-log persistence on the disposable collection.
 - [A07-19](areas/A07.md) 改到期日 — 覆盖 FSRS、筛选和埋藏卡，不支持时数据不得变化
 - [A08-07](areas/A08.md) 手势绑定映射到复习命令 — 验证导入绑定与手动改绑分别可用，补齐缺失输入项及冲突提示

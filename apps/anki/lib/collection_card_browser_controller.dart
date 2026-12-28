@@ -62,6 +62,12 @@ import 'l10n/app_localizations_en.dart';
 import 'note_editor_screen.dart';
 import 'note_editor_media.dart';
 
+typedef _SavedSearchConfigState = ({
+  Map<String, String> values,
+  bool present,
+  BrowserSavedSearchConfigSnapshot? local,
+});
+
 /// Collection-backed Card Browser for the active profile.
 ///
 /// It implements source-compatible card/note search and SQL sorting for the
@@ -71,6 +77,7 @@ import 'note_editor_media.dart';
 final class CollectionCardBrowserController
     implements
         CardBrowserController,
+        CardBrowserSavedSearchController,
         BrowserBatchController,
         BrowserConversionController,
         DuplicateDraftPort,
@@ -169,6 +176,7 @@ final class CollectionCardBrowserController
   // Only a successful current search may make them reusable as fresh results.
   CardBrowserSnapshot? _lastSnapshot;
   bool Function()? _lastSnapshotOwnerCurrent;
+  bool Function()? _lastSavedSearchOwnerCurrent;
   BrowserSearchRequest? _cachedRequest;
   Int64? _cachedDeck;
   bool get _cacheValid =>
@@ -1171,81 +1179,234 @@ final class CollectionCardBrowserController
     return fields.toList(growable: false);
   }
 
-  /// Loads saved searches from this controller's active collection config.
-  @override
-  Future<List<BrowserSavedSearch>> loadSavedSearches() async {
-    final values = await _readSavedSearchConfigValues();
-    return browserSavedSearchesFromConfigMap(values);
+  /// A dedicated saved-search view stamp includes Core's advisory replacement
+  /// epoch. It does not change the ownership semantics of other Browser tools.
+  bool Function() _captureSavedSearchOwner() {
+    final profile = collections.openProfileId;
+    final core = collections.coreOwnsCollection;
+    final backend = collections.coreBackend;
+    final storage = collections.storage;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = core
+        ? collections.coreAdvisoryEpoch
+        : collections.sqliteViewEpoch;
+    bool current() =>
+        profile != null &&
+        collections.isInitialized &&
+        collections.isOpenFor(profile) &&
+        collections.openProfileId == profile &&
+        collections.coreOwnsCollection == core &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        (core
+            ? backend != null &&
+                  identical(collections.coreBackend, backend) &&
+                  collections.coreAdvisoryReady &&
+                  identical(collections.coreAdvisoryEpoch, epoch)
+            : storage != null &&
+                  identical(collections.storage, storage) &&
+                  collections.sqliteViewReady &&
+                  !collections.sqliteViewTransitionPending &&
+                  identical(collections.sqliteViewEpoch, epoch));
+    return current() ? current : () => false;
   }
 
-  /// Adds a named search to this collection, trimming the query as AnkiDroid
-  /// does. A duplicate exact name leaves collection config untouched.
+  @override
+  BrowserSavedSearchAdmission? captureSavedSearches(
+    CardBrowserSnapshot snapshot,
+  ) {
+    final stamp = identical(_lastSnapshot, snapshot)
+        ? _lastSavedSearchOwnerCurrent
+        : null;
+    if (stamp == null || !stamp()) return null;
+    return _savedSearchAdmission(
+      presented: () =>
+          identical(_lastSnapshot, snapshot) &&
+          identical(_lastSavedSearchOwnerCurrent, stamp) &&
+          stamp(),
+    );
+  }
+
+  BrowserSavedSearchAdmission? _savedSearchAdmission({
+    bool Function()? presented,
+  }) {
+    final profile = collections.openProfileId;
+    final storage = collections.storage;
+    final backend = collections.coreBackend;
+    final core = collections.coreOwnsCollection;
+    final owner = _captureSavedSearchOwner();
+    bool ownerCurrent() => owner() && (presented?.call() ?? true);
+    if (!ownerCurrent()) return null;
+
+    Future<T> lease<T>(
+      bool Function() routeCurrent,
+      Future<T> Function(CoreCollectionServices?, CollectionSqliteStorage?)
+      work,
+    ) {
+      void requireCurrent() {
+        if (!ownerCurrent() || !routeCurrent()) {
+          throw StateError('Saved search collection or route changed');
+        }
+      }
+
+      requireCurrent();
+      return core
+          ? collections.withCoreCollection((actual, _) {
+              requireCurrent();
+              if (!identical(actual, backend)) {
+                throw StateError('Saved search collection changed');
+              }
+              return work(_coreServicesFor(actual), null);
+            }, exclusive: true)
+          : collections.withCapturedSqliteCollection(profile!, storage!, (
+              actual,
+            ) {
+              requireCurrent();
+              return work(null, actual);
+            });
+    }
+
+    Future<BrowserSavedSearchView> read(bool Function() routeCurrent) async {
+      bool current() => ownerCurrent() && routeCurrent();
+      void requireCurrent() {
+        if (!current())
+          throw StateError('Saved search collection or route changed');
+      }
+
+      final expected = await lease(routeCurrent, (services, local) async {
+        final value = await _readSavedSearchConfig(services, local);
+        requireCurrent();
+        return value;
+      });
+      requireCurrent();
+      var consumed = false;
+
+      Future<void> verify(bool Function() uiCurrent) =>
+          lease(uiCurrent, (services, local) async {
+            final actual = await _readSavedSearchConfig(services, local);
+            if (!ownerCurrent() ||
+                !uiCurrent() ||
+                !_sameSavedSearchConfig(expected, actual)) {
+              throw StateError('Saved searches changed; reopen the list');
+            }
+          });
+
+      Future<(bool, List<BrowserSavedSearch>)> mutate(
+        bool Function() uiCurrent,
+        (bool, List<BrowserSavedSearch>) Function(BrowserSavedSearchesModel)
+        change,
+      ) async {
+        if (consumed) throw StateError('Saved search receipt already used');
+        consumed = true;
+        bool stillCurrent() => ownerCurrent() && uiCurrent();
+        return lease(uiCurrent, (services, local) async {
+          final actual = await _readSavedSearchConfig(services, local);
+          if (!stillCurrent() || !_sameSavedSearchConfig(expected, actual)) {
+            throw StateError('Saved searches changed; reopen the list');
+          }
+          final model = BrowserSavedSearchesModel(configValues: actual.values);
+          final (changed, values) = change(model);
+          if (!changed) return (false, values);
+          final intended = browserSavedSearchesToConfigMap(values);
+          for (final entry in intended.entries) {
+            if (utf8.decode(utf8.encode('x${entry.key}')).substring(1) !=
+                    entry.key ||
+                utf8.decode(utf8.encode('x${entry.value}')).substring(1) !=
+                    entry.value) {
+              throw const FormatException('Invalid Unicode in saved search');
+            }
+          }
+          if (!stillCurrent()) throw StateError('Saved search route changed');
+
+          if (local != null) {
+            final outcome = await local.compareAndWriteBrowserSavedSearchConfig(
+              actual.local!,
+              intended,
+              isCurrent: stillCurrent,
+            );
+            if (outcome == BrowserSavedSearchConfigWrite.stale) {
+              throw StateError('Saved searches changed; reopen the list');
+            }
+            if (outcome == BrowserSavedSearchConfigWrite.unchanged) {
+              if (!stillCurrent())
+                throw StateError('Saved search route changed');
+              return (false, browserSavedSearchesFromConfigMap(actual.values));
+            }
+            if (outcome != BrowserSavedSearchConfigWrite.written ||
+                !stillCurrent()) {
+              throw const BrowserSavedSearchPersistenceUnconfirmed();
+            }
+          } else {
+            // An RPC failure may mean the single write committed but its
+            // response was lost. Never retry or repair a superseded receipt.
+            try {
+              await services!.setConfigJsonNoUndo(
+                'savedFilters',
+                utf8.encode(jsonEncode(intended)),
+              );
+              if (!stillCurrent()) {
+                throw const BrowserSavedSearchPersistenceUnconfirmed();
+              }
+              final readback = await _readSavedSearchConfig(services, null);
+              if (!stillCurrent() ||
+                  !readback.present ||
+                  !mapEquals(readback.values, intended)) {
+                throw const BrowserSavedSearchPersistenceUnconfirmed();
+              }
+            } on Object {
+              throw const BrowserSavedSearchPersistenceUnconfirmed();
+            }
+          }
+          return (true, values);
+        });
+      }
+
+      return BrowserSavedSearchView(
+        entries: browserSavedSearchesFromConfigMap(expected.values),
+        verify: verify,
+        add: (search, uiCurrent) => mutate(
+          uiCurrent,
+          (model) =>
+              search.name.isEmpty ? (false, model.searches) : model.add(search),
+        ),
+        remove: (name, uiCurrent) =>
+            mutate(uiCurrent, (model) => model.removeByName(name)),
+      );
+    }
+
+    return BrowserSavedSearchAdmission(
+      isCurrent: ownerCurrent,
+      collectionCurrent: owner,
+      read: read,
+    );
+  }
+
+  /// Explicit controller callers also use the same captured config receipt.
+  BrowserSavedSearchAdmission _requireSavedSearchAdmission() =>
+      _savedSearchAdmission() ??
+      (throw StateError('Saved search collection unavailable'));
+
+  @override
+  Future<List<BrowserSavedSearch>> loadSavedSearches() async {
+    final admission = _requireSavedSearchAdmission();
+    return (await admission.read(admission.isCurrent)).entries;
+  }
+
   @override
   Future<(bool, List<BrowserSavedSearch>)> addSavedSearch(
     BrowserSavedSearch savedSearch,
   ) async {
-    if (collections.coreOwnsCollection) {
-      return _mutateCoreSavedSearches((model) => model.add(savedSearch));
-    }
-    final model = BrowserSavedSearchesModel(
-      configValues: _readSavedSearchConfigValuesFromStorage(),
-    );
-    final (changed, values) = model.add(savedSearch);
-    if (!changed) return (false, values);
-    await _writeSavedSearchConfigValues(
-      browserSavedSearchesToConfigMap(values),
-    );
-    return (true, await loadSavedSearches());
+    final admission = _requireSavedSearchAdmission();
+    final view = await admission.read(admission.isCurrent);
+    return view.add(savedSearch, admission.isCurrent);
   }
 
-  /// Removes the exact name from this collection's saved searches.
   @override
   Future<(bool, List<BrowserSavedSearch>)> deleteSavedSearch(
     String name,
   ) async {
-    if (collections.coreOwnsCollection) {
-      return _mutateCoreSavedSearches((model) => model.removeByName(name));
-    }
-    final model = BrowserSavedSearchesModel(
-      configValues: _readSavedSearchConfigValuesFromStorage(),
-    );
-    final (changed, values) = model.removeByName(name);
-    if (!changed) return (false, values);
-    await _writeSavedSearchConfigValues(
-      browserSavedSearchesToConfigMap(values),
-    );
-    return (true, values);
-  }
-
-  Future<Map<String, String>> _readSavedSearchConfigValues() async {
-    if (collections.coreOwnsCollection) {
-      return collections.withCoreCollection((backend, _) async {
-        return _readCoreSavedSearchConfigValues(_coreServicesFor(backend));
-      });
-    }
-    return _readSavedSearchConfigValuesFromStorage();
-  }
-
-  Map<String, String> _readSavedSearchConfigValuesFromStorage() {
-    final raw = _storage.readCollectionConfig('savedFilters');
-    if (raw is! Map) return const {};
-    return {
-      for (final entry in raw.entries)
-        if (entry.key is String && entry.value is String)
-          entry.key as String: entry.value as String,
-    };
-  }
-
-  Future<void> _writeSavedSearchConfigValues(Map<String, String> values) async {
-    if (collections.coreOwnsCollection) {
-      await collections.withCoreCollection((backend, _) async {
-        await _coreServicesFor(
-          backend,
-        ).setConfigJsonNoUndo('savedFilters', utf8.encode(jsonEncode(values)));
-      });
-      return;
-    }
-    await _storage.writeCollectionConfig('savedFilters', values);
+    final admission = _requireSavedSearchAdmission();
+    final view = await admission.read(admission.isCurrent);
+    return view.remove(name, admission.isCurrent);
   }
 
   CoreCollectionServices _coreServicesFor(CoreBackendTransport backend) =>
@@ -1254,40 +1415,51 @@ final class CollectionCardBrowserController
             backend.runServiceMethod(serviceId, methodId, request),
       );
 
-  Future<Map<String, String>> _readCoreSavedSearchConfigValues(
-    CoreCollectionServices services,
+  Future<_SavedSearchConfigState> _readSavedSearchConfig(
+    CoreCollectionServices? services,
+    CollectionSqliteStorage? local,
   ) async {
-    // GetConfigJson reports an error for a missing key. GetAllConfig lets a
-    // collection with no saved searches read as an empty map.
-    final response = await services.getAllConfig();
-    final decoded = response.json.isEmpty
-        ? null
-        : jsonDecode(utf8.decode(response.json));
-    if (decoded is! Map || decoded['savedFilters'] is! Map) return const {};
-    final savedFilters = decoded['savedFilters'] as Map;
-    return {
-      for (final entry in savedFilters.entries)
-        if (entry.key is String && entry.value is String)
-          entry.key as String: entry.value as String,
-    };
-  }
-
-  Future<(bool, List<BrowserSavedSearch>)> _mutateCoreSavedSearches(
-    (bool, List<BrowserSavedSearch>) Function(BrowserSavedSearchesModel) mutate,
-  ) => collections.withCoreCollection((backend, _) async {
-    final services = _coreServicesFor(backend);
-    final model = BrowserSavedSearchesModel(
-      configValues: await _readCoreSavedSearchConfigValues(services),
-    );
-    final (changed, values) = mutate(model);
-    if (changed) {
-      await services.setConfigJsonNoUndo(
-        'savedFilters',
-        utf8.encode(jsonEncode(browserSavedSearchesToConfigMap(values))),
+    if (local != null) {
+      final snapshot = local.readBrowserSavedSearchConfig();
+      return (
+        values: snapshot.values,
+        present: snapshot.present,
+        local: snapshot,
       );
     }
-    return (changed, values);
-  }, exclusive: true);
+    // Core's GetAllConfig is a parsed JSON Value projection. It can prove the
+    // exact semantic savedFilters presence/map, not original BLOB spelling.
+    final response = await services!.getAllConfig();
+    final decoded = jsonDecode(utf8.decode(response.json));
+    if (decoded is! Map) {
+      throw const FormatException('Invalid collection config map');
+    }
+    if (!decoded.containsKey('savedFilters')) {
+      return (values: const {}, present: false, local: null);
+    }
+    final raw = decoded['savedFilters'];
+    if (raw is! Map ||
+        raw.entries.any(
+          (entry) => entry.key is! String || entry.value is! String,
+        )) {
+      throw const FormatException('Invalid saved search config map');
+    }
+    return (
+      values: Map<String, String>.unmodifiable(Map<String, String>.from(raw)),
+      present: true,
+      local: null,
+    );
+  }
+
+  bool _sameSavedSearchConfig(
+    _SavedSearchConfigState left,
+    _SavedSearchConfigState right,
+  ) =>
+      left.present == right.present &&
+      mapEquals(left.values, right.values) &&
+      (left.local == null
+          ? right.local == null
+          : right.local != null && left.local!.sameAs(right.local!));
 
   @override
   Future<CardBrowserSnapshot> updateSort(BrowserSortType sortType) async {
@@ -1362,6 +1534,7 @@ final class CollectionCardBrowserController
     int? issued,
   }) async {
     final snapshotOwner = _captureBrowserOwner();
+    final savedSearchOwner = _captureSavedSearchOwner();
     final generation = issued ?? ++_searchGeneration;
     final localStorage = collections.coreOwnsCollection
         ? null
@@ -1376,7 +1549,12 @@ final class CollectionCardBrowserController
     }
     if (issued == null) request = _activeRequest;
     if (collections.coreOwnsCollection) {
-      return _searchCoreRequest(request, generation, snapshotOwner);
+      return _searchCoreRequest(
+        request,
+        generation,
+        snapshotOwner,
+        savedSearchOwner,
+      );
     }
     final selector = _selectedBrowserDeckId;
     final mode = _mode;
@@ -1587,6 +1765,7 @@ final class CollectionCardBrowserController
     if (!snapshotOwner()) throw StateError('Browser search was superseded');
     _lastSnapshot = snapshot;
     _lastSnapshotOwnerCurrent = snapshotOwner;
+    _lastSavedSearchOwnerCurrent = savedSearchOwner() ? savedSearchOwner : null;
     _cachedDeck = selector;
     // Current deck, duplicate first fields and named-field catalogs can
     // change outside this controller. Keep these local searches fresh.
@@ -1634,6 +1813,7 @@ final class CollectionCardBrowserController
     BrowserSearchRequest request,
     int generation,
     bool Function() snapshotOwner,
+    bool Function() savedSearchOwner,
   ) async {
     final selector = _selectedBrowserDeckId;
     final mode = _mode;
@@ -1744,6 +1924,7 @@ final class CollectionCardBrowserController
     if (!snapshotOwner()) throw StateError('Browser search was superseded');
     _lastSnapshot = snapshot;
     _lastSnapshotOwnerCurrent = snapshotOwner;
+    _lastSavedSearchOwnerCurrent = savedSearchOwner() ? savedSearchOwner : null;
     _cachedDeck = selector;
     _cachedRequest = request;
     return snapshot;

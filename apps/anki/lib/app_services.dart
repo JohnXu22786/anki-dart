@@ -224,8 +224,14 @@ Future<TextExportArtifact> _generateTextExport(
 
 /// Explicit failure boundary until a collection-backed browser controller is
 /// connected; opening the route never presents placeholder rows.
-final class UnavailableCardBrowserController implements CardBrowserController {
+final class UnavailableCardBrowserController
+    implements CardBrowserController, CardBrowserSavedSearchController {
   const UnavailableCardBrowserController();
+
+  @override
+  BrowserSavedSearchAdmission? captureSavedSearches(
+    CardBrowserSnapshot snapshot,
+  ) => null;
 
   UnsupportedError get _unavailable =>
       UnsupportedError('Card Browser collection services are not configured.');

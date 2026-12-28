@@ -171,6 +171,7 @@ Int64 _fsrsIgnoreRevlogsBefore(String value) {
 final class CollectionDeckPickerRepository
     implements
         DeckPickerRepository,
+        DeckPickerCompactToolbarOwnerProvider,
         DeckPickerNewNotePortProvider,
         DeckPickerExactBrowseDeckProvider,
         DeckPickerExactStudyProvider,
@@ -219,6 +220,39 @@ final class CollectionDeckPickerRepository
         StatisticsMediaProvider,
         StatisticsReportSnapshotProvider,
         EmptyCardsReceiptProvider {
+  @override
+  bool Function()? captureCompactToolbarOwner(String? visibleProfileId) {
+    final profile = collections.openProfileId;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final core = collections.coreOwnsCollection;
+    final storage = collections.storage;
+    final backend = collections.coreBackend;
+    final epoch = core
+        ? collections.coreAdvisoryEpoch
+        : collections.sqliteViewEpoch;
+    bool current() =>
+        visibleProfileId != null &&
+        visibleProfileId.isNotEmpty &&
+        profile != null &&
+        profile.value == visibleProfileId &&
+        collections.isInitialized &&
+        collections.openProfileId == profile &&
+        collections.isOpenFor(profile) &&
+        collections.coreOwnsCollection == core &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        (core
+            ? backend != null &&
+                  identical(collections.coreBackend, backend) &&
+                  collections.coreAdvisoryReady &&
+                  identical(collections.coreAdvisoryEpoch, epoch)
+            : storage != null &&
+                  identical(collections.storage, storage) &&
+                  collections.sqliteViewReady &&
+                  !collections.sqliteViewTransitionPending &&
+                  identical(collections.sqliteViewEpoch, epoch));
+    return current() ? current : null;
+  }
+
   @override
   bool get isCoreStatisticsAvailable => collections.coreOwnsCollection;
 

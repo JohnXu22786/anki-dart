@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_runtime.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
+import 'package:anki_app/core_collection_flows.dart';
 import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/deck_picker_screen.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
@@ -82,6 +83,10 @@ void main() {
         );
         final media = Directory('${directory.path}/media')..createSync();
         final path = '${directory.path}/collection.anki2';
+        final otherProfile = ProfileId('actual-search-other');
+        final otherPath = '${directory.path}/other.anki2';
+        final otherMedia = Directory('${directory.path}/other-media')
+          ..createSync();
         final profile = ProfileId(
           'actual-search-${nativeCore ? 'core' : 'sqlite'}',
         );
@@ -106,19 +111,24 @@ void main() {
                     ),
               )
             : CollectionRuntime(
-                locationForProfile: (_) async => path,
-                createDriver: () async => CollectionSqliteDriver(
-                  openDatabase: (location) => sqlite3.open(location),
-                  mediaStorage: DirectoryCollectionMediaStorage(media),
-                ),
+                locationForProfile: (selected) async =>
+                    selected == otherProfile ? otherPath : path,
+                createDriverForProfile: (selected) async =>
+                    CollectionSqliteDriver(
+                      openDatabase: (location) => sqlite3.open(location),
+                      mediaStorage: DirectoryCollectionMediaStorage(
+                        selected == otherProfile ? otherMedia : media,
+                      ),
+                    ),
               );
         final repository = CollectionDeckPickerRepository(runtime);
-        Future<void> open() async {
+        Future<void> open([ProfileId? requested]) async {
+          final selected = requested ?? profile;
           if (nativeCore) {
-            await runtime.openCore(profile);
+            await runtime.openCore(selected);
           } else {
             await runtime.openOrCreate(
-              profile,
+              selected,
               callbacks: (storage) =>
                   appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
             );
@@ -255,6 +265,8 @@ void main() {
           await tester.pump();
         }
 
+        var preferencesOpened = 0;
+
         Future<void> mount(Size size) async {
           tester.view.physicalSize = size;
           await tester.pumpWidget(
@@ -265,6 +277,8 @@ void main() {
               home: DeckPickerScreen(
                 repository: repository,
                 profileId: profile.value,
+                onOpenPreferences: () => preferencesOpened++,
+                onClose: () {},
               ),
             ),
           );
@@ -381,6 +395,17 @@ void main() {
         Future<void> fullSearch(Size size) async {
           await mount(size);
           assertCleared(searchOpen: false);
+          if (size.width >= 1100) {
+            for (final key in [
+              'deck-picker-preferences',
+              'deck-picker-statistics',
+              'deck-picker-media-check',
+              'deck-picker-empty-cards',
+              if (repository.canSync) 'deck-picker-sync',
+            ]) {
+              expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget);
+            }
+          }
           await openSearch();
           // The physical keyboard shortcut must not route away while the
           // real TextField owns focus; text is delivered through the test IME.
@@ -568,6 +593,72 @@ void main() {
           expect(reopenedBaseline.ids, ids);
           expect(reopenedBaseline.collapse, collapsedBefore);
 
+          await mount(const Size(320, 844));
+          assertCleared(searchOpen: false);
+          final compactMenu = find.byKey(
+            const ValueKey('deck-picker-maintenance-menu'),
+          );
+          expect(compactMenu.hitTestable(), findsOneWidget);
+          expect(tester.getSize(compactMenu).width, greaterThanOrEqualTo(48));
+          expect(search.hitTestable(), findsOneWidget);
+          expect(
+            find.byTooltip(strings.refreshDecks).hitTestable(),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('deck-picker-statistics')),
+            findsNothing,
+          );
+          await tap('compact overflow', compactMenu);
+          await tester.pumpAndSettle();
+          for (final key in [
+            'deck-picker-preferences',
+            'deck-picker-statistics',
+            'deck-picker-media-check',
+            'deck-picker-empty-cards',
+            if (repository.canSync) 'deck-picker-sync',
+          ]) {
+            final item = find.byKey(ValueKey(key));
+            expect(item.hitTestable(), findsOneWidget, reason: key);
+            expect(tester.getSize(item).height, greaterThanOrEqualTo(48));
+          }
+          expect(
+            find.text(strings.checkDatabase).hitTestable(),
+            findsOneWidget,
+          );
+          if (!repository.canSync) {
+            expect(
+              find.text(strings.syncUnavailable).hitTestable(),
+              findsOneWidget,
+            );
+          }
+          final beforePreferences = preferencesOpened;
+          await tap(
+            'compact Preferences',
+            find.byKey(const ValueKey('deck-picker-preferences')),
+          );
+          await tester.pumpAndSettle();
+          expect(preferencesOpened, beforePreferences + 1);
+          expect(
+            find.byKey(const ValueKey('deck-picker-statistics')),
+            findsNothing,
+          );
+          expect(tester.takeException(), isNull);
+          await openSearch();
+          expect(compactMenu, findsNothing);
+          await query('Alpha');
+          exactPath(['Alpha']);
+          await tap('compact Clear', find.byTooltip(strings.clearSearch));
+          await tester.pumpAndSettle();
+          assertCleared(searchOpen: true);
+          await tap('compact Close', search);
+          await tester.pumpAndSettle();
+          assertCleared(searchOpen: false);
+          expect(compactMenu.hitTestable(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpAndSettle();
+
           await fullSearch(const Size(390, 844));
           await fullSearch(const Size(1100, 900));
           final afterLayouts = await native(
@@ -621,6 +712,176 @@ void main() {
           });
           expect(_coldRows(path), before);
           expect(_media(media), mediaBefore);
+          expect(tester.takeException(), isNull);
+
+          // Independent compact-menu admission regression, after preserving the
+          // original search-only physical acceptance above.
+          await native('open A for owner checks', () async {
+            await open();
+            return true;
+          });
+          await mount(const Size(320, 844));
+          final menu = find.byKey(
+            const ValueKey('deck-picker-maintenance-menu'),
+          );
+          final preference = find.byKey(
+            const ValueKey('deck-picker-preferences'),
+          );
+          Future<void> showPreferencesMenu() async {
+            await tap('open owner-bound compact menu', menu);
+            await tester.pumpAndSettle();
+            expect(preference.hitTestable(), findsOneWidget);
+          }
+
+          Future<void> choosePreferences({required bool accepts}) async {
+            final count = preferencesOpened;
+            await tap('choose actual Preferences item', preference);
+            await tester.pumpAndSettle();
+            expect(preference, findsNothing);
+            expect(preferencesOpened, count + (accepts ? 1 : 0));
+          }
+
+          final oldSame = repository.captureCompactToolbarOwner(profile.value)!;
+          final oldStorage = runtime.storage;
+          final oldBackend = runtime.coreBackend;
+          await showPreferencesMenu();
+          await native('same-profile actual owner transition', () async {
+            await runtime.switchProfile(profile, () async {});
+            return true;
+          });
+          expect(runtime.openProfileId, profile);
+          expect(identical(runtime.storage, oldStorage), isTrue);
+          expect(identical(runtime.coreBackend, oldBackend), isTrue);
+          expect(oldSame(), isFalse);
+          expect(
+            repository.captureCompactToolbarOwner(profile.value)!(),
+            isTrue,
+          );
+          await choosePreferences(accepts: false);
+          await showPreferencesMenu();
+          await choosePreferences(accepts: true);
+
+          if (nativeCore) {
+            final oldExport = repository.captureCompactToolbarOwner(
+              profile.value,
+            )!;
+            final epoch = runtime.coreAdvisoryEpoch;
+            final lifecycle = runtime.pendingCollectionLifecycle;
+            final backend = runtime.coreBackend;
+            await showPreferencesMenu();
+            final package = await native(
+              'actual same-backend consuming collection export',
+              () => CoreCollectionFlows(runtime)
+                  .exportCollectionPackage(includeMedia: false, legacy: false),
+            );
+            expect(package, isNotEmpty);
+            expect(runtime.openProfileId, profile);
+            expect(identical(runtime.coreBackend, backend), isTrue);
+            expect(
+              identical(runtime.pendingCollectionLifecycle, lifecycle),
+              isTrue,
+            );
+            expect(identical(runtime.coreAdvisoryEpoch, epoch), isFalse);
+            expect(runtime.coreAdvisoryReady, isTrue);
+            expect(oldExport(), isFalse);
+            await choosePreferences(accepts: false);
+            await showPreferencesMenu();
+            await choosePreferences(accepts: true);
+            await tester.pumpWidget(const SizedBox());
+            await tester.pumpAndSettle();
+            await native('close after actual export', () async {
+              await runtime.close();
+              return true;
+            });
+            final postExport = _coldRows(path);
+            // A genuine Core export can update col/config metadata. Preserve
+            // every other physical table and media, then establish the exact
+            // post-export baseline for the subsequent read-only fresh menu.
+            for (final table in before.keys.where(
+              (name) => name != 'col' && name != 'config',
+            )) {
+              expect(postExport[table], before[table], reason: table);
+            }
+            expect(_media(media), mediaBefore);
+            await native('reopen after actual export', () async {
+              await open();
+              return true;
+            });
+            await mount(const Size(320, 844));
+            await showPreferencesMenu();
+            await choosePreferences(accepts: true);
+            await tester.pumpWidget(const SizedBox());
+            await tester.pumpAndSettle();
+            await native('close after fresh owner menu', () async {
+              await runtime.close();
+              return true;
+            });
+            expect(_coldRows(path), postExport);
+            expect(_media(media), mediaBefore);
+          } else {
+            final oldA = repository.captureCompactToolbarOwner(profile.value)!;
+            await showPreferencesMenu();
+            await native('switch to independently stored B', () async {
+              await runtime.switchProfile(otherProfile, () async {});
+              await open(otherProfile);
+              await repository.createDeck('Independent B');
+              await runtime.close();
+              return true;
+            });
+            final bRows = _coldRows(otherPath);
+            final bMedia = _media(otherMedia);
+            final bReady = await native('reopen B actual collection', () async {
+              await open(otherProfile);
+              final actual = await actualDecks();
+              return (
+                profile: runtime.openProfileId,
+                names: List<String>.unmodifiable(actual.keys),
+              );
+            });
+            expect(bReady.profile, otherProfile);
+            expect(bReady.names, contains('Independent B'));
+            expect(bReady.names, isNot(contains('Alpha')));
+            expect(oldA(), isFalse);
+            expect(
+              repository.captureCompactToolbarOwner(profile.value),
+              isNull,
+            );
+            await choosePreferences(accepts: false);
+            await tester.pumpWidget(
+              MaterialApp(
+                locale: const Locale('en'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: DeckPickerScreen(
+                  repository: repository,
+                  profileId: otherProfile.value,
+                  onOpenPreferences: () => preferencesOpened++,
+                  onClose: () {},
+                ),
+              ),
+            );
+            await until(
+              'fresh B menu and real deck',
+              () =>
+                  menu.hitTestable().evaluate().length == 1 &&
+                  find.text('Independent B').hitTestable().evaluate().length ==
+                      1,
+            );
+            await tester.pumpAndSettle();
+            await showPreferencesMenu();
+            await choosePreferences(accepts: true);
+            await tester.pumpWidget(const SizedBox());
+            await tester.pumpAndSettle();
+            await native('close independent B', () async {
+              await runtime.close();
+              await runtime.switchProfile(profile, () async {});
+              return true;
+            });
+            expect(_coldRows(otherPath), bRows);
+            expect(_media(otherMedia), bMedia);
+            expect(_coldRows(path), before);
+            expect(_media(media), mediaBefore);
+          }
           expect(tester.takeException(), isNull);
         } finally {
           await tester.pumpWidget(const SizedBox());

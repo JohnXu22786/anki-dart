@@ -4044,11 +4044,22 @@ final class CollectionCardBrowserController
             notetypes_proto.Notetype readBack,
           ) async {
             requireCurrent(backend);
-            final expected = source.deepCopy()..name = name;
-            // Core owns the transaction's modification metadata only.
-            expected
-              ..mtimeSecs = readBack.mtimeSecs
-              ..usn = readBack.usn;
+            final expected = source.deepCopy();
+            if (name != source.name) {
+              expected.name = name;
+              // Core owns the transaction's modification metadata only.
+              // Preserve the actual wire presence as well as its values.
+              if (readBack.hasMtimeSecs()) {
+                expected.mtimeSecs = readBack.mtimeSecs;
+              } else {
+                expected.clearMtimeSecs();
+              }
+              if (readBack.hasUsn()) {
+                expected.usn = readBack.usn;
+              } else {
+                expected.clearUsn();
+              }
+            }
             if (!valid(readBack) ||
                 readBack.id != sourceId ||
                 readBack.name != name ||

@@ -28,7 +28,6 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 import 'package:anki_dart/profile_onboarding.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -149,8 +148,6 @@ final class _ObservedRenameCore implements CoreBackendTransport {
   _ObservedRenameCore(this.native);
   final NativeCoreBackendTransport native;
   int updates = 0;
-  int notetypeGets = 0;
-  int notetypeNameLookups = 0;
   bool loseNextUpdate = false;
   bool corruptNextRequirements = false;
   int corruptedRequirements = 0;
@@ -165,14 +162,6 @@ final class _ObservedRenameCore implements CoreBackendTransport {
         serviceId == CoreCollectionServices.backendNotetypesServiceId &&
         methodId == 1;
     if (rename) updates++;
-    if (serviceId == CoreCollectionServices.backendNotetypesServiceId) {
-      if (methodId == CoreCollectionServices.backendNotetypesGetMethodId) {
-        notetypeGets++;
-      }
-      if (methodId == CoreCollectionServices.backendNotetypesIdByNameMethodId) {
-        notetypeNameLookups++;
-      }
-    }
     final receipt = await native.runServiceMethod(
       serviceId,
       methodId,
@@ -231,10 +220,17 @@ void _expectNameOnly(
   types.Notetype original,
   String name,
 ) {
-  final expected = original.deepCopy()
-    ..name = name
-    ..mtimeSecs = actual.mtimeSecs
-    ..usn = actual.usn;
+  final expected = original.deepCopy()..name = name;
+  if (actual.hasMtimeSecs()) {
+    expected.mtimeSecs = actual.mtimeSecs;
+  } else {
+    expected.clearMtimeSecs();
+  }
+  if (actual.hasUsn()) {
+    expected.usn = actual.usn;
+  } else {
+    expected.clearUsn();
+  }
   expect(actual.writeToBuffer(), expected.writeToBuffer());
 }
 
@@ -288,7 +284,6 @@ void main() {
       }
 
       try {
-        Object? directNoOpError;
         final seeded = await stage('seed actual Basic and Cloze', () async {
           runtime = fixture.createRuntime(observe: (core) => observed = core);
           created = true;
@@ -321,23 +316,13 @@ void main() {
             rows: rows,
           );
         });
-        await stage('diagnose actual direct no-op receipt', () async {
-          final actual = await api.getNotetype(seeded.basic);
-          final expected = actual.deepCopy()
-            ..name = actual.name
-            ..mtimeSecs = actual.mtimeSecs
-            ..usn = actual.usn;
-          final initialGets = observed.notetypeGets;
-          final initialLookups = observed.notetypeNameLookups;
-          final initialUpdates = observed.updates;
-          debugPrint(
-            'Rename direct no-op metadata: mtimePresent=${actual.hasMtimeSecs()} '
-            'usnPresent=${actual.hasUsn()} '
-            'assignedMtimePresent=${expected.hasMtimeSecs()} '
-            'assignedUsnPresent=${expected.hasUsn()} '
-            'assignedWireEqual=${listEquals(actual.writeToBuffer(), expected.writeToBuffer())}',
-          );
-          try {
+        await stage(
+          'actual direct no-op preserves stock metadata presence',
+          () async {
+            final actual = await api.getNotetype(seeded.basic);
+            expect(actual.hasMtimeSecs(), isFalse);
+            expect(actual.hasUsn(), isFalse);
+            final beforeUpdates = observed.updates;
             final content = await controller.loadNote(seeded.note);
             final provenance = content.duplicateProvenance!;
             expect(controller.canRenameCoreNoteType(provenance), isTrue);
@@ -347,38 +332,18 @@ void main() {
               originalDraft: null,
               isCurrentEditor: () => true,
             );
-            debugPrint('Rename direct no-op preparation returned');
             final receipt = await target.save('Basic');
             expect(receipt.id, seeded.basic);
             expect(receipt.name, actual.name);
-            debugPrint('Rename direct no-op save returned');
-          } on Object catch (error, stack) {
-            directNoOpError = error;
-            debugPrint(
-              'Rename direct no-op error: ${error.runtimeType} '
-              '${error is StateError && error.message == "Core rename did not preserve the source type/default."
-                  ? "source/default"
-                  : error is StateError && error.message == "Core rename catalog or advisory changed."
-                  ? "catalog/advisory"
-                  : error is CoreNoteTypeRenameException
-                  ? error.reason
-                  : "unclassified"}',
-            );
-            debugPrintStack(stackTrace: stack, maxFrames: 8);
-          }
-          final readBack = await api.getNotetype(seeded.basic);
-          debugPrint(
-            'Rename direct no-op readback: '
-            'mtimePresent=${readBack.hasMtimeSecs()} usnPresent=${readBack.hasUsn()} '
-            'gets=${observed.notetypeGets - initialGets} '
-            'lookups=${observed.notetypeNameLookups - initialLookups} '
-            'updates=${observed.updates - initialUpdates}',
-          );
-          expect(readBack.writeToBuffer(), actual.writeToBuffer());
-          expect(observed.updates, initialUpdates);
-          expect(await _currentDefault(api), seeded.defaultId);
-          return true;
-        });
+            final readBack = await api.getNotetype(seeded.basic);
+            expect(readBack.hasMtimeSecs(), isFalse);
+            expect(readBack.hasUsn(), isFalse);
+            expect(readBack.writeToBuffer(), actual.writeToBuffer());
+            expect(observed.updates, beforeUpdates);
+            expect(await _currentDefault(api), seeded.defaultId);
+            return true;
+          },
+        );
         Widget app(Widget editor) => MaterialApp(
           locale: const Locale('en'),
           localizationsDelegates: appLocalizationsDelegates,
@@ -485,50 +450,12 @@ void main() {
         await openRename('Basic');
         expect(submit.hitTestable(), findsOneWidget);
         expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
-        final beforeNoOpGets = observed.notetypeGets;
-        final beforeNoOpLookups = observed.notetypeNameLookups;
-        final beforeNoOpUpdates = observed.updates;
-        final changed = find.text(
-          'The source note type or collection changed. Reopen the editor.',
-        );
-        final unsupported = find.text(
-          'The current note type metadata cannot be safely preserved.',
-        );
-        final uncertain = find.text(
-          'The rename may already be committed. Close this editor and check note types before trying again.',
-        );
         await tester.tap(submit);
-        try {
-          await waitFor(
-            'no-op closes without native update',
-            () =>
-                name.evaluate().isEmpty ||
-                changed.evaluate().isNotEmpty ||
-                unsupported.evaluate().isNotEmpty ||
-                uncertain.evaluate().isNotEmpty,
-          );
-        } finally {
-          debugPrint(
-            'Rename UI no-op: gone=${name.evaluate().isEmpty} '
-            'changed=${changed.evaluate().isNotEmpty} '
-            'unsupported=${unsupported.evaluate().isNotEmpty} '
-            'uncertain=${uncertain.evaluate().isNotEmpty} '
-            'gets=${observed.notetypeGets - beforeNoOpGets} '
-            'lookups=${observed.notetypeNameLookups - beforeNoOpLookups} '
-            'updates=${observed.updates - beforeNoOpUpdates}',
-          );
-        }
-        expect(
-          name,
-          findsNothing,
-          reason: 'no-op closes without native update',
+        await waitFor(
+          'no-op closes without native update',
+          () => name.evaluate().isEmpty,
         );
         expect(observed.updates, 0);
-        expect(
-          directNoOpError,
-          isNull,
-          reason: 'direct no-op must also succeed',
-        );
         unchanged();
         await openRename('Basic');
         await tester.enterText(name, '  Cafe\u0301 renamed  ');

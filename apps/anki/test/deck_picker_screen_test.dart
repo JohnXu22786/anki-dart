@@ -2278,123 +2278,136 @@ void main() {
     ]);
     var preferences = 0;
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
-    await tester.pumpWidget(
-      _app(repository, onClose: () {}, onOpenPreferences: () => preferences++),
-    );
-    await tester.pumpAndSettle();
-    final menu = find.byKey(const ValueKey('deck-picker-maintenance-menu'));
-    final strings = AppLocalizationsEn();
-    Future<void> openMenu() async {
-      expect(menu.hitTestable(), findsOneWidget);
-      await tester.tap(menu.hitTestable());
-      await tester.pumpAndSettle();
-    }
-
-    Future<void> select(String key, String label) async {
-      await openMenu();
-      final item = find.descendant(
-        of: find.byKey(ValueKey(key)),
-        matching: find.text(label),
+    try {
+      await tester.pumpWidget(
+        _app(
+          repository,
+          onClose: () {},
+          onOpenPreferences: () => preferences++,
+        ),
       );
-      expect(item, findsOneWidget);
-      await tester.ensureVisible(item);
       await tester.pumpAndSettle();
-      expect(item.hitTestable(), findsOneWidget);
-      expect(tester.getSemantics(item).label, contains(label));
-      await tester.tap(item.hitTestable());
+      final menu = find.byKey(const ValueKey('deck-picker-maintenance-menu'));
+      final strings = AppLocalizationsEn();
+      Future<void> openMenu() async {
+        expect(menu.hitTestable(), findsOneWidget);
+        await tester.tap(menu.hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> select(String key, String label) async {
+        await openMenu();
+        final item = find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.text(label),
+        );
+        expect(item, findsOneWidget);
+        await tester.ensureVisible(item);
+        await tester.pumpAndSettle();
+        expect(item.hitTestable(), findsOneWidget);
+        expect(tester.getSemantics(item).label, contains(label));
+        await tester.tap(item.hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      expect(tester.takeException(), isNull);
+      await select('deck-picker-preferences', strings.preferencesTitle);
+      expect(preferences, 1);
+      await select('deck-picker-sync', strings.deckPickerSyncAccount);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(repository.loginCalls, 0);
+      await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
+      await select('deck-picker-statistics', strings.statistics);
+      expect(find.text(strings.statistics), findsOneWidget);
+      expect(repository.statisticsReads, greaterThan(0));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await select('deck-picker-media-check', strings.mediaCheck);
+      expect(find.byType(MediaCheckScreen), findsOneWidget);
+      expect(repository.mediaReads, 1);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await select('deck-picker-empty-cards', strings.emptyCardsTitle);
+      expect(find.byType(EmptyCardsScreen), findsOneWidget);
+      expect(repository.emptyReads, 1);
+      expect(repository.emptyDeletes, 0);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await openMenu();
+      final check = find.widgetWithText(
+        PopupMenuItem<String>,
+        strings.checkDatabase,
+      );
+      expect(check, findsOneWidget);
+      expect(tester.widget<PopupMenuItem<String>>(check).enabled, isTrue);
+      final checkLabel = find.descendant(
+        of: check,
+        matching: find.text(strings.checkDatabase),
+      );
+      expect(checkLabel.hitTestable(), findsOneWidget);
+      await tester.tap(checkLabel.hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text(strings.databaseCheckConfirmation), findsOneWidget);
+      await tester.tap(find.text(strings.cancel));
+      await tester.pumpAndSettle();
+      expect(repository.databaseChecks, 0);
+
+      // The menu must not dispatch an old choice through a replacement owner.
+      await openMenu();
+      final stale = find.descendant(
+        of: find.byKey(const ValueKey('deck-picker-preferences')),
+        matching: find.text(strings.preferencesTitle),
+      );
+      final replacement = _CompactToolbarRepository(repository.decks)
+        ..syncAvailable = false
+        ..mediaAvailable = false
+        ..emptyAvailable = false;
+      var replacementPreferences = 0;
+      await tester.pumpWidget(
+        _app(
+          replacement,
+          onClose: () {},
+          onOpenPreferences: () => replacementPreferences++,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(stale.hitTestable(), findsOneWidget);
+      await tester.tap(stale.hitTestable());
+      await tester.pumpAndSettle();
+      expect(preferences, 1);
+      expect(replacementPreferences, 0);
+      await openMenu();
+      expect(find.byKey(const ValueKey('deck-picker-sync')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('deck-picker-media-check')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('deck-picker-empty-cards')),
+        findsNothing,
+      );
+      expect(find.text(strings.syncUnavailable), findsOneWidget);
+      expect(find.text(strings.statisticsReportUnavailable), findsOneWidget);
+      expect(find.text(strings.mediaCheckUnavailable), findsOneWidget);
+      final unavailable = find.text(strings.syncUnavailable);
+      await tester.ensureVisible(unavailable);
+      await tester.pumpAndSettle();
+      expect(unavailable.hitTestable(), findsOneWidget);
+      await tester.tap(unavailable.hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text(strings.syncUnavailable), findsOneWidget);
+      expect(replacement.loginCalls, 0);
+      expect(replacement.statisticsReads, 0);
+      expect(replacement.mediaReads, 0);
+      expect(replacement.emptyReads, 0);
+      await select('deck-picker-preferences', strings.preferencesTitle);
+      expect(replacementPreferences, 1);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
     }
-
-    expect(tester.takeException(), isNull);
-    await select('deck-picker-preferences', strings.preferencesTitle);
-    expect(preferences, 1);
-    await select('deck-picker-sync', strings.deckPickerSyncAccount);
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('Sign in'), findsOneWidget);
-    expect(repository.loginCalls, 0);
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
-    await select('deck-picker-statistics', strings.statistics);
-    expect(find.text(strings.statistics), findsOneWidget);
-    expect(repository.statisticsReads, greaterThan(0));
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await select('deck-picker-media-check', strings.mediaCheck);
-    expect(find.byType(MediaCheckScreen), findsOneWidget);
-    expect(repository.mediaReads, 1);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await select('deck-picker-empty-cards', strings.emptyCardsTitle);
-    expect(find.byType(EmptyCardsScreen), findsOneWidget);
-    expect(repository.emptyReads, 1);
-    expect(repository.emptyDeletes, 0);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await openMenu();
-    final check = find.widgetWithText(
-      PopupMenuItem<String>,
-      strings.checkDatabase,
-    );
-    expect(check, findsOneWidget);
-    expect(tester.widget<PopupMenuItem<String>>(check).enabled, isTrue);
-    final checkLabel = find.descendant(
-      of: check,
-      matching: find.text(strings.checkDatabase),
-    );
-    expect(checkLabel.hitTestable(), findsOneWidget);
-    await tester.tap(checkLabel.hitTestable());
-    await tester.pumpAndSettle();
-    expect(find.text(strings.databaseCheckConfirmation), findsOneWidget);
-    await tester.tap(find.text(strings.cancel));
-    await tester.pumpAndSettle();
-    expect(repository.databaseChecks, 0);
-
-    // The menu must not dispatch an old choice through a replacement owner.
-    await openMenu();
-    final stale = find.descendant(
-      of: find.byKey(const ValueKey('deck-picker-preferences')),
-      matching: find.text(strings.preferencesTitle),
-    );
-    final replacement = _CompactToolbarRepository(repository.decks)
-      ..syncAvailable = false
-      ..mediaAvailable = false
-      ..emptyAvailable = false;
-    var replacementPreferences = 0;
-    await tester.pumpWidget(
-      _app(
-        replacement,
-        onClose: () {},
-        onOpenPreferences: () => replacementPreferences++,
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(stale.hitTestable(), findsOneWidget);
-    await tester.tap(stale.hitTestable());
-    await tester.pumpAndSettle();
-    expect(preferences, 1);
-    expect(replacementPreferences, 0);
-    await openMenu();
-    expect(find.byKey(const ValueKey('deck-picker-sync')), findsNothing);
-    expect(find.byKey(const ValueKey('deck-picker-media-check')), findsNothing);
-    expect(find.byKey(const ValueKey('deck-picker-empty-cards')), findsNothing);
-    expect(find.text(strings.syncUnavailable), findsOneWidget);
-    expect(find.text(strings.statisticsReportUnavailable), findsOneWidget);
-    expect(find.text(strings.mediaCheckUnavailable), findsOneWidget);
-    final unavailable = find.text(strings.syncUnavailable);
-    await tester.ensureVisible(unavailable);
-    await tester.pumpAndSettle();
-    expect(unavailable.hitTestable(), findsOneWidget);
-    await tester.tap(unavailable.hitTestable());
-    await tester.pumpAndSettle();
-    expect(find.text(strings.syncUnavailable), findsOneWidget);
-    expect(replacement.loginCalls, 0);
-    expect(replacement.statisticsReads, 0);
-    expect(replacement.mediaReads, 0);
-    expect(replacement.emptyReads, 0);
-    await select('deck-picker-preferences', strings.preferencesTitle);
-    expect(replacementPreferences, 1);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('retry media status without resubmitting collection sync', (

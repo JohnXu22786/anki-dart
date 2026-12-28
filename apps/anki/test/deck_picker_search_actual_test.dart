@@ -123,7 +123,6 @@ void main() {
                   appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
             );
           }
-          expect(runtime.openProfileId, profile);
         }
 
         var uncertain = false;
@@ -473,8 +472,9 @@ void main() {
         }
 
         try {
-          await native('seed actual deck hierarchy', () async {
+          final seeded = await native('seed actual deck hierarchy', () async {
             await open();
+            final openedProfile = runtime.openProfileId;
             for (final name in [
               'Alpha',
               'Alpha::Middle',
@@ -489,23 +489,7 @@ void main() {
               await repository.createDeck(name);
             }
             final initial = await actualDecks();
-            ids = idMap(initial);
-            expect(ids.length, greaterThan(10));
-            expect(ids.values.toSet().length, ids.length);
-            expect(
-              ids.keys,
-              containsAll([
-                'Alpha',
-                'Alpha::Middle',
-                'Alpha::Middle::TargetÉcole',
-                'Alpha::Sibling',
-                'Beta',
-                'Beta::Branch',
-                'Beta::Branch::Hidden',
-                for (var index = 0; index < 12; index++)
-                  'Control${index.toString().padLeft(2, '0')}',
-              ]),
-            );
+            final initialIds = Map<String, Int64>.unmodifiable(idMap(initial));
             for (final name in [
               'Alpha',
               'Alpha::Middle',
@@ -514,56 +498,110 @@ void main() {
             ]) {
               final desired = name != 'Beta';
               if (initial[name]!.collapsed != desired) {
-                await repository.toggleDeckExpand(id(name).toInt());
+                await repository.toggleDeckExpand(initialIds[name]!.toInt());
               }
             }
             final configured = await actualDecks();
-            expect(idMap(configured), ids);
-            collapsedBefore = collapseMap(configured);
-            expect(collapsedBefore['Alpha'], isTrue);
-            expect(collapsedBefore['Alpha::Middle'], isTrue);
-            expect(collapsedBefore['Beta'], isFalse);
-            expect(collapsedBefore['Beta::Branch'], isTrue);
+            final configuredIds = Map<String, Int64>.unmodifiable(
+              idMap(configured),
+            );
+            final configuredCollapse = Map<String, bool>.unmodifiable(
+              collapseMap(configured),
+            );
             File('${media.path}/search-control.bin')
                 .writeAsBytesSync([0, 4, 17, 255]);
             await runtime.flushPendingWrites();
             await actualDecks(); // Prime real read paths before cold baseline.
             await runtime.close();
-            return true;
+            return (
+              profile: openedProfile,
+              initialIds: initialIds,
+              configuredIds: configuredIds,
+              collapse: configuredCollapse,
+            );
           });
+          // The native receipt can settle while a guarded WidgetTester.pump
+          // is still running. All matcher assertions belong to its caller.
+          expect(seeded.profile, profile);
+          ids = seeded.initialIds;
+          expect(ids.length, greaterThan(10));
+          expect(ids.values.toSet().length, ids.length);
+          expect(
+            ids.keys,
+            containsAll([
+              'Alpha',
+              'Alpha::Middle',
+              'Alpha::Middle::TargetÉcole',
+              'Alpha::Sibling',
+              'Beta',
+              'Beta::Branch',
+              'Beta::Branch::Hidden',
+              for (var index = 0; index < 12; index++)
+                'Control${index.toString().padLeft(2, '0')}',
+            ]),
+          );
+          expect(seeded.configuredIds, ids);
+          collapsedBefore = seeded.collapse;
+          expect(collapsedBefore['Alpha'], isTrue);
+          expect(collapsedBefore['Alpha::Middle'], isTrue);
+          expect(collapsedBefore['Beta'], isFalse);
+          expect(collapsedBefore['Beta::Branch'], isTrue);
           final before = _coldRows(path);
           final mediaBefore = _media(media);
           expect(mediaBefore['search-control.bin'], [0, 4, 17, 255]);
           expect(before['notes'], isEmpty);
           expect(before['cards'], isEmpty);
           expect(before['revlog'], isEmpty);
-          await native('cold reopen baseline', () async {
-            await open();
-            final actual = await actualDecks();
-            expect(idMap(actual), ids);
-            expect(collapseMap(actual), collapsedBefore);
-            return true;
-          });
+          final reopenedBaseline = await native(
+            'cold reopen baseline',
+            () async {
+              await open();
+              final actual = await actualDecks();
+              return (
+                profile: runtime.openProfileId,
+                ids: Map<String, Int64>.unmodifiable(idMap(actual)),
+                collapse: Map<String, bool>.unmodifiable(collapseMap(actual)),
+              );
+            },
+          );
+          expect(reopenedBaseline.profile, profile);
+          expect(reopenedBaseline.ids, ids);
+          expect(reopenedBaseline.collapse, collapsedBefore);
 
           await fullSearch(const Size(390, 844));
           await fullSearch(const Size(1100, 900));
-          await native('close after both actual widget layouts', () async {
-            final actual = await actualDecks();
-            expect(idMap(actual), ids);
-            expect(collapseMap(actual), collapsedBefore);
-            await runtime.close();
-            return true;
-          });
+          final afterLayouts = await native(
+            'close after both actual widget layouts',
+            () async {
+              final actual = await actualDecks();
+              final actualIds = Map<String, Int64>.unmodifiable(idMap(actual));
+              final actualCollapse = Map<String, bool>.unmodifiable(
+                collapseMap(actual),
+              );
+              await runtime.close();
+              return (ids: actualIds, collapse: actualCollapse);
+            },
+          );
+          expect(afterLayouts.ids, ids);
+          expect(afterLayouts.collapse, collapsedBefore);
           expect(_coldRows(path), before);
           expect(_media(media), mediaBefore);
 
-          await native('cold reopen real state after search', () async {
-            await open();
-            final actual = await actualDecks();
-            expect(idMap(actual), ids);
-            expect(collapseMap(actual), collapsedBefore);
-            return true;
-          });
+          final reopenedAfterSearch = await native(
+            'cold reopen real state after search',
+            () async {
+              await open();
+              final actual = await actualDecks();
+              return (
+                profile: runtime.openProfileId,
+                ids: Map<String, Int64>.unmodifiable(idMap(actual)),
+                collapse: Map<String, bool>.unmodifiable(collapseMap(actual)),
+              );
+            },
+          );
+          expect(reopenedAfterSearch.profile, profile);
+          expect(reopenedAfterSearch.ids, ids);
+          expect(reopenedAfterSearch.collapse, collapsedBefore);
           await mount(const Size(390, 844));
           assertCleared(searchOpen: false);
           await openSearch();

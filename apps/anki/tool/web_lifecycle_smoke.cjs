@@ -694,12 +694,34 @@ async function exerciseDeckSearchJourney(browser) {
     for (const name of allDecks.filter(name => name !== control && name !== controlChild)) {
       await absent(study(name), 'expanded control search excludes ' + name);
     }
-    await typeSearch('A01 no such deck xyz');
-    const noMatches = page.getByText('No decks match this search', { exact: true });
-    await unique(noMatches, 'localized empty search result');
+    const missingQuery = 'A01 no such deck xyz';
+    await typeSearch(missingQuery);
     for (const name of allDecks) {
       await absent(study(name), 'missing search excludes ' + name);
+      // Also reject the actual semantic deck-row group, even if its
+      // Study action were disabled.
+      await absent(page.getByRole('group', {
+        name: new RegExp('^' + name + ', '),
+      }), 'missing search excludes row ' + name);
     }
+    await page.waitForFunction(
+      expected => document.activeElement.value === expected,
+      missingQuery,
+    );
+    const missingLabel = 'No decks match this search';
+    // Pinned Flutter 3.47.9 GenericRole/LabelAndValue represents a leaf
+    // Text with a sized direct span, or a labeled container with aria-label.
+    // Match either exact actual semantic node, never an arbitrary ancestor.
+    const noMatches = page.locator(
+      'flt-semantics-host flt-semantics[aria-label="No decks match this search"], ' +
+      'flt-semantics-host flt-semantics > span:text-is("No decks match this search")',
+    );
+    await unique(noMatches, 'localized empty search result');
+    assert.equal(await noMatches.evaluate(node =>
+      node.getAttribute('aria-label') ?? node.textContent), missingLabel);
+    const missingBounds = await noMatches.boundingBox();
+    assert(missingBounds && missingBounds.width > 0 && missingBounds.height > 0,
+      'localized empty search label has rendered semantic geometry');
     await clearAndRestore();
     await noMatches.waitFor({ state: 'hidden', timeout: 30000 });
   }
@@ -781,6 +803,41 @@ async function exerciseDeckSearchJourney(browser) {
     await click(close, 'Close search after IndexedDB reopen');
     await absent(input, 'close after reload');
     console.log('A01-09 actual Web search ancestor path and IndexedDB collapse state passed');
+  } catch (error) {
+    // Observe the isolated A01-09 page before its context closes. The outer
+    // lifecycle catch only sees the unrelated main route afterward.
+    if (!page.isClosed()) {
+      let timer;
+      const observe = page.evaluate(() => {
+        const clip = value => (value ?? '').trim().slice(0, 180);
+        const describe = node => {
+          const bounds = node.getBoundingClientRect();
+          const style = getComputedStyle(node);
+          return {
+            role: node.getAttribute('role'),
+            label: node.getAttribute('aria-label'),
+            text: clip(node.textContent),
+            value: typeof node.value === 'string' ? clip(node.value) : null,
+            bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
+            display: style.display,
+            visibility: style.visibility,
+          };
+        };
+        return {
+          active: document.activeElement ? describe(document.activeElement) : null,
+          nodes: Array.from(document.querySelectorAll('flt-semantics-host flt-semantics'))
+            .filter(node => node.matches('[role],[aria-label]') ||
+              node.querySelector(':scope > span'))
+            .slice(0, 80).map(describe),
+        };
+      }).catch(() => null);
+      const diagnostic = await Promise.race([
+        observe,
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), 1500); }),
+      ]).finally(() => clearTimeout(timer));
+      console.error('A01-09 isolated search semantics diagnostic', JSON.stringify(diagnostic));
+    }
+    throw error;
   } finally {
     await context.close();
   }

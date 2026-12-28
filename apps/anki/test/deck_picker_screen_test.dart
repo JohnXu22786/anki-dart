@@ -837,13 +837,16 @@ void main() {
         )) {
           expect(fullRenamed[key], fullBefore[key], reason: 'full rename $key');
         }
-        expect(coldFull(first), fullRenamed);
+        // The live SQLite owner holds an exclusive WAL lock. Keep the
+        // process-local physical Undo/Redo history alive here; cold proofs
+        // are taken only after the actual collection owner has closed.
+        expect(fullSnapshot(db, first), fullRenamed);
         expectRawPresetMembership('Preset "A" special', false);
         expectRawPresetMembership('Renamed shared preset', true);
         await browserMatches('Preset "A" special', false);
         await browserMatches('Renamed shared preset', true);
         expect(fullSnapshot(db, first), fullRenamed);
-        expect(cold(first), renamed);
+        expect(snapshot(db), renamed);
         await drainNative('undo physical preset rename', () async {
           await runtime.storage!.undoLastCollectionOperation();
         });
@@ -1563,6 +1566,7 @@ void main() {
         await native('cold reopen and final snapshot', () async {
           expect(coldFull(second), otherFullBefore);
           expect(cold(first), saved);
+          expect(coldFull(first), savedFull);
           await open(first);
           expect(snapshot(db), saved);
           final again = repository.capturePresetAssociation(
@@ -1577,7 +1581,6 @@ void main() {
           expect(reopened.presetId, presetId);
           expect(reopened.presetName, 'Renamed shared preset');
           expect(fullSnapshot(db, first), savedFull);
-          expect(coldFull(first), savedFull);
 
           // The injected driver failure occurs only after the native SQL commit.
           // An uncertain receipt must not be replayed or authorize a fresh
@@ -1846,10 +1849,31 @@ void main() {
           )
           .map((row) => row.values.toList())
           .toList();
+      // Cold means a physically closed owner, not a second connection
+      // competing with the collection's exclusive WAL lock.
+      await stage('close old plain fixture before cold read', runtime.close);
       expect(cold(), before);
+      expect(owner.isCurrent(), isFalse);
+      await stage('cold reopen old plain fixture', open);
+      expect(snapshot(db), before);
+      final reopenedOwner = repo.capturePresetAssociation(
+        DeckPickerDeck(id: rootId.toInt(), exactId: rootId, name: 'Plain root'),
+        visibleProfileId: profile.value,
+      );
+      final reopenedOld = await stage(
+        'read reopened old plain preset',
+        reopenedOwner.load,
+      );
+      expect(reopenedOld.presetId, oldAssociation.presetId);
+      expect(reopenedOld.presetName, oldAssociation.presetName);
+      expect(reopenedOld.decks, oldAssociation.decks);
+      await browserMatches(oldName, expected);
+      await browserMatches(newName, {});
+      await browserMatches(controlName, control);
+      expect(snapshot(db), before);
       final rename = await stage(
         'prepare real plain rename',
-        () => owner.prepareRename!(oldAssociation),
+        () => reopenedOwner.prepareRename!(reopenedOld),
       );
       expect(
         await stage(
@@ -1858,7 +1882,7 @@ void main() {
         ),
         CurrentPresetRenameOutcome.committed,
       );
-      final current = await stage('read real new preset', owner.load);
+      final current = await stage('read real new preset', reopenedOwner.load);
       expect(current.presetId, presetId);
       expect(current.presetName, newName);
       expect(current.decks, oldAssociation.decks);
@@ -1897,8 +1921,150 @@ void main() {
       await browserMatches(newName, expected);
       await browserMatches(controlName, control);
       expect(snapshot(db), after);
-      await stage('final close plain fixture', runtime.close);
+      await stage('close proved plain fixture', runtime.close);
       expect(cold(), after);
+
+      // A separate name-only quoted→plain cold round-trip retains the
+      // original widget fixture's process-local Undo/Redo history. Every
+      // physical read below occurs after the actual owner has closed.
+      const quotedName = 'Plain "quoted" preset';
+      const finalPlainName = 'Plain final preset';
+      final expectedMembers = {
+        BigInt.parse(rootId.toString()),
+        BigInt.parse(childId.toString()),
+      };
+      DeckPresetAssociationSource captureOwner() =>
+          repo.capturePresetAssociation(
+            DeckPickerDeck(
+              id: rootId.toInt(),
+              exactId: rootId,
+              name: 'Plain root',
+            ),
+            visibleProfileId: profile.value,
+          );
+      void verifyNameOnly(String name, Map<String, Object> baseline) {
+        final actual = snapshot(db);
+        for (final key in baseline.keys.where((key) => key != 'deck_config')) {
+          expect(actual[key], baseline[key], reason: key);
+        }
+        final rows = db
+            .select(
+              'SELECT id,name,mtime_secs,usn,hex(config) AS bytes FROM deck_config ORDER BY id',
+            )
+            .map((row) => row.values.toList())
+            .toList();
+        expect(rows.length, originalRows.length);
+        for (var i = 0; i < originalRows.length; i++) {
+          final old = originalRows[i];
+          final updated = rows[i];
+          if (old.first == presetId.toInt()) {
+            expect(updated[0], old[0]);
+            expect(updated[1], name);
+            expect(updated[3], -1);
+            expect(updated[4], old[4]);
+          } else {
+            expect(updated, old);
+          }
+        }
+        final rawName = db.select(
+          'SELECT hex(CAST(name AS BLOB)) AS raw FROM deck_config WHERE id=?',
+          [presetId.toInt()],
+        ).single['raw'];
+        final expectedHex = utf8
+            .encode(name)
+            .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+            .join()
+            .toUpperCase();
+        expect(rawName, expectedHex);
+        expect(
+          runtime.storage!.resolveDeckPresetSearchIds([name])[name]!.toSet(),
+          expectedMembers,
+        );
+        for (final (cid, did, odid) in [
+          (normalCard, rootId, Int64.ZERO),
+          (filteredCard, filteredId, childId),
+          (controlCard, controlId, Int64.ZERO),
+        ]) {
+          final row = db.select('SELECT did,odid FROM cards WHERE id=?', [
+            cid.toInt(),
+          ]).single;
+          expect(row['did'], did.toInt());
+          expect(row['odid'], odid.toInt());
+        }
+      }
+
+      await stage('reopen for real quoted physical name', open);
+      expect(snapshot(db), after);
+      final quotedOwner = captureOwner();
+      final beforeQuoted = await stage(
+        'load before quoted physical name',
+        quotedOwner.load,
+      );
+      expect(beforeQuoted.presetId, presetId);
+      expect(beforeQuoted.presetName, newName);
+      expect(beforeQuoted.decks, oldAssociation.decks);
+      final quoteRename = await stage(
+        'prepare quoted physical rename',
+        () => quotedOwner.prepareRename!(beforeQuoted),
+      );
+      expect(
+        await stage(
+          'commit quoted physical rename',
+          () => quoteRename(quotedName, () => true),
+        ),
+        CurrentPresetRenameOutcome.committed,
+      );
+      verifyNameOnly(quotedName, after);
+      expect(runtime.storage!.resolveDeckPresetSearchIds([newName]), isEmpty);
+      final quotedSnapshot = snapshot(db);
+      await browserMatches(newName, {});
+      await browserMatches(controlName, control);
+      expect(snapshot(db), quotedSnapshot);
+      await stage('close quoted physical fixture', runtime.close);
+      expect(cold(), quotedSnapshot);
+
+      await stage('cold reopen quoted physical fixture', open);
+      expect(snapshot(db), quotedSnapshot);
+      verifyNameOnly(quotedName, after);
+      final finalOwner = captureOwner();
+      final quotedAssociation = await stage(
+        'load exact cold quoted name',
+        finalOwner.load,
+      );
+      expect(quotedAssociation.presetId, presetId);
+      expect(quotedAssociation.presetName, quotedName);
+      expect(quotedAssociation.decks, oldAssociation.decks);
+      final plainRename = await stage(
+        'prepare quoted to plain rename',
+        () => finalOwner.prepareRename!(quotedAssociation),
+      );
+      expect(
+        await stage(
+          'commit quoted to plain rename',
+          () => plainRename(finalPlainName, () => true),
+        ),
+        CurrentPresetRenameOutcome.committed,
+      );
+      verifyNameOnly(finalPlainName, quotedSnapshot);
+      expect(
+        runtime.storage!.resolveDeckPresetSearchIds([quotedName]),
+        isEmpty,
+      );
+      final finalPlainSnapshot = snapshot(db);
+      await browserMatches(finalPlainName, expected);
+      await browserMatches(newName, {});
+      await browserMatches(controlName, control);
+      expect(snapshot(db), finalPlainSnapshot);
+      await stage('close final name-only plain fixture', runtime.close);
+      expect(cold(), finalPlainSnapshot);
+      await stage('cold reopen final name-only plain fixture', open);
+      expect(snapshot(db), finalPlainSnapshot);
+      verifyNameOnly(finalPlainName, quotedSnapshot);
+      await browserMatches(finalPlainName, expected);
+      await browserMatches(controlName, control);
+      expect(snapshot(db), finalPlainSnapshot);
+      await stage('final close plain fixture', runtime.close);
+      expect(cold(), finalPlainSnapshot);
     } finally {
       try {
         if (!uncertain && unconfirmed.isEmpty) {

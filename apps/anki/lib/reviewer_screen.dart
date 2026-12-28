@@ -55,7 +55,7 @@ import 'package:anki_dart/anki_dart.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_html/flutter_html.dart'
-    show ExtensionContext, Html, HtmlExtension, TagWrapExtension;
+    show AnchorKey, ExtensionContext, Html, HtmlExtension, TagWrapExtension;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'reviewer_display_preferences.dart';
@@ -73,6 +73,7 @@ import 'reviewer_card_audio.dart'
 import 'reviewer_input_preferences.dart';
 import 'reviewer_math.dart';
 import 'reviewer_session_controller.dart';
+import 'reviewer_link_policy.dart';
 import 'reviewer_video.dart';
 import 'reviewer_voice_recording.dart';
 
@@ -147,6 +148,8 @@ final class ReviewerScreen extends StatefulWidget {
     this.onShowingAnswerChanged,
     this.voiceRecording,
     this.toggleWakeLock,
+    this.linkLauncher = launchReviewerExternalLink,
+    this.testLinkOwnerCurrent,
     super.key,
   });
 
@@ -164,6 +167,9 @@ final class ReviewerScreen extends StatefulWidget {
   final ValueChanged<bool>? onShowingAnswerChanged;
   final ReviewerVoiceRecording? voiceRecording;
   final Future<void> Function(bool)? toggleWakeLock;
+  final ReviewerLinkLauncher linkLauncher;
+  @visibleForTesting
+  final bool Function()? testLinkOwnerCurrent;
 
   @override
   State<ReviewerScreen> createState() => _ReviewerScreenState();
@@ -642,6 +648,15 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   bool _boardVisibilityUnresolved = false;
   bool _invalidControllerReplacement = false;
   late final ReviewerSessionController _boundController;
+  int _linkPresentationGeneration = 0;
+  Object? _linkCard;
+  Object? _linkCardId;
+  ReviewSessionPhase? _linkPhase;
+  GlobalKey? _activeLinkHtmlKey;
+  String? _linkRenderedHtml;
+  DialogRoute<void>? _linkDialog;
+  bool _linkLaunchInFlight = false;
+  StreamSubscription<Object>? _linkOwnerChanges;
 
   ReviewerWhiteboardOwner? get _whiteboardOwner {
     final profile = widget.profileId;
@@ -737,6 +752,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         !identical(widget.controller, _boundController)) {
       if (!_invalidControllerReplacement) {
         _invalidControllerReplacement = true;
+        _invalidateLinkPresentation();
         ++_boardVisibilityIntent;
         ++_generation;
         _boardVisibilityUnresolved = true;
@@ -745,6 +761,15 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
         unawaited(_wake.update(false));
       }
       return;
+    }
+    if (oldWidget.profileId != widget.profileId ||
+        oldWidget.selectedStudyDeckId != widget.selectedStudyDeckId ||
+        !identical(oldWidget.linkLauncher, widget.linkLauncher) ||
+        !identical(
+          oldWidget.testLinkOwnerCurrent,
+          widget.testLinkOwnerCurrent,
+        )) {
+      _invalidateLinkPresentation();
     }
     if (oldWidget.profileId != widget.profileId ||
         oldWidget.selectedStudyDeckId != widget.selectedStudyDeckId ||
@@ -806,6 +831,15 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   void initState() {
     super.initState();
     _boundController = widget.controller;
+    _refreshLinkPresentation();
+    final bound = _boundController;
+    if (bound is CollectionReviewerSessionController) {
+      _linkOwnerChanges = bound.linkNavigationOwnerChanges.listen((_) {
+        if (mounted && !bound.isLinkNavigationOwnerCurrent(widget.profileId)) {
+          _invalidateLinkPresentation();
+        }
+      });
+    }
     controlsRevision.addListener(_reloadControls);
     _voiceRecording = widget.voiceRecording ?? ReviewerVoiceRecording();
     WidgetsBinding.instance.addObserver(this);
@@ -840,6 +874,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   void _onControllerChanged() {
     if (_invalidControllerReplacement) return;
+    _refreshLinkPresentation();
     _reportShowingAnswer();
   }
 
@@ -1186,6 +1221,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   @override
   void dispose() {
+    _invalidateLinkPresentation();
+    unawaited(_linkOwnerChanges?.cancel());
     ++_boardVisibilityIntent;
     unawaited(_wake.update(false));
     controlsRevision.removeListener(_reloadControls);
@@ -1727,7 +1764,223 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     );
   }
 
+  void _refreshLinkPresentation() {
+    final controller = _boundController;
+    final card = controller.current?.card;
+    final id = controller.current?.schedulingSnapshot;
+    final phase = controller.phase;
+    if (!identical(_linkCard, card) ||
+        _linkCardId != id ||
+        _linkPhase != phase) {
+      _linkCard = card;
+      _linkCardId = id;
+      _linkPhase = phase;
+      _invalidateLinkPresentation();
+    }
+  }
+
+  void _invalidateLinkPresentation() {
+    ++_linkPresentationGeneration;
+    _activeLinkHtmlKey = null;
+    _linkRenderedHtml = null;
+    final dialog = _linkDialog;
+    if (dialog == null) return;
+    // A listener can run during an animated rebuild. Remove exactly our
+    // own stale route after layout, never pop a different route.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navigator = dialog.navigator;
+      if (identical(_linkDialog, dialog) &&
+          navigator != null &&
+          navigator.mounted &&
+          dialog.isActive) {
+        navigator.removeRoute(dialog);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  bool _linkNavigationOwnerCurrent(ReviewerSessionController controller) =>
+      controller is CollectionReviewerSessionController
+      ? controller.isLinkNavigationOwnerCurrent(widget.profileId)
+      : widget.testLinkOwnerCurrent?.call() == true;
+
+  void _linkNotice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openReviewerExternalLink(
+    Uri uri,
+    ModalRoute<dynamic> reviewerRoute,
+    bool Function() samePresentation,
+  ) async {
+    if (_linkDialog != null ||
+        _linkLaunchInFlight ||
+        !samePresentation() ||
+        !reviewerRoute.isCurrent) {
+      return;
+    }
+    final navigator = reviewerRoute.navigator;
+    if (navigator == null || !navigator.mounted) return;
+    final launcher = widget.linkLauncher;
+    var consumed = false;
+    late final DialogRoute<void> dialog;
+    bool ownDialog() =>
+        mounted &&
+        identical(_linkDialog, dialog) &&
+        identical(dialog.navigator, navigator) &&
+        navigator.mounted &&
+        dialog.isActive &&
+        dialog.isCurrent;
+
+    void closeOwned() {
+      if (ownDialog()) navigator.removeRoute(dialog);
+    }
+
+    void confirm() {
+      if (!ownDialog()) return;
+      if (consumed ||
+          _linkLaunchInFlight ||
+          !samePresentation() ||
+          !reviewerRoute.isActive ||
+          !identical(reviewerRoute.navigator, navigator) ||
+          !identical(launcher, widget.linkLauncher)) {
+        closeOwned();
+        return;
+      }
+      consumed = true;
+      _linkLaunchInFlight = true;
+      // Invoke within the actual Confirm gesture, before an await or route
+      // completion. Web browser activation otherwise may already be lost.
+      Future<bool> request;
+      try {
+        request = launcher(uri);
+      } on Object {
+        request = Future<bool>.value(false);
+      }
+      closeOwned();
+      unawaited(() async {
+        var accepted = false;
+        try {
+          accepted = await request;
+        } on Object {
+          // The system did not confirm acceptance of the request.
+        } finally {
+          _linkLaunchInFlight = false;
+        }
+        if (!accepted && samePresentation() && reviewerRoute.isCurrent) {
+          _linkNotice('Unable to open this link.');
+        }
+      }());
+    }
+
+    final strings = AppLocalizations.of(context)!;
+    dialog = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        title: const Text('Open external link?'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(uri.host),
+              const SizedBox(height: 8),
+              SelectableText(uri.toString()),
+              const SizedBox(height: 8),
+              const Text(
+                'This will request the system browser to open the link.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: closeOwned,
+            child: Text(strings.deckPickerCancel),
+          ),
+          FilledButton(
+            key: const ValueKey('reviewer-link-confirm'),
+            onPressed: confirm,
+            child: const Text('Open link'),
+          ),
+        ],
+      ),
+    );
+    _linkDialog = dialog;
+    try {
+      await navigator.push(dialog);
+    } finally {
+      if (identical(_linkDialog, dialog)) _linkDialog = null;
+    }
+  }
+
+  void _handleReviewerLink(
+    String? href, {
+    required ReviewerSessionController controller,
+    required GlobalKey renderKey,
+    required String renderedHtml,
+    required ModalRoute<dynamic>? reviewerRoute,
+    required bool Function() samePresentation,
+  }) {
+    // Preserve the existing pointer suppression and playsound dispatch.
+    _suppressPointerGestureSequence = _lastCompletedPointerSequence;
+    final target = classifyReviewerLink(href);
+    if (target.kind == ReviewerLinkKind.audio) {
+      controller.playAudioLink(href!);
+      return;
+    }
+    if (!samePresentation() ||
+        reviewerRoute?.isCurrent != true ||
+        !identical(_activeLinkHtmlKey, renderKey)) {
+      return;
+    }
+    switch (target.kind) {
+      case ReviewerLinkKind.audio:
+        return;
+      case ReviewerLinkKind.blocked:
+        _linkNotice('This link is not supported in the reviewer.');
+        return;
+      case ReviewerLinkKind.anchor:
+        final id = target.fragment!;
+        final matches = html
+            .parseFragment(renderedHtml)
+            .querySelectorAll('*')
+            .where((element) => element.attributes['id'] == id);
+        final anchor = matches.length == 1
+            ? AnchorKey.forId(renderKey, id)?.currentContext
+            : null;
+        if (anchor == null || !anchor.mounted) {
+          _linkNotice('The target anchor is unavailable on this card.');
+          return;
+        }
+        // AnchorKey is scoped by the exact mounted Html parser key.
+        // Zero-duration scroll has no asynchronous stale animation.
+        unawaited(
+          Scrollable.ensureVisible(anchor).catchError((Object _) {
+            if (samePresentation() && reviewerRoute?.isCurrent == true) {
+              _linkNotice('The target anchor is unavailable on this card.');
+            }
+          }),
+        );
+        return;
+      case ReviewerLinkKind.external:
+        unawaited(
+          _openReviewerExternalLink(
+            target.uri!,
+            reviewerRoute!,
+            samePresentation,
+          ),
+        );
+        return;
+    }
+  }
+
   Widget _reviewContent(String content, ReviewerSessionController controller) {
+    _refreshLinkPresentation();
     final currentCard = controller.current?.card;
     if (!identical(currentCard, _typedAnswerCard)) {
       _typedAnswerCard = currentCard;
@@ -1887,6 +2140,56 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                 renderedCardContent,
                 _shownHints,
               );
+              final renderedHtml = staticCardHtml(
+                displayedHtml,
+                viewport: MediaQuery.sizeOf(context),
+              );
+              // Semantic presentation is stable across unrelated timer and
+              // parent rebuilds. Changed actual rendered content invalidates
+              // a pending prompt even when card and side identities match.
+              if (_linkRenderedHtml != renderedHtml) {
+                _invalidateLinkPresentation();
+                _linkRenderedHtml = renderedHtml;
+              }
+              // The pinned Html constructor creates a new parser key for
+              // each widget construction; AnchorKey.of's static registry
+              // prevents reuse. Retain that existing rendering behavior.
+              final renderKey = GlobalKey();
+              _activeLinkHtmlKey = renderKey;
+              final linkGeneration = _linkPresentationGeneration;
+              final linkCard = controller.current?.card;
+              final linkId = controller.current?.schedulingSnapshot;
+              final linkPhase = controller.phase;
+              final linkProfile = widget.profileId;
+              final linkDeck = widget.selectedStudyDeckId;
+              final linkRoute = ModalRoute.of(context);
+              bool sameLinkPresentation() =>
+                  mounted &&
+                  !_invalidControllerReplacement &&
+                  !_drawing &&
+                  identical(widget.controller, controller) &&
+                  identical(_boundController, controller) &&
+                  linkGeneration == _linkPresentationGeneration &&
+                  _linkRenderedHtml == renderedHtml &&
+                  linkCard != null &&
+                  linkId != null &&
+                  identical(controller.current?.card, linkCard) &&
+                  controller.current?.schedulingSnapshot == linkId &&
+                  controller.phase == linkPhase &&
+                  (linkPhase == ReviewSessionPhase.question ||
+                      linkPhase == ReviewSessionPhase.answer) &&
+                  widget.profileId == linkProfile &&
+                  widget.selectedStudyDeckId == linkDeck &&
+                  linkRoute?.isActive == true &&
+                  _linkNavigationOwnerCurrent(controller);
+              void handleLink(String? href) => _handleReviewerLink(
+                href,
+                controller: controller,
+                renderKey: renderKey,
+                renderedHtml: renderedHtml,
+                reviewerRoute: linkRoute,
+                samePresentation: sameLinkPresentation,
+              );
               final card = MediaQuery(
                 data: MediaQuery.of(context).copyWith(
                   textScaler: _CardScaler(
@@ -1895,10 +2198,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                   ),
                 ),
                 child: Html(
-                  data: staticCardHtml(
-                    displayedHtml,
-                    viewport: MediaQuery.sizeOf(context),
-                  ),
+                  anchorKey: renderKey,
+                  data: renderedHtml,
                   extensions: [
                     if (imageFactor != 1)
                       TagWrapExtension(
@@ -1933,13 +2234,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
                       registry: controller.videoPlaybackRegistry,
                     ),
                   ],
-                  onLinkTap: (url, _, _) {
-                    _suppressPointerGestureSequence =
-                        _lastCompletedPointerSequence;
-                    if (url?.startsWith('playsound:') ?? false) {
-                      controller.playAudioLink(url!);
-                    }
-                  },
+                  onLinkTap: (url, _, _) => handleLink(url),
+                  onAnchorTap: (url, _, _) => handleLink(url),
                 ),
               );
               // Playable sources have already become replay links.

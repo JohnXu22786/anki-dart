@@ -135,6 +135,7 @@ final class _PresetAssociationPanelState
     setState(() => _renaming = true);
     try {
       final commit = await prepare(result);
+      if (!mounted) return;
       if (!current()) return;
       var name = result.presetName;
       final navigator = Navigator.of(context, rootNavigator: true);
@@ -178,6 +179,7 @@ final class _PresetAssociationPanelState
       final committed = await commit(chosen, current);
       unconfirmed =
           committed == CurrentPresetRenameOutcome.persistenceUnconfirmed;
+      if (!mounted) return;
       if (!current()) return;
       if (unconfirmed) {
         setState(() => _renameUnconfirmed = true);
@@ -195,6 +197,7 @@ final class _PresetAssociationPanelState
         setState(() => _result = next);
       }
     } on Object {
+      if (!mounted) return;
       if (current()) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Preset rename could not be completed')),
@@ -1819,8 +1822,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         _saving ||
         _optimizing ||
         _computingParameters ||
-        _evaluatingLegacyParameters)
+        _evaluatingLegacyParameters) {
       return;
+    }
     setState(() {
       _fsrsHealthCheckDirty = true;
       _fsrsHealthCheckSaving = true;
@@ -1852,8 +1856,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         _optimizing ||
         _computingParameters ||
         _evaluatingLegacyParameters ||
-        _fsrsHealthCheckSaving)
+        _fsrsHealthCheckSaving) {
       return;
+    }
     final loadedDailyLimits = _savedDeckDailyLimitOverrides;
     final currentCollectionDay =
         widget.currentCollectionDay?.call() ?? loadedDailyLimits.collectionDay;
@@ -3167,8 +3172,9 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                                 _optimizing ||
                                 _computingParameters ||
                                 _evaluatingLegacyParameters ||
-                                _fsrsHealthCheckSaving)
+                                _fsrsHealthCheckSaving) {
                               return;
+                            }
                             setState(() {
                               _fsrsHealthCheckEnabled = value;
                               _fsrsHealthCheckDirty = true;

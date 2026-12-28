@@ -1238,8 +1238,9 @@ void main() {
                 await blockingReceipt;
                 await switchedReceipt;
                 await queuedRenameReceipt;
-                if (queuedRenameReceipt != null)
+                if (queuedRenameReceipt != null) {
                   expect(queuedRenameError, isA<StateError>());
+                }
                 if (blockingError case final failure?) {
                   Error.throwWithStackTrace(failure.$1, failure.$2);
                 }

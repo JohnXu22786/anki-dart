@@ -2037,10 +2037,11 @@ final class CollectionDeckPickerRepository
       prepareRename: core
           ? null
           : (association) async {
-              if (renameUnconfirmed)
+              if (renameUnconfirmed) {
                 throw StateError(
                   'Previous preset rename persistence is unconfirmed',
                 );
+              }
               requireCurrent();
               if (association.selectedDeckId != id) {
                 throw StateError('Preset rename deck changed');
@@ -2067,16 +2068,17 @@ final class CollectionDeckPickerRepository
                   );
                 }
                 final result = await collections.withCapturedSqliteCollection(
-                  profile!,
-                  storage!,
+                  profile,
+                  storage,
                   (_) => commit(name, ownerCurrent),
                 );
                 if (result ==
                     CurrentPresetRenameOutcome.persistenceUnconfirmed) {
                   renameUnconfirmed = true;
                 }
-                if (!ownerCurrent())
+                if (!ownerCurrent()) {
                   throw StateError('Preset rename owner changed');
+                }
                 return result;
               };
             },

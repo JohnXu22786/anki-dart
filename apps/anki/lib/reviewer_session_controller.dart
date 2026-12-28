@@ -1164,7 +1164,42 @@ final class CollectionReviewerSessionController
         identical(collections.storage, storage) &&
         identical(collections.coreBackend, backend) &&
         (backend != null || identical(collections.sqliteViewEpoch, epoch));
+
+    // Link navigation is a separate read-only capability bound at actual
+    // session construction, never reauthorized by mounting an old reviewer.
+    final core = collections.coreOwnsCollection;
+    final advisoryEpoch = collections.coreAdvisoryEpoch;
+    bool linkReady() => core
+        ? backend != null &&
+              collections.coreAdvisoryReady &&
+              identical(collections.coreAdvisoryEpoch, advisoryEpoch)
+        : storage != null &&
+              backend == null &&
+              collections.sqliteViewReady &&
+              !collections.sqliteViewTransitionPending &&
+              identical(collections.sqliteViewEpoch, epoch);
+    final linkAdmitted = profile != null && ownsOpenCollection && linkReady();
+    _linkNavigationOwner = (visibleProfile) =>
+        linkAdmitted &&
+        !_disposed &&
+        visibleProfile == profile?.value &&
+        ownsOpenCollection &&
+        collections.coreOwnsCollection == core &&
+        collections.openProfileId == profile &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.storage, storage) &&
+        identical(collections.coreBackend, backend) &&
+        linkReady();
+    linkNavigationOwnerChanges = core
+        ? collections.coreAdvisoryChanges
+        : collections.sqliteViewChanges;
   }
+
+  late final bool Function(String?) _linkNavigationOwner;
+  late final Stream<Object> linkNavigationOwnerChanges;
+
+  bool isLinkNavigationOwnerCurrent(String? visibleProfile) =>
+      _linkNavigationOwner(visibleProfile);
 
   late final bool Function() _whiteboardExportOwner;
   bool get isWhiteboardExportOwnerCurrent => _whiteboardExportOwner();

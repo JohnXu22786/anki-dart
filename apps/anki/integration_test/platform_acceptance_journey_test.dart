@@ -520,6 +520,260 @@ void main() {
     }
   });
 
+  testWidgets('real host deck search restores collapsed and expanded paths', (
+    tester,
+  ) async {
+    const profile = ProfileId('platform-deck-search-acceptance');
+    const parentName = 'A01 A Parent';
+    const middleName = 'Middle Branch';
+    const targetName = 'Exact Needle';
+    const siblingName = 'Sibling Decoy';
+    const controlName = 'A01 B Control';
+    const controlChildName = 'Control Leaf';
+    const parentPath = parentName;
+    const middlePath = '$parentPath::$middleName';
+    const targetPath = '$middlePath::$targetName';
+    const siblingPath = '$parentPath::$siblingName';
+    const controlPath = controlName;
+    const controlChildPath = '$controlPath::$controlChildName';
+    final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    Directory? root;
+    final runtime = _acceptanceRuntime(() => root!);
+    final repository = CollectionDeckPickerRepository(runtime);
+    final ids = <String, int>{};
+    List<DeckPickerDeck> flatten(List<DeckPickerDeck> decks) => [
+      for (final deck in decks) ...[deck, ...flatten(deck.children)],
+    ];
+    Future<void> verifyStoredStates() async {
+      final decks = flatten(await repository.loadDecks());
+      expect(decks.length, greaterThanOrEqualTo(10));
+      for (final entry in ids.entries) {
+        expect(
+          decks.singleWhere((deck) => deck.name == entry.key).id,
+          entry.value,
+        );
+      }
+      expect(
+        decks.singleWhere((deck) => deck.name == parentPath).collapsed,
+        isTrue,
+      );
+      expect(
+        decks.singleWhere((deck) => deck.name == controlPath).collapsed,
+        isFalse,
+      );
+    }
+
+    Finder row(String name) => find.byKey(ValueKey('deck-row-${ids[name]}'));
+    Finder icon(String label) => find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == label,
+    );
+    final search = find.byKey(const ValueKey('deck-picker-search'));
+    final input = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.byType(TextField),
+    );
+    Future<void> press(Finder button) async {
+      expect(button, findsOneWidget);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      expect(button.hitTestable(), findsOneWidget);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> mountPicker() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DeckPickerScreen(
+            repository: repository,
+            profileId: profile.value,
+          ),
+        ),
+      );
+      await _pumpUntil(tester, () => search.evaluate().isNotEmpty);
+    }
+
+    void verifyRestoredRows() {
+      expect(row(parentPath), findsOneWidget);
+      expect(icon('Expand $parentName'), findsOneWidget);
+      expect(row(middlePath), findsNothing);
+      expect(row(targetPath), findsNothing);
+      expect(row(siblingPath), findsNothing);
+      expect(row(controlPath), findsOneWidget);
+      expect(icon('Collapse $controlName'), findsOneWidget);
+      expect(row(controlChildPath), findsOneWidget);
+    }
+
+    void verifySearchRows(List<String> names) {
+      final rows = find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.key is ValueKey<String> &&
+            (widget.key as ValueKey<String>).value.startsWith('deck-row-'),
+      );
+      expect(tester.widgetList<Semantics>(rows).map((w) => w.key).toList(), [
+        for (final name in names) ValueKey('deck-row-${ids[name]}'),
+      ]);
+    }
+
+    Future<void> verifyDirectAndMissingSearches() async {
+      await tester.enterText(input, parentName);
+      await _pumpUntil(
+        tester,
+        () => icon('Expand $parentName').evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+      verifySearchRows([parentPath]);
+      expect(icon('Expand $parentName'), findsOneWidget);
+      expect(row(middlePath), findsNothing);
+      expect(row(targetPath), findsNothing);
+      expect(row(siblingPath), findsNothing);
+      expect(row(controlPath), findsNothing);
+
+      await tester.enterText(input, controlName);
+      await _pumpUntil(
+        tester,
+        () => row(controlChildPath).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+      verifySearchRows([controlPath, controlChildPath]);
+      expect(icon('Collapse $controlName'), findsOneWidget);
+      expect(row(parentPath), findsNothing);
+
+      final noMatches = find.text(
+        AppLocalizations.of(tester.element(find.byType(DeckPickerScreen)))!
+            .noDeckMatches,
+      );
+      await tester.enterText(input, 'A01 no such deck xyz');
+      await _pumpUntil(tester, () => noMatches.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(noMatches, findsOneWidget);
+      verifySearchRows([]);
+      await press(icon('Clear search'));
+      expect(input, findsOneWidget);
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      expect(noMatches, findsNothing);
+      verifyRestoredRows();
+    }
+
+    Future<void> searchForChild() async {
+      expect(input, findsOneWidget);
+      await tester.enterText(input, targetName);
+      await _pumpUntil(tester, () => row(targetPath).evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      verifySearchRows([parentPath, middlePath, targetPath]);
+      expect(row(parentPath), findsOneWidget);
+      expect(row(middlePath), findsOneWidget);
+      expect(row(targetPath), findsOneWidget);
+      expect(row(siblingPath), findsNothing);
+      expect(row(controlPath), findsNothing);
+      expect(row(controlChildPath), findsNothing);
+      expect(icon('Expand $parentName'), findsNothing);
+      expect(icon('Collapse $parentName'), findsNothing);
+      expect(icon('Expand $middleName'), findsNothing);
+      expect(icon('Collapse $middleName'), findsNothing);
+    }
+
+    try {
+      await tester.runAsync(() async {
+        root = await Directory.systemTemp.createTemp(
+          'anki-platform-deck-search-',
+        );
+        await runtime.openCore(profile);
+        for (final name in [
+          parentPath,
+          middlePath,
+          targetPath,
+          siblingPath,
+          controlPath,
+          controlChildPath,
+          'A01 Filler One',
+          'A01 Filler Two',
+          'A01 Filler Three',
+          'A01 Filler Four',
+        ]) {
+          await repository.createDeck(name);
+        }
+        final decks = flatten(await repository.loadDecks());
+        for (final name in [
+          parentPath,
+          middlePath,
+          targetPath,
+          siblingPath,
+          controlPath,
+          controlChildPath,
+        ]) {
+          ids[name] = decks.singleWhere((deck) => deck.name == name).id;
+        }
+        expect(ids.values.toSet(), hasLength(ids.length));
+        if (!decks.singleWhere((deck) => deck.name == parentPath).collapsed) {
+          await repository.toggleDeckExpand(ids[parentPath]!);
+        }
+        if (decks.singleWhere((deck) => deck.name == controlPath).collapsed) {
+          await repository.toggleDeckExpand(ids[controlPath]!);
+        }
+        await verifyStoredStates();
+      });
+      await mountPicker();
+      verifyRestoredRows();
+      await press(search);
+      await verifyDirectAndMissingSearches();
+      await searchForChild();
+      await press(icon('Clear search'));
+      expect(input, findsOneWidget);
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      verifyRestoredRows();
+
+      await searchForChild();
+      await press(search);
+      expect(input, findsNothing);
+      verifyRestoredRows();
+      await press(search);
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      verifyRestoredRows();
+      await press(search);
+
+      // The search is only display state, never a change of deck collapse
+      // persistence. Reopen the same physical Core collection before reusing UI.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.runAsync(() async {
+        await verifyStoredStates();
+        await runtime.close();
+        await runtime.openCore(profile);
+        await verifyStoredStates();
+      });
+      await mountPicker();
+      verifyRestoredRows();
+      await press(search);
+      await searchForChild();
+      await press(icon('Clear search'));
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      verifyRestoredRows();
+      await press(search);
+      expect(input, findsNothing);
+      debugPrint(
+        'A01-09 real host deck search ancestor path and cold collapse state passed',
+      );
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      try {
+        await tester.runAsync(() async {
+          await runtime.close();
+          if (root != null) await root!.delete(recursive: true);
+        });
+      } finally {
+        SharedPreferencesAsyncPlatform.instance = previousPreferences;
+      }
+    }
+  });
+
   testWidgets('real Core card is revealed and graded in the shared Reviewer', (
     tester,
   ) async {

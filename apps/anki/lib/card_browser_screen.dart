@@ -1570,8 +1570,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               collectionViewCurrent,
             );
       if (admission == null || !admission.isCurrent()) {
-        if (sameView())
+        if (sameView()) {
           _showActionError(StateError('Saved searches unavailable'));
+        }
         return;
       }
       bool current() => sameView() && admission.isCurrent();

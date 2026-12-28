@@ -1268,8 +1268,9 @@ final class CollectionCardBrowserController
     Future<BrowserSavedSearchView> read(bool Function() routeCurrent) async {
       bool current() => ownerCurrent() && routeCurrent();
       void requireCurrent() {
-        if (!current())
+        if (!current()) {
           throw StateError('Saved search collection or route changed');
+        }
       }
 
       final expected = await lease(routeCurrent, (services, local) async {
@@ -1327,8 +1328,9 @@ final class CollectionCardBrowserController
               throw StateError('Saved searches changed; reopen the list');
             }
             if (outcome == BrowserSavedSearchConfigWrite.unchanged) {
-              if (!stillCurrent())
+              if (!stillCurrent()) {
                 throw StateError('Saved search route changed');
+              }
               return (false, browserSavedSearchesFromConfigMap(actual.values));
             }
             if (outcome != BrowserSavedSearchConfigWrite.written ||
@@ -1435,7 +1437,7 @@ final class CollectionCardBrowserController
       throw const FormatException('Invalid collection config map');
     }
     if (!decoded.containsKey('savedFilters')) {
-      return (values: const {}, present: false, local: null);
+      return (values: const <String, String>{}, present: false, local: null);
     }
     final raw = decoded['savedFilters'];
     if (raw is! Map ||

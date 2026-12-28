@@ -11,7 +11,6 @@ import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/card_browser_screen.dart';
 import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/collection_runtime.dart';
-import 'package:anki_app/core_backend_transport.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/core_collection_flows.dart';
 import 'package:anki_app/core_collection_services.dart';

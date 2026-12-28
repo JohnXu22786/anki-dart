@@ -255,20 +255,61 @@ void main() {
       ) async {
         final token = Object();
         unconfirmed.add(token);
-        final result = await tester.runAsync(
-          () =>
-              Future<T>.sync(action)
-                  .whenComplete(() => unconfirmed.remove(token))
-                  .timeout(
-                    const Duration(seconds: 12),
-                    onTimeout: () =>
-                        throw StateError('Rename stage incomplete: $label'),
-                  ),
-        );
-        if (result == null) {
+        const limit = Duration(seconds: 12);
+        final elapsed = Stopwatch()..start();
+        Future<void>? receipt;
+        T? result;
+        (Object, StackTrace)? failure;
+        var settled = false;
+        void markSettled() {
+          settled = true;
+          unconfirmed.remove(token);
+        }
+
+        final admitted = await tester.runAsync(() async {
+          receipt = Future<T>.sync(action).then<void>(
+            (value) {
+              result = value;
+              markSettled();
+            },
+            onError: (Object error, StackTrace stack) {
+              failure = (error, stack);
+              markSettled();
+            },
+          );
+          return true;
+        });
+        if (admitted != true) {
+          throw tester.takeException() ??
+              StateError('Rename stage admission incomplete: $label');
+        }
+        // A live widget advisory can hold the real Core queue while its
+        // completion is scheduled in the Flutter test's fake zone.
+        while (!settled && elapsed.elapsed < limit) {
+          await tester.pump(const Duration(milliseconds: 32));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 16)),
+          );
+        }
+        if (!settled) {
+          // Leave the token outstanding until actual completion. The fixture
+          // must not close/delete a collection with an uncertain receipt.
+          throw StateError('Rename stage incomplete: $label');
+        }
+        final remaining = limit - elapsed.elapsed;
+        final joined = await tester.runAsync(() async {
+          await receipt!.timeout(
+            remaining.isNegative ? Duration.zero : remaining,
+          );
+          return true;
+        });
+        if (joined != true) {
           throw tester.takeException() ?? StateError('No receipt: $label');
         }
-        return result;
+        if (failure case final error?) {
+          Error.throwWithStackTrace(error.$1, error.$2);
+        }
+        return result!;
       }
 
       Future<void> waitFor(String label, bool Function() ready) async {

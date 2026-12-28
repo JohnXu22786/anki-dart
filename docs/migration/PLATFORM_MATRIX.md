@@ -383,7 +383,7 @@
 - [A13-10](areas/A13.md) 删除模板并确认损失 — 共享对话框列出模板名，未见同等孤儿卡数量预检
 - [A13-11](areas/A13.md) 重命名模板并保存卡片名称/序号关系 — 共享 Flutter 编辑器通过当前集合的模板编辑端口保存与读回。Linux Flutter 文件 SQLite 的改名、关库重开及卡片/复习记录不变已验；Core、Web 持久化和 Android、iOS、Windows、macOS 的实际用户操作未据此验证。
 - [A13-14](areas/A13.md) 模板内插入字段名，并按笔记类型字段生成可选项 — [#669](https://github.com/JohnXu22786/anki-dart/pull/669) 本地 SQLite 非图像遮挡 Cloze 仅在真实拥有者、单模板 ord 0、有效有序字段时允许插入字段标记；原普通模板插入行为及结构操作限制保留，捕获的草稿/光标/模板目标不可跨配置或旧租约使用。仍需核验原生 Core、图像遮挡、特殊字段选项、实际 Web 与设备模板插入路径及光标位置；不宣称所有类型等价。
-- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 共享 Flutter 管理类型入口支持原生 Core 复制；新类型取得新 ID，Core 后续默认类型移至副本而当前草稿不变。重命名与本地 SQLite/Web 复制尚未接入，其他设备待验。
+- [A13-16](areas/A13.md) 复制或重命名笔记类型并处理冲突 — 共享 Flutter 管理类型入口支持原生 Core 复制；新类型取得新 ID，Core 后续默认类型移至副本而当前草稿不变。[#681](https://github.com/JohnXu22786/anki-dart/pull/681) 同一管理界面支持原生 Core 普通/Cloze 单模板且可证明原 required-field 配置、字段及模板名称不变的重命名；同名不发 Update，类型 ID、默认类型及当前未保存草稿不变，不支持形态拒绝操作。复杂/自定义字段模板配置、图片遮挡类型重命名、本地 SQLite/Web 复制和重命名、翻译及各设备实际界面验收仍待完成。
 - [A13-17](areas/A13.md) 批量删除选中的多个笔记类型 — Android支持多选、逐个删除并聚合异常；Dart无批量管理页
 - [A13-25](areas/A13.md) 修改排序字段 — 本地 SQLite 排序字段入口已接入共享 Flutter 编辑器，Core 路径未启用。Linux 14 项 Core 与 8 项通用验收、Web 三浏览器基线、Android/Windows 绿色并不构成本功能 Core/Web/设备验证；Apple 两项排队未验证。
 - [A13-26](areas/A13.md) 字段语言提示 — Flutter 普通 TextField.hintLocales 接收可表示的 BCP47 提示；不强制 IME 或改写 metadata。实际验证限 Linux Flutter 文件 SQLite 与 Widget；Android 8 项通用验收、Linux/Core 14+8 和 Web 三浏览器基线不是本功能设备/Core/Web 验证。iOS 未运行。

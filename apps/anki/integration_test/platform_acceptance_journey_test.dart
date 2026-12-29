@@ -849,9 +849,15 @@ void main() {
           expect(runtime.openProfileId, id);
           expect(runtime.isOpenFor(id), isTrue);
           expect(runtime.coreBackend, isNotNull);
+          final actualLocation = await runtime.currentCoreCollectionLocation();
+          final expectedLocation = path.join(target.path, 'collection.anki2');
           expect(
-            await runtime.currentCoreCollectionLocation(),
-            path.join(target.path, 'collection.anki2'),
+            path.normalize(actualLocation),
+            path.normalize(expectedLocation),
+          );
+          expect(
+            await FileSystemEntity.identical(actualLocation, expectedLocation),
+            isTrue,
           );
           return true;
         });

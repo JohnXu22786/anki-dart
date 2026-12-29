@@ -2030,9 +2030,58 @@ final class CollectionDeckPickerRepository
       return snapshot;
     }
 
+    var renameUnconfirmed = false;
     return DeckPresetAssociationSource(
       isCurrent: current,
       load: load,
+      prepareRename: core
+          ? null
+          : (association) async {
+              if (renameUnconfirmed) {
+                throw StateError(
+                  'Previous preset rename persistence is unconfirmed',
+                );
+              }
+              requireCurrent();
+              if (association.selectedDeckId != id) {
+                throw StateError('Preset rename deck changed');
+              }
+              final commit = await collections.withCapturedSqliteCollection(
+                profile!,
+                storage!,
+                (owner) async {
+                  requireCurrent();
+                  return owner.prepareCurrentPresetRename(
+                    deckId: id,
+                    presetId: association.presetId,
+                    expectedName: association.presetName,
+                    expectedMembers: association.decks,
+                  );
+                },
+              );
+              requireCurrent();
+              return (name, routeCurrent) async {
+                bool ownerCurrent() => current() && routeCurrent();
+                if (renameUnconfirmed || !ownerCurrent()) {
+                  throw StateError(
+                    'Preset rename owner changed or persistence is unconfirmed',
+                  );
+                }
+                final result = await collections.withCapturedSqliteCollection(
+                  profile,
+                  storage,
+                  (_) => commit(name, ownerCurrent),
+                );
+                if (result ==
+                    CurrentPresetRenameOutcome.persistenceUnconfirmed) {
+                  renameUnconfirmed = true;
+                }
+                if (!ownerCurrent()) {
+                  throw StateError('Preset rename owner changed');
+                }
+                return result;
+              };
+            },
       available: !core,
       changes: core
           ? const Stream<Object>.empty()

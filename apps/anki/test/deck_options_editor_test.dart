@@ -16,7 +16,8 @@ import 'package:anki_backend_protocol/anki/scheduler.pb.dart'
         SimulateFsrsReviewResponse,
         SimulateFsrsWorkloadResponse;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
-    show FsrsCurrentPresetParametersResult;
+    show CurrentPresetRenameOutcome, FsrsCurrentPresetParametersResult;
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +40,216 @@ void main() {
     fsrsItems: items,
     healthCheckPassed: null,
     progress: FsrsTrainingProgress(splits: const [], finished: true),
+  );
+
+  testWidgets(
+    'same mounted Options replaces exact rename admission without reviving old completion',
+    (tester) async {
+      final attempts = <String, List<Completer<CurrentPresetRenameOutcome>>>{};
+      final entered = <String>[];
+      final saved = <(String, int)>[];
+      final streams = <StreamController<Object>>[];
+      DeckPresetAssociationSource owner(String name) {
+        final changes = StreamController<Object>.broadcast(sync: true);
+        streams.add(changes);
+        return DeckPresetAssociationSource(
+          isCurrent: () => true,
+          load: () async => DeckPresetAssociation(
+            presetId: Int64.ONE,
+            selectedDeckId: Int64.ONE,
+            presetName: name,
+            decks: [(id: Int64.ONE, name: 'Deck')],
+          ),
+          changes: changes.stream,
+          prepareRename: (_) async => (newName, current) async {
+            expect(current(), isTrue);
+            entered.add(name);
+            final pending = Completer<CurrentPresetRenameOutcome>();
+            (attempts[name] ??= []).add(pending);
+            return pending.future;
+          },
+        );
+      }
+
+      final a = owner('Owner A');
+      final b = owner('Owner B');
+      final c = owner('Owner C');
+      addTearDown(() async {
+        for (final queue in attempts.values) {
+          for (final pending in queue) {
+            if (!pending.isCompleted) {
+              pending.complete(CurrentPresetRenameOutcome.unchanged);
+            }
+          }
+        }
+        for (final stream in streams) {
+          await stream.close();
+        }
+      });
+      Future<void> pumpOwner(
+        DeckPresetAssociationSource source,
+        String name,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: Scaffold(
+              body: DeckOptionsEditor(
+                key: const ValueKey('retained-options'),
+                deckName: 'Deck',
+                initialNewPerDay: 20,
+                initialReviewsPerDay: 200,
+                initialAutoAdvance: _autoAdvance,
+                presetAssociation: source,
+                onSave:
+                    (
+                      newPerDay,
+                      _,
+                      _, {
+                      fsrsParameters,
+                      fsrsParamSearch,
+                      desiredRetention,
+                      historicalRetention,
+                      updateDeckDesiredRetention,
+                      deckDesiredRetention,
+                      fsrsReschedule,
+                      easyDaysPercentages,
+                      learnSteps,
+                      newCardInsertOrder,
+                      newCardGatherPriority,
+                      newCardSortOrder,
+                      newMix,
+                      interdayLearningMix,
+                      reviewOrder,
+                      graduatingIntervalGood,
+                      graduatingIntervalEasy,
+                      maximumReviewInterval,
+                      initialEase,
+                      easyMultiplier,
+                      intervalMultiplier,
+                      hardMultiplier,
+                      lapseMultiplier,
+                      buryNew,
+                      buryReviews,
+                      buryInterdayLearning,
+                      disableAutoplay,
+                      skipQuestionWhenReplayingAnswer,
+                      relearnSteps,
+                      minimumLapseInterval,
+                      leechThreshold,
+                      leechAction,
+                      ignoreRevlogsBeforeDate,
+                    }) async {
+                      saved.add((name, newPerDay));
+                    },
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final editor = find.byType(DeckOptionsEditor);
+      final rename = find.byKey(const ValueKey('rename-current-preset'));
+      final renameField = find.byKey(
+        const ValueKey('rename-current-preset-name'),
+      );
+      final daily = find.byKey(const ValueKey('deck-new-limit'));
+      final parentSave = find.descendant(
+        of: editor,
+        matching: find.widgetWithText(FilledButton, 'Save'),
+      );
+      bool canSave() =>
+          tester.widget<FilledButton>(parentSave).onPressed != null;
+      bool canRename() => tester.widget<ListTile>(rename).onTap != null;
+      Future<void> startRename(String name) async {
+        if (rename.evaluate().isEmpty) {
+          final header = find.text('Current preset: $name');
+          await tester.ensureVisible(header);
+          await tester.tap(header);
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(rename);
+        expect(canRename(), isTrue);
+        await tester.tap(rename);
+        await tester.pumpAndSettle();
+        await tester.enterText(renameField, '$name renamed');
+        final modal = find.ancestor(
+          of: renameField,
+          matching: find.byType(AlertDialog),
+        );
+        await tester.tap(
+          find.descendant(
+            of: modal,
+            matching: find.widgetWithText(FilledButton, 'Save'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(renameField, findsNothing);
+        expect(entered.last, name);
+        expect(canSave(), isFalse);
+        expect(canRename(), isFalse);
+      }
+
+      await pumpOwner(a, 'Owner A');
+      final retained = tester.state(editor);
+      await tester.ensureVisible(daily);
+      await tester.enterText(daily, '21');
+      await tester.pumpAndSettle();
+      expect(canSave(), isTrue);
+      await startRename('Owner A');
+      await pumpOwner(b, 'Owner B');
+      expect(tester.state(editor), same(retained));
+      expect(tester.widget<TextField>(daily).controller!.text, '21');
+      expect(canSave(), isTrue);
+      await startRename('Owner B');
+
+      // A's uncertain completion cannot clear B's still-held token or poison
+      // B's parent with A's blocked state.
+      attempts['Owner A']!.single.complete(
+        CurrentPresetRenameOutcome.persistenceUnconfirmed,
+      );
+      await tester.pumpAndSettle();
+      expect(canSave(), isFalse);
+      expect(canRename(), isFalse);
+      attempts['Owner B']!.single.complete(
+        CurrentPresetRenameOutcome.unchanged,
+      );
+      await tester.pumpAndSettle();
+      expect(canSave(), isTrue);
+      expect(canRename(), isTrue);
+      await tester.tap(parentSave);
+      await tester.pumpAndSettle();
+      expect(saved, [('Owner B', 21)]);
+
+      await tester.ensureVisible(daily);
+      await tester.enterText(daily, '22');
+      await tester.pumpAndSettle();
+      await startRename('Owner B');
+      await pumpOwner(b, 'Owner B');
+      expect(tester.state(editor), same(retained));
+      expect(canSave(), isFalse);
+      attempts['Owner B']!.last.complete(
+        CurrentPresetRenameOutcome.persistenceUnconfirmed,
+      );
+      await tester.pumpAndSettle();
+      expect(canSave(), isFalse);
+      expect(canRename(), isFalse);
+      await pumpOwner(b, 'Owner B');
+      expect(canSave(), isFalse);
+      expect(canRename(), isFalse);
+
+      await pumpOwner(c, 'Owner C');
+      expect(tester.state(editor), same(retained));
+      expect(tester.widget<TextField>(daily).controller!.text, '22');
+      expect(canSave(), isTrue);
+      await tester.tap(parentSave);
+      await tester.pumpAndSettle();
+      expect(saved, [('Owner B', 21), ('Owner C', 22)]);
+      await tester.pumpWidget(const SizedBox());
+    },
   );
 
   testWidgets('advanced options show maximum interval for both schedulers', (

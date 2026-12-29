@@ -22,6 +22,7 @@ import 'package:anki_backend_models/anki_backend_models.dart'
         FsrsTrainingProgress;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart'
     show
+        CurrentPresetRenameOutcome,
         FsrsCurrentPresetParametersResult,
         FsrsLegacyCollectionEvaluationResult;
 import 'package:flutter/material.dart';
@@ -49,25 +50,40 @@ final class DeckPresetAssociation {
   final List<({Int64 id, String name})> decks;
 }
 
+typedef DeckPresetRename = Future<CurrentPresetRenameOutcome> Function(
+  String name,
+  bool Function() routeCurrent,
+);
+
 /// A lease captured before the Options route awaits any collection work.
 final class DeckPresetAssociationSource {
   const DeckPresetAssociationSource({
     required this.isCurrent,
     required this.load,
     required this.changes,
+    this.prepareRename,
     this.available = true,
   });
 
   final bool Function() isCurrent;
   final Future<DeckPresetAssociation> Function() load;
   final Stream<Object> changes;
+  final Future<DeckPresetRename> Function(DeckPresetAssociation)? prepareRename;
   final bool available;
 }
 
 final class _PresetAssociationPanel extends StatefulWidget {
-  const _PresetAssociationPanel({required this.source});
+  const _PresetAssociationPanel({
+    required this.source,
+    required this.canRename,
+    required this.beginRename,
+    required this.endRename,
+  });
 
   final DeckPresetAssociationSource source;
+  final bool canRename;
+  final Object? Function(DeckPresetAssociationSource source) beginRename;
+  final void Function(Object token, bool unconfirmed) endRename;
 
   @override
   State<_PresetAssociationPanel> createState() =>
@@ -78,6 +94,122 @@ final class _PresetAssociationPanelState
     extends State<_PresetAssociationPanel> {
   Future<DeckPresetAssociation>? _result;
   StreamSubscription<Object>? _changes;
+  bool _renaming = false;
+  bool _renameUnconfirmed = false;
+  DialogRoute<String>? _ownedRenameDialog;
+
+  void _invalidateRenameDialog() {
+    final dialog = _ownedRenameDialog;
+    if (dialog == null) return;
+    _ownedRenameDialog = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navigator = dialog.navigator;
+      if (navigator != null && navigator.mounted && dialog.isActive) {
+        navigator.removeRoute(dialog);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _rename(DeckPresetAssociation result) async {
+    final source = widget.source;
+    final prepare = source.prepareRename;
+    if (prepare == null ||
+        _renaming ||
+        _renameUnconfirmed ||
+        !source.isCurrent() ||
+        !widget.canRename) {
+      return;
+    }
+    final admission = widget.beginRename(source);
+    if (admission == null) return;
+    final endRename = widget.endRename;
+    var unconfirmed = false;
+    final route = ModalRoute.of(context);
+    bool current() =>
+        mounted &&
+        identical(widget.source, source) &&
+        source.isCurrent() &&
+        (route?.isCurrent ?? false);
+
+    setState(() => _renaming = true);
+    try {
+      final commit = await prepare(result);
+      if (!mounted) return;
+      if (!current()) return;
+      var name = result.presetName;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      late final DialogRoute<String> dialog;
+      void closeOwned([String? value]) {
+        if (identical(_ownedRenameDialog, dialog) &&
+            dialog.isCurrent &&
+            dialog.isActive &&
+            source.isCurrent()) {
+          navigator.pop(value);
+        }
+      }
+
+      dialog = DialogRoute<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Rename current preset'),
+          content: TextFormField(
+            key: const ValueKey('rename-current-preset-name'),
+            initialValue: name,
+            autofocus: true,
+            onChanged: (value) => name = value,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => closeOwned(),
+              child: Text(AppLocalizations.of(dialogContext)!.cancel),
+            ),
+            FilledButton(
+              onPressed: () => closeOwned(name),
+              child: Text(AppLocalizations.of(dialogContext)!.save),
+            ),
+          ],
+        ),
+      );
+      _ownedRenameDialog = dialog;
+      final chosen = await navigator.push(dialog);
+      if (!identical(_ownedRenameDialog, dialog)) return;
+      _ownedRenameDialog = null;
+      if (chosen == null || !current()) return;
+      final committed = await commit(chosen, current);
+      unconfirmed =
+          committed == CurrentPresetRenameOutcome.persistenceUnconfirmed;
+      if (!mounted) return;
+      if (!current()) return;
+      if (unconfirmed) {
+        setState(() => _renameUnconfirmed = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Preset rename persistence unconfirmed. Reopen Options before another attempt.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (committed == CurrentPresetRenameOutcome.committed) {
+        final next = Future<DeckPresetAssociation>.sync(source.load);
+        setState(() => _result = next);
+      }
+    } on Object {
+      if (!mounted) return;
+      if (current()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Preset rename could not be completed')),
+        );
+      }
+    } finally {
+      if (mounted && identical(widget.source, source)) {
+        setState(() => _renaming = false);
+      }
+      endRename(admission, unconfirmed);
+    }
+  }
 
   @override
   void initState() {
@@ -86,11 +218,14 @@ final class _PresetAssociationPanelState
   }
 
   void _listen() {
-    _result = widget.source.available && widget.source.isCurrent()
-        ? Future.sync(widget.source.load)
+    final source = widget.source;
+    _result = source.available && source.isCurrent()
+        ? Future.sync(source.load)
         : null;
-    _changes = widget.source.changes.listen((_) {
-      if (mounted) setState(() {});
+    _changes = source.changes.listen((_) {
+      if (!mounted || !identical(widget.source, source)) return;
+      if (!source.isCurrent()) _invalidateRenameDialog();
+      setState(() {});
     });
   }
 
@@ -98,13 +233,17 @@ final class _PresetAssociationPanelState
   void didUpdateWidget(covariant _PresetAssociationPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.source, widget.source)) {
+      _invalidateRenameDialog();
       unawaited(_changes?.cancel());
+      _renaming = false;
+      _renameUnconfirmed = false;
       _listen();
     }
   }
 
   @override
   void dispose() {
+    _invalidateRenameDialog();
     unawaited(_changes?.cancel());
     super.dispose();
   }
@@ -165,6 +304,15 @@ final class _PresetAssociationPanelState
           title: Text('Current preset: ${result.presetName}'),
           subtitle: Text('Associated normal decks: ${result.decks.length}'),
           children: [
+            if (source.prepareRename != null)
+              ListTile(
+                key: const ValueKey('rename-current-preset'),
+                title: const Text('Rename current preset'),
+                enabled: widget.canRename && !_renaming && !_renameUnconfirmed,
+                onTap: !widget.canRename || _renaming || _renameUnconfirmed
+                    ? null
+                    : () => unawaited(_rename(result)),
+              ),
             for (final deck in result.decks)
               ListTile(
                 key: ValueKey('deck-preset-member-${deck.id}'),
@@ -902,6 +1050,42 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   late AnswerAction _answerAction = widget.initialAutoAdvance.answerAction;
   late bool _waitForAudio = widget.initialAutoAdvance.waitForAudio;
   bool _saving = false;
+  ({Object token, DeckPresetAssociationSource source})? _presetRenameAdmission;
+  bool get _presetRenameBusy => _presetRenameAdmission != null;
+  bool _presetRenameBlocked = false;
+  bool get _presetMutationBlocked => _presetRenameBusy || _presetRenameBlocked;
+  bool get _canBeginPresetRename =>
+      !_presetMutationBlocked &&
+      !_saving &&
+      !_optimizing &&
+      !_computingParameters &&
+      !_evaluatingLegacyParameters &&
+      !_fsrsHealthCheckSaving &&
+      _optionsOwnerCurrent;
+  Object? _beginPresetRename(DeckPresetAssociationSource source) {
+    if (!mounted ||
+        !_canBeginPresetRename ||
+        !identical(widget.presetAssociation, source)) {
+      return null;
+    }
+    final token = Object();
+    setState(() => _presetRenameAdmission = (token: token, source: source));
+    return token;
+  }
+
+  void _endPresetRename(Object token, bool unconfirmed) {
+    final admission = _presetRenameAdmission;
+    if (mounted &&
+        admission != null &&
+        identical(admission.token, token) &&
+        identical(admission.source, widget.presetAssociation)) {
+      setState(() {
+        _presetRenameAdmission = null;
+        _presetRenameBlocked = _presetRenameBlocked || unconfirmed;
+      });
+    }
+  }
+
   StreamSubscription<Object>? _presetOwnerChanges;
   bool get _optionsOwnerCurrent =>
       widget.presetAssociation?.isCurrent() ?? true;
@@ -1288,12 +1472,32 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
         (index) => a[index].toStringAsFixed(4) == b[index].toStringAsFixed(4),
       );
 
+  void _listenPresetOwner() {
+    final source = widget.presetAssociation;
+    _presetOwnerChanges = source?.changes.listen((_) {
+      if (mounted && identical(widget.presetAssociation, source)) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant DeckOptionsEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.presetAssociation, widget.presetAssociation)) {
+      // Invalidation is confined to this exact replaced owner. A late
+      // completion cannot clear a replacement admission or block its writes.
+      _presetRenameAdmission = null;
+      _presetRenameBlocked = false;
+      unawaited(_presetOwnerChanges?.cancel());
+      _listenPresetOwner();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    _presetOwnerChanges = widget.presetAssociation?.changes.listen((_) {
-      if (mounted) setState(() {});
-    });
+    _listenPresetOwner();
     _manualFsrsParameters.addListener(_manualFsrsInputChanged);
     _fsrsParamSearch.addListener(_ignoreBeforeSearchChanged);
     _ignoreBeforeDate.addListener(_ignoreBeforeChanged);
@@ -1381,6 +1585,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   Future<void> _computeFsrsParameters() async {
     final compute = widget.onComputeFsrsParameters;
     if (compute == null ||
+        _presetMutationBlocked ||
         _saving ||
         _computingParameters ||
         _evaluatingLegacyParameters ||
@@ -1458,6 +1663,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   Future<void> _evaluateFsrsParametersLegacy() async {
     final evaluate = widget.onEvaluateFsrsParametersLegacy;
     if (evaluate == null ||
+        _presetMutationBlocked ||
         _saving ||
         _optimizing ||
         _computingParameters ||
@@ -1582,7 +1788,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   Future<void> _requestClose() async {
-    if (_fsrsHealthCheckSaving) return;
+    if (_fsrsHealthCheckSaving || _presetRenameBusy) return;
     if (!_hasDraftChanges) {
       Navigator.of(context).pop(false);
       return;
@@ -1610,7 +1816,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
 
   Future<void> _persistFsrsHealthCheck(bool enabled) async {
     final persist = widget.onFsrsHealthCheckChanged;
-    if (persist == null || _fsrsHealthCheckSaving) return;
+    if (persist == null ||
+        _presetMutationBlocked ||
+        _fsrsHealthCheckSaving ||
+        _saving ||
+        _optimizing ||
+        _computingParameters ||
+        _evaluatingLegacyParameters) {
+      return;
+    }
     setState(() {
       _fsrsHealthCheckDirty = true;
       _fsrsHealthCheckSaving = true;
@@ -1636,7 +1850,15 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   }
 
   Future<void> _save({bool optimize = false}) async {
-    if (!_optionsOwnerCurrent || _evaluatingLegacyParameters) return;
+    if (!_optionsOwnerCurrent ||
+        _presetMutationBlocked ||
+        _saving ||
+        _optimizing ||
+        _computingParameters ||
+        _evaluatingLegacyParameters ||
+        _fsrsHealthCheckSaving) {
+      return;
+    }
     final loadedDailyLimits = _savedDeckDailyLimitOverrides;
     final currentCollectionDay =
         widget.currentCollectionDay?.call() ?? loadedDailyLimits.collectionDay;
@@ -2474,6 +2696,7 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
   Future<void> _optimize() async {
     final optimize = widget.onOptimize;
     if (optimize == null ||
+        _presetMutationBlocked ||
         !_optionsOwnerCurrent ||
         _saving ||
         _optimizing ||
@@ -2623,7 +2846,12 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (widget.presetAssociation case final source?)
-                  _PresetAssociationPanel(source: source),
+                  _PresetAssociationPanel(
+                    source: source,
+                    canRename: _canBeginPresetRename,
+                    beginRename: _beginPresetRename,
+                    endRename: _endPresetRename,
+                  ),
                 SwitchListTile(
                   key: const ValueKey('deck-fsrs-enabled'),
                   contentPadding: EdgeInsets.zero,
@@ -2932,12 +3160,21 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     ),
                     value: _fsrsHealthCheckEnabled,
                     onChanged:
-                        _saving ||
+                        _presetMutationBlocked ||
+                            _saving ||
                             _optimizing ||
                             _computingParameters ||
                             _fsrsHealthCheckSaving
                         ? null
                         : (value) {
+                            if (_presetMutationBlocked ||
+                                _saving ||
+                                _optimizing ||
+                                _computingParameters ||
+                                _evaluatingLegacyParameters ||
+                                _fsrsHealthCheckSaving) {
+                              return;
+                            }
                             setState(() {
                               _fsrsHealthCheckEnabled = value;
                               _fsrsHealthCheckDirty = true;
@@ -2959,7 +3196,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       alignment: Alignment.centerLeft,
                       child: TextButton(
                         key: const ValueKey('deck-fsrs-health-check-retry'),
-                        onPressed: _fsrsHealthCheckSaving
+                        onPressed:
+                            _presetMutationBlocked || _fsrsHealthCheckSaving
                             ? null
                             : () => _persistFsrsHealthCheck(
                                 _fsrsHealthCheckEnabled,
@@ -3046,7 +3284,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                       child: TextButton.icon(
                         key: const ValueKey('deck-fsrs-compute-current'),
                         onPressed:
-                            _saving ||
+                            _presetMutationBlocked ||
+                                _saving ||
                                 _computingParameters ||
                                 _evaluatingLegacyParameters ||
                                 _optimizing ||
@@ -3121,7 +3360,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                                     _legacyEvaluationStatus =
                                         strings.deckOptionsFsrsLegacyCancelling;
                                   }))
-                          : _saving || _optimizing || _computingParameters
+                          : _presetMutationBlocked ||
+                                _saving ||
+                                _optimizing ||
+                                _computingParameters
                           ? null
                           : _evaluateFsrsParametersLegacy,
                       icon: const Icon(Icons.analytics_outlined),
@@ -3175,7 +3417,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     child: TextButton.icon(
                       key: const ValueKey('deck-fsrs-save-optimize-all'),
                       onPressed:
-                          !_optionsOwnerCurrent ||
+                          _presetMutationBlocked ||
+                              !_optionsOwnerCurrent ||
                               _saving ||
                               _optimizing ||
                               _computingParameters ||
@@ -3195,7 +3438,8 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
                     child: TextButton.icon(
                       key: const ValueKey('deck-fsrs-optimize-all'),
                       onPressed:
-                          !_optionsOwnerCurrent ||
+                          _presetMutationBlocked ||
+                              !_optionsOwnerCurrent ||
                               _saving ||
                               _optimizing ||
                               _computingParameters ||
@@ -4237,7 +4481,10 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           else
             TextButton(
               onPressed:
-                  _saving || _computingParameters || _fsrsHealthCheckSaving
+                  _saving ||
+                      _computingParameters ||
+                      _fsrsHealthCheckSaving ||
+                      _presetRenameBusy
                   ? null
                   : _requestClose,
               child: Text(strings.close),
@@ -4245,8 +4492,11 @@ final class _DeckOptionsEditorState extends State<DeckOptionsEditor> {
           FilledButton(
             onPressed:
                 !_optionsOwnerCurrent ||
+                    _presetMutationBlocked ||
                     _saving ||
                     _optimizing ||
+                    _computingParameters ||
+                    _fsrsHealthCheckSaving ||
                     _evaluatingLegacyParameters ||
                     !_hasDraftChanges
                 ? null

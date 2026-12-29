@@ -3960,6 +3960,22 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               isCurrent: optionsCurrent,
               available: association.available,
               changes: association.changes,
+              prepareRename: association.prepareRename == null
+                  ? null
+                  : (snapshot) async {
+                      requireOptionsOwner();
+                      if (snapshot.presetId != limits.presetId ||
+                          snapshot.selectedDeckId !=
+                              (deck.exactId ?? Int64(deck.id))) {
+                        throw StateError('Options preset changed');
+                      }
+                      final commit = await association.prepareRename!(snapshot);
+                      requireOptionsOwner();
+                      return (name, routeCurrent) => commit(
+                        name,
+                        () => optionsCurrent() && routeCurrent(),
+                      );
+                    },
               load: () async {
                 requireOptionsOwner();
                 final snapshot = await association.load();

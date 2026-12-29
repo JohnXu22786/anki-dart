@@ -106,6 +106,8 @@ final class _AnswerSiblingBuryInput {
   final int usn;
 }
 
+enum CurrentPresetRenameOutcome { unchanged, committed, persistenceUnconfirmed }
+
 /// Read-only result of computing FSRS parameters for one deck's assigned preset.
 final class FsrsCurrentPresetParametersResult {
   FsrsCurrentPresetParametersResult({
@@ -6637,6 +6639,280 @@ GROUP BY deck_id
     );
   }
 
+  /// Capture an exact current ordinary-deck preset rename. A one-shot
+  /// invocation explicitly distinguishes unchanged, committed, and a SQL
+  /// commit whose persistence or post-commit receipt could not be confirmed.
+  Future<CurrentPresetRenameOutcome> Function(
+    String name,
+    bool Function() isCurrent,
+  )
+  prepareCurrentPresetRename({
+    required Int64 deckId,
+    required Int64 presetId,
+    required String expectedName,
+    required List<({Int64 id, String name})> expectedMembers,
+  }) {
+    final sqlId = BigInt.parse(presetId.toString());
+    String exactName(Object? value, Object? encoded) {
+      if (value is! String ||
+          encoded is! String ||
+          encoded.length.isOdd ||
+          encoded.startsWith('EFBBBF') ||
+          !RegExp(r'^[0-9A-F]*$').hasMatch(encoded)) {
+        throw StateError('Invalid raw preset name');
+      }
+      final bytes = [
+        for (var i = 0; i < encoded.length; i += 2)
+          int.parse(encoded.substring(i, i + 2), radix: 16),
+      ];
+      final decoded = utf8.decode(bytes);
+      final roundtrip = utf8.encode(decoded);
+      if (decoded != value ||
+          roundtrip.length != bytes.length ||
+          roundtrip.asMap().entries.any((e) => e.value != bytes[e.key])) {
+        throw StateError('Preset name cannot be represented exactly');
+      }
+      return decoded;
+    }
+
+    String nameBytes(String name) => utf8
+        .encode(name)
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join()
+        .toUpperCase();
+    String raw([String? requiredName]) {
+      final row = _database.select(
+        'SELECT CAST(id AS TEXT) AS id, name, hex(CAST(name AS BLOB)) AS name_bytes, '
+        'CAST(mtime_secs AS TEXT) AS mtime, CAST(usn AS TEXT) AS usn, '
+        'hex(config) AS bytes, typeof(id) AS id_type, '
+        'typeof(name) AS name_type, typeof(mtime_secs) AS mtime_type, '
+        'typeof(usn) AS usn_type, typeof(config) AS config_type '
+        'FROM deck_config WHERE id = ?',
+        [sqlId],
+      ).single;
+      if (row['id_type'] != 'integer' ||
+          row['name_type'] != 'text' ||
+          row['mtime_type'] != 'integer' ||
+          row['usn_type'] != 'integer' ||
+          row['config_type'] != 'blob' ||
+          exactName(row['name'], row['name_bytes']) !=
+              (requiredName ?? expectedName)) {
+        throw StateError('Preset row changed or is invalid');
+      }
+      return jsonEncode(Map<String, Object?>.of(row));
+    }
+
+    String members() {
+      if (_deckStorage.getDeck(deckId)?.configId != presetId) {
+        throw StateError('Selected ordinary deck changed preset');
+      }
+      final actual = [
+        for (final deck in _deckStorage.getAllDecks())
+          if (deck.configId == presetId)
+            (id: deck.id, name: deck.name.replaceAll('\x1f', '::')),
+      ]..sort((a, b) => a.id.compareTo(b.id));
+      final expected = [...expectedMembers]
+        ..sort((a, b) => a.id.compareTo(b.id));
+      if (actual.length != expected.length ||
+          actual.map((member) => member.id).toSet().length != actual.length ||
+          actual.where((member) => member.id == deckId).length != 1) {
+        throw StateError('Preset membership changed');
+      }
+      for (var i = 0; i < actual.length; i++) {
+        if (actual[i] != expected[i]) {
+          throw StateError('Preset membership changed');
+        }
+      }
+      return jsonEncode([
+        for (final member in actual) [member.id.toString(), member.name],
+      ]);
+    }
+
+    final capturedRow = raw();
+    final capturedMembers = members();
+    final capturedGeneration = _collectionUndoGeneration;
+    var used = false;
+    return (name, isCurrent) async {
+      if (used) throw StateError('Preset rename already attempted');
+      used = true;
+      void requireCurrent() {
+        if (!isCurrent() ||
+            _collectionUndoGeneration != capturedGeneration ||
+            raw() != capturedRow ||
+            members() != capturedMembers) {
+          throw StateError('Preset rename target changed');
+        }
+      }
+
+      requireCurrent();
+      if (name.trim().isEmpty ||
+          name.contains('\x00') ||
+          exactName(name, nameBytes(name)) != name) {
+        throw ArgumentError('Preset name is blank or invalid');
+      }
+      if (name == expectedName) return CurrentPresetRenameOutcome.unchanged;
+      var persistenceUnconfirmed = false;
+      var sqlCommitted = false;
+      try {
+        await runUndoableCollectionOperation(
+          operation: CollectionUndoOperation.changeDeckOptions,
+          onSqlCommitted: () => sqlCommitted = true,
+          advanceCounterOnCommitOnly: true,
+          onPersistenceUnconfirmed: () => persistenceUnconfirmed = true,
+          verifyBeforeCommit: () {
+            if (!isCurrent()) throw StateError('Preset owner changed');
+          },
+          verifyCapturedChangesetBeforeCommit: (changeset) {
+            final changes = changeset?.toList();
+            if (changes == null || changes.length != 1) {
+              throw StateError('Preset rename requires one captured UPDATE');
+            }
+            final change = changes.single;
+            final columns = _database.select('PRAGMA table_info(deck_config)');
+            final oldValues = change.oldValues;
+            final newValues = change.newValues;
+            if (change.table != 'deck_config' ||
+                change.operation != SqliteUpdateKind.update ||
+                oldValues == null ||
+                newValues == null ||
+                oldValues.length != columns.length ||
+                newValues.length != columns.length) {
+              throw StateError('Unexpected preset rename changeset');
+            }
+            final before = jsonDecode(capturedRow) as Map<String, dynamic>;
+            final after = jsonDecode(raw(name)) as Map<String, dynamic>;
+            for (var i = 0; i < columns.length; i++) {
+              final column = columns[i]['name'];
+              final oldValue = oldValues[i];
+              final newValue = newValues[i];
+              switch (column) {
+                case 'id':
+                  if ((oldValue is! int && oldValue is! BigInt) ||
+                      oldValue.toString() != before['id'] ||
+                      newValue != null) {
+                    throw StateError('Unexpected preset rename identity');
+                  }
+                case 'name':
+                  if (oldValue != expectedName ||
+                      newValue != name ||
+                      after['name_bytes'] != nameBytes(name)) {
+                    throw StateError('Unexpected preset rename captured name');
+                  }
+                case 'mtime_secs':
+                case 'usn':
+                  final field = column == 'mtime_secs' ? 'mtime' : 'usn';
+                  if (before[field] == after[field]) {
+                    if (oldValue != null || newValue != null) {
+                      throw StateError(
+                        'Unexpected unchanged preset metadata capture',
+                      );
+                    }
+                  } else if ((oldValue is! int && oldValue is! BigInt) ||
+                      (newValue is! int && newValue is! BigInt) ||
+                      oldValue.toString() != before[field] ||
+                      newValue.toString() != after[field]) {
+                    throw StateError(
+                      'Unexpected changed preset metadata capture',
+                    );
+                  }
+                case 'config':
+                  if (oldValue != null || newValue != null) {
+                    throw StateError('Unexpected preset config capture');
+                  }
+                default:
+                  throw StateError('Unexpected preset schema column');
+              }
+            }
+          },
+          apply: () async {
+            requireCurrent();
+            for (final row in _database.select(
+              'SELECT name, hex(CAST(name AS BLOB)) AS name_bytes FROM deck_config WHERE id != ?',
+              [sqlId],
+            )) {
+              final other = exactName(row['name'], row['name_bytes']);
+              if (compareUniCase(unorm.nfc(other), unorm.nfc(name)) == 0) {
+                throw StateError('Preset name already exists or is invalid');
+              }
+            }
+            final schema = _database.select('PRAGMA table_info(deck_config)');
+            final expectedColumns = {
+              'id',
+              'name',
+              'mtime_secs',
+              'usn',
+              'config',
+            };
+            if (schema.length != expectedColumns.length ||
+                schema.any(
+                  (row) =>
+                      !expectedColumns.contains(row['name']) ||
+                      row['pk'] != (row['name'] == 'id' ? 1 : 0),
+                ) ||
+                _database
+                    .select(
+                      "SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='deck_config' COLLATE NOCASE",
+                    )
+                    .isNotEmpty ||
+                _database
+                    .select(
+                      "SELECT name FROM sqlite_temp_master WHERE type='trigger' AND tbl_name='deck_config' COLLATE NOCASE",
+                    )
+                    .isNotEmpty) {
+              throw StateError(
+                'Preset schema has no safe captured row inverse',
+              );
+            }
+            for (final table in _database.select(
+              "SELECT name FROM sqlite_master WHERE type='table'",
+            )) {
+              final tableName = table['name'] as String;
+              final quotedName = '"${tableName.replaceAll('"', '""')}"';
+              for (final foreignKey in _database.select(
+                'PRAGMA foreign_key_list($quotedName)',
+              )) {
+                if (tableName.toLowerCase() == 'deck_config' ||
+                    (foreignKey['table'] as String).toLowerCase() ==
+                        'deck_config') {
+                  throw StateError(
+                    'Preset schema has unsupported foreign keys',
+                  );
+                }
+              }
+            }
+            final seconds =
+                (_nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch) ~/
+                1000;
+            _database.execute(
+              'UPDATE deck_config SET name = ?, mtime_secs = ?, usn = -1 WHERE id = ?',
+              [name, seconds, sqlId],
+            );
+            if (_database.updatedRows != 1 || !isCurrent()) {
+              throw StateError('Preset rename could not be committed');
+            }
+            final before = jsonDecode(capturedRow) as Map<String, dynamic>;
+            final after = jsonDecode(raw(name)) as Map<String, dynamic>;
+            if (after['id'] != before['id'] ||
+                after['bytes'] != before['bytes'] ||
+                after['mtime'] != seconds.toString() ||
+                after['usn'] != '-1' ||
+                members() != capturedMembers) {
+              throw StateError('Preset rename changed unexpected data');
+            }
+          },
+        );
+      } on Object {
+        if (sqlCommitted)
+          return CurrentPresetRenameOutcome.persistenceUnconfirmed;
+        rethrow;
+      }
+      if (persistenceUnconfirmed || !isCurrent()) {
+        return CurrentPresetRenameOutcome.persistenceUnconfirmed;
+      }
+      return CurrentPresetRenameOutcome.committed;
+    };
+  }
+
   /// Commits one collection operation and retains its exact inverse in the
   /// same bounded, process-local history used by Card Browser bulk actions.
   Future<bool> runUndoableCollectionOperation({
@@ -6652,6 +6928,8 @@ GROUP BY deck_id
     void Function(int generation)? onCommitted,
     void Function(CollectionUndoReceipt receipt)? onReceipt,
     void Function()? verifyBeforeCommit,
+    void Function(Changeset?)? verifyCapturedChangesetBeforeCommit,
+    void Function()? onSqlCommitted,
     void Function()? onPersistenceUnconfirmed,
     bool advanceCounterOnCommitOnly = false,
     bool physicalBrowserDeletion = false,
@@ -6709,8 +6987,10 @@ GROUP BY deck_id
             ];
             _validateCapturedBrowserGraves(capturedBrowserGraves!, undo: true);
           }
+          verifyCapturedChangesetBeforeCommit?.call(changeset);
           verifyBeforeCommit?.call();
           _executeCached('commit');
+          onSqlCommitted?.call();
           return true;
         }, zoneValues: {_collectionUndoOperationZoneKey: this});
       } catch (error, stackTrace) {

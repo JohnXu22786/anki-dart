@@ -1052,8 +1052,35 @@ void main() {
         await open(a);
         final cardsA = await seed();
         await check({});
+        // Opening the real Browser can ask Core for scheduler timing.
+        // Initialize Core's ordinary missing rollover/offset metadata before
+        // taking a fixture baseline, rather than suppressing any config rows
+        // that the saved-search journey might subsequently touch.
+        await real(() async {
+          final services = CoreCollectionServices(runtime.runCoreServiceMethod);
+          await services.schedulerTimingToday();
+          final config = jsonDecode(
+            utf8.decode((await services.getAllConfig()).json),
+          ) as Map;
+          expect(config['rollover'], 4);
+          return true;
+        });
+        await check({});
         final beforeA = await real(() async {
           await runtime.close();
+          final closed = sqlite3.open(
+            path.join(root.path, 'a', 'collection.anki2'),
+            mode: OpenMode.readOnly,
+          );
+          try {
+            final rollover = closed
+                .select("SELECT key, val FROM config WHERE key='rollover'")
+                .single;
+            expect(rollover.columnAt(0), 'rollover');
+            expect(rollover.columnAt(1), [52]); // Exact UTF-8 JSON integer 4.
+          } finally {
+            closed.close();
+          }
           await File(path.join(root.path, 'a', 'media', 'a11-control.bin'))
               .writeAsBytes([0, 11, 255]);
           final control = Directory(path.join(root.path, 'b'));

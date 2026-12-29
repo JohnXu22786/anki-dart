@@ -414,14 +414,20 @@ void main() {
         final flows = CoreCollectionFlows(f.runtime);
         Future<void> wait(String stage, bool Function() predicate) async {
           final sw = Stopwatch()..start();
-          while (!predicate() && sw.elapsed < const Duration(seconds: 12)) {
+          await tester.pump();
+          while (sw.elapsed < const Duration(seconds: 12)) {
+            if (predicate()) {
+              // Advance the route animation and settle the observed frame;
+              // that pump may itself start a real Core-backed reload.
+              await tester.pump(const Duration(milliseconds: 350));
+              if (predicate()) return;
+            }
             await tester.pump(const Duration(milliseconds: 40));
             await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 10)),
             );
           }
-          expect(predicate(), isTrue, reason: stage);
-          await tester.pump(const Duration(milliseconds: 350));
+          fail('Timed out waiting for settled frame: $stage');
         }
 
         // Start outside fake time but keep pumping the UI while the runtime
@@ -457,26 +463,33 @@ void main() {
             home: StudyPreferencesScreen(settings: settings, flows: flows),
           ),
         );
+        final row = find.widgetWithText(ListTile, caption);
+        bool intervalReady() =>
+            find.byType(AlertDialog).evaluate().isEmpty &&
+            find.byType(CircularProgressIndicator).evaluate().isEmpty &&
+            row.evaluate().length == 1 &&
+            tester.widget<ListTile>(row).enabled &&
+            tester.widget<ListTile>(row).onTap != null;
+        final intervalEditor = find.widgetWithText(AlertDialog, caption);
+        final intervalCancel = find.descendant(
+          of: intervalEditor,
+          matching: find.byType(TextButton),
+        );
+
         Future<void> dialog() async {
-          final row = find.widgetWithText(ListTile, caption);
-          bool ready() =>
-              find.byType(AlertDialog).evaluate().isEmpty &&
-              find.byType(CircularProgressIndicator).evaluate().isEmpty &&
-              row.evaluate().length == 1 &&
-              tester.widget<ListTile>(row).enabled &&
-              tester.widget<ListTile>(row).onTap != null;
           final elapsed = Stopwatch()..start();
           // A cancellation can complete the dialog while run() is still
           // scheduling the next FutureBuilder load. A label observed in
           // that old frame is not an eligible, settled row.
           await tester.pump();
           while (elapsed.elapsed < const Duration(seconds: 12)) {
-            if (ready()) {
+            if (intervalReady()) {
               await tester.pump();
-              if (ready()) {
+              if (intervalReady()) {
                 await tester.ensureVisible(row);
                 await tester.pump();
-                if (ready() && row.hitTestable().evaluate().length == 1) {
+                if (intervalReady() &&
+                    row.hitTestable().evaluate().length == 1) {
                   await tester.tap(row);
                   break;
                 }
@@ -636,14 +649,16 @@ void main() {
           expect(find.text('Cover route'), findsOneWidget);
           expect(f.trace.writes.length, afterDrift);
           nav.pop();
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.descendant(
-              of: find.byType(AlertDialog),
-              matching: find.byType(TextButton),
-            ),
+          await wait(
+            'covered interval editor restored',
+            () =>
+                find.text('Cover route').evaluate().isEmpty &&
+                intervalEditor.evaluate().length == 1 &&
+                intervalCancel.hitTestable().evaluate().length == 1,
           );
-          await tester.pumpAndSettle();
+          await tester.tap(intervalCancel);
+          await wait('interval row reloaded after cancel', intervalReady);
+          expect(f.trace.writes.length, afterDrift);
           await dialog();
           await tester.enterText(find.byType(TextFormField), '53');
           await tester.pump();
@@ -665,8 +680,18 @@ void main() {
           );
           final key = pruningKey('${f.root.path}/default/collection.anki2');
           expect(tester.widget<SwitchListTile>(prune).onChanged, isNull);
+          final beforeBlockedPrune = f.trace.writes.length;
           await tester.tap(prune);
-          await tester.pumpAndSettle();
+          await wait(
+            'blocked prune remains disabled without preview',
+            () =>
+                find.byIcon(Icons.refresh).evaluate().length == 1 &&
+                prune.evaluate().length == 1 &&
+                tester.widget<SwitchListTile>(prune).onChanged == null &&
+                preview.evaluate().isEmpty &&
+                find.byType(AlertDialog).evaluate().isEmpty,
+          );
+          expect(f.trace.writes.length, beforeBlockedPrune);
           expect(preview, findsNothing);
           expect(
             await stage(

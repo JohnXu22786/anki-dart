@@ -1209,8 +1209,25 @@ async function verifyDraftImageMedia(page) {
     return requireEditorFields(phase, front, back, { persisted: true });
   }
 
-  async function cancelFixtureEditor(front) {
+  const discardAction = page.getByRole('button', {
+    name: 'Discard changes', exact: true, disabled: false,
+  });
+  async function requireDiscardDialog() {
+    await discardAction.waitFor({ state: 'visible', timeout: phaseTimeout });
+    assert.equal(await discardAction.count(), 1, 'expected one enabled discard action');
+    const dialog = page.getByRole('alertdialog').filter({ has: discardAction });
+    await dialog.waitFor({ state: 'visible', timeout: phaseTimeout });
+    assert.equal(await dialog.count(), 1, 'expected one current discard dialog');
+    return dialog;
+  }
+  async function confirmDiscard() {
+    await requireDiscardDialog();
+    await discardAction.click({ timeout: phaseTimeout });
+    await discardAction.waitFor({ state: 'hidden', timeout: phaseTimeout });
+  }
+  async function cancelFixtureEditor(front, { dirty = false } = {}) {
     await button('Cancel').last().click({ timeout: phaseTimeout });
+    if (dirty) await confirmDiscard();
     return requireBrowserRow(front);
   }
 
@@ -1333,6 +1350,19 @@ async function verifyDraftImageMedia(page) {
   await insert(selectedPng, secondMarkup);
   assert.deepEqual(await media(), seed, 'same-name selection wrote before cancel');
   await button('Cancel').last().click();
+  const discardDialog = await requireDiscardDialog();
+  const keepDraft = discardDialog.getByRole('button', {
+    name: 'Cancel', exact: true, disabled: false,
+  });
+  await keepDraft.waitFor({ state: 'visible', timeout: phaseTimeout });
+  assert.equal(await keepDraft.count(), 1, 'expected one current keep-draft action');
+  await keepDraft.click({ timeout: phaseTimeout });
+  await discardAction.waitFor({ state: 'hidden', timeout: phaseTimeout });
+  await requireEditorFields('declined discard retains the exact draft',
+    'Canceled media card', 'Canceled attachment ' + secondMarkup, { title: 'Add note' });
+  assert.deepEqual(await media(), seed, 'declined discard published or changed media');
+  await button('Cancel').last().click();
+  await confirmDiscard();
   await button(/^Draft media proof New: 2/).waitFor();
   assert.deepEqual(await media(), seed, 'cancel changed the media database');
 
@@ -1364,7 +1394,7 @@ async function verifyDraftImageMedia(page) {
   const thirdMarkup = '<img src="draft &amp; proof_2.png">';
   await insert(savedPng, thirdMarkup);
   assert.deepEqual(await media(), expected, 'edit staged image leaked before cancel');
-  await cancelFixtureEditor(savedFront);
+  await cancelFixtureEditor(savedFront, { dirty: true });
   await openFixtureEditor(savedFront, originalSavedBack, 'reopen the same row after edit cancel');
   assert.deepEqual(await media(), expected, 'edit cancellation changed exact persisted media');
   await cancelFixtureEditor(savedFront);
@@ -1387,6 +1417,7 @@ async function verifyDraftImageMedia(page) {
   // leftover parent textarea with the same copied value.
   await type('Back', exactParentBack + ' unsaved child-only text');
   await button('Cancel').last().click();
+  await confirmDiscard();
   await requireEditorFields('parent restored after child cancel', savedFront, exactParentBack);
   await button('Save').click();
   await requireBrowserRow(savedFront);
@@ -1470,6 +1501,7 @@ async function verifyDraftImageMedia(page) {
       'batch conflict overwrote a file or partially published a free name');
     if (!recover) {
       await button('Cancel').last().click();
+      await confirmDiscard();
       await editorHeading('Add note').waitFor({ state: 'hidden', timeout: phaseTimeout });
       await conflictNotice.waitFor({ state: 'hidden', timeout: phaseTimeout });
       await page.getByRole('button', {

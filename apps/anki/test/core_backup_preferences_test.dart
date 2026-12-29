@@ -411,7 +411,6 @@ void main() {
         final f = _Fixture(root, native);
         final a = StudySetting.interval;
         const caption = 'Minimum backup interval (minutes)';
-        final label = find.text(caption);
         final flows = CoreCollectionFlows(f.runtime);
         Future<void> wait(String stage, bool Function() predicate) async {
           final sw = Stopwatch()..start();
@@ -459,13 +458,50 @@ void main() {
           ),
         );
         Future<void> dialog() async {
-          await wait('settings loaded', () => label.evaluate().isNotEmpty);
-          await tester.ensureVisible(label);
-          await tester.tap(label);
+          final row = find.widgetWithText(ListTile, caption);
+          bool ready() =>
+              find.byType(AlertDialog).evaluate().isEmpty &&
+              find.byType(CircularProgressIndicator).evaluate().isEmpty &&
+              row.evaluate().length == 1 &&
+              tester.widget<ListTile>(row).enabled &&
+              tester.widget<ListTile>(row).onTap != null;
+          final elapsed = Stopwatch()..start();
+          // A cancellation can complete the dialog while run() is still
+          // scheduling the next FutureBuilder load. A label observed in
+          // that old frame is not an eligible, settled row.
+          await tester.pump();
+          while (elapsed.elapsed < const Duration(seconds: 12)) {
+            if (ready()) {
+              await tester.pump();
+              if (ready()) {
+                await tester.ensureVisible(row);
+                await tester.pump();
+                if (ready() && row.hitTestable().evaluate().length == 1) {
+                  await tester.tap(row);
+                  break;
+                }
+              }
+            }
+            await tester.pump(const Duration(milliseconds: 32));
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            );
+          }
+          final editor = find.widgetWithText(AlertDialog, caption);
           await wait(
-            'dialog opened',
-            () => find.byType(TextFormField).evaluate().isNotEmpty,
+            'interval dialog opened from enabled row',
+            () =>
+                editor.evaluate().length == 1 &&
+                find
+                        .descendant(
+                          of: editor,
+                          matching: find.byType(TextFormField),
+                        )
+                        .evaluate()
+                        .length ==
+                    1,
           );
+          expect(editor, findsOneWidget);
         }
 
         try {

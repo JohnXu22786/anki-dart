@@ -4,7 +4,11 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## IMPLEMENTED（323）
+## VERIFIED（1）
+
+- [A01-09](areas/A01.md) 按名称过滤牌组并清除查询 — Flutter 本地显示过滤，不写数据库；[#684](https://github.com/JohnXu22786/anki-dart/pull/684) 实际 Core/SQLite 牌组树验证搜索/清除、祖先路径及折叠恢复；Linux、Windows、macOS 宿主、Android/iOS 模拟器及 Chromium/Firefox/WebKit 完成具名真实旅程。
+
+## IMPLEMENTED（322）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -16,7 +20,6 @@
 - [A01-06](areas/A01.md) 新建普通牌组及创建子牌组 — Android创建对话框及键盘行为为原生；Dart使用Flutter表单
 - [A01-07](areas/A01.md) 重命名牌组 — 平台输入对话框与键盘确认差异
 - [A01-08](areas/A01.md) 删除牌组，确认影响范围并支持撤销/重做 — Android确认Dialog及系统返回行为与Flutter弹窗不同
-- [A01-09](areas/A01.md) 按名称过滤牌组并清除查询 — Flutter 本地显示过滤，不写数据库
 - [A01-10](areas/A01.md) 牌组描述查看和编辑 — Android可复用WebView/原生弹窗；Flutter编辑器渲染方式不同
 - [A01-11](areas/A01.md) 普通牌组选项打开、编辑并保存 — 页面布局和选项控件遵循各平台UI；底层设置格式共享
 - [A01-12](areas/A01.md) 过滤牌组管理：重建、清空、编辑条件/选项 — Android过滤牌组选项独立Fragment；Dart用专用Flutter编辑器

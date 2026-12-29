@@ -150,6 +150,7 @@ async function flutterContext(browser) {
     const databases = await page.evaluate(() => indexedDB.databases());
     assertCollectionDatabase(databases);
     await page.getByRole('button', { name: 'Open decks' }).click();
+    await exerciseDeckSearchJourney(browser);
     await exerciseDraftImageJourney(browser);
     // The isolated feature context may have taken browser focus, especially on WebKit.
     await page.bringToFront();
@@ -591,6 +592,257 @@ async function exerciseStudyJourney(page) {
   await button(/^Journey New: 1 Learning: 1 Due: 0/).waitFor();
 }
 // Real chooser → editor → persisted profile-local IndexedDB media.
+// A01-09: actual browser profile/SQLite only; all fixture decks are created
+// through the visible Deck Picker, and reload reopens the same IndexedDB.
+async function exerciseDeckSearchJourney(browser) {
+  const context = await flutterContext(browser);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  const parent = 'A01 A Parent';
+  const middle = 'Middle Branch';
+  const target = 'Exact Needle';
+  const sibling = 'Sibling Decoy';
+  const control = 'A01 B Control';
+  const controlChild = 'Control Leaf';
+  const fillers = ['A01 Filler One', 'A01 Filler Two', 'A01 Filler Three', 'A01 Filler Four'];
+  const assert = require('node:assert/strict');
+  // The real Flutter MergeSemantics label and tooltip may be repeated by
+  // the browser engine. Scope to one enabled action and do not use .first().
+  const exactAction = name => page.getByRole('button', {
+    name: new RegExp('^' + name + '(?:\\s+' + name + ')?$'),
+    disabled: false,
+  });
+  const study = name => exactAction('Study ' + name);
+  const expand = name => exactAction('Expand ' + name);
+  const collapse = name => exactAction('Collapse ' + name);
+  const search = exactAction('Search decks');
+  const clear = exactAction('Clear search');
+  const close = exactAction('Close search');
+  const input = page.getByRole('textbox', { name: 'Search decks', exact: true });
+  async function unique(locator, label) {
+    await locator.waitFor({ timeout: 30000 });
+    assert.equal(await locator.count(), 1, label);
+  }
+  async function click(locator, label) {
+    await unique(locator, label);
+    await locator.click();
+  }
+  async function absent(locator, label) {
+    await locator.waitFor({ state: 'hidden', timeout: 30000 });
+    assert.equal(await locator.count(), 0, label);
+  }
+  async function ensureExpanded(name) {
+    // New parent state is determined from the actual persisted deck.
+    await expand(name).or(collapse(name)).waitFor({ timeout: 30000 });
+    if (await expand(name).count() === 1) {
+      await click(expand(name), 'expand ' + name);
+    }
+    await unique(collapse(name), 'expanded ' + name);
+  }
+  async function add(fullName, leaf, ancestor = null) {
+    await click(exactAction('Add'), 'Deck Picker Add');
+    const create = page.getByRole('button', { name: 'Create deck', exact: true });
+    await unique(create, 'Create deck');
+    await create.press('Enter');
+    await page.getByLabel('Deck name').fill(fullName);
+    const submit = page.getByRole('button', { name: 'Create', exact: true });
+    await unique(submit, 'Create deck submit');
+    await submit.press('Enter');
+    await submit.waitFor({ state: 'hidden', timeout: 30000 });
+    if (ancestor !== null) await ensureExpanded(ancestor);
+    await unique(study(leaf), 'actual created deck ' + leaf);
+  }
+  async function restoredRows() {
+    await unique(study(parent), 'restored parent');
+    await unique(expand(parent), 'restored parent remains collapsed');
+    await absent(study(middle), 'middle remains hidden');
+    await absent(study(target), 'target remains hidden');
+    await absent(study(sibling), 'sibling remains hidden');
+    await unique(study(control), 'restored control');
+    await unique(collapse(control), 'control remains expanded');
+    await unique(study(controlChild), 'restored control child');
+  }
+  async function typeSearch(value) {
+    await unique(input, 'search input');
+    await input.click();
+    const focused = input.and(page.locator(':focus'));
+    await focused.waitFor({ timeout: 30000 });
+    await focused.evaluate(element => new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        element.select();
+        resolve();
+      }));
+    }));
+    await page.keyboard.insertText(value);
+    await page.waitForFunction(expected => document.activeElement.value === expected, value);
+  }
+  async function directAndMissingHits() {
+    const allDecks = [parent, middle, target, sibling, control, controlChild, 'Default', ...fillers];
+    await typeSearch(parent);
+    await unique(study(parent), 'direct collapsed parent hit');
+    await unique(expand(parent), 'direct collapsed parent retains Expand');
+    for (const name of allDecks.filter(name => name !== parent)) {
+      await absent(study(name), 'collapsed parent search excludes ' + name);
+    }
+    await typeSearch(control);
+    await unique(study(control), 'direct expanded control hit');
+    await unique(study(controlChild), 'expanded control child remains visible');
+    await unique(collapse(control), 'expanded control retains Collapse');
+    const controlBounds = await Promise.all([control, controlChild].map(name => study(name).boundingBox()));
+    assert(controlBounds.every(box => box !== null) && controlBounds[0].y < controlBounds[1].y,
+      'expanded control parent precedes its visible child');
+    for (const name of allDecks.filter(name => name !== control && name !== controlChild)) {
+      await absent(study(name), 'expanded control search excludes ' + name);
+    }
+    const missingQuery = 'A01 no such deck xyz';
+    await typeSearch(missingQuery);
+    for (const name of allDecks) {
+      await absent(study(name), 'missing search excludes ' + name);
+      // Also reject the actual semantic deck-row group, even if its
+      // Study action were disabled.
+      await absent(page.getByRole('group', {
+        name: new RegExp('^' + name + ', '),
+      }), 'missing search excludes row ' + name);
+    }
+    await page.waitForFunction(
+      expected => document.activeElement.value === expected,
+      missingQuery,
+    );
+    const missingLabel = 'No decks match this search';
+    // Pinned Flutter 3.47.9 GenericRole/LabelAndValue represents a leaf
+    // Text with a sized direct span, or a labeled container with aria-label.
+    // Match either exact actual semantic node, never an arbitrary ancestor.
+    const noMatches = page.locator(
+      'flt-semantics-host flt-semantics[aria-label="No decks match this search"], ' +
+      'flt-semantics-host flt-semantics > span:text-is("No decks match this search")',
+    );
+    await unique(noMatches, 'localized empty search result');
+    assert.equal(await noMatches.evaluate(node =>
+      node.getAttribute('aria-label') ?? node.textContent), missingLabel);
+    const missingBounds = await noMatches.boundingBox();
+    assert(missingBounds && missingBounds.width > 0 && missingBounds.height > 0,
+      'localized empty search label has rendered semantic geometry');
+    await clearAndRestore();
+    await noMatches.waitFor({ state: 'hidden', timeout: 30000 });
+  }
+  async function childHit() {
+    await typeSearch(target);
+    for (const name of [parent, middle, target]) {
+      await unique(study(name), 'child match path ' + name);
+    }
+    for (const name of [sibling, control, controlChild, 'Default', ...fillers]) {
+      await absent(study(name), 'nonmatching row ' + name);
+    }
+    for (const name of [parent, middle]) {
+      await absent(expand(name), 'unmatched ancestor has no expand action ' + name);
+      await absent(collapse(name), 'unmatched ancestor has no collapse action ' + name);
+    }
+    const bounds = await Promise.all([parent, middle, target].map(name => study(name).boundingBox()));
+    assert(bounds.every(box => box !== null), 'path rows have actual rendered geometry');
+    assert(bounds[0].y < bounds[1].y && bounds[1].y < bounds[2].y,
+      'actual rendered ancestor path order parent, middle, target');
+  }
+  async function assertEmptySearch(label) {
+    await unique(input, label);
+    await input.click();
+    await input.and(page.locator(':focus')).waitFor({ timeout: 30000 });
+    await page.waitForFunction(() => document.activeElement.value === '');
+  }
+  async function clearAndRestore() {
+    await click(clear, 'Clear search');
+    await assertEmptySearch('Clear leaves search open and empty');
+    await restoredRows();
+  }
+  try {
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    await page.getByRole('button', { name: 'Set up Anki' }).click();
+    await page.getByText('Active profile: Default').waitFor({ timeout: 60000 });
+    assertCollectionDatabase(await page.evaluate(() => indexedDB.databases()));
+    await page.getByRole('button', { name: 'Open decks' }).click();
+    await page.bringToFront();
+    await page.getByText('Decks', { exact: true }).waitFor({ timeout: 30000 });
+    await add(parent, parent);
+    await add(parent + '::' + middle, middle, parent);
+    await add(parent + '::' + middle + '::' + target, target, middle);
+    await add(parent + '::' + sibling, sibling, parent);
+    await add(control, control);
+    await add(control + '::' + controlChild, controlChild, control);
+    for (const name of fillers) await add(name, name);
+    // Establish the two different actual states via the visible controls.
+    await ensureExpanded(parent);
+    await click(collapse(parent), 'collapse fixture parent');
+    await restoredRows();
+
+    await click(search, 'Open deck search');
+    await directAndMissingHits();
+    await childHit();
+    await clearAndRestore();
+    await childHit();
+    await click(close, 'Close nonempty search');
+    await absent(input, 'Close dismisses search input');
+    await restoredRows();
+    await click(search, 'Reopen deck search');
+    await assertEmptySearch('Close clears previous search');
+    await restoredRows();
+    await click(close, 'Close empty search');
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    // The app intentionally returns to profile selection on reload.
+    await page.getByText('Active profile: Default').waitFor({ timeout: 60000 });
+    assertCollectionDatabase(await page.evaluate(() => indexedDB.databases()));
+    await page.getByRole('button', { name: 'Open decks' }).click();
+    await page.getByText('Decks', { exact: true }).waitFor({ timeout: 30000 });
+    await restoredRows();
+    await click(search, 'Open deck search after IndexedDB reopen');
+    await childHit();
+    await clearAndRestore();
+    await click(close, 'Close search after IndexedDB reopen');
+    await absent(input, 'close after reload');
+    console.log('A01-09 actual Web search ancestor path and IndexedDB collapse state passed');
+  } catch (error) {
+    // Observe the isolated A01-09 page before its context closes. The outer
+    // lifecycle catch only sees the unrelated main route afterward.
+    if (!page.isClosed()) {
+      let timer;
+      const observe = page.evaluate(() => {
+        const clip = value => (value ?? '').trim().slice(0, 180);
+        const describe = node => {
+          const bounds = node.getBoundingClientRect();
+          const style = getComputedStyle(node);
+          return {
+            role: node.getAttribute('role'),
+            label: node.getAttribute('aria-label'),
+            text: clip(node.textContent),
+            value: typeof node.value === 'string' ? clip(node.value) : null,
+            bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
+            display: style.display,
+            visibility: style.visibility,
+          };
+        };
+        return {
+          active: document.activeElement ? describe(document.activeElement) : null,
+          nodes: Array.from(document.querySelectorAll('flt-semantics-host flt-semantics'))
+            .filter(node => node.matches('[role],[aria-label]') ||
+              node.querySelector(':scope > span'))
+            .slice(0, 80).map(describe),
+        };
+      }).catch(() => null);
+      const diagnostic = await Promise.race([
+        observe,
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), 1500); }),
+      ]).finally(() => clearTimeout(timer));
+      console.error('A01-09 isolated search semantics diagnostic', JSON.stringify(diagnostic));
+    }
+    throw error;
+  } finally {
+    await context.close();
+  }
+}
+
 async function exerciseDraftImageJourney(browser) {
   // Separate storage so this test cannot change the stock backup smoke's
   // exact single-file manifest and other journey fixtures.

@@ -345,7 +345,9 @@ Future<void> _streamWindowsHandle(
       }
       reply.send({
         'type': 'chunk',
-        'bytes': TransferableTypedData.fromList([buffer.asTypedList(count.value)]),
+        'bytes': TransferableTypedData.fromList([
+          buffer.asTypedList(count.value),
+        ]),
       });
     }
   } finally {
@@ -707,7 +709,13 @@ Future<String> ensureCoreBackupDirectory(
       );
     }
     await auto.create();
-    if (!prune) {
+    if (prune) {
+      await _checkAutomaticBackupDirectory(
+        collectionLocation,
+        backupDirectory,
+        auto,
+      );
+    } else {
       // Core checks the interval using all entries, but only thins files
       // with its exact timestamp format. Preserve timestamps by renaming
       // before the next backup, even after an interrupted previous save.
@@ -731,6 +739,153 @@ Future<String> ensureCoreBackupDirectory(
     return auto.path;
   }
   return backupDirectory.path;
+}
+
+// Pinned Core e64c6b1 backup.rs uses Chrono 0.4.41's numeric parser,
+// not the fixed-width output pattern. It accepts leading Rust whitespace,
+// unpadded units, signed years and leap seconds. This deliberately wider
+// envelope contains every parseable Core name as well as malformed names
+// in the reserved numeric backup namespace. Clearly unrelated entries
+// (exports, manual prefixes, other extensions/case) remain untouched.
+bool _isPotentialCoreBackupName(String name) {
+  const prefix = 'backup-';
+  const suffix = '.colpkg';
+  if (!name.startsWith(prefix) || !name.endsWith(suffix)) return false;
+  bool digit = false;
+  for (final c
+      in name.substring(prefix.length, name.length - suffix.length).runes) {
+    if (c >= 0x30 && c <= 0x39) {
+      digit = true;
+      continue;
+    }
+    final whitespace =
+        (c >= 0x0009 && c <= 0x000d) ||
+        c == 0x0020 ||
+        c == 0x0085 ||
+        c == 0x00a0 ||
+        c == 0x1680 ||
+        (c >= 0x2000 && c <= 0x200a) ||
+        (c >= 0x2028 && c <= 0x2029) ||
+        c == 0x202f ||
+        c == 0x205f ||
+        c == 0x3000;
+    if (!whitespace && c != 0x2b && c != 0x2d && c != 0x2e) return false;
+  }
+  return digit;
+}
+
+final _strictAutomaticBackupName = RegExp(
+  r'^backup-([0-9]{4})-([0-9]{2})-([0-9]{2})-([0-9]{2})\.([0-9]{2})\.([0-9]{2})\.colpkg$',
+);
+
+bool _isCanonicalAutomaticBackupName(String name) {
+  final m = _strictAutomaticBackupName.firstMatch(name);
+  if (m == null || m.end != name.length) return false;
+  final y = int.parse(m[1]!);
+  final month = int.parse(m[2]!);
+  final day = int.parse(m[3]!);
+  final h = int.parse(m[4]!);
+  final min = int.parse(m[5]!);
+  final sec = int.parse(m[6]!);
+  if (y < 1 || h > 23 || min > 59 || sec > 59) return false;
+  bool matches(DateTime d) =>
+      d.year == y &&
+      d.month == month &&
+      d.day == day &&
+      d.hour == h &&
+      d.minute == min &&
+      d.second == sec;
+  // UTC rejects normalized Gregorian dates, local rejects nonexistent DST
+  // times. Ambiguous folds are fine: only wall-time components are checked.
+  return matches(DateTime.utc(y, month, day, h, min, sec)) &&
+      matches(DateTime(y, month, day, h, min, sec));
+}
+
+Future<void> _checkAutomaticBackupDirectory(
+  String collectionLocation,
+  Directory backups,
+  Directory automatic,
+) async {
+  Never reject(String location) => throw FileSystemException(
+    'Automatic backup cleanup refused: unsafe backup entry or directory',
+    location,
+  );
+  Future<String> checkChildDirectory(Directory directory, String parent) async {
+    if (await FileSystemEntity.type(directory.path, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      reject(directory.path);
+    }
+    final resolved = await directory.resolveSymbolicLinks();
+    if (!path.equals(
+      resolved,
+      path.join(parent, path.basename(directory.path)),
+    )) {
+      reject(directory.path);
+    }
+    return resolved;
+  }
+
+  final profile = await Directory(path.dirname(collectionLocation))
+      .resolveSymbolicLinks();
+  final root = await checkChildDirectory(backups, profile);
+  final owned = await checkChildDirectory(automatic, root);
+  Future<FileStat> checkedFile(File file, String name) async {
+    if (!path.equals(
+          path.dirname(path.normalize(file.path)),
+          path.normalize(automatic.path),
+        ) ||
+        await FileSystemEntity.type(file.path, followLinks: false) !=
+            FileSystemEntityType.file) {
+      reject(file.path);
+    }
+    if (!path.equals(
+      await file.resolveSymbolicLinks(),
+      path.join(owned, name),
+    )) {
+      reject(file.path);
+    }
+    final stat = await file.stat();
+    if (stat.type != FileSystemEntityType.file ||
+        stat.size <= 0 ||
+        (!Platform.isWindows && (stat.mode & 0xf000) != 0x8000)) {
+      reject(file.path);
+    }
+    return stat;
+  }
+
+  // Full immediate census under the caller's exclusive Core collection
+  // lease. Never trust the filtered history list or the retention preview.
+  // This is a structural preflight, not a collection-package integrity or
+  // external filesystem race guarantee. A nonempty corrupt package may
+  // still satisfy it; no new retention policy/zero values are enabled.
+  await for (final entry in automatic.list(followLinks: false)) {
+    final name = path.basename(entry.path);
+    if (!_isPotentialCoreBackupName(name)) continue;
+    if (!_isCanonicalAutomaticBackupName(name) || entry is! File) {
+      reject(entry.path);
+    }
+    final file = File(entry.path);
+    final before = await checkedFile(file, name);
+    final reader = await file.open(mode: FileMode.read);
+    try {
+      if (await reader.length() != before.size ||
+          (await reader.read(1)).length != 1) {
+        reject(file.path);
+      }
+    } finally {
+      await reader.close();
+    }
+    final after = await checkedFile(file, name);
+    if (after.size != before.size || after.modified != before.modified) {
+      reject(file.path);
+    }
+  }
+  // Reject directory replacement detectable at census completion. The
+  // subsequent filename-based upstream RPC cannot exclude external writers.
+  if (!path.equals(await checkChildDirectory(backups, profile), root) ||
+      !path.equals(await checkChildDirectory(automatic, root), owned)) {
+    reject(automatic.path);
+  }
 }
 
 final _coreBackupName = RegExp(

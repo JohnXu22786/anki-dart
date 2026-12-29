@@ -447,7 +447,7 @@ VERIFIED 1 · IMPLEMENTED 322 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A22-08](areas/A22.md) | 导入显示偏好并预览兼容键 | PARTIAL |
 | [A22-09](areas/A22.md) | 配置卡片浏览器字体大小及媒体文件名显示 | IMPLEMENTED |
 | [A22-10](areas/A22.md) | 设置学习日切换、提前学习/折叠时间及复习时间限制 | PARTIAL |
-| [A22-11](areas/A22.md) | 管理自动备份频率/保留份数及本地备份清理 | PARTIAL |
+| [A22-11](areas/A22.md) | 管理自动备份频率/保留份数及本地备份清理（[#689](https://github.com/JohnXu22786/anki-dart/pull/689) 局部实际证据） | PARTIAL |
 | [A22-12](areas/A22.md) | 固定工具栏操作及配置用户槽位 | IMPLEMENTED |
 | [A22-13](areas/A22.md) | 复习器键盘快捷键与自定义工具栏按钮 | PARTIAL |
 | [A22-14](areas/A22.md) | 开发者调试与实验项 | PARTIAL |

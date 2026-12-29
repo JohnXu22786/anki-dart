@@ -106,6 +106,112 @@ final class _AnswerSiblingBuryInput {
   final int usn;
 }
 
+/// Exact savedFilters row snapshot. Absence differs from a stored JSON null;
+/// malformed data cannot authorize a rewrite of the collection preference.
+final class BrowserSavedSearchConfigSnapshot {
+  BrowserSavedSearchConfigSnapshot._(
+    this._owner,
+    Map<String, String> values,
+    this._raw,
+    this._usn,
+    this._mtimeSecs,
+  ) : values = Map.unmodifiable(values);
+
+  final Object _owner;
+  final Map<String, String> values;
+  final List<int>? _raw; // Present values must have SQLite storage class BLOB.
+  final int? _usn;
+  final Int64? _mtimeSecs;
+  bool get present => _raw != null;
+
+  bool sameAs(BrowserSavedSearchConfigSnapshot other) =>
+      identical(_owner, other._owner) &&
+      _usn == other._usn &&
+      _mtimeSecs == other._mtimeSecs &&
+      _sameSavedFilterBytes(_raw, other._raw);
+}
+
+enum BrowserSavedSearchConfigWrite { stale, unchanged, written, unconfirmed }
+
+bool _sameSavedFilterMap(Map<String, String> left, Map<String, String> right) =>
+    left.length == right.length &&
+    left.entries.every((entry) => right[entry.key] == entry.value);
+
+bool _sameSavedFilterBytes(List<int>? left, List<int>? right) {
+  if (left == null || right == null) return left == right;
+  if (left.length != right.length) return false;
+  for (var i = 0; i < left.length; i++) {
+    if (left[i] != right[i]) return false;
+  }
+  return true;
+}
+
+/// Parses only the persisted savedFilters object-of-strings grammar. Unlike
+/// jsonDecode of an entire object, this refuses duplicate decoded keys rather
+/// than silently discarding an earlier entry. JSON string escape semantics
+/// still come from the standard decoder; legal JSON whitespace is accepted.
+Map<String, String> _parseSavedFilterBlob(List<int> bytes) {
+  const error = FormatException('Invalid saved search config');
+  if (bytes.length >= 3 &&
+      bytes[0] == 0xef &&
+      bytes[1] == 0xbb &&
+      bytes[2] == 0xbf) {
+    throw error;
+  }
+  final source = utf8.decode(bytes);
+  var offset = 0;
+  void whitespace() {
+    while (offset < source.length &&
+        const [0x20, 0x09, 0x0a, 0x0d].contains(source.codeUnitAt(offset))) {
+      offset++;
+    }
+  }
+
+  bool take(int code) {
+    whitespace();
+    if (offset >= source.length || source.codeUnitAt(offset) != code) {
+      return false;
+    }
+    offset++;
+    return true;
+  }
+
+  String string() {
+    whitespace();
+    final start = offset;
+    if (offset >= source.length || source.codeUnitAt(offset++) != 0x22) {
+      throw error;
+    }
+    while (offset < source.length) {
+      final code = source.codeUnitAt(offset++);
+      if (code == 0x5c) {
+        if (offset >= source.length) throw error;
+        offset++;
+      } else if (code == 0x22) {
+        final decoded = jsonDecode(source.substring(start, offset));
+        if (decoded is! String) throw error;
+        return decoded;
+      }
+    }
+    throw error;
+  }
+
+  if (!take(0x7b)) throw error;
+  final values = <String, String>{};
+  if (!take(0x7d)) {
+    while (true) {
+      final key = string();
+      if (values.containsKey(key) || !take(0x3a)) throw error;
+      values[key] = string();
+      if (take(0x7d)) break;
+      if (!take(0x2c)) throw error;
+    }
+  }
+  whitespace();
+  if (offset != source.length) throw error;
+  return values;
+}
+
 /// Read-only result of computing FSRS parameters for one deck's assigned preset.
 final class FsrsCurrentPresetParametersResult {
   FsrsCurrentPresetParametersResult({
@@ -1910,6 +2016,118 @@ final class CollectionSqliteStorage
     ]);
     if (rows.isEmpty) return null;
     return _decodeJsonValue(rows.single['val']);
+  }
+
+  /// Reads the named Browser searches without conflating absent and malformed
+  /// config rows. Keeps the physical row receipt for a later exact comparison.
+  BrowserSavedSearchConfigSnapshot readBrowserSavedSearchConfig() {
+    final rows = _database.select(
+      "SELECT typeof(val) AS value_type, usn, mtime_secs, val "
+      "FROM config WHERE key = 'savedFilters'",
+    );
+    if (rows.isEmpty) {
+      return BrowserSavedSearchConfigSnapshot._(
+        this,
+        const {},
+        null,
+        null,
+        null,
+      );
+    }
+    final row = rows.single;
+    final raw = row['val'];
+    if (row['value_type'] != 'blob' || raw is! List<int>) {
+      throw const FormatException('Invalid saved search config storage class');
+    }
+    final bytes = List<int>.unmodifiable(raw);
+    return BrowserSavedSearchConfigSnapshot._(
+      this,
+      _parseSavedFilterBlob(bytes),
+      bytes,
+      (row['usn'] as num).toInt(),
+      _readInt64(row['mtime_secs']),
+    );
+  }
+
+  /// Compares and writes only savedFilters under the existing physical mutation
+  /// lock. The route/owner check runs in that lock immediately before the
+  /// single SQL write, not before a potentially queued write acquisition.
+  Future<BrowserSavedSearchConfigWrite> compareAndWriteBrowserSavedSearchConfig(
+    BrowserSavedSearchConfigSnapshot expected,
+    Map<String, String> values, {
+    required bool Function() isCurrent,
+  }) {
+    final intended = Map<String, String>.unmodifiable(values);
+    for (final entry in intended.entries) {
+      if (utf8.decode(utf8.encode('x${entry.key}')).substring(1) != entry.key ||
+          utf8.decode(utf8.encode('x${entry.value}')).substring(1) !=
+              entry.value) {
+        throw const FormatException('Invalid Unicode in saved search');
+      }
+    }
+    final encoded = jsonEncode(intended);
+    final intendedBytes = utf8.encode(encoded);
+    if (!_sameSavedFilterMap(_parseSavedFilterBlob(intendedBytes), intended)) {
+      throw const FormatException('Saved search encoding is not lossless');
+    }
+    return _withExternalCollectionMutation(() async {
+      if (!isCurrent() ||
+          !identical(expected._owner, this) ||
+          !_database.autocommit ||
+          !readBrowserSavedSearchConfig().sameAs(expected) ||
+          !isCurrent()) {
+        return BrowserSavedSearchConfigWrite.stale;
+      }
+      if (_sameSavedFilterMap(expected.values, intended)) {
+        return BrowserSavedSearchConfigWrite.unchanged;
+      }
+      // Lock out other SQLite connections between the final raw comparison
+      // and the write. There is no await while this transaction is open.
+      _database.execute('BEGIN IMMEDIATE');
+      var commitStarted = false;
+      try {
+        if (!isCurrent() ||
+            !readBrowserSavedSearchConfig().sameAs(expected) ||
+            !isCurrent()) {
+          _database.execute('ROLLBACK');
+          return BrowserSavedSearchConfigWrite.stale;
+        }
+        _writeConfigValueSync('savedFilters', encoded);
+        commitStarted = true;
+        _database.execute('COMMIT');
+      } on Object {
+        try {
+          if (_database.autocommit) {
+            // A failed COMMIT with no live transaction has no rollback proof.
+            if (commitStarted) return BrowserSavedSearchConfigWrite.unconfirmed;
+          } else {
+            _database.execute('ROLLBACK');
+            if (!_database.autocommit) {
+              return BrowserSavedSearchConfigWrite.unconfirmed;
+            }
+          }
+        } on Object {
+          return BrowserSavedSearchConfigWrite.unconfirmed;
+        }
+        // A rejected statement (including trigger side effects) was rolled
+        // back. Preserve its original exception and stack for the caller.
+        rethrow;
+      }
+      try {
+        discardExistingNoteUpdateUndoHistory();
+        await _flushIfAutocommit();
+        if (!isCurrent()) return BrowserSavedSearchConfigWrite.unconfirmed;
+        final readback = readBrowserSavedSearchConfig();
+        return _sameSavedFilterBytes(readback._raw, intendedBytes) &&
+                readback._usn == -1
+            ? BrowserSavedSearchConfigWrite.written
+            : BrowserSavedSearchConfigWrite.unconfirmed;
+      } on Object {
+        // COMMIT succeeded. A flush or readback failure cannot establish
+        // durable status and must not authorize a replay.
+        return BrowserSavedSearchConfigWrite.unconfirmed;
+      }
+    });
   }
 
   /// Reads Anki Core's collection-wide custom scheduling script verbatim.

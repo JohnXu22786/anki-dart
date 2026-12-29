@@ -1758,6 +1758,26 @@ void main() {
       find.byKey(const ValueKey('browser-saved-search-delete-Due')),
     );
     await tester.pumpAndSettle();
+    expect(controller.savedSearches, [
+      const BrowserSavedSearch(name: 'Due', query: 'is:due'),
+    ]);
+    expect(
+      find.byKey(const ValueKey('browser-saved-search-delete-confirm')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(controller.savedSearches, [
+      const BrowserSavedSearch(name: 'Due', query: 'is:due'),
+    ]);
+    await tester.tap(
+      find.byKey(const ValueKey('browser-saved-search-delete-Due')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('browser-saved-search-delete-confirm')),
+    );
+    await tester.pumpAndSettle();
 
     expect(controller.savedSearches, isEmpty);
     expect(find.text('No saved searches'), findsOneWidget);
@@ -1817,9 +1837,10 @@ void main() {
       find.byKey(const ValueKey('browser-saved-search-name')),
       'Biology',
     );
-    await tester.tap(
-      find.byKey(const ValueKey('browser-saved-search-confirm')),
-    );
+    await tester.pump();
+    final confirm = find.byKey(const ValueKey('browser-saved-search-confirm'));
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
 
     expect(controller.savedSearches, [

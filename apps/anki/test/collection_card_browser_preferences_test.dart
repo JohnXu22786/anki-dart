@@ -26,6 +26,7 @@ import 'package:anki_backend_models/anki_backend_models.dart';
 void main() {
   late io.Directory directory;
   late CollectionRuntime runtime;
+  late sqlite.Database ownedDatabase;
   late SharedPreferencesAsync preferences;
 
   setUp(() async {
@@ -35,8 +36,9 @@ void main() {
     directory = await io.Directory.systemTemp.createTemp('anki-browser-prefs-');
     runtime = CollectionRuntime(
       locationForProfile: (_) async => '${directory.path}/collection.anki2',
-      createDriver: () async =>
-          CollectionSqliteDriver(openDatabase: sqlite.sqlite3.open),
+      createDriver: () async => CollectionSqliteDriver(
+        openDatabase: (path) => ownedDatabase = sqlite.sqlite3.open(path),
+      ),
     );
     await runtime.openOrCreate(
       ProfileId.defaultId,
@@ -809,6 +811,26 @@ void main() {
     },
   );
 
+  List<List<Object?>> savedSearchRows(sqlite.Database db) => db
+      .select(
+        "SELECT key, typeof(val), hex(val), usn, mtime_secs FROM config "
+        "WHERE key IN ('savedFilters', 'savedFilterTestSentinel') ORDER BY key",
+      )
+      .map((row) => row.values.toList())
+      .toList();
+
+  List<List<Object?>> coldSavedSearchRows() {
+    final db = sqlite.sqlite3.open(
+      '${directory.path}/collection.anki2',
+      mode: sqlite.OpenMode.readOnly,
+    );
+    try {
+      return savedSearchRows(db);
+    } finally {
+      db.close();
+    }
+  }
+
   test('malformed saved-search config loads empty and missing delete does not write', () async {
     await runtime.storage!.writeCollectionConfig('savedFilters', ['bad']);
     final controller = CollectionCardBrowserController(
@@ -816,11 +838,28 @@ void main() {
       preferences: preferences,
     );
 
+    final before = savedSearchRows(ownedDatabase);
+    expect(before.single.first, 'savedFilters');
     expect(await controller.loadSavedSearches(), isEmpty);
     final (deleted, values) = await controller.deleteSavedSearch('missing');
     expect(deleted, isFalse);
     expect(values, isEmpty);
     expect(runtime.storage!.readCollectionConfig('savedFilters'), ['bad']);
+    final snapshot = await controller.load();
+    final admission = controller.captureSavedSearches(snapshot)!;
+    await expectLater(
+      admission.read(admission.isCurrent),
+      throwsA(isA<FormatException>()),
+    );
+    await expectLater(
+      controller.addSavedSearch(
+        const BrowserSavedSearch(name: 'A', query: 'q'),
+      ),
+      throwsA(isA<FormatException>()),
+    );
+    expect(savedSearchRows(ownedDatabase), before);
+    await runtime.close();
+    expect(coldSavedSearchRows(), before);
   });
 
   test('saved search deletion removes only an exact matching name', () async {
@@ -870,6 +909,77 @@ void main() {
       throwsA(isA<sqlite.SqliteException>()),
     );
     expect(runtime.storage!.readCollectionConfig('savedFilters'), isNull);
+  });
+
+  test(
+    'saved search statement failure rolls back trigger side effects',
+    () async {
+      await runtime.close();
+      final db = sqlite.sqlite3.open('${directory.path}/collection.anki2');
+      try {
+        db.execute("""
+        CREATE TRIGGER fail_after_saved_filters AFTER INSERT ON config
+        WHEN NEW.key = 'savedFilters' BEGIN
+          INSERT INTO config (key, usn, mtime_secs, val)
+            VALUES ('savedFilterTestSentinel', -1, 42, X'31');
+          SELECT RAISE(FAIL, 'saved search statement failed');
+        END
+      """);
+      } finally {
+        db.close();
+      }
+      await runtime.openOrCreate(
+        ProfileId.defaultId,
+        callbacks: (storage) =>
+            appCollectionOpenCallbacks(storage, AppLocalizationsEn()),
+      );
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: preferences,
+      );
+      final before = savedSearchRows(ownedDatabase);
+      await expectLater(
+        controller.addSavedSearch(
+          const BrowserSavedSearch(name: 'A', query: 'q'),
+        ),
+        throwsA(isA<sqlite.SqliteException>()),
+      );
+      expect(savedSearchRows(ownedDatabase), before);
+      await runtime.close();
+      expect(coldSavedSearchRows(), before);
+    },
+  );
+
+  test('saved search CAS does not end a caller-owned transaction', () async {
+    final storage = runtime.storage!;
+    final before = savedSearchRows(ownedDatabase);
+    final receipt = storage.readBrowserSavedSearchConfig();
+    await storage.executeBatch('BEGIN IMMEDIATE');
+    try {
+      await storage.executeBatch(
+        "INSERT INTO config (key, usn, mtime_secs, val) "
+        "VALUES ('savedFilterTestSentinel', -1, 42, X'31')",
+      );
+      final result = await storage.compareAndWriteBrowserSavedSearchConfig(
+        receipt,
+        {'A': 'q'},
+        isCurrent: () => true,
+      );
+      expect(result, BrowserSavedSearchConfigWrite.stale);
+      expect(storage.readCollectionConfig('savedFilterTestSentinel'), 1);
+      expect(storage.readBrowserSavedSearchConfig().sameAs(receipt), isTrue);
+      expect(
+        savedSearchRows(ownedDatabase)
+            .where((row) => row.first == 'savedFilters'),
+        before,
+      );
+    } finally {
+      await storage.executeBatch('ROLLBACK');
+    }
+    expect(storage.readCollectionConfig('savedFilterTestSentinel'), isNull);
+    expect(savedSearchRows(ownedDatabase), before);
+    await runtime.close();
+    expect(coldSavedSearchRows(), before);
   });
 
   test(

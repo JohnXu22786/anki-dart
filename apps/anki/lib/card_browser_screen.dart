@@ -12,6 +12,7 @@ import 'package:anki_collection_sqlite/anki_collection_sqlite.dart' show UnsafeC
 import 'package:anki_dart/anki_dart.dart';
 import 'package:anki_search_parser/anki_search_parser.dart' as search;
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -249,6 +250,57 @@ abstract interface class CardBrowserDeletePreviewController {
   );
 }
 
+/// One immutable read of named searches. Mutations and verification are
+/// bound to the same physical/config receipt, not a later collection.
+final class BrowserSavedSearchView {
+  BrowserSavedSearchView({
+    required Iterable<BrowserSavedSearch> entries,
+    required this.verify,
+    required this.add,
+    required this.remove,
+  }) : entries = List.unmodifiable(entries);
+
+  final List<BrowserSavedSearch> entries;
+  final Future<void> Function(bool Function() current) verify;
+  final Future<(bool, List<BrowserSavedSearch>)> Function(
+    BrowserSavedSearch search,
+    bool Function() current,
+  )
+  add;
+  final Future<(bool, List<BrowserSavedSearch>)> Function(
+    String name,
+    bool Function() current,
+  )
+  remove;
+}
+
+final class BrowserSavedSearchAdmission {
+  const BrowserSavedSearchAdmission({
+    required this.isCurrent,
+    required this.collectionCurrent,
+    required this.read,
+  });
+  final bool Function() isCurrent;
+  final bool Function() collectionCurrent;
+  final Future<BrowserSavedSearchView> Function(bool Function() current) read;
+}
+
+final class _SavedSearchRecovery {
+  const _SavedSearchRecovery(this.controller, this.collectionCurrent);
+  final CardBrowserController controller;
+  final bool Function() collectionCurrent;
+}
+
+final class BrowserSavedSearchPersistenceUnconfirmed implements Exception {
+  const BrowserSavedSearchPersistenceUnconfirmed();
+}
+
+abstract interface class CardBrowserSavedSearchController {
+  BrowserSavedSearchAdmission? captureSavedSearches(
+    CardBrowserSnapshot snapshot,
+  );
+}
+
 /// Backend and navigation boundary for the cross-platform Card Browser.
 ///
 /// Implementations execute query/search, collection IO, sort persistence,
@@ -473,6 +525,10 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
   _BrowserLoadState _loadState = _BrowserLoadState.loading;
   int _requestGeneration = 0;
   int _searchHistoryIntent = 0;
+  Object? _savedSearchFlow;
+  Object _savedSearchAttachment = Object();
+  ModalRoute<dynamic>? _savedSearchRoute;
+  _SavedSearchRecovery? _savedSearchRecovery;
   double _resultsScrollOffset = 0;
   bool? _lastWideLayout;
   bool? _lastShortResultsLayout;
@@ -511,6 +567,21 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     if (!mounted) return;
     setState(() => _searchFocused = _searchFocusNode.hasFocus);
     if (_searchFocused) _refreshSearchHistory();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Keep the actual ModalRoute identity current without querying an
+    // inherited widget from an asynchronous storage admission callback.
+    _savedSearchRoute = ModalRoute.of(context);
+  }
+
+  @override
+  void deactivate() {
+    _savedSearchRoute = null;
+    _savedSearchAttachment = Object();
+    super.deactivate();
   }
 
   @override
@@ -1399,44 +1470,292 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     }
   }
 
+  BrowserSavedSearchAdmission _legacySavedSearchAdmission(
+    CardBrowserController controller,
+    bool Function() current,
+    bool Function() collectionCurrent,
+  ) => BrowserSavedSearchAdmission(
+    isCurrent: current,
+    collectionCurrent: collectionCurrent,
+    read: (uiCurrent) async {
+      void requireCurrent() {
+        if (!uiCurrent()) throw StateError('Saved search route changed');
+      }
+
+      requireCurrent();
+      final entries = List<BrowserSavedSearch>.unmodifiable(
+        await controller.loadSavedSearches(),
+      );
+      requireCurrent();
+      Future<void> verify(bool Function() verifyCurrent) async {
+        if (!verifyCurrent()) throw StateError('Saved search route changed');
+        final actual = await controller.loadSavedSearches();
+        if (!verifyCurrent() || !listEquals(entries, actual)) {
+          throw StateError('Saved searches changed; reopen the list');
+        }
+      }
+
+      return BrowserSavedSearchView(
+        entries: entries,
+        verify: verify,
+        add: (search, verifyCurrent) async {
+          await verify(verifyCurrent);
+          if (!verifyCurrent()) throw StateError('Saved search route changed');
+          return controller.addSavedSearch(search);
+        },
+        remove: (name, verifyCurrent) async {
+          await verify(verifyCurrent);
+          if (!verifyCurrent()) throw StateError('Saved search route changed');
+          return controller.deleteSavedSearch(name);
+        },
+      );
+    },
+  );
+
+  Future<void> _withSavedSearchFlow(
+    Future<void> Function(
+      BrowserSavedSearchAdmission admission,
+      bool Function() current,
+      bool Function() actionCurrent,
+    )
+    work, {
+    bool allowRecovery = false,
+  }) async {
+    if (_savedSearchFlow != null ||
+        _snapshot == null ||
+        _loadState != _BrowserLoadState.loaded) {
+      return;
+    }
+    final token = Object();
+    final controller = widget.controller;
+    final attachment = _savedSearchAttachment;
+    final snapshot = _snapshot!;
+    final generation = _requestGeneration;
+    final initialQuery = _searchController.text;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    _savedSearchRoute = route;
+    final outstanding = _savedSearchRecovery;
+    if (outstanding != null &&
+        (!identical(outstanding.controller, controller) ||
+            !outstanding.collectionCurrent())) {
+      _savedSearchRecovery = null;
+    }
+    final recovery = _savedSearchRecovery;
+    if (recovery != null && !allowRecovery) {
+      _showActionError(const BrowserSavedSearchPersistenceUnconfirmed());
+      return;
+    }
+    _savedSearchFlow = token;
+    bool collectionViewCurrent() =>
+        mounted &&
+        identical(_savedSearchAttachment, attachment) &&
+        identical(widget.controller, controller);
+    bool sameView() =>
+        collectionViewCurrent() &&
+        identical(_savedSearchFlow, token) &&
+        identical(_savedSearchRoute, route) &&
+        identical(_snapshot, snapshot) &&
+        generation == _requestGeneration &&
+        _searchController.text == initialQuery &&
+        route.isActive;
+
+    try {
+      final admission = controller is CardBrowserSavedSearchController
+          ? (controller as CardBrowserSavedSearchController)
+                .captureSavedSearches(snapshot)
+          : _legacySavedSearchAdmission(
+              controller,
+              sameView,
+              collectionViewCurrent,
+            );
+      if (admission == null || !admission.isCurrent()) {
+        if (sameView()) {
+          _showActionError(StateError('Saved searches unavailable'));
+        }
+        return;
+      }
+      bool current() => sameView() && admission.isCurrent();
+      bool actionCurrent() => current() && route.isCurrent;
+      await _runAction(() async {
+        try {
+          if (recovery != null) {
+            await _readbackSavedSearches(
+              admission,
+              recovery,
+              current,
+              actionCurrent,
+            );
+          } else {
+            await work(admission, current, actionCurrent);
+          }
+        } on BrowserSavedSearchPersistenceUnconfirmed {
+          if (mounted &&
+              identical(widget.controller, controller) &&
+              admission.collectionCurrent()) {
+            _savedSearchRecovery = _SavedSearchRecovery(
+              controller,
+              admission.collectionCurrent,
+            );
+          }
+          rethrow;
+        }
+      }, isCurrent: actionCurrent);
+    } finally {
+      if (identical(_savedSearchFlow, token)) _savedSearchFlow = null;
+    }
+  }
+
+  /// A failed response may have committed. The same mounted collection first
+  /// needs an explicit fresh readback; this list cannot dispatch changes.
+  Future<void> _readbackSavedSearches(
+    BrowserSavedSearchAdmission admission,
+    _SavedSearchRecovery recovery,
+    bool Function() current,
+    bool Function() actionCurrent,
+  ) async {
+    final view = await admission.read(actionCurrent);
+    if (!actionCurrent()) return;
+    final inspected = await _savedSearchDialog<bool>(current, (
+      dialogContext,
+      complete,
+      cancel,
+    ) {
+      final strings = AppLocalizations.of(dialogContext)!;
+      return AlertDialog(
+        title: Text(strings.browserSavedSearches),
+        scrollable: true,
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Review the current saved searches, then close this list before making changes.',
+              ),
+              if (view.entries.isEmpty) Text(strings.browserNoSavedSearches),
+              for (final search in view.entries)
+                ListTile(
+                  title: Text(search.name),
+                  subtitle: Text(search.query),
+                  trailing: IconButton(
+                    key: ValueKey('browser-saved-search-delete-${search.name}'),
+                    onPressed: null,
+                    tooltip: strings.browserDelete,
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: cancel, child: Text(strings.cancel)),
+          TextButton(
+            onPressed: () => complete(true),
+            child: Text(strings.close),
+          ),
+        ],
+      );
+    });
+    if (inspected != true || !actionCurrent()) return;
+    await view.verify(actionCurrent);
+    if (!mounted ||
+        !actionCurrent() ||
+        !identical(_savedSearchRecovery, recovery)) {
+      return;
+    }
+    _savedSearchRecovery = null;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Saved searches checked. You can now make changes.'),
+      ),
+    );
+  }
+
+  /// An owned route carries the exact choice back to the originating flow;
+  /// the dialog callback never dispatches against a rebuilt controller.
+  Future<T?> _savedSearchDialog<T>(
+    bool Function() current,
+    Widget Function(BuildContext, void Function(T?), VoidCallback) build,
+  ) async {
+    if (!mounted || !current()) return null;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    late final DialogRoute<T> dialog;
+    void complete(T? value) {
+      if (identical(dialog.navigator, navigator) && dialog.isCurrent) {
+        navigator.pop<T>(current() ? value : null);
+      }
+    }
+
+    void cancel() {
+      if (identical(dialog.navigator, navigator) && dialog.isCurrent) {
+        navigator.pop<T>();
+      }
+    }
+
+    dialog = DialogRoute<T>(
+      context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      builder: (dialogContext) => build(dialogContext, complete, cancel),
+    );
+    final selected = await navigator.push<T>(dialog);
+    await dialog.completed;
+    return selected;
+  }
+
   Future<void> _saveSearch() async {
     final query = browserSaveSearchPromptQuery(_searchController.text);
     if (query == null) return;
-    final nameController = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppLocalizations.of(context)!.browserSaveSearch),
-        content: TextField(
-          key: const ValueKey('browser-saved-search-name'),
-          controller: nameController,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: AppLocalizations.of(context)!.browserSavedSearchName,
-          ),
-          onSubmitted: (value) => Navigator.pop(context, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(AppLocalizations.of(context)!.cancel),
-          ),
-          FilledButton(
-            key: const ValueKey('browser-saved-search-confirm'),
-            onPressed: () => Navigator.pop(context, nameController.text),
-            child: Text(AppLocalizations.of(context)!.save),
-          ),
-        ],
-      ),
-    );
-    await WidgetsBinding.instance.endOfFrame;
-    nameController.dispose();
-    if (!mounted || name == null) return;
-    await _runAction(() async {
-      final (added, _) = await widget.controller.addSavedSearch(
+    await _withSavedSearchFlow((admission, current, actionCurrent) async {
+      final view = await admission.read(actionCurrent);
+      if (!actionCurrent()) return;
+      final nameController = TextEditingController();
+      String? name;
+      try {
+        name = await _savedSearchDialog<String>(current, (
+          dialogContext,
+          complete,
+          cancel,
+        ) {
+          final strings = AppLocalizations.of(dialogContext)!;
+          return AlertDialog(
+            title: Text(strings.browserSaveSearch),
+            content: TextField(
+              key: const ValueKey('browser-saved-search-name'),
+              controller: nameController,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: strings.browserSavedSearchName,
+              ),
+              onSubmitted: (value) {
+                if (value.isNotEmpty) complete(value);
+              },
+            ),
+            actions: [
+              TextButton(onPressed: cancel, child: Text(strings.cancel)),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: nameController,
+                builder: (_, value, _) => FilledButton(
+                  key: const ValueKey('browser-saved-search-confirm'),
+                  onPressed: value.text.isEmpty
+                      ? null
+                      : () => complete(value.text),
+                  child: Text(strings.save),
+                ),
+              ),
+            ],
+          );
+        });
+      } finally {
+        nameController.dispose();
+      }
+      if (name == null || name.isEmpty || !actionCurrent()) return;
+      final (added, _) = await view.add(
         BrowserSavedSearch(name: name, query: query),
+        actionCurrent,
       );
-      if (!added && mounted) {
+      if (!mounted || !actionCurrent()) return;
+      if (!added) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -1448,108 +1767,134 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     });
   }
 
-  Future<void> _showSavedSearches() async {
-    await _runAction(() async {
-      final searches = await widget.controller.loadSavedSearches();
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(AppLocalizations.of(dialogContext)!.browserSavedSearches),
-          content: SizedBox(
-            width: 480,
-            child: searches.isEmpty
-                ? Text(
-                    AppLocalizations.of(dialogContext)!.browserNoSavedSearches,
-                  )
-                : SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final search in searches)
-                          ListTile(
-                            key: ValueKey(
-                              'browser-saved-search-${search.name}',
+  Future<void> _showSavedSearches() => _withSavedSearchFlow((
+    admission,
+    current,
+    actionCurrent,
+  ) async {
+    while (actionCurrent()) {
+      final view = await admission.read(actionCurrent);
+      if (!actionCurrent()) return;
+      final selection = await _savedSearchDialog<(String, BrowserSavedSearch)>(
+        current,
+        (dialogContext, complete, cancel) {
+          final strings = AppLocalizations.of(dialogContext)!;
+          return AlertDialog(
+            title: Text(strings.browserSavedSearches),
+            content: SizedBox(
+              width: 480,
+              child: view.entries.isEmpty
+                  ? Text(strings.browserNoSavedSearches)
+                  : SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final search in view.entries)
+                            ListTile(
+                              key: ValueKey(
+                                'browser-saved-search-${search.name}',
+                              ),
+                              title: Text(search.name),
+                              subtitle: Text(search.query),
+                              trailing: Wrap(
+                                spacing: 4,
+                                children: [
+                                  IconButton(
+                                    key: ValueKey(
+                                      'browser-saved-search-submit-${search.name}',
+                                    ),
+                                    tooltip: strings.browserSubmitSavedSearch,
+                                    onPressed: () =>
+                                        complete(('submit', search)),
+                                    icon: Icon(
+                                      Icons.search,
+                                      semanticLabel:
+                                          strings.browserSubmitSavedSearch,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    key: ValueKey(
+                                      'browser-saved-search-apply-${search.name}',
+                                    ),
+                                    tooltip: strings.browserApplySavedSearch,
+                                    onPressed: () =>
+                                        complete(('apply', search)),
+                                    icon: Icon(
+                                      Icons.edit_outlined,
+                                      semanticLabel:
+                                          strings.browserApplySavedSearch,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    key: ValueKey(
+                                      'browser-saved-search-delete-${search.name}',
+                                    ),
+                                    tooltip: strings.browserDelete,
+                                    onPressed: () =>
+                                        complete(('delete', search)),
+                                    icon: Icon(
+                                      Icons.delete_outline,
+                                      semanticLabel: strings.browserDelete,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            title: Text(search.name),
-                            subtitle: Text(search.query),
-                            trailing: Wrap(
-                              spacing: 4,
-                              children: [
-                                IconButton(
-                                  key: ValueKey(
-                                    'browser-saved-search-submit-${search.name}',
-                                  ),
-                                  tooltip: AppLocalizations.of(dialogContext)!
-                                      .browserSubmitSavedSearch,
-                                  onPressed: () {
-                                    Navigator.pop(dialogContext);
-                                    _searchController.text = search.query;
-                                    _search(search.query);
-                                  },
-                                  icon: Icon(
-                                    Icons.search,
-                                    semanticLabel: AppLocalizations.of(
-                                      dialogContext,
-                                    )!.browserSubmitSavedSearch,
-                                  ),
-                                ),
-                                IconButton(
-                                  key: ValueKey(
-                                    'browser-saved-search-apply-${search.name}',
-                                  ),
-                                  tooltip: AppLocalizations.of(dialogContext)!
-                                      .browserApplySavedSearch,
-                                  onPressed: () {
-                                    Navigator.pop(dialogContext);
-                                    _searchController.text = '${search.query} ';
-                                  },
-                                  icon: Icon(
-                                    Icons.edit_outlined,
-                                    semanticLabel: AppLocalizations.of(
-                                      dialogContext,
-                                    )!.browserApplySavedSearch,
-                                  ),
-                                ),
-                                IconButton(
-                                  key: ValueKey(
-                                    'browser-saved-search-delete-${search.name}',
-                                  ),
-                                  tooltip: AppLocalizations.of(dialogContext)!
-                                      .browserDelete,
-                                  onPressed: () => _runAction(() async {
-                                    await widget.controller.deleteSavedSearch(
-                                      search.name,
-                                    );
-                                    if (dialogContext.mounted) {
-                                      Navigator.pop(dialogContext);
-                                    }
-                                    await _showSavedSearches();
-                                  }),
-                                  icon: Icon(
-                                    Icons.delete_outline,
-                                    semanticLabel: AppLocalizations.of(
-                                      dialogContext,
-                                    )!.browserDelete,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+            ),
+            actions: [
+              TextButton(onPressed: cancel, child: Text(strings.close)),
+            ],
+          );
+        },
+      );
+      if (selection == null || !actionCurrent()) return;
+      final (action, search) = selection;
+      if (action != 'delete') {
+        await view.verify(actionCurrent);
+        if (!actionCurrent()) return;
+        if (action == 'submit') {
+          _searchController.text = search.query;
+          await _search(search.query);
+        } else {
+          _searchController.text = '${search.query} ';
+        }
+        return;
+      }
+      // Confirm the exact named entry, not merely the number of searches.
+      // Cancel returns to a freshly read list of the same collection.
+      await view.verify(actionCurrent);
+      if (!actionCurrent()) return;
+      final confirmed = await _savedSearchDialog<bool>(current, (
+        dialogContext,
+        complete,
+        cancel,
+      ) {
+        final strings = AppLocalizations.of(dialogContext)!;
+        return AlertDialog(
+          title: Text(strings.browserDelete),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [Text(search.name), Text(search.query)],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(AppLocalizations.of(dialogContext)!.close),
+            TextButton(onPressed: cancel, child: Text(strings.cancel)),
+            FilledButton(
+              key: const ValueKey('browser-saved-search-delete-confirm'),
+              onPressed: () => complete(true),
+              child: Text(strings.browserDelete),
             ),
           ],
-        ),
-      );
-    });
-  }
+        );
+      });
+      if (!actionCurrent()) return;
+      if (confirmed != true) continue;
+      await view.remove(search.name, actionCurrent);
+    }
+  }, allowRecovery: true);
 
   void _toggleRow(BrowserRowId rowId) {
     if (_loadState != _BrowserLoadState.loaded) return;
@@ -2718,13 +3063,12 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          switch (error) {
-            IncompatibleNoteTypes() => error.message,
-            UnsafeClozeConversion() => error.message,
-            _ => AppLocalizations.of(context)!.browserActionFailed,
-          },
-        ),
+        content: Text(switch (error) {
+          IncompatibleNoteTypes() => error.message,
+          UnsafeClozeConversion() => error.message,
+          BrowserSavedSearchPersistenceUnconfirmed() => 'The saved search change could not be confirmed. Reopen saved searches before making another change.',
+          _ => AppLocalizations.of(context)!.browserActionFailed,
+        }),
       ),
     );
   }

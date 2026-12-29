@@ -68,6 +68,12 @@ typedef _SavedSearchConfigState = ({
   BrowserSavedSearchConfigSnapshot? local,
 });
 
+// Only an invalid savedFilters value is absent from the legacy read-only view.
+// Transport, owner, and collection-wide decode errors must remain visible.
+final class _MalformedSavedSearchConfig extends FormatException {
+  const _MalformedSavedSearchConfig(super.message);
+}
+
 /// Collection-backed Card Browser for the active profile.
 ///
 /// It implements source-compatible card/note search and SQL sorting for the
@@ -1387,10 +1393,23 @@ final class CollectionCardBrowserController
       _savedSearchAdmission() ??
       (throw StateError('Saved search collection unavailable'));
 
+  Future<BrowserSavedSearchView?> _readLegacySavedSearches(
+    BrowserSavedSearchAdmission admission,
+  ) async {
+    try {
+      return await admission.read(admission.isCurrent);
+    } on _MalformedSavedSearchConfig {
+      if (!admission.isCurrent()) {
+        throw StateError('Saved search collection changed');
+      }
+      return null;
+    }
+  }
+
   @override
   Future<List<BrowserSavedSearch>> loadSavedSearches() async {
     final admission = _requireSavedSearchAdmission();
-    return (await admission.read(admission.isCurrent)).entries;
+    return (await _readLegacySavedSearches(admission))?.entries ?? const [];
   }
 
   @override
@@ -1407,7 +1426,8 @@ final class CollectionCardBrowserController
     String name,
   ) async {
     final admission = _requireSavedSearchAdmission();
-    final view = await admission.read(admission.isCurrent);
+    final view = await _readLegacySavedSearches(admission);
+    if (view == null) return (false, const <BrowserSavedSearch>[]);
     return view.remove(name, admission.isCurrent);
   }
 
@@ -1422,7 +1442,12 @@ final class CollectionCardBrowserController
     CollectionSqliteStorage? local,
   ) async {
     if (local != null) {
-      final snapshot = local.readBrowserSavedSearchConfig();
+      final BrowserSavedSearchConfigSnapshot snapshot;
+      try {
+        snapshot = local.readBrowserSavedSearchConfig();
+      } on FormatException catch (error) {
+        throw _MalformedSavedSearchConfig(error.message);
+      }
       return (
         values: snapshot.values,
         present: snapshot.present,
@@ -1444,7 +1469,9 @@ final class CollectionCardBrowserController
         raw.entries.any(
           (entry) => entry.key is! String || entry.value is! String,
         )) {
-      throw const FormatException('Invalid saved search config map');
+      throw const _MalformedSavedSearchConfig(
+        'Invalid saved search config map',
+      );
     }
     return (
       values: Map<String, String>.unmodifiable(Map<String, String>.from(raw)),

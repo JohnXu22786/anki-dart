@@ -213,9 +213,16 @@ Map<String, List<int>> _media(io.Directory dir) => {
     file.uri.pathSegments.last: file.readAsBytesSync(),
 };
 
+Object? _column(Map<String, Object?> row, String lowerName) => row.entries
+    .singleWhere((entry) => entry.key.toLowerCase() == lowerName)
+    .value;
+
+bool _isSavedFilters(Map<String, Object?> row) =>
+    _column(row, 'key') == 'savedFilters';
+
 List<String> _withoutSavedFilters(List<String> configRows) => [
   for (final row in configRows)
-    if ((jsonDecode(row) as Map)['key'] != 'savedFilters') row,
+    if (!_isSavedFilters(jsonDecode(row) as Map<String, Object?>)) row,
 ];
 
 void _assertOnlySavedFilters(
@@ -432,9 +439,15 @@ void main() {
           expect(tester.widget<FilledButton>(nameConfirm).onPressed, isNull);
         }
 
+        Future<void> enterName(String name) async {
+          await tester.enterText(nameField, name);
+          await tester.pump();
+          expect(tester.widget<FilledButton>(nameConfirm).onPressed, isNotNull);
+        }
+
         Future<void> save(String name, String query) async {
           await nameDialog(query);
-          await tester.enterText(nameField, name);
+          await enterName(name);
           await h.tap('save named query', nameConfirm);
           await h.until(
             'name dialog closed',
@@ -750,7 +763,7 @@ void main() {
           // A same-owner real Browser refresh supersedes the originally
           // displayed snapshot even when the collection itself is unchanged.
           await nameDialog(q1);
-          await tester.enterText(nameField, 'Old refreshed view');
+          await enterName('Old refreshed view');
           await h.real('actual same-owner Browser refresh', controller.load);
           final beforeRefreshOld = writes();
           await h.tap('obsolete snapshot confirm', nameConfirm);
@@ -764,7 +777,7 @@ void main() {
           await waitMap(expectedA);
 
           await nameDialog(q1);
-          await tester.enterText(nameField, 'Old same-profile');
+          await enterName('Old same-profile');
           final sameBefore = writes();
           final backendBefore = runtime.coreBackend;
           final storageBefore = runtime.storage;
@@ -802,7 +815,7 @@ void main() {
             await h.action('reopen for genuine export', () => open(a));
             await mount(source.cards);
             await nameDialog(q1);
-            await tester.enterText(nameField, 'Old consuming export');
+            await enterName('Old consuming export');
             final epoch = runtime.coreAdvisoryEpoch;
             final lifecycle = runtime.pendingCollectionLifecycle;
             final oldBackend = runtime.coreBackend;
@@ -839,7 +852,7 @@ void main() {
           // The mutation genuinely wrote once, but its response/flush was lost.
           // The UI must not replay it or certify persistence without readback.
           await nameDialog(q1);
-          await tester.enterText(nameField, 'Unconfirmed');
+          await enterName('Unconfirmed');
           final beforeUnconfirmed = writes();
           if (core) {
             (runtime.coreBackend! as _SavedFilterTrace)
@@ -943,7 +956,7 @@ void main() {
           // but a real same-profile owner epoch replacement followed by a
           // visible fresh Browser search must not inherit that old block.
           await nameDialog(q1);
-          await tester.enterText(nameField, 'Old epoch uncertainty');
+          await enterName('Old epoch uncertainty');
           if (core) {
             (runtime.coreBackend! as _SavedFilterTrace)
                     .loseNextSavedFilterResponse =
@@ -1001,7 +1014,7 @@ void main() {
           // Hold a real profile transition while an old A dialog is visible.
           // Attach its handled receipt at admission, and release on all paths.
           await nameDialog(q2);
-          await tester.enterText(nameField, 'Old profile A');
+          await enterName('Old profile A');
           final entered = Completer<void>();
           final release = Completer<void>();
           Future<void>? switchReceipt;
@@ -1328,10 +1341,10 @@ void main() {
           await h.action('final close A', runtime.close);
           final afterAll = _physical(path(a));
           final finalConfig = afterAll['config']!
-              .map((row) => jsonDecode(row) as Map)
-              .singleWhere((row) => row['key'] == 'savedFilters');
+              .map((row) => jsonDecode(row) as Map<String, Object?>)
+              .singleWhere(_isSavedFilters);
           final finalValues = jsonDecode(
-            utf8.decode(List<int>.from(finalConfig['val'] as List)),
+            utf8.decode(List<int>.from(_column(finalConfig, 'val') as List)),
           ) as Map;
           expect(finalValues['Unconfirmed'], q1);
           expect(finalValues.containsKey('Old profile A'), isFalse);

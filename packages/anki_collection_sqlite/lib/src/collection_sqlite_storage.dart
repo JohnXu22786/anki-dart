@@ -2081,8 +2081,39 @@ final class CollectionSqliteStorage
       if (_sameSavedFilterMap(expected.values, intended)) {
         return BrowserSavedSearchConfigWrite.unchanged;
       }
+      // Lock out other SQLite connections between the final raw comparison
+      // and the write. There is no await while this transaction is open.
+      _database.execute('BEGIN IMMEDIATE');
+      var commitStarted = false;
       try {
+        if (!isCurrent() ||
+            !readBrowserSavedSearchConfig().sameAs(expected) ||
+            !isCurrent()) {
+          _database.execute('ROLLBACK');
+          return BrowserSavedSearchConfigWrite.stale;
+        }
         _writeConfigValueSync('savedFilters', encoded);
+        commitStarted = true;
+        _database.execute('COMMIT');
+      } on Object {
+        try {
+          if (_database.autocommit) {
+            // A failed COMMIT with no live transaction has no rollback proof.
+            if (commitStarted) return BrowserSavedSearchConfigWrite.unconfirmed;
+          } else {
+            _database.execute('ROLLBACK');
+            if (!_database.autocommit) {
+              return BrowserSavedSearchConfigWrite.unconfirmed;
+            }
+          }
+        } on Object {
+          return BrowserSavedSearchConfigWrite.unconfirmed;
+        }
+        // A rejected statement (including trigger side effects) was rolled
+        // back. Preserve its original exception and stack for the caller.
+        rethrow;
+      }
+      try {
         discardExistingNoteUpdateUndoHistory();
         await _flushIfAutocommit();
         if (!isCurrent()) return BrowserSavedSearchConfigWrite.unconfirmed;
@@ -2092,8 +2123,8 @@ final class CollectionSqliteStorage
             ? BrowserSavedSearchConfigWrite.written
             : BrowserSavedSearchConfigWrite.unconfirmed;
       } on Object {
-        // The synchronous write or its flush may have committed. Never replay
-        // this receipt or promise rollback when persistence is uncertain.
+        // COMMIT succeeded. A flush or readback failure cannot establish
+        // durable status and must not authorize a replay.
         return BrowserSavedSearchConfigWrite.unconfirmed;
       }
     });

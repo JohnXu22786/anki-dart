@@ -1837,9 +1837,10 @@ void main() {
       find.byKey(const ValueKey('browser-saved-search-name')),
       'Biology',
     );
-    await tester.tap(
-      find.byKey(const ValueKey('browser-saved-search-confirm')),
-    );
+    await tester.pump();
+    final confirm = find.byKey(const ValueKey('browser-saved-search-confirm'));
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
 
     expect(controller.savedSearches, [

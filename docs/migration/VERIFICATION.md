@@ -4,7 +4,11 @@
 
 本轮核对源码和现有测试。没有运行记录的测试名仅作复测入口，不能证明行为已通过。
 
-## IMPLEMENTED（323）
+## VERIFIED（1）
+
+- [A01-09](areas/A01.md) 按名称过滤牌组并清除查询 — [#684](https://github.com/JohnXu22786/anki-dart/pull/684) [正式CI 52349134003](https://github.com/JohnXu22786/anki-dart/actions/runs/52349134003) 合并预览 c87c4a7：App 1526通过/2跳过，真实 Core/SQLite 集合及紧凑工具栏用例覆盖子牌组命中父路径、搜索期间展开、清空/关闭后恢复折叠、同一集合冷重开持久化及归属变化保护。Linux、Windows、macOS 真实宿主均输出 A01-09 具名搜索标记；iOS 单项正常重试 job162400777567 在 iOS 26.2 模拟器实际运行10项通过，具名标记为“A01-09 real host deck search ancestor path and cold collapse state passed”。正式 Android 取消但 [同头 push 52349126201](https://github.com/JohnXu22786/anki-dart/actions/runs/52349126201) job161911882366 真实320×640模拟器通过原生9及集成10项并输出具名搜索标记。正式 Web Chromium、Firefox、WebKit 实际 IndexedDB 持久化及冷重开搜索具名标记通过。宿主/模拟器及浏览器证据不代表 Apple 或 Android 实体设备实测。
+
+## IMPLEMENTED（322）
 - [A22-20](areas/A22.md) Core backup flow 单测不证明 full sync 前的实际文件备份顺序和下载失败时本地回滚 — 未验证备份文件能恢复或覆盖失败回滚；Core 备份不包含媒体
 - [A22-17](areas/A22.md) 实际用户手动同步入口/结果尚未通过隔离服务验证；deck_picker_screen_test.dart:934 是替身测试 — 真实隔离同步端点/独立测试 profile 未执行；Web SQLite runtime 不支持 Core sync，未检查真实持久化
 
@@ -16,7 +20,6 @@
 - [A01-06](areas/A01.md) 新建普通牌组及创建子牌组 — `test/deck_picker_load_deck_list_test.dart`不覆盖创建；SQLite `deck_tree_test.dart`验证树结构，不验证创建链路
 - [A01-07](areas/A01.md) 重命名牌组 — Screen/repository接口可追踪；未确认专用端到端测试
 - [A01-08](areas/A01.md) 删除牌组，确认影响范围并支持撤销/重做 — `test/deck_picker_delete_deck_plan_test.dart`及`test/deck_picker_delete_selected_deck_callbacks_test.dart`；仍未覆盖真实Core持久化；未覆盖Core删除持久化和级联影响
-- [A01-09](areas/A01.md) 按名称过滤牌组并清除查询 — deck_picker_screen_test.dart 页面测试，待验证层级匹配
 - [A01-10](areas/A01.md) 牌组描述查看和编辑 — deck_picker_screen_test.dart:1985 用替身验证加载、两字段保存和刷新
 - [A01-11](areas/A01.md) 普通牌组选项打开、编辑并保存 — `test/backend_deck_options_raw_test.dart`、`test/deck_options_destination_test.dart`及编辑器相关测试验证局部映射；不等同与AnkiDroid全字段一致
 - [A01-12](areas/A01.md) 过滤牌组管理：重建、清空、编辑条件/选项 — `test/filtered_deck_excluded_search_plan_test.dart`、`test/deck_picker_filtered_deck_operation_plan_test.dart`覆盖计划逻辑；UI/Core集成未证实

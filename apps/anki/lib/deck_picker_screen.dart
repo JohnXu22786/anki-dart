@@ -197,6 +197,12 @@ abstract interface class DeckPickerRepository {
   Future<void> buildFilteredDeck(FilteredDeckRequest request);
 }
 
+/// Captures the actual open collection before displaying a compact toolbar
+/// menu. A selection can only act on this original collection view.
+abstract interface class DeckPickerCompactToolbarOwnerProvider {
+  bool Function()? captureCompactToolbarOwner(String? visibleProfileId);
+}
+
 /// Optional source route for opening the shared new-note editor from a deck.
 abstract interface class DeckPickerNewNotePortProvider {
   Future<NewNoteEditorPort> selectDeckAndCreateNewNotePort(DeckPickerDeck deck);
@@ -1001,6 +1007,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   CommittedCollectionReopen? _observedCommittedRecovery;
   CommittedCollectionReopen? _deferredCommittedRefresh;
   int _committedReopenViewGeneration = 0;
+  Object? _compactToolbarMenu;
   final _filterController = TextEditingController();
   final _searchFocusNode = FocusNode();
   Int64? _selectedExactId;
@@ -1974,6 +1981,233 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         child: content,
       );
     }
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _buildDeckPickerContent(context, s, constraints.maxWidth),
+    );
+  }
+
+  Widget _buildDeckPickerContent(
+    BuildContext context,
+    AppLocalizations s,
+    double availableWidth,
+  ) {
+    final showSearchAction = _hasSearchableDeckList || _showFilter;
+    final showPreferences = !_showFilter && widget.onOpenPreferences != null;
+    final syncProvider = widget.repository is DeckPickerSyncAccountProvider
+        ? widget.repository as DeckPickerSyncAccountProvider
+        : null;
+    final showSync = !_showFilter && (syncProvider?.canSync ?? false);
+    final showStatistics = !_showFilter;
+    final showMedia = !_showFilter && _statisticsMediaProvider != null;
+    final showMaintenance =
+        !_showFilter && widget.repository is DeckPickerDatabaseCheckProvider;
+    final showUnavailable =
+        !_showFilter &&
+        !showMaintenance &&
+        ((syncProvider != null && !syncProvider.canSync) ||
+            _statisticsMediaProvider == null);
+    final showEmptyCards =
+        !_showFilter &&
+        widget.repository is EmptyCardsProvider &&
+        (widget.repository as EmptyCardsProvider).isEmptyCardsAvailable;
+    final secondaryActions = [
+      showPreferences,
+      showSync,
+      showStatistics,
+      showMedia,
+      showUnavailable,
+      showEmptyCards,
+      showMaintenance,
+    ].where((visible) => visible).length;
+    // Preserve the normal toolbar when it fits. On small screens reserve room
+    // for the leading button and title instead of shrinking touch targets.
+    final leadingWidth = widget.onClose != null || Navigator.canPop(context)
+        ? 56.0
+        : 0.0;
+    final compactActions =
+        secondaryActions > 1 &&
+        availableWidth <
+            leadingWidth +
+                96 +
+                48 * (1 + (showSearchAction ? 1 : 0) + secondaryActions);
+    List<PopupMenuEntry<String>> unavailableEntries() => [
+      if (widget.repository is DeckPickerSyncAccountProvider &&
+          !(widget.repository as DeckPickerSyncAccountProvider).canSync)
+        PopupMenuItem(value: 'sync', child: Text(s.syncUnavailable)),
+      if (_statisticsMediaProvider == null)
+        PopupMenuItem(
+          value: 'statistics-report',
+          child: Text(s.statisticsReportUnavailable),
+        ),
+      if (_statisticsMediaProvider == null)
+        PopupMenuItem(
+          value: 'media-check',
+          child: Text(s.mediaCheckUnavailable),
+        ),
+    ];
+
+    List<PopupMenuEntry<String>> maintenanceEntries({
+      bool Function()? ownerCurrent,
+    }) => [
+      if (widget.repository is DeckPickerUndoHistoryStatusProvider)
+        _CollectionUndoHistoryMenuEntry(
+          updates: _undoHistoryMenuUpdates,
+          read: () => mounted && (ownerCurrent?.call() ?? true)
+              ? _readUndoHistoryStatus?.call()
+              : null,
+          strings: s,
+        ),
+      PopupMenuItem(
+        value: 'check-database',
+        enabled: !_checkingDatabase && !_confirmingDatabaseCheck,
+        child: Text(s.checkDatabase),
+      ),
+      ...unavailableEntries(),
+    ];
+
+    Future<void> openCompactMenu(BuildContext buttonContext) async {
+      if (!mounted || _compactToolbarMenu != null || _showFilter) return;
+      final repository = widget.repository;
+      final profile = widget.profileId;
+      final generation = _committedReopenViewGeneration;
+      final route = ModalRoute.of(this.context);
+      final preferences = widget.onOpenPreferences;
+      final ownerProvider = repository is DeckPickerCompactToolbarOwnerProvider
+          ? repository as DeckPickerCompactToolbarOwnerProvider
+          : null;
+      final ownerCurrent = ownerProvider?.captureCompactToolbarOwner(profile);
+      if (ownerProvider != null && ownerCurrent == null) return;
+      bool sameOwner() =>
+          mounted &&
+          identical(widget.repository, repository) &&
+          widget.profileId == profile &&
+          generation == _committedReopenViewGeneration &&
+          identical(ModalRoute.of(this.context), route) &&
+          route?.isActive == true &&
+          !_showFilter &&
+          (ownerCurrent?.call() ?? true);
+      if (!sameOwner() || route?.isCurrent != true) return;
+
+      final sync = repository is DeckPickerSyncAccountProvider
+          ? repository as DeckPickerSyncAccountProvider
+          : null;
+      final empty = repository is EmptyCardsProvider
+          ? repository as EmptyCardsProvider
+          : null;
+      final maintenance = repository is DeckPickerDatabaseCheckProvider;
+      final items = <PopupMenuEntry<String>>[
+        if (preferences != null)
+          PopupMenuItem(
+            key: const ValueKey('deck-picker-preferences'),
+            value: 'preferences',
+            child: Text(s.preferencesTitle),
+          ),
+        if (sync?.canSync == true)
+          PopupMenuItem(
+            key: const ValueKey('deck-picker-sync'),
+            value: 'sync-account',
+            child: Text(s.deckPickerSyncAccount),
+          ),
+        PopupMenuItem(
+          key: const ValueKey('deck-picker-statistics'),
+          value: 'statistics',
+          child: Text(s.statistics),
+        ),
+        if (_statisticsMediaProvider != null)
+          PopupMenuItem(
+            key: const ValueKey('deck-picker-media-check'),
+            value: 'media',
+            child: Text(s.mediaCheck),
+          ),
+        if (empty?.isEmptyCardsAvailable == true)
+          PopupMenuItem(
+            key: const ValueKey('deck-picker-empty-cards'),
+            value: 'empty-cards',
+            child: Text(s.emptyCardsTitle),
+          ),
+        if (maintenance)
+          ...maintenanceEntries(ownerCurrent: sameOwner)
+        else
+          ...unavailableEntries(),
+      ];
+
+      final button = buttonContext.findRenderObject();
+      final overlay = Navigator.of(buttonContext).overlay?.context
+          .findRenderObject();
+      if (button is! RenderBox ||
+          overlay is! RenderBox ||
+          !button.hasSize ||
+          !overlay.hasSize) {
+        return;
+      }
+      final position = RelativeRect.fromRect(
+        Rect.fromPoints(
+          button.localToGlobal(Offset.zero, ancestor: overlay),
+          button.localToGlobal(
+            button.size.bottomRight(Offset.zero),
+            ancestor: overlay,
+          ),
+        ),
+        Offset.zero & overlay.size,
+      );
+      final receipt = Object();
+      _compactToolbarMenu = receipt;
+      String? selected;
+      try {
+        // The originating closure owns the result, even if the button is
+        // rebuilt, moved to the wide toolbar, or replaced while the menu is open.
+        selected = await showMenu<String>(
+          context: buttonContext,
+          position: position,
+          items: items,
+        );
+      } finally {
+        if (identical(_compactToolbarMenu, receipt)) {
+          _compactToolbarMenu = null;
+        }
+      }
+      if (!mounted) return;
+      if (selected == null || !sameOwner() || route?.isCurrent != true) return;
+      switch (selected) {
+        case 'preferences':
+          if (identical(widget.onOpenPreferences, preferences)) {
+            preferences?.call();
+          }
+        case 'sync-account':
+          if (sync != null && sync.canSync) {
+            _showSyncAccount(sync);
+          }
+        case 'statistics':
+          _openStatistics();
+        case 'media':
+          if (_statisticsMediaProvider != null) {
+            _openMediaCheck();
+          }
+        case 'empty-cards':
+          if (empty != null && empty.isEmptyCardsAvailable) {
+            _openEmptyCards();
+          }
+        case 'check-database':
+          if (maintenance && !_checkingDatabase && !_confirmingDatabaseCheck) {
+            _checkDatabase();
+          }
+        case 'sync':
+          if (sync != null && !sync.canSync) {
+            ScaffoldMessenger.of(this.context).showSnackBar(
+              SnackBar(content: Text(_unavailableActionMessage(s, selected))),
+            );
+          }
+        case 'statistics-report':
+        case 'media-check':
+          if (_statisticsMediaProvider == null) {
+            ScaffoldMessenger.of(this.context).showSnackBar(
+              SnackBar(content: Text(_unavailableActionMessage(s, selected))),
+            );
+          }
+      }
+    }
+
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
@@ -2021,7 +2255,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 )
               : Text(s.deckPickerTitle),
           actions: [
-            if (_hasSearchableDeckList || _showFilter)
+            if (showSearchAction)
               MergeSemantics(
                 child: Semantics(
                   label: _showFilter ? s.closeSearch : s.searchDecks,
@@ -2033,7 +2267,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   ),
                 ),
               ),
-            if (!_showFilter && widget.onOpenPreferences != null)
+            if (!compactActions && showPreferences)
               MergeSemantics(
                 child: Semantics(
                   label: s.preferencesTitle,
@@ -2045,9 +2279,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   ),
                 ),
               ),
-            if (!_showFilter &&
-                widget.repository is DeckPickerSyncAccountProvider &&
-                (widget.repository as DeckPickerSyncAccountProvider).canSync)
+            if (!compactActions && showSync)
               IconButton(
                 key: const ValueKey('deck-picker-sync'),
                 tooltip: s.deckPickerSyncAccount,
@@ -2066,7 +2298,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                 ),
               ),
             ),
-            if (!_showFilter)
+            if (!compactActions && showStatistics)
               MergeSemantics(
                 child: Semantics(
                   label: s.statistics,
@@ -2078,20 +2310,14 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                   ),
                 ),
               ),
-            if (!_showFilter && _statisticsMediaProvider != null)
+            if (!compactActions && showMedia)
               IconButton(
                 key: const ValueKey('deck-picker-media-check'),
                 tooltip: s.mediaCheck,
                 onPressed: _openMediaCheck,
                 icon: const Icon(Icons.perm_media_outlined),
               ),
-            if (!_showFilter &&
-                (((widget.repository is DeckPickerSyncAccountProvider &&
-                            !(widget.repository
-                                    as DeckPickerSyncAccountProvider)
-                                .canSync) ||
-                        _statisticsMediaProvider == null) &&
-                    widget.repository is! DeckPickerDatabaseCheckProvider))
+            if (!compactActions && showUnavailable)
               PopupMenuButton<String>(
                 key: const ValueKey('deck-picker-unavailable-actions'),
                 tooltip: s.unavailableFeatures,
@@ -2102,37 +2328,16 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         content: Text(_unavailableActionMessage(s, value)),
                       ),
                     ),
-                itemBuilder: (context) => [
-                  if (widget.repository is DeckPickerSyncAccountProvider &&
-                      !(widget.repository as DeckPickerSyncAccountProvider)
-                          .canSync)
-                    PopupMenuItem(
-                      value: 'sync',
-                      child: Text(s.syncUnavailable),
-                    ),
-                  if (_statisticsMediaProvider == null)
-                    PopupMenuItem(
-                      value: 'statistics-report',
-                      child: Text(s.statisticsReportUnavailable),
-                    ),
-                  if (_statisticsMediaProvider == null)
-                    PopupMenuItem(
-                      value: 'media-check',
-                      child: Text(s.mediaCheckUnavailable),
-                    ),
-                ],
+                itemBuilder: (context) => unavailableEntries(),
               ),
-            if (!_showFilter &&
-                widget.repository is EmptyCardsProvider &&
-                (widget.repository as EmptyCardsProvider).isEmptyCardsAvailable)
+            if (!compactActions && showEmptyCards)
               IconButton(
                 key: const ValueKey('deck-picker-empty-cards'),
                 tooltip: s.emptyCardsTitle,
                 onPressed: _openEmptyCards,
                 icon: const Icon(Icons.cleaning_services_outlined),
               ),
-            if (!_showFilter &&
-                widget.repository is DeckPickerDatabaseCheckProvider)
+            if (!compactActions && showMaintenance)
               MergeSemantics(
                 child: Semantics(
                   label: s.checkDatabase,
@@ -2150,40 +2355,23 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                         );
                       }
                     },
-                    itemBuilder: (context) => [
-                      if (widget.repository is DeckPickerUndoHistoryStatusProvider)
-                        _CollectionUndoHistoryMenuEntry(
-                          updates: _undoHistoryMenuUpdates,
-                          read: () => mounted
-                              ? _readUndoHistoryStatus?.call()
-                              : null,
-                          strings: s,
-                        ),
-                      PopupMenuItem(
-                        value: 'check-database',
-                        enabled:
-                            !_checkingDatabase && !_confirmingDatabaseCheck,
-                        child: Text(s.checkDatabase),
-                      ),
-                      if (widget.repository is DeckPickerSyncAccountProvider &&
-                          !(widget.repository as DeckPickerSyncAccountProvider)
-                              .canSync)
-                        PopupMenuItem(
-                          value: 'sync',
-                          child: Text(s.syncUnavailable),
-                        ),
-                      if (_statisticsMediaProvider == null)
-                        PopupMenuItem(
-                          value: 'statistics-report',
-                          child: Text(s.statisticsReportUnavailable),
-                        ),
-                      if (_statisticsMediaProvider == null)
-                        PopupMenuItem(
-                          value: 'media-check',
-                          child: Text(s.mediaCheckUnavailable),
-                        ),
-                    ],
+                    itemBuilder: (context) => maintenanceEntries(),
                   ),
+                ),
+              ),
+            if (compactActions)
+              Builder(
+                builder: (buttonContext) => IconButton(
+                  key: ValueKey(
+                    showMaintenance
+                        ? 'deck-picker-maintenance-menu'
+                        : showUnavailable
+                        ? 'deck-picker-unavailable-actions'
+                        : 'deck-picker-more-actions',
+                  ),
+                  tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+                  onPressed: () => openCompactMenu(buttonContext),
+                  icon: const Icon(Icons.more_vert),
                 ),
               ),
           ],

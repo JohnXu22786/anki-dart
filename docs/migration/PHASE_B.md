@@ -185,7 +185,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A01-06](areas/A01.md) 新建普通牌组及创建子牌组 · IMPLEMENTED · 验证重名、非法名称和保存后树刷新
 - [ ] [A01-07](areas/A01.md) 重命名牌组 · IMPLEMENTED · 测试空名、重名、取消与子牌组名称传播
 - [ ] [A01-08](areas/A01.md) 删除牌组，确认影响范围并支持撤销/重做 · IMPLEMENTED · 验证删除含卡牌/子牌组时的确认文案、撤销恢复树与计数
-- [ ] [A01-09](areas/A01.md) 按名称过滤牌组并清除查询 · IMPLEMENTED · 验证子项命中时的父路径和清空后折叠状态
+- [x] [A01-09](areas/A01.md) 按名称过滤牌组并清除查询 · VERIFIED · 验证子项命中时的父路径和清空后折叠状态 [#684](https://github.com/JohnXu22786/anki-dart/pull/684) 具名五原生宿主及三浏览器实测通过；正式 Android 取消，由同头 push 实测补证。
 - [ ] [A01-10](areas/A01.md) 牌组描述查看和编辑 · IMPLEMENTED · 验证Markdown/HTML渲染、安全过滤、保存取消及跨设备同步
 - [ ] [A01-11](areas/A01.md) 普通牌组选项打开、编辑并保存 · IMPLEMENTED · 按字段逐项对照AnkiDroid及Core默认值，验证继承/保存/取消并记录缺项
 - [ ] [A01-12](areas/A01.md) 过滤牌组管理：重建、清空、编辑条件/选项 · IMPLEMENTED · 实测多过滤条件、重建/清空及关闭后卡片回归；核对上游菜单完整性

@@ -935,10 +935,22 @@ async function exerciseSavedSearchJourney(browser) {
       await type('Front',front);
       await type('Back','Answer '+front);
       await (await unique(page.getByRole('button',{name:'Save',exact:true,disabled:false}),'Save note')).click();
-      const save = await unique(page.getByRole('button',{name:'Save',exact:true,disabled:false}),'note saved');
+      // A persistent deck-creation Undo snackbar can queue the Add success
+      // announcement. Instead prove the actual new nonsticky Basic draft
+      // replaces both previously nonempty fields after _load completes.
+      for (const field of ['Front','Back']) {
+        const input=await unique(page.getByRole('textbox',{name:field,exact:true,disabled:false}),'new draft '+field);
+        await input.click();
+        const focused=input.and(page.locator(':focus'));
+        await unique(focused,'new draft focused '+field);
+        await page.waitForFunction(()=>document.activeElement.value==='');
+        assert.equal(await focused.inputValue(),'','new draft field reset '+field);
+      }
+      const save = await unique(page.getByRole('button',{name:'Save',exact:true,disabled:false}),'note saved and editor reloaded');
       // Actual Flutter semantics contain a toolbar Cancel and a footer
       // Cancel. The footer action shares one parent with the exact Save.
-      await press(btn('Cancel',save.locator('..')),'Close Add footer');
+      const cancel = btn('Cancel',save.locator('..')).and(page.getByRole('button',{disabled:false}));
+      await (await unique(cancel,'Close Add footer enabled')).click();
       await unique(page.getByText('Decks',{exact:true}),'return deck picker');
       await unique(page.getByRole('button',{name:new RegExp('^'+deck+' New: '+(front===one?1:2)+'(?: |$)')}),'actual card count after Save');
     }
@@ -1184,6 +1196,24 @@ db.close()
     assert.deepEqual(final.saved,after.saved);
     assert.deepEqual(errors,[],'A11 page errors');
     console.log('A11-05 actual Web named searches and IndexedDB cold profile persistence passed');
+  } catch (error) {
+    // Diagnostic only: preserve the original failure and actual semantics
+    // before the isolated page/context is disposed.
+    if (page && !page.isClosed()) {
+      try {
+        console.error('A11-05 isolated semantics diagnostic', JSON.stringify(
+          await page.locator('flt-semantics[role]').evaluateAll(nodes => nodes.map(node => ({
+            role: node.getAttribute('role'),
+            label: node.getAttribute('aria-label'),
+            disabled: node.getAttribute('aria-disabled'),
+            text: node.textContent,
+          }))),
+        ));
+      } catch (diagnosticError) {
+        console.error('A11-05 semantics diagnostic unavailable', String(diagnosticError));
+      }
+    }
+    throw error;
   } finally {
     await context.close();
     await fs.rm(dir,{recursive:true,force:true});

@@ -837,9 +837,22 @@ void main() {
       Future<void> open(ProfileId id) async {
         await real(() async {
           await runtime.close();
-          directory = Directory(path.join(root.path, id == a ? 'a' : 'b'));
-          await directory.create(recursive: true);
+          expect(runtime.openProfileId, isNull);
+          // close() deliberately retains the selected profile. The production
+          // serialized profile switch is required even for a closed owner.
+          final target = Directory(path.join(root.path, id == a ? 'a' : 'b'));
+          await runtime.switchProfile(id, () async {
+            await target.create(recursive: true);
+            directory = target;
+          });
           await runtime.openCore(id);
+          expect(runtime.openProfileId, id);
+          expect(runtime.isOpenFor(id), isTrue);
+          expect(runtime.coreBackend, isNotNull);
+          expect(
+            await runtime.currentCoreCollectionLocation(),
+            path.join(target.path, 'collection.anki2'),
+          );
           return true;
         });
       }

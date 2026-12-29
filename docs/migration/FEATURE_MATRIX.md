@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 0 · IMPLEMENTED 323 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 1 · IMPLEMENTED 322 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -47,7 +47,7 @@ VERIFIED 0 · IMPLEMENTED 323 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A01-06](areas/A01.md) | 新建普通牌组及创建子牌组 | IMPLEMENTED |
 | [A01-07](areas/A01.md) | 重命名牌组 | IMPLEMENTED |
 | [A01-08](areas/A01.md) | 删除牌组，确认影响范围并支持撤销/重做 | IMPLEMENTED |
-| [A01-09](areas/A01.md) | 按名称过滤牌组并清除查询 | IMPLEMENTED |
+| [A01-09](areas/A01.md) | 按名称过滤牌组并清除查询 | VERIFIED |
 | [A01-10](areas/A01.md) | 牌组描述查看和编辑 | IMPLEMENTED |
 | [A01-11](areas/A01.md) | 普通牌组选项打开、编辑并保存 | IMPLEMENTED |
 | [A01-12](areas/A01.md) | 过滤牌组管理：重建、清空、编辑条件/选项 | IMPLEMENTED |

@@ -4,6 +4,11 @@
  */
 
 import 'package:anki_app/core_collection_flows.dart';
+import 'package:anki_app/card_browser_screen.dart';
+import 'package:anki_app/collection_card_browser_controller.dart';
+import 'package:anki_app/l10n/app_localizations_en.dart';
+// ignore: implementation_imports
+import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 import 'package:anki_app/import_file.dart' show ImportFile, ImportFilePicker;
 import 'package:anki_dart/deck_picker.dart'
     show
@@ -773,6 +778,446 @@ void main() {
       }
     }
   });
+
+  testWidgets(
+    'A11-05 real host Core named Browser searches persist across profiles',
+    (tester) async {
+      const a = ProfileId('a11-host-a');
+      const b = ProfileId('a11-host-b');
+      final strings = AppLocalizationsEn();
+      final previous = SharedPreferencesAsyncPlatform.instance;
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final root = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('a11-host-'),
+      ))!;
+      var directory = Directory(path.join(root.path, 'a'));
+      final runtime = _acceptanceRuntime(() => directory);
+      final preferences = SharedPreferencesAsync();
+      late CollectionCardBrowserController controller;
+      Finder key(String value) => find.byKey(ValueKey(value));
+      Finder row(Int64 id) => key('browser-row-$id');
+      Finder action(String operation, String name) =>
+          key('browser-saved-search-$operation-$name');
+      final search = key('browser-search');
+      final name = key('browser-saved-search-name');
+      final confirm = key('browser-saved-search-confirm');
+      final deletion = key('browser-saved-search-delete-confirm');
+      Finder dialogText(String label) => find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(label),
+      );
+      Future<void> waitFor(Finder f) =>
+          _pumpUntil(tester, () => f.evaluate().length == 1);
+      Future<void> settle() async {
+        await tester.pump();
+        await _pumpUntil(tester, () => !tester.binding.hasScheduledFrame);
+      }
+
+      Future<void> press(Finder f) async {
+        await waitFor(f);
+        await tester.ensureVisible(f);
+        await settle();
+        expect(f.hitTestable(), findsOneWidget);
+        await tester.tap(f);
+        await settle();
+      }
+
+      Future<T> real<T extends Object>(Future<T> Function() work) async {
+        final result = await tester.runAsync(
+          () => work().timeout(const Duration(seconds: 30)),
+        );
+        if (result == null) {
+          throw tester.takeException() ??
+              StateError('A11 real action incomplete');
+        }
+        return result;
+      }
+
+      Future<void> open(ProfileId id) async {
+        await real(() async {
+          await runtime.close();
+          directory = Directory(path.join(root.path, id == a ? 'a' : 'b'));
+          await directory.create(recursive: true);
+          await runtime.openCore(id);
+          return true;
+        });
+      }
+
+      Future<List<Int64>> seed() => real(() async {
+        final services = CoreCollectionServices(runtime.runCoreServiceMethod);
+        final type = (await services.getNotetypeIdByName('Basic')).ntid;
+        final cards = <Int64>[];
+        for (final front in ['A11 Needle One', 'A11 Needle Two']) {
+          final note = await services.newNote(type);
+          note.fields[0] = front;
+          note.fields[1] = 'answer';
+          final id = (await services.addNote(
+            notes.AddNoteRequest(note: note, deckId: Int64.ONE),
+          )).noteId;
+          cards.add((await services.cardsOfNote(id)).cids.single);
+        }
+        return cards;
+      });
+      Future<Map<String, String>> saved() => real(() async {
+        final services = CoreCollectionServices(runtime.runCoreServiceMethod);
+        final config = jsonDecode(
+          utf8.decode((await services.getAllConfig()).json),
+        ) as Map;
+        final entries = config['savedFilters'];
+        return entries == null
+            ? <String, String>{}
+            : Map<String, String>.from(entries as Map);
+      });
+      Future<void> check(Map<String, String> expected) async {
+        Map<String, String> actual = {};
+        for (var attempt = 0; attempt < 40; attempt++) {
+          actual = await saved();
+          if (actual.length == expected.length &&
+              expected.entries.every((e) => actual[e.key] == e.value)) {
+            break;
+          }
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(actual, expected);
+      }
+
+      Future<void> mount(List<Int64> cards) async {
+        controller = CollectionCardBrowserController(
+          runtime,
+          preferences: preferences,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: CardBrowserScreen(controller: controller),
+          ),
+        );
+        await _pumpUntil(
+          tester,
+          () => cards.every((id) => row(id).evaluate().length == 1),
+        );
+      }
+
+      Future<void> flowReady() async {
+        final save = key('browser-save-search');
+        final list = key('browser-saved-searches');
+        await _pumpUntil(
+          tester,
+          () =>
+              find.byType(AlertDialog).evaluate().isEmpty &&
+              save.evaluate().length == 1 &&
+              list.evaluate().length == 1 &&
+              tester.widget<IconButton>(save).onPressed != null &&
+              tester.widget<IconButton>(list).onPressed != null,
+        );
+      }
+
+      Future<void> dialog(String query) async {
+        await flowReady();
+        await tester.enterText(search, query);
+        await press(key('browser-save-search'));
+        await waitFor(name);
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      }
+
+      Future<void> save(String label, String query) async {
+        await dialog(query);
+        await tester.enterText(name, label);
+        await tester.pump();
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+        await press(confirm);
+        await _pumpUntil(tester, () => name.evaluate().isEmpty);
+        await flowReady();
+      }
+
+      Future<void> list() async {
+        await flowReady();
+        await press(key('browser-saved-searches'));
+        await waitFor(dialogText(strings.browserSavedSearches));
+      }
+
+      Future<void> closeList() async {
+        await press(dialogText(strings.close));
+        await flowReady();
+      }
+
+      Future<void> unmount() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await settle();
+      }
+
+      Map<String, List<int>> physicalMedia(String folder) => {
+        for (final file in Directory(
+          path.join(root.path, folder, 'media'),
+        ).listSync().whereType<File>())
+          path.basename(file.path): file.readAsBytesSync(),
+      };
+
+      int physicalMod(String folder) {
+        final db = sqlite3.open(
+          path.join(root.path, folder, 'collection.anki2'),
+          mode: OpenMode.readOnly,
+        );
+        try {
+          final row = db.select('SELECT * FROM col').single;
+          return row.entries
+                  .singleWhere((entry) => entry.key.toLowerCase() == 'mod')
+                  .value
+              as int;
+        } finally {
+          db.close();
+        }
+      }
+
+      Map<String, List<String>> physical(String folder) {
+        final db = sqlite3.open(
+          path.join(root.path, folder, 'collection.anki2'),
+          mode: OpenMode.readOnly,
+        );
+        try {
+          registerUnicaseCollation(db);
+          return {
+            for (final table in [
+              'notes',
+              'cards',
+              'revlog',
+              'graves',
+              'notetypes',
+              'fields',
+              'templates',
+              'decks',
+              'deck_config',
+              'tags',
+              'config',
+              'col',
+            ])
+              table:
+                  db
+                      .select('SELECT * FROM $table NOT INDEXED')
+                      .where((row) {
+                        if (table != 'config') return true;
+                        return row.entries
+                                .singleWhere(
+                                  (entry) => entry.key.toLowerCase() == 'key',
+                                )
+                                .value !=
+                            'savedFilters';
+                      })
+                      .map((row) {
+                        final data = Map<String, Object?>.of(row);
+                        if (table == 'col') {
+                          final modKey = data.keys.singleWhere(
+                            (key) => key.toLowerCase() == 'mod',
+                          );
+                          expect(
+                            data.remove(modKey),
+                            isA<int>(),
+                          ); // Core config writes advance mod.
+                        }
+                        return jsonEncode(data);
+                      })
+                      .toList()
+                    ..sort(),
+          };
+        } finally {
+          db.close();
+        }
+      }
+
+      const q1 = 'One';
+      const q2 = 'Two';
+      try {
+        await open(a);
+        final cardsA = await seed();
+        await check({});
+        final beforeA = await real(() async {
+          await runtime.close();
+          await File(path.join(root.path, 'a', 'media', 'a11-control.bin'))
+              .writeAsBytes([0, 11, 255]);
+          final control = Directory(path.join(root.path, 'b'));
+          await control.create(recursive: true);
+          final controlMedia = await Directory(path.join(control.path, 'media'))
+              .create();
+          await File(path.join(root.path, 'a', 'media', 'a11-control.bin'))
+              .copy(path.join(controlMedia.path, 'a11-control.bin'));
+          // Duplicate the closed, real seeded fixture before saved-search
+          // mutations: both independent files now have identical row IDs.
+          await File(path.join(root.path, 'a', 'collection.anki2'))
+              .copy(path.join(control.path, 'collection.anki2'));
+          return physical('a');
+        });
+        final beforeB = await real(() async => physical('b'));
+        expect(beforeB, beforeA);
+        final modA = await real(() async => physicalMod('a'));
+        final modB = await real(() async => physicalMod('b'));
+        final mediaA = await real(() async => physicalMedia('a'));
+        final mediaB = await real(() async => physicalMedia('b'));
+        expect(mediaA, mediaB);
+        expect(mediaA['a11-control.bin'], [0, 11, 255]);
+        final cardsB = List<Int64>.of(cardsA);
+        await open(b);
+        await check({});
+        await open(a);
+        await mount(cardsA);
+        await check({});
+        await dialog(q1);
+        await press(dialogText(strings.cancel));
+        await check({});
+        await save('Alpha', '  $q1  ');
+        await check({'Alpha': q1});
+        await save('Alpha', q2);
+        await waitFor(find.text(strings.browserSavedSearchDuplicate));
+        await check({'Alpha': q1});
+        ScaffoldMessenger.of(tester.element(find.byType(CardBrowserScreen)))
+            .hideCurrentSnackBar();
+        await settle();
+        await save('alpha', q2);
+        await save('Renamed', q1);
+        await check({'Alpha': q1, 'Renamed': q1, 'alpha': q2});
+        await list();
+        for (final names in [('Alpha', 'Renamed'), ('Renamed', 'alpha')]) {
+          await tester.ensureVisible(action('apply', names.$2));
+          expect(
+            tester.getTopLeft(action('apply', names.$1)).dy,
+            lessThan(tester.getTopLeft(action('apply', names.$2)).dy),
+          );
+        }
+        await press(action('apply', 'Alpha'));
+        expect(tester.widget<TextField>(search).controller!.text, '$q1 ');
+        for (final id in cardsA) {
+          expect(row(id), findsOneWidget);
+        }
+        await list();
+        await press(action('submit', 'alpha'));
+        await _pumpUntil(
+          tester,
+          () =>
+              row(cardsA.last).evaluate().length == 1 &&
+              row(cardsA.first).evaluate().isEmpty,
+        );
+        await list();
+        await press(action('delete', 'Alpha'));
+        await waitFor(deletion);
+        await press(dialogText(strings.cancel));
+        await waitFor(action('delete', 'Alpha'));
+        await check({'Alpha': q1, 'Renamed': q1, 'alpha': q2});
+        await press(action('delete', 'Alpha'));
+        await press(deletion);
+        await check({'Renamed': q1, 'alpha': q2});
+        await waitFor(action('delete', 'Renamed'));
+        await closeList();
+        // Keep the old dialog mounted while the actual collection owner changes.
+        await dialog(q1);
+        await tester.enterText(name, 'Stale');
+        await tester.pump();
+        final staleToB = tester.widget<FilledButton>(confirm).onPressed!;
+        await open(b);
+        await check({});
+        await settle();
+        if (confirm.evaluate().isNotEmpty) {
+          await press(confirm);
+        } else {
+          // Production dialog guard dismissed the route; exercise the
+          // captured real callback once rather than skip the stale control.
+          staleToB();
+          await settle();
+          debugPrint(
+            'A11-05 stale cross-profile dialog dismissed; captured callback invoked',
+          );
+        }
+        await check({});
+        await unmount();
+        await mount(cardsB);
+        await list();
+        await waitFor(dialogText(strings.browserNoSavedSearches));
+        await closeList();
+        await save('Control', q2);
+        await check({'Control': q2});
+        await unmount();
+        await open(a);
+        await mount(cardsA);
+        await check({'Renamed': q1, 'alpha': q2});
+        await dialog(q1);
+        await tester.enterText(name, 'Stale ABA');
+        await tester.pump();
+        final staleABA = tester.widget<FilledButton>(confirm).onPressed!;
+        await open(a);
+        await settle();
+        if (confirm.evaluate().isNotEmpty) {
+          await press(confirm);
+        } else {
+          staleABA();
+          await settle();
+          debugPrint(
+            'A11-05 stale ABA dialog dismissed; captured callback invoked',
+          );
+        }
+        await check({'Renamed': q1, 'alpha': q2});
+        await unmount();
+        await mount(cardsA);
+        await list();
+        await waitFor(action('apply', 'Renamed'));
+        await waitFor(action('apply', 'alpha'));
+        expect(action('apply', 'Alpha'), findsNothing);
+        await closeList();
+        await unmount();
+        await real(() async {
+          await runtime.close();
+          // Independent physical read after relinquishing Core's collection.
+          expect(physical('a'), beforeA);
+          expect(physical('b'), beforeB);
+          expect(physicalMod('a'), greaterThanOrEqualTo(modA));
+          expect(physicalMod('b'), greaterThanOrEqualTo(modB));
+          expect(physicalMedia('a'), mediaA);
+          expect(physicalMedia('b'), mediaB);
+          for (final (folder, expected, cardIds) in [
+            ('a', {'Renamed': q1, 'alpha': q2}, cardsA),
+            ('b', {'Control': q2}, cardsB),
+          ]) {
+            final db = sqlite3.open(
+              path.join(root.path, folder, 'collection.anki2'),
+              mode: OpenMode.readOnly,
+            );
+            try {
+              final raw = db
+                  .select("SELECT val FROM config WHERE key='savedFilters'")
+                  .single
+                  .columnAt(0);
+              expect(jsonDecode(utf8.decode(raw as List<int>)), expected);
+              expect(
+                db
+                    .select('SELECT id FROM cards ORDER BY id')
+                    .map((r) => r.columnAt(0).toString())
+                    .toSet(),
+                cardIds.map((id) => id.toString()).toSet(),
+              );
+            } finally {
+              db.close();
+            }
+          }
+          return true;
+        });
+        expect(tester.takeException(), isNull);
+        debugPrint(
+          'A11-05 real native Core host named saved searches and cold profile persistence passed',
+        );
+      } finally {
+        await unmount();
+        try {
+          await real(() async {
+            await runtime.close();
+            await root.delete(recursive: true);
+            return true;
+          });
+        } finally {
+          SharedPreferencesAsyncPlatform.instance = previous;
+        }
+      }
+    },
+  );
 
   testWidgets('real Core card is revealed and graded in the shared Reviewer', (
     tester,

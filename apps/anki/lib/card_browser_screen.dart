@@ -1512,6 +1512,11 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     },
   );
 
+  bool get _canStartSavedSearchFlow =>
+      _savedSearchFlow == null &&
+      _snapshot != null &&
+      _loadState == _BrowserLoadState.loaded;
+
   Future<void> _withSavedSearchFlow(
     Future<void> Function(
       BrowserSavedSearchAdmission admission,
@@ -1521,9 +1526,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     work, {
     bool allowRecovery = false,
   }) async {
-    if (_savedSearchFlow != null ||
-        _snapshot == null ||
-        _loadState != _BrowserLoadState.loaded) {
+    if (!mounted || !_canStartSavedSearchFlow) {
       return;
     }
     final token = Object();
@@ -1546,7 +1549,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
       _showActionError(const BrowserSavedSearchPersistenceUnconfirmed());
       return;
     }
-    _savedSearchFlow = token;
+    setState(() => _savedSearchFlow = token);
     bool collectionViewCurrent() =>
         mounted &&
         identical(_savedSearchAttachment, attachment) &&
@@ -1602,7 +1605,13 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         }
       }, isCurrent: actionCurrent);
     } finally {
-      if (identical(_savedSearchFlow, token)) _savedSearchFlow = null;
+      if (identical(_savedSearchFlow, token)) {
+        if (mounted) {
+          setState(() => _savedSearchFlow = null);
+        } else {
+          _savedSearchFlow = null;
+        }
+      }
     }
   }
 
@@ -3465,7 +3474,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         IconButton(
                           key: const ValueKey('browser-save-search'),
                           tooltip: s.browserSaveSearch,
-                          onPressed: _saveSearch,
+                          onPressed: _canStartSavedSearchFlow
+                              ? _saveSearch
+                              : null,
                           icon: Icon(
                             Icons.bookmark_add_outlined,
                             semanticLabel: s.browserSaveSearch,
@@ -3474,7 +3485,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         IconButton(
                           key: const ValueKey('browser-saved-searches'),
                           tooltip: s.browserSavedSearches,
-                          onPressed: _showSavedSearches,
+                          onPressed: _canStartSavedSearchFlow
+                              ? _showSavedSearches
+                              : null,
                           icon: Icon(
                             Icons.bookmarks_outlined,
                             semanticLabel: s.browserSavedSearches,

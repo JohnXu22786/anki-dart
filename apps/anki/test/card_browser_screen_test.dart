@@ -1848,6 +1848,102 @@ void main() {
     ]);
   });
 
+  testWidgets(
+    'saved-search toolbar stays disabled during a held confirmed write',
+    (tester) async {
+      final controller = _HeldSavedSearchController(_sample());
+      await tester.pumpWidget(_app(controller, const Size(1000, 800)));
+      await tester.pumpAndSettle();
+      final search = find.byKey(const ValueKey('browser-search'));
+      final save = find.byKey(const ValueKey('browser-save-search'));
+      final list = find.byKey(const ValueKey('browser-saved-searches'));
+      final name = find.byKey(const ValueKey('browser-saved-search-name'));
+      final confirm = find.byKey(
+        const ValueKey('browser-saved-search-confirm'),
+      );
+      await tester.enterText(search, 'tag:biology');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      await tester.enterText(name, 'Biology');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(name, findsNothing);
+      expect(controller.addCalls, 1);
+      expect(controller.savedSearches, isEmpty);
+      expect(tester.widget<IconButton>(save).onPressed, isNull);
+      expect(tester.widget<IconButton>(list).onPressed, isNull);
+      await tester.tap(save);
+      await tester.tap(list);
+      await tester.pumpAndSettle();
+      expect(controller.addCalls, 1);
+      expect(find.byType(AlertDialog), findsNothing);
+      controller.release.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(save).onPressed, isNotNull);
+      expect(tester.widget<IconButton>(list).onPressed, isNotNull);
+      await tester.tap(list);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Biology'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('tag:biology'),
+        ),
+        findsOneWidget,
+      );
+      expect(controller.addCalls, 1);
+    },
+  );
+
+  testWidgets(
+    'held saved-search receipt cannot dispatch into replacement controller',
+    (tester) async {
+      final old = _HeldSavedSearchController(_sample());
+      final replacement = _Controller(_sample());
+      await tester.pumpWidget(_app(old, const Size(1000, 800)));
+      await tester.pumpAndSettle();
+      final save = find.byKey(const ValueKey('browser-save-search'));
+      final list = find.byKey(const ValueKey('browser-saved-searches'));
+      await tester.enterText(
+        find.byKey(const ValueKey('browser-search')),
+        'tag:old',
+      );
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('browser-saved-search-name')),
+        'Old',
+      );
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const ValueKey('browser-saved-search-confirm')),
+      );
+      await tester.pumpAndSettle();
+      expect(old.addCalls, 1);
+      await tester.pumpWidget(_app(replacement, const Size(1000, 800)));
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(save).onPressed, isNull);
+      expect(tester.widget<IconButton>(list).onPressed, isNull);
+      expect(replacement.savedSearches, isEmpty);
+      old.release.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(list).onPressed, isNotNull);
+      await tester.tap(list);
+      await tester.pumpAndSettle();
+      expect(find.text('No saved searches'), findsOneWidget);
+      expect(replacement.savedSearches, isEmpty);
+      expect(old.addCalls, 1);
+    },
+  );
+
   testWidgets('search exposes searching, empty, and failure states', (
     tester,
   ) async {
@@ -3333,6 +3429,22 @@ class _Controller
     PreviewerFlag flag,
   ) async {
     flaggedRows.addAll(rows.map((row) => (row, flag)));
+  }
+}
+
+final class _HeldSavedSearchController extends _Controller {
+  _HeldSavedSearchController(super.snapshot);
+
+  final release = Completer<void>();
+  int addCalls = 0;
+
+  @override
+  Future<(bool, List<BrowserSavedSearch>)> addSavedSearch(
+    BrowserSavedSearch savedSearch,
+  ) async {
+    addCalls++;
+    await release.future;
+    return super.addSavedSearch(savedSearch);
   }
 }
 

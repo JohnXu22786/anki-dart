@@ -4868,37 +4868,40 @@ final class CollectionCardBrowserController
     Int64 notetypeId,
   ) async {
     if (collections.coreOwnsCollection) {
-      final notetype = await _core.getNotetype(notetypeId);
-      _templateNotetypeSnapshots[notetypeId] = notetype.deepCopy();
-      return CardTemplateEditorDocument(
-        notetypeId: notetype.id,
-        isCloze:
-            notetype.config.kind ==
-            notetypes_proto.Notetype_Config_Kind.KIND_CLOZE,
-        notetypeName: notetype.name,
-        styling: notetype.config.css,
-        fieldNames: notetype.fields.map((field) => field.name).toList(),
-        canManageTemplates:
-            notetype.config.kind ==
-            notetypes_proto.Notetype_Config_Kind.KIND_NORMAL,
-        canRestoreStock:
-            notetype.config.originalStockKind !=
-            notetypes_proto
-                .StockNotetype_OriginalStockKind
-                .ORIGINAL_STOCK_KIND_UNKNOWN,
-        templates: [
-          for (final (index, template) in notetype.templates.indexed)
-            CardTemplateEditorTemplate(
-              name: template.name,
-              question: template.config.qFormat,
-              deck: template.config.targetDeckId,
-              browserQ: template.config.qFormatBrowser,
-              browserA: template.config.aFormatBrowser,
-              answer: template.config.aFormat,
-              sourceOrdinal: index,
-            ),
-        ],
-      );
+      final owner = collections.coreBackend;
+      final profile = collections.openProfileId;
+      final lifecycle = collections.pendingCollectionLifecycle;
+      final epoch = collections.coreAdvisoryEpoch;
+      bool currentOwner() =>
+          owner != null &&
+          profile != null &&
+          identical(owner, collections.coreBackend) &&
+          collections.openProfileId == profile &&
+          identical(lifecycle, collections.pendingCollectionLifecycle) &&
+          identical(epoch, collections.coreAdvisoryEpoch) &&
+          collections.coreAdvisoryReady;
+      void requireOwner() {
+        if (!currentOwner()) throw StateError('Template collection changed');
+      }
+
+      requireOwner();
+      final expectedPath = await collections.currentCoreCollectionLocation();
+      requireOwner();
+      return collections.withCoreCollection((backend, path) async {
+        requireOwner();
+        if (!identical(backend, owner) || path != expectedPath) {
+          throw StateError('Template collection changed');
+        }
+        final source = await _coreServicesFor(backend).getNotetype(notetypeId);
+        requireOwner();
+        if (source.id != notetypeId) throw StateError('Wrong note type');
+        return _coreTemplateDocument(
+          source,
+          owner!,
+          expectedPath,
+          currentOwner,
+        );
+      }, exclusive: true);
     }
     final storage = _storage;
     final profile = collections.openProfileId;
@@ -5263,38 +5266,203 @@ final class CollectionCardBrowserController
           models.Notetype.fromProto(saved.toProto().deepCopy());
       return;
     }
-    final original = _templateNotetypeSnapshots[edited.notetypeId];
-    if (original == null) {
+    final receipt = edited.coreSave;
+    if (receipt is! _CoreTemplateSaveReceipt ||
+        !identical(receipt.issuer, this)) {
       throw StateError('The note type must be loaded before it can be saved.');
     }
-    final updated = applyCardTemplateEditorDocumentToNotetype(
-      source: original,
-      edited: edited,
+    await receipt.save(edited, () {});
+  }
+
+  CardTemplateEditorDocument _coreTemplateDocument(
+    notetypes_proto.Notetype source,
+    CoreBackendTransport owner,
+    String path,
+    bool Function() currentOwner,
+  ) {
+    final id = source.id;
+    final generations = _coreTemplateGenerationsFor(owner);
+    final generation = generations.putIfAbsent(id, Object.new);
+    final receipt = _CoreTemplateSaveReceipt(
+      issuer: this,
+      id: id,
+      owner: owner,
+      path: path,
+      source: source,
+      current: () =>
+          currentOwner() &&
+          identical(generation, generations[id]),
+      currentOwner: currentOwner,
     );
-    for (final (index, t) in updated.templates.indexed) {
-      final ord = edited.templates[index].sourceOrdinal;
-      // Core needs the previous ordinal for card migration, unlike SQLite which receives an explicit map.
-      if (ord == null) {
-        t.clearOrd();
-      } else {
-        t.ord = generic.UInt32(val: ord);
+    _templateNotetypeSnapshots[id] = source.deepCopy();
+    return CardTemplateEditorDocument(
+      notetypeId: id,
+      isCloze:
+          source.config.kind == notetypes_proto.Notetype_Config_Kind.KIND_CLOZE,
+      notetypeName: source.name,
+      styling: source.config.css,
+      fieldNames: source.fields.map((field) => field.name).toList(),
+      coreSave: receipt,
+      canManageTemplates:
+          source.config.kind ==
+          notetypes_proto.Notetype_Config_Kind.KIND_NORMAL,
+      canRestoreStock:
+          source.config.originalStockKind !=
+          notetypes_proto
+              .StockNotetype_OriginalStockKind
+              .ORIGINAL_STOCK_KIND_UNKNOWN,
+      templates: [
+        for (final (index, template) in source.templates.indexed)
+          CardTemplateEditorTemplate(
+            name: template.name,
+            question: template.config.qFormat,
+            deck: template.config.targetDeckId,
+            browserQ: template.config.qFormatBrowser,
+            browserA: template.config.aFormatBrowser,
+            answer: template.config.aFormat,
+            sourceOrdinal: index,
+          ),
+      ],
+    );
+  }
+
+  Future<CardTemplateEditorDocument> _saveCapturedCoreTemplate(
+    _CoreTemplateSaveReceipt receipt,
+    CardTemplateEditorDocument edited,
+    VoidCallback verifyRoute,
+  ) {
+    void verify() {
+      if (!identical(receipt.issuer, this) ||
+          !identical(edited.coreSave, receipt) ||
+          edited.notetypeId != receipt.id ||
+          !receipt.isCurrent) {
+        throw StateError('The note type changed; reload before saving.');
       }
-      final id = t.config.targetDeckId;
-      if (ord != null && original.templates[ord].config.targetDeckId == id) {
-        continue;
+      verifyRoute();
+    }
+
+    verify();
+    return collections.withCoreCollection((backend, path) async {
+      verify();
+      if (!identical(backend, receipt.owner) || path != receipt.path) {
+        throw StateError('Template collection changed');
       }
-      if (id != Int64.ZERO && !(await _core.getDeck(id)).hasNormal()) {
-        throw StateError('Invalid template deck');
+      final services = _coreServicesFor(backend);
+      final original = notetypes_proto.Notetype.fromBuffer(receipt.source);
+      final actual = await services.getNotetype(receipt.id);
+      verify();
+      if (!listEquals(actual.writeToBuffer(), receipt.source)) {
+        receipt.invalidated = true;
+        throw StateError('The note type changed; reload before saving.');
+      }
+      final updated = applyCardTemplateEditorDocumentToNotetype(
+        source: original,
+        edited: edited,
+      );
+      for (final (index, t) in updated.templates.indexed) {
+        final ord = edited.templates[index].sourceOrdinal;
+        // Core uses the previous ordinal for its card migration.
+        if (ord == null) {
+          t.clearOrd();
+        } else {
+          t.ord = generic.UInt32(val: ord);
+        }
+        final deckId = t.config.targetDeckId;
+        if (ord != null &&
+            original.templates[ord].config.targetDeckId == deckId) {
+          continue;
+        }
+        if (deckId != Int64.ZERO) {
+          final deck = await services.getDeck(deckId);
+          verify();
+          if (!deck.hasNormal()) throw StateError('Invalid template deck');
+        }
+      }
+      verify();
+      // From here on, even an exception can mean Core already committed.
+      // Invalidate all old receipts (including other displayed editors) on
+      // either confirmed success or an unconfirmed outcome.
+      _coreCanUndoNoteUpdate = false;
+      try {
+        await services.updateNotetype(updated);
+        verify();
+        final saved = await services.getNotetype(receipt.id);
+        verify();
+        _verifyCoreTemplateReadback(original, updated, saved);
+        _coreTemplateGenerationsFor(receipt.owner)[receipt.id] = Object();
+        return _coreTemplateDocument(
+          saved,
+          receipt.owner,
+          receipt.path,
+          receipt.currentOwner,
+        );
+      } on Object catch (error) {
+        _coreTemplateGenerationsFor(receipt.owner)[receipt.id] = Object();
+        _templateNotetypeSnapshots.remove(receipt.id);
+        throw CardTemplateCoreSaveUnconfirmed(error);
+      }
+    }, exclusive: true);
+  }
+
+  void _verifyCoreTemplateReadback(
+    notetypes_proto.Notetype original,
+    notetypes_proto.Notetype updated,
+    notetypes_proto.Notetype saved,
+  ) {
+    // Core recomputes requirements and assigns modification metadata and
+    // destination ordinals. Do not permit a change to the field schema,
+    // sort index, or any other requested template configuration.
+    final expectedConfig = updated.config.deepCopy();
+    final savedConfig = saved.config.deepCopy();
+    // Core's prost encoding omits default non-optional proto3 scalars.
+    // An ordinary editor can explicitly clear CSS or template overrides.
+    // Compare these requested scalar values without conflating their wire
+    // presence with the schema's actual optional fields.
+    if (expectedConfig.css.isEmpty) expectedConfig.clearCss();
+    if (savedConfig.css.isEmpty) savedConfig.clearCss();
+    expectedConfig.reqs
+      ..clear()
+      ..addAll(saved.config.reqs);
+    if (saved.id != original.id ||
+        saved.name != original.name ||
+        !listEquals(saved.fields, original.fields) ||
+        !listEquals(
+          savedConfig.writeToBuffer(),
+          expectedConfig.writeToBuffer(),
+        ) ||
+        saved.templates.length != updated.templates.length) {
+      throw StateError(
+        'Saved note type or field schema did not match the editor.',
+      );
+    }
+    for (final (index, template) in saved.templates.indexed) {
+      final expected = updated.templates[index];
+      final expectedConfig = _canonicalEditorTemplateConfig(expected.config);
+      final actualConfig = _canonicalEditorTemplateConfig(template.config);
+      if (!template.hasOrd() ||
+          template.ord.val != index ||
+          template.name.trim() != expected.name.trim() ||
+          !listEquals(
+            actualConfig.writeToBuffer(),
+            expectedConfig.writeToBuffer(),
+          )) {
+        throw StateError(
+          'Saved template format or position did not match the editor.',
+        );
       }
     }
-    if (await _core.getNotetype(original.id) != original) {
-      throw StateError('Note type changed');
-    }
-    await _core.updateNotetype(updated);
-    _templateNotetypeSnapshots[edited.notetypeId] = (await _core.getNotetype(
-      edited.notetypeId,
-    )).deepCopy();
-    _coreCanUndoNoteUpdate = false;
+  }
+
+  notetypes_proto.Notetype_Template_Config _canonicalEditorTemplateConfig(
+    notetypes_proto.Notetype_Template_Config source,
+  ) {
+    final config = source.deepCopy();
+    if (config.qFormat.isEmpty) config.clearQFormat();
+    if (config.aFormat.isEmpty) config.clearAFormat();
+    if (config.qFormatBrowser.isEmpty) config.clearQFormatBrowser();
+    if (config.aFormatBrowser.isEmpty) config.clearAFormatBrowser();
+    if (config.targetDeckId == Int64.ZERO) config.clearTargetDeckId();
+    return config;
   }
 
   Future<CardTemplateEditorPreview> _previewCapturedCloze(
@@ -8161,6 +8329,43 @@ final class _SqliteClozeFormatPort implements CardTemplateClozeFormatPort {
     int templateIndex,
     VoidCallback verifyRoute,
   ) => preview(edited, templateIndex, verifyRoute);
+}
+
+// Two different controllers can display the same physical Core handle.
+// A write invalidates both receipts even when Core returns an identical
+// wire message (for example, same-second no-op saves).
+final _coreTemplateSaveGenerations = Expando<Map<Int64, Object>>();
+Map<Int64, Object> _coreTemplateGenerationsFor(CoreBackendTransport owner) =>
+    _coreTemplateSaveGenerations[owner] ??= {};
+
+final class _CoreTemplateSaveReceipt implements CardTemplateCoreSavePort {
+  _CoreTemplateSaveReceipt({
+    required this.issuer,
+    required this.id,
+    required this.owner,
+    required this.path,
+    required notetypes_proto.Notetype source,
+    required this.current,
+    required this.currentOwner,
+  }) : source = List<int>.unmodifiable(source.writeToBuffer());
+
+  final CollectionCardBrowserController issuer;
+  final Int64 id;
+  final CoreBackendTransport owner;
+  final String path;
+  final List<int> source;
+  final bool Function() current;
+  final bool Function() currentOwner;
+  bool invalidated = false;
+
+  @override
+  bool get isCurrent => !invalidated && current();
+
+  @override
+  Future<CardTemplateEditorDocument> save(
+    CardTemplateEditorDocument edited,
+    VoidCallback verifyRoute,
+  ) => issuer._saveCapturedCoreTemplate(this, edited, verifyRoute);
 }
 
 final class _SqliteTemplateSortFieldPort implements CardTemplateSortFieldPort {

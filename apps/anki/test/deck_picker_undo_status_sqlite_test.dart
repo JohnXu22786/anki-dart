@@ -210,6 +210,16 @@ void main() {
         final status = find.byKey(
           const ValueKey('deck-picker-undo-history-status'),
         );
+        final statusState = find.byKey(
+          const ValueKey('deck-picker-undo-history-state'),
+        );
+        void expectState(String label) {
+          expect(statusState, findsOneWidget);
+          final semantics = tester.widget<Semantics>(statusState).properties;
+          expect(semantics.label, label);
+          expect(semantics.button, isNot(true));
+          expect(semantics.onTap, isNull);
+        }
         final undoHead = find.byKey(const ValueKey('deck-picker-undo-history-head'));
         final redoHead = find.byKey(const ValueKey('deck-picker-redo-history-head'));
         final snackbarUndo = find.widgetWithText(
@@ -284,6 +294,7 @@ void main() {
         });
         await openMenu();
         expect(status, findsNothing);
+        expectState('No undo or redo history');
         await closeMenu();
 
         await rename('Original deck', 'First rename');
@@ -409,6 +420,7 @@ void main() {
           await tester.pump();
           expect(identical(tester.state(screen), retained), isTrue);
           expect(status, findsNothing);
+          expectState('Undo history unavailable');
           expect(undoHead, findsNothing);
           expect(redoHead, findsNothing);
           expect(_physicalRows(path(a)), undoRowsA);
@@ -490,6 +502,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(status, findsNothing);
+        expectState('Undo history unavailable');
         expect(undoHead, findsNothing);
         expect(redoHead, findsNothing);
         expect(identical(tester.state(screen), retained), isTrue);
@@ -520,6 +533,38 @@ void main() {
         expect(redoHead, findsNothing);
         expect(_rows(writer), freshRows);
         expect(repo.collectionUndoGeneration, freshGeneration);
+        expect(deckDataChanges, deckDataChangesBeforeReopen);
+
+        // An already-rendered popup receives its usual frame notification
+        // without reloading the picker. A direct legitimate mutation of the
+        // same SQLite owner must be read live, not from a cached snapshot.
+        final statusBuilder = find.ancestor(
+          of: status,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ValueListenableBuilder<int>,
+          ),
+        );
+        expect(statusBuilder, findsOneWidget);
+        final frameSignal = tester
+            .widget<ValueListenableBuilder<int>>(statusBuilder)
+            .valueListenable as ValueNotifier<int>;
+        final afterDirectRename = await native('same owner direct rename', () async {
+          final id = writer.select(
+            'SELECT id FROM decks WHERE name = ?',
+            ['Only fresh A added this'],
+          ).single.columnAt(0) as int;
+          await repo.renameDeck(
+            DeckPickerDeck(id: id, name: 'Only fresh A added this'),
+            'Only fresh A renamed directly',
+          );
+          await runtime.flushPendingWrites();
+          return _rows(writer);
+        });
+        frameSignal.value++;
+        await tester.pump();
+        expectHead(undoHead, strings.collectionUndoLabelRenameDeck);
+        expect(redoHead, findsNothing);
+        expect(_rows(writer), afterDirectRename);
         expect(deckDataChanges, deckDataChangesBeforeReopen);
         await closeMenu();
 

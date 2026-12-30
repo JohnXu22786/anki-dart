@@ -362,7 +362,7 @@
 - [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — `parser_test.dart`、`sql_compiler_test.dart`；本地命名字段真实查询见 A10-23；隐藏字段、所有转义及跨端对照仍待验
 - [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — SQL `sql_compiler_test.dart` 有deck IDs及host expansion例；parser测试有限定符例；UI mock不证实真实牌组列表
 - [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — parser/compiler测试含部分regex及word boundary编译；尚不能证明真实集合执行一致
-- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — `sql_compiler_test.dart`覆盖ID列表及重复搜索解析计划；本地真实重复查询见 A10-22；其他 ID/custom data 及完整对照仍待验
+- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — `sql_compiler_test.dart`覆盖ID列表及重复搜索解析计划；本地真实重复查询见 A10-22；[#699](https://github.com/JohnXu22786/anki-dart/pull/699) 新增真实双后端物理集合测试（仅测试）：真实 Native Core/SQLite 两端 Cards/Notes 的23个正例、8个错误（含 Unicode Nd 通过解析但 SQL 失败）、3个 dupe 规范化对照；相邻 >2^53 的精确 ID、卡片 signed-max、笔记 signed-max−1、前导零/重复/溢出/缺失，has-cd 对象/序列、JSON null 与缺失/大小写/转义/畸形数据；实际 Browser 空查询→单 ID→选择（真实批量/编辑入口可见）→非法查询清除旧行及入口→合法查询恢复未选中；两独立物理集合、12表及媒体 SHA/mtime、冷重开一致；v4 formal 52813665862 App 163481521473 和 push 52813654435 App 163481482226 均 analyzer clean、两个实际 named case 通过、1562 passed + 2 skipped；合并时两套各13/15成功，Linux/Windows/Android(10/10)/三 Web 浏览器与8个包为基线，iOS/macOS 均排队未执行，非该功能全平台证明；未覆盖实际 Web/Apple 该功能用户路径、在途旧搜索 receipt/全部 ABA、额外序列/Unicode 畸形边界及完整平台对照。
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — parser/compiler有host-resolve用例；尚无全量错误UI链测试
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — screen测试覆盖交互mock；本地命名字段真实查询见 A10-23；未证实每种生成语法均为有效Core语法或完整插入到提交路径
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — 静态检查默认参数与分支，尚未运行集合对照

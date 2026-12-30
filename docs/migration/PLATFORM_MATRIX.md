@@ -362,7 +362,7 @@
 - [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — 本地命名字段上下文已接入，见 A10-23；未知限定符、转义及各端对照仍待验
 - [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — 本地当前牌组特殊值已接入，见 A10-24；其余指定牌组/笔记类型语义及跨端一致性仍待验
 - [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — SQLite 未提供 regexFieldsByNotetype，通用 n.flds 匹配可能包含应隐藏字段
-- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 本地重复查询已接入共享解析，见 A10-22；其余搜索及 Core/SQLite 对照仍待验
+- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 原 #630/A10-22 真实 SQLite dupe 规范化证据保留；[#699](https://github.com/JohnXu22786/anki-dart/pull/699) 真实 Linux App Native Core/SQLite 用户路径与搜索结果对照通过；v4 formal 52813665862 App 163481521473 和 push 52813654435 App 163481482226 均 analyzer clean、两个实际 named case 通过、1562 passed + 2 skipped；合并时两套各13/15成功，Linux/Windows/Android(10/10)/三 Web 浏览器与8个包为基线，iOS/macOS 均排队未执行，非该功能全平台证明；未覆盖实际 Web/Apple 该功能用户路径、在途旧搜索 receipt/全部 ABA、额外序列/Unicode 畸形边界及完整平台对照。
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 本地预设对应牌组 ID 已接入，见 A10-21；全量转义和错误反馈仍待验证
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 字段构造器与本地命名字段上下文已接入，见 A10-23；仍待所有生成选项及各端对照
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — SQLite 缺少 textSearchContext 时默认不忽略重音，字段可见性也需对照。Core 走 searchCards / searchNotes

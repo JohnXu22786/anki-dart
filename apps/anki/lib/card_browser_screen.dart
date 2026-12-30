@@ -1512,6 +1512,11 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     },
   );
 
+  bool get _canStartSavedSearchFlow =>
+      _savedSearchFlow == null &&
+      _snapshot != null &&
+      _loadState == _BrowserLoadState.loaded;
+
   Future<void> _withSavedSearchFlow(
     Future<void> Function(
       BrowserSavedSearchAdmission admission,
@@ -1521,9 +1526,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     work, {
     bool allowRecovery = false,
   }) async {
-    if (_savedSearchFlow != null ||
-        _snapshot == null ||
-        _loadState != _BrowserLoadState.loaded) {
+    if (!mounted || !_canStartSavedSearchFlow) {
       return;
     }
     final token = Object();
@@ -1546,7 +1549,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
       _showActionError(const BrowserSavedSearchPersistenceUnconfirmed());
       return;
     }
-    _savedSearchFlow = token;
+    setState(() => _savedSearchFlow = token);
     bool collectionViewCurrent() =>
         mounted &&
         identical(_savedSearchAttachment, attachment) &&
@@ -1602,9 +1605,67 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
         }
       }, isCurrent: actionCurrent);
     } finally {
-      if (identical(_savedSearchFlow, token)) _savedSearchFlow = null;
+      if (identical(_savedSearchFlow, token)) {
+        if (mounted) {
+          setState(() => _savedSearchFlow = null);
+        } else {
+          _savedSearchFlow = null;
+        }
+      }
     }
   }
+
+  Widget _stackedSavedSearchRow(
+    BuildContext context,
+    BrowserSavedSearch search,
+    List<Widget> actions,
+  ) {
+    final theme = Theme.of(context);
+    return Semantics(
+      key: ValueKey('browser-saved-search-${search.name}'),
+      container: true,
+      explicitChildNodes: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(search.name, style: theme.textTheme.bodyLarge),
+            Text(search.query, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final action in actions)
+                  SizedBox(width: 48, height: 48, child: action),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _savedSearchRow(BrowserSavedSearch search, List<Widget> actions) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 360) {
+            // Keep the established wide row and its action semantics.
+            return ListTile(
+              key: ValueKey('browser-saved-search-${search.name}'),
+              title: Text(search.name),
+              subtitle: Text(search.query),
+              trailing: actions.length == 1
+                  ? actions.single
+                  : Wrap(spacing: 4, children: actions),
+            );
+          }
+          // A phone dialog can have less than 152 logical pixels after padding:
+          // the three 48px actions cannot be a ListTile trailing widget there.
+          return _stackedSavedSearchRow(context, search, actions);
+        },
+      );
 
   /// A failed response may have committed. The same mounted collection first
   /// needs an explicit fresh readback; this list cannot dispatch changes.
@@ -1635,16 +1696,14 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               ),
               if (view.entries.isEmpty) Text(strings.browserNoSavedSearches),
               for (final search in view.entries)
-                ListTile(
-                  title: Text(search.name),
-                  subtitle: Text(search.query),
-                  trailing: IconButton(
+                _stackedSavedSearchRow(dialogContext, search, [
+                  IconButton(
                     key: ValueKey('browser-saved-search-delete-${search.name}'),
                     onPressed: null,
                     tooltip: strings.browserDelete,
                     icon: const Icon(Icons.delete_outline),
                   ),
-                ),
+                ]),
             ],
           ),
         ),
@@ -1790,56 +1849,43 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           for (final search in view.entries)
-                            ListTile(
-                              key: ValueKey(
-                                'browser-saved-search-${search.name}',
+                            _savedSearchRow(search, [
+                              IconButton(
+                                key: ValueKey(
+                                  'browser-saved-search-submit-${search.name}',
+                                ),
+                                tooltip: strings.browserSubmitSavedSearch,
+                                onPressed: () => complete(('submit', search)),
+                                icon: Icon(
+                                  Icons.search,
+                                  semanticLabel:
+                                      strings.browserSubmitSavedSearch,
+                                ),
                               ),
-                              title: Text(search.name),
-                              subtitle: Text(search.query),
-                              trailing: Wrap(
-                                spacing: 4,
-                                children: [
-                                  IconButton(
-                                    key: ValueKey(
-                                      'browser-saved-search-submit-${search.name}',
-                                    ),
-                                    tooltip: strings.browserSubmitSavedSearch,
-                                    onPressed: () =>
-                                        complete(('submit', search)),
-                                    icon: Icon(
-                                      Icons.search,
-                                      semanticLabel:
-                                          strings.browserSubmitSavedSearch,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    key: ValueKey(
-                                      'browser-saved-search-apply-${search.name}',
-                                    ),
-                                    tooltip: strings.browserApplySavedSearch,
-                                    onPressed: () =>
-                                        complete(('apply', search)),
-                                    icon: Icon(
-                                      Icons.edit_outlined,
-                                      semanticLabel:
-                                          strings.browserApplySavedSearch,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    key: ValueKey(
-                                      'browser-saved-search-delete-${search.name}',
-                                    ),
-                                    tooltip: strings.browserDelete,
-                                    onPressed: () =>
-                                        complete(('delete', search)),
-                                    icon: Icon(
-                                      Icons.delete_outline,
-                                      semanticLabel: strings.browserDelete,
-                                    ),
-                                  ),
-                                ],
+                              IconButton(
+                                key: ValueKey(
+                                  'browser-saved-search-apply-${search.name}',
+                                ),
+                                tooltip: strings.browserApplySavedSearch,
+                                onPressed: () => complete(('apply', search)),
+                                icon: Icon(
+                                  Icons.edit_outlined,
+                                  semanticLabel:
+                                      strings.browserApplySavedSearch,
+                                ),
                               ),
-                            ),
+                              IconButton(
+                                key: ValueKey(
+                                  'browser-saved-search-delete-${search.name}',
+                                ),
+                                tooltip: strings.browserDelete,
+                                onPressed: () => complete(('delete', search)),
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  semanticLabel: strings.browserDelete,
+                                ),
+                              ),
+                            ]),
                         ],
                       ),
                     ),
@@ -3465,7 +3511,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         IconButton(
                           key: const ValueKey('browser-save-search'),
                           tooltip: s.browserSaveSearch,
-                          onPressed: _saveSearch,
+                          onPressed: _canStartSavedSearchFlow
+                              ? _saveSearch
+                              : null,
                           icon: Icon(
                             Icons.bookmark_add_outlined,
                             semanticLabel: s.browserSaveSearch,
@@ -3474,7 +3522,9 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         IconButton(
                           key: const ValueKey('browser-saved-searches'),
                           tooltip: s.browserSavedSearches,
-                          onPressed: _showSavedSearches,
+                          onPressed: _canStartSavedSearchFlow
+                              ? _showSavedSearches
+                              : null,
                           icon: Icon(
                             Icons.bookmarks_outlined,
                             semanticLabel: s.browserSavedSearches,

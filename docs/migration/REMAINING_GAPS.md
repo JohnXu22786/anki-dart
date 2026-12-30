@@ -145,7 +145,7 @@
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能
 - [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — [SQLite 隔离恢复测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50470285239/job/155729566741) 已验证关闭副本修复后只读重开的五表保全；该样本的 `quick_check` 不报错，仍需对齐入口检测与恢复条件、验证应用端到端且原始库不变，并接入 Core 和适用平台
 
-## IMPLEMENTED（322）
+## IMPLEMENTED（321）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — 在目标平台验证空集合、重新载入及计数刷新时机
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — 验证长层级、收起父级后的子项可见性及屏幕阅读器顺序
@@ -302,7 +302,6 @@
 - [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — 分别以实际标签、旗标、状态和笔记类型验证选中/清除及搜索条件组合
 - [A11-03](areas/A11.md) 选择牌组范围并与用户查询组合 — 验证“全部牌组”与指定牌组、子牌组和带OR查询的范围语义
 - [A11-04](areas/A11.md) 查看/选择最近搜索并清空搜索输入 — Android、桌面/Web分别确认重启恢复、重复项次序与清空行为
-- [A11-05](areas/A11.md) 将搜索命名保存、读取和删除 — 真实验证添加同名、改名策略、删除取消、重开恢复及跨后端持久化；实际原生 Core/SQLite 使用集合 config savedFilters；命名保存、重复同名拒绝（区分大小写）、按名应用与提交、删除取消和确认、真实冷重开；捕获 owner/epoch 与一次性显示快照，过时或并发改动拒绝，已提交但回执不确定时阻止重复写直到显式读回；畸形配置只读兼容且严格写入拒绝，不覆盖原始字节。 [#687](https://github.com/JohnXu22786/anki-dart/pull/687) [正式 CI 52506172419](https://github.com/JohnXu22786/anki-dart/actions/runs/52506172419) App 162440264367 与 [同头 push 52506167038](https://github.com/JohnXu22786/anki-dart/actions/runs/52506167038) App 162440246012：analyzer clean，1530通过/2跳过；`browser_saved_searches_actual_test.dart` 两个具名实际 Core/SQLite Browser 路径验证同 profile ABA、跨 profile、Core 同 backend 导出导致旧视图失效、物理12表与媒体冷重开，SQLite RAISE(FAIL) 触发器回滚及 caller-owned transaction 保留；正式13项非 Apple 检查通过（Android 原生9、一般集成10），push Android 在集成0前 VmServiceDisappearedException，不视作具名功能回归或通过；当前 iOS/macOS 合并时排队，旧同 donor 正式 52496675362 15/15含 Apple 通过，非本次具名宿主验收。 原验收条件不变；真实宿主 Android/iOS、桌面、Web 具名保存搜索交互及持久化、上游改名策略完整对账仍待确认，不标 VERIFIED。
 - [A11-06](areas/A11.md) 更换排序字段/方向并重查结果 — 逐个可排序列核验升/降序、无排序、笔记模式和重新打开恢复
 - [A11-07](areas/A11.md) 开关可见列 — 验证应用后重开保持，未见一键恢复默认
 - [A11-08](areas/A11.md) 调整列顺序 — 验证首末边界、取消与应用后重开

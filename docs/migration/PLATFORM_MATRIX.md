@@ -4,11 +4,13 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## VERIFIED（1）
+## VERIFIED（2）
 
 - [A01-09](areas/A01.md) 按名称过滤牌组并清除查询 — Flutter 本地显示过滤，不写数据库；[#684](https://github.com/JohnXu22786/anki-dart/pull/684) 实际 Core/SQLite 牌组树验证搜索/清除、祖先路径及折叠恢复；Linux、Windows、macOS 宿主、Android/iOS 模拟器及 Chromium/Firefox/WebKit 完成具名真实旅程。
 
-## IMPLEMENTED（322）
+- [A11-05](areas/A11.md) 将搜索命名保存、读取和删除 — 原生Dialog与Flutter对话框表现不同；配置后端分Core/本地实现；实际原生 Core/SQLite 使用集合 config savedFilters；命名保存、重复同名拒绝（区分大小写）、按名应用与提交、删除取消和确认、真实冷重开；捕获 owner/epoch 与一次性显示快照，过时或并发改动拒绝，已提交但回执不确定时阻止重复写直到显式读回；畸形配置只读兼容且严格写入拒绝，不覆盖原始字节。 [#687](https://github.com/JohnXu22786/anki-dart/pull/687) [正式 CI 52506172419](https://github.com/JohnXu22786/anki-dart/actions/runs/52506172419) App 162440264367 与 [同头 push 52506167038](https://github.com/JohnXu22786/anki-dart/actions/runs/52506167038) App 162440246012：analyzer clean，1530通过/2跳过；`browser_saved_searches_actual_test.dart` 两个具名实际 Core/SQLite Browser 路径验证同 profile ABA、跨 profile、Core 同 backend 导出导致旧视图失效、物理12表与媒体冷重开，SQLite RAISE(FAIL) 触发器回滚及 caller-owned transaction 保留；正式13项非 Apple 检查通过（Android 原生9、一般集成10），push Android 在集成0前 VmServiceDisappearedException，不视作具名功能回归或通过；当前 iOS/macOS 合并时排队，旧同 donor 正式 52496675362 15/15含 Apple 通过，非本次具名宿主验收。 [#690 既有证据](https://github.com/JohnXu22786/anki-dart/pull/690)。 [#691](https://github.com/JohnXu22786/anki-dart/pull/691) 补完原宿主验收；上游 d9bf072f 中 SaveBrowserSearchDialogFragment、SavedBrowserSearchesDialogFragment 与 SavedSearches：非空名称及查询、保存时去查询首尾空白、名称区分大小写且拒绝同名，按确切名称删除。上游无独立改名动作；改名策略为另名保存（旧名仍存在）后确认删除旧名，取消保留两项，不缩减原验收。实际稳定双后端 App：[#691 正式 CI 52811238011](https://github.com/JohnXu22786/anki-dart/actions/runs/52811238011) App 163473247248 与 [同头 push 52811225959](https://github.com/JohnXu22786/anki-dart/actions/runs/52811225959) App 163473204046 各 analyzer clean、1565通过/2跳过，实际 Native Core/SQLite Browser 命名搜索及失败原子性、caller-owned transaction、明确回执/不确定回执禁止重放、owner/epoch/ABA、畸形 BLOB 保留用例均通过。窄屏及键盘/放大字体的名称查询及三动作完整可访问、宽屏、只读恢复禁用删除与真实回执丢失后物理读回均实测。原生 Core 实际具名 A11-05 流程（integration_test/platform_acceptance_journey_test.dart）：push Android 163473203841、iOS 163473203989、macOS 163473204162、Linux 163473204231、Windows 163473204399 均通过，正式除 macOS 排队外其余四宿主同具名流程通过；iOS 实际手势在小视口连续覆盖结果、Apply 不提交且原两行可达，Submit 仅第二行。真实双 profile、跨 owner/ABA 的旧确认回调拒绝及关闭重开；集合 config savedFilters、其他物理12表与媒体不变（仅许可的保存映射及 col.mod 单调变化）。正式 Web 163473245505 与 push Web 163473203924 的 Chromium/Firefox/WebKit 逐引擎独立顺序、另名保存、同名拒绝、Apply 与 Submit、取消及确认删除、真实页面销毁未确认保存拒写、实际 IndexedDB 冷重开/双 profile 持久化，独立只读导出 SQLite 12表/config/media 验证和 pageErrors=[] 均通过；同 head 15/15 push，合并时正式 14/15、macOS 163473246094 尚排队，由同 head 已完成实际 macOS push 补证。真实宿主与模拟器、浏览器，不声称移动实体设备实测。验收源 head 00bf9ae866cb6e573e8dc51468cc082e27372484、正式预览 056e919d1929483db10281b87b600c73a396bd73，tree 45e05b85f52cbc0245fc624ec976cb6c5fbb4ea8；正常 squash 到 main 7c666c9bb08dc98b1f31634eba5cde455d7076a5，原四个验收 donor 字节不变，基线新增独立 A10 测试/文档七路径，不声称新组合树已执行上述 CI。原验收条件不变，完成真实添加同名、改名策略、删除取消、冷重开和跨后端持久化。
+
+## IMPLEMENTED（321）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -167,7 +169,6 @@
 - [A11-02](areas/A11.md) 按标签、旗标、卡片状态、笔记类型等过滤结果 — 筛选选项由当前集合提供；Flutter表单多选投影与原生Chip/菜单交互不同
 - [A11-03](areas/A11.md) 选择牌组范围并与用户查询组合 — Android目的地由Intent传值；Flutter由screen/controller state保存当前范围
 - [A11-04](areas/A11.md) 查看/选择最近搜索并清空搜索输入 — Android控件/键盘与Flutter输入框交互不同；Dart历史存偏好配置
-- [A11-05](areas/A11.md) 将搜索命名保存、读取和删除 — 原生Dialog与Flutter对话框表现不同；配置后端分Core/本地实现；实际原生 Core/SQLite 使用集合 config savedFilters；命名保存、重复同名拒绝（区分大小写）、按名应用与提交、删除取消和确认、真实冷重开；捕获 owner/epoch 与一次性显示快照，过时或并发改动拒绝，已提交但回执不确定时阻止重复写直到显式读回；畸形配置只读兼容且严格写入拒绝，不覆盖原始字节。 [#687](https://github.com/JohnXu22786/anki-dart/pull/687) [正式 CI 52506172419](https://github.com/JohnXu22786/anki-dart/actions/runs/52506172419) App 162440264367 与 [同头 push 52506167038](https://github.com/JohnXu22786/anki-dart/actions/runs/52506167038) App 162440246012：analyzer clean，1530通过/2跳过；`browser_saved_searches_actual_test.dart` 两个具名实际 Core/SQLite Browser 路径验证同 profile ABA、跨 profile、Core 同 backend 导出导致旧视图失效、物理12表与媒体冷重开，SQLite RAISE(FAIL) 触发器回滚及 caller-owned transaction 保留；正式13项非 Apple 检查通过（Android 原生9、一般集成10），push Android 在集成0前 VmServiceDisappearedException，不视作具名功能回归或通过；当前 iOS/macOS 合并时排队，旧同 donor 正式 52496675362 15/15含 Apple 通过，非本次具名宿主验收。 原验收条件不变；真实宿主 Android/iOS、桌面、Web 具名保存搜索交互及持久化、上游改名策略完整对账仍待确认，不标 VERIFIED。
 - [A11-06](areas/A11.md) 更换排序字段/方向并重查结果 — Android菜单依列能力排序；Dart公开当前可排序列并将顺序编译为Core/SQL类型
 - [A11-07](areas/A11.md) 开关可见列 — Android专用选择Fragment；Flutter弹层/页面。列集合受Core提供能力约束
 - [A11-08](areas/A11.md) 调整列顺序 — Flutter 上下按钮代替拖放，无重置按钮

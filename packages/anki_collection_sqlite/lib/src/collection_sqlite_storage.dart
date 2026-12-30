@@ -613,6 +613,7 @@ final class CollectionSqliteDriver {
     this.exportFromSnapshot,
     this.mediaStorage,
     this.readOnlySnapshot,
+    this.verifyCustomStudyPhysicalFile,
     this.close,
     this.closeDriverOnStorageClose = false,
   });
@@ -645,6 +646,11 @@ final class CollectionSqliteDriver {
     Future<T> Function(CommonDatabase database) read,
   )?
   readOnlySnapshot;
+
+  /// Optional native-only verification of the actual open physical main file.
+  /// Not a snapshot of an in-memory/cache connection; absent on Web.
+  final bool Function(CommonDatabase database, String openedLocation)?
+  verifyCustomStudyPhysicalFile;
 
   /// Closes a driver-owned backing resource when explicitly enabled.
   final FutureOr<void> Function()? close;
@@ -822,6 +828,97 @@ final class FilteredDeckEmptyResult {
   final int cardsReturned;
   final int collectionUndoGeneration;
   final bool persistenceWarning;
+}
+
+/// Admission for an owner-bound Custom Study request. Existing unguarded
+/// storage callers keep their original behavior. The caller is responsible
+/// for binding these callbacks to the original collection/route, not the
+/// active collection at callback time.
+final class CustomStudyMutationAdmission {
+  const CustomStudyMutationAdmission({
+    required this.requireCurrent,
+    required this.verifyBeforeWrite,
+    required this.onCommitted,
+    this.transactionReceipt,
+    this.sourceDeckId,
+  });
+
+  final CustomStudyTransactionReceipt? transactionReceipt;
+  final Int64? sourceDeckId;
+
+  /// Throws when the originating collection or user action is no longer valid.
+  final void Function() requireCurrent;
+
+  /// Read-only validation of the exact source deck and any confirmed target.
+  /// Invoked inside the storage's actual undo transaction before first write.
+  /// Must not acquire another undo operation or lifecycle lease.
+  final Future<void> Function() verifyBeforeWrite;
+
+  /// Nonthrowing observation of post-commit undo bookkeeping, before persistence is flushed.
+  /// A later exception is not permission to replay the mutation.
+  final void Function(int generation) onCommitted;
+}
+
+/// Actual guarded SQLite transaction outcome; never inferred from errors.
+enum CustomStudyTransactionState {
+  notEntered,
+  uncertain,
+  active,
+  rolledBack,
+  sqlCommitted,
+  persistenceConfirmed,
+}
+
+typedef _CustomStudyRawScope = (String, String, Object);
+
+/// Single-use observation populated only by the two guarded operations.
+final class CustomStudyTransactionReceipt {
+  CustomStudyTransactionReceipt();
+  CustomStudyTransactionState _state = CustomStudyTransactionState.notEntered;
+  CollectionSqliteStorage? _storage;
+  String? _location;
+  bool _physicalFileAtBind = false;
+  final Map<_CustomStudyRawScope, String> _before = {};
+  Map<_CustomStudyRawScope, String>? _after;
+  bool _complete = true;
+  String? _coverageIssue;
+  Int64? _filteredDeckId;
+  Int64? _insertedDeckId;
+  int? _cardsMoved;
+
+  CustomStudyTransactionState get state => _state;
+
+  /// Bounded schema/coverage diagnostic; never includes raw row values.
+  String? get coverageIssue => _coverageIssue;
+  Int64? get filteredDeckId => _filteredDeckId;
+  int? get cardsMoved => _cardsMoved;
+  bool get definitelyNotApplied =>
+      _state == CustomStudyTransactionState.notEntered ||
+      _state == CustomStudyTransactionState.rolledBack;
+
+  void _bind(CollectionSqliteStorage storage) {
+    if (_storage != null) throw StateError('Custom Study receipt already used');
+    _storage = storage;
+    _location = storage._openedLocation;
+    _physicalFileAtBind = storage._verifyCustomStudyPhysicalFile();
+  }
+
+  void _capture(CollectionSqliteStorage storage, _CustomStudyRawScope scope) {
+    _before.putIfAbsent(scope, () => storage._customStudyRawDigest(scope));
+  }
+
+  void _captureAfter(CollectionSqliteStorage storage) {
+    _after = {
+      for (final scope in _before.keys)
+        scope: storage._customStudyRawDigest(scope),
+    };
+  }
+}
+
+enum CustomStudyReceiptReadback {
+  confirmedCurrentPersistence,
+  matchingConnectionNotConfirmed,
+  changedOrIncomplete,
 }
 
 /// Result of creating or rebuilding a filtered deck in the collection.
@@ -1024,9 +1121,11 @@ final class CollectionSqliteStorage
     this._database,
     this._driver,
     this._nowMillis,
-    this._options,
-  );
+    this._options, [
+    this._openedLocation,
+  ]);
 
+  final String? _openedLocation;
   final CommonDatabase _database;
   final CollectionSqliteDriver _driver;
   final int Function()? _nowMillis;
@@ -6921,7 +7020,17 @@ GROUP BY deck_id
     void Function()? onPersistenceUnconfirmed,
     bool advanceCounterOnCommitOnly = false,
     bool physicalBrowserDeletion = false,
+    CustomStudyTransactionReceipt? customStudyReceipt,
   }) async {
+    if (customStudyReceipt != null &&
+        (operation != CollectionUndoOperation.buildFilteredDeck &&
+                operation != CollectionUndoOperation.extendStudyLimits ||
+            !identical(customStudyReceipt._storage, this) ||
+            !captureSqlChanges)) {
+      throw ArgumentError(
+        'Custom Study receipt requires its original specialized transaction',
+      );
+    }
     if (physicalBrowserDeletion &&
         (operation != CollectionUndoOperation.deleteCards ||
             !captureSqlChanges ||
@@ -6935,10 +7044,46 @@ GROUP BY deck_id
     final operationDone = await _acquireCollectionUndoOperation();
     if (!advanceCounterOnCommitOnly) _collectionUndoStepCounter++;
     try {
-      await beginExclusive();
+      if (customStudyReceipt != null) {
+        if (!_database.autocommit) {
+          throw StateError('Custom Study cannot enter a foreign transaction');
+        }
+        customStudyReceipt._state = CustomStudyTransactionState.uncertain;
+      }
+      try {
+        await beginExclusive();
+      } on Object {
+        if (customStudyReceipt != null && _database.autocommit) {
+          customStudyReceipt._state = CustomStudyTransactionState.notEntered;
+        }
+        rethrow;
+      }
+      if (customStudyReceipt != null) {
+        if (_database.autocommit) {
+          throw StateError('Custom Study transaction did not begin');
+        }
+        customStudyReceipt._state = CustomStudyTransactionState.active;
+      }
       final externalMutationGeneration =
           _collectionUndoExternalMutationGeneration;
-      final session = captureSqlChanges ? _createCollectionUndoSession() : null;
+      final Session? session;
+      try {
+        session = captureSqlChanges ? _createCollectionUndoSession() : null;
+      } on Object {
+        // Only this guarded operation observes its own confirmed BEGIN.
+        if (customStudyReceipt != null) {
+          try {
+            _executeCached('rollback');
+            if (_database.autocommit) {
+              customStudyReceipt._state =
+                  CustomStudyTransactionState.rolledBack;
+            }
+          } on Object {
+            customStudyReceipt._state = CustomStudyTransactionState.uncertain;
+          }
+        }
+        rethrow;
+      }
       Changeset? changeset;
       List<CollectionUndoChange>? capturedBrowserGraves;
       late final bool prepared;
@@ -6950,6 +7095,10 @@ GROUP BY deck_id
               throw StateError('Physical Browser deletion target disappeared');
             }
             _executeCached('rollback');
+            if (customStudyReceipt != null && _database.autocommit) {
+              customStudyReceipt._state =
+                  CustomStudyTransactionState.rolledBack;
+            }
             return false;
           }
           await apply();
@@ -6975,14 +7124,39 @@ GROUP BY deck_id
             ];
             _validateCapturedBrowserGraves(capturedBrowserGraves!, undo: true);
           }
+          if (customStudyReceipt != null) {
+            customStudyReceipt._captureAfter(this);
+            customStudyReceipt._complete = _customStudyChangesCovered(
+              customStudyReceipt,
+              changeset,
+            );
+            if (!customStudyReceipt._complete) {
+              throw StateError(
+                'Custom Study unsupported transaction coverage: ${customStudyReceipt.coverageIssue}',
+              );
+            }
+          }
           verifyBeforeCommit?.call();
+          if (customStudyReceipt != null) {
+            customStudyReceipt._state = CustomStudyTransactionState.uncertain;
+          }
           _executeCached('commit');
+          if (customStudyReceipt != null && _database.autocommit) {
+            customStudyReceipt._state =
+                CustomStudyTransactionState.sqlCommitted;
+          }
           return true;
         }, zoneValues: {_collectionUndoOperationZoneKey: this});
       } catch (error, stackTrace) {
         try {
           _executeCached('rollback');
+          if (customStudyReceipt != null && _database.autocommit) {
+            customStudyReceipt._state = CustomStudyTransactionState.rolledBack;
+          }
         } catch (_) {
+          if (customStudyReceipt != null) {
+            customStudyReceipt._state = CustomStudyTransactionState.uncertain;
+          }
           // Keep the operation failure visible.
         }
         Error.throwWithStackTrace(error, stackTrace);
@@ -7048,6 +7222,13 @@ GROUP BY deck_id
       onCommitted?.call(generation);
       try {
         await _flush();
+        if (customStudyReceipt != null &&
+            customStudyReceipt._state ==
+                CustomStudyTransactionState.sqlCommitted &&
+            (_driver.flush != null || customStudyReceipt._physicalFileAtBind)) {
+          customStudyReceipt._state =
+              CustomStudyTransactionState.persistenceConfirmed;
+        }
       } on Object {
         if (onPersistenceUnconfirmed == null) rethrow;
         // SQL has committed, but persistence beyond this connection was not
@@ -8328,11 +8509,215 @@ GROUP BY deck_id
     );
   }
 
+  /// Actual present member count; a filtered session's original deck IDs
+  /// are not membership of the session being confirmed or reviewed.
+  int customStudyFilteredTargetMemberCount(Int64 deckId) {
+    final deck = _deckStorage.getDeck(deckId);
+    if (deck == null || deck.kind is! FilteredDeckKind) {
+      throw StateError('filtered Custom Study target required: $deckId');
+    }
+    return _database
+            .select('SELECT count(1) FROM cards WHERE did = ?', [
+              _toSqlInt64(deckId),
+            ])
+            .single
+            .columnAt(0)
+        as int;
+  }
+
+  /// Exact read-only fingerprint for a filtered deck replacement confirmation.
+  /// Includes the physical deck row, schema column order and every actual
+  /// member card row (did, not home odid). Text/BLOB bytes are obtained by SQL
+  /// hex rather than through a lossy Dart text decoder; integer values use
+  /// Int64 and REAL values retain their IEEE bits.
+  String customStudyFilteredTargetFingerprint(Int64 deckId) {
+    final deck = _deckStorage.getDeck(deckId);
+    if (deck == null || deck.kind is! FilteredDeckKind) {
+      throw StateError('filtered Custom Study target required: $deckId');
+    }
+
+    final snapshot = jsonEncode([
+      _customStudyRawRows(('decks', 'id', deckId)),
+      _customStudyRawRows(('cards', 'did', deckId)),
+    ]);
+    return sha256.convert(utf8.encode(snapshot)).toString();
+  }
+
+  Object _customStudyRawRows(_CustomStudyRawScope scope) {
+    final (table, condition, key) = scope;
+    if (!const {
+      ('decks', 'id'),
+      ('decks', 'name'),
+      ('cards', 'id'),
+      ('cards', 'did'),
+      ('config', 'key'),
+      ('col', 'id'),
+    }.contains((table, condition))) {
+      throw StateError('Unsupported Custom Study receipt scope');
+    }
+    final orderColumn = table == 'config' ? 'key' : 'id';
+    final info = _database.select('PRAGMA table_info($table)');
+    final columns = info
+        .map((row) => row['name'] as String)
+        .toList(growable: false);
+    if (columns.isEmpty) throw StateError('Missing table: $table');
+    String quote(String value) => '"${value.replaceAll('"', '""')}"';
+    final projections = <String>[
+      for (final column in columns) ...[
+        'typeof(${quote(column)})',
+        "CASE WHEN typeof(${quote(column)}) IN ('text','blob') "
+            'THEN hex(CAST(${quote(column)} AS BLOB)) '
+            'ELSE ${quote(column)} END',
+      ],
+    ];
+    final rows = _database.select(
+      'SELECT ${projections.join(', ')} FROM $table '
+      'WHERE $condition = ? ORDER BY $orderColumn',
+      [key is Int64 ? _toSqlInt64(key) : key],
+    );
+    return [
+      info.map((row) => row.values.toList()).toList(),
+      columns,
+      for (final row in rows)
+        [
+          for (var index = 0; index < columns.length; index++)
+            [
+              row.columnAt(index * 2),
+              switch (row.columnAt(index * 2) as String) {
+                'null' => null,
+                'integer' => _readInt64(row.columnAt(index * 2 + 1)).toString(),
+                'text' || 'blob' => row.columnAt(index * 2 + 1) as String,
+                'real' => base64Encode(
+                  (ByteData(8)..setFloat64(
+                        0,
+                        row.columnAt(index * 2 + 1) as double,
+                        Endian.big,
+                      ))
+                      .buffer
+                      .asUint8List(),
+                ),
+                _ => throw StateError('Unsupported SQLite storage class'),
+              },
+            ],
+        ],
+    ];
+  }
+
+  String _customStudyRawDigest(_CustomStudyRawScope scope) => sha256
+      .convert(utf8.encode(jsonEncode(_customStudyRawRows(scope))))
+      .toString();
+
+  bool _customStudyChangesCovered(
+    CustomStudyTransactionReceipt receipt,
+    Changeset? changeset,
+  ) {
+    bool incomplete(String reason) {
+      receipt._coverageIssue = reason;
+      return false;
+    }
+
+    if (changeset == null || receipt._before.isEmpty) {
+      return incomplete('missing captured change or receipt scope');
+    }
+    try {
+      var confirmedInsert = receipt._insertedDeckId == null;
+      for (final change in changeset) {
+        final keyColumn = change.table == 'config' ? 'key' : 'id';
+        final columns = _collectionColumnsForTable(change.table);
+        final indices = <int>[
+          for (var i = 0; i < columns.length; i++)
+            if (columns[i].toLowerCase() == keyColumn) i,
+        ];
+        if (indices.length != 1) {
+          return incomplete(
+            'missing or ambiguous ${change.table}.$keyColumn column',
+          );
+        }
+        final index = indices.single;
+        final key = change.oldValues?[index] ?? change.newValues?[index];
+        if (key == null)
+          return incomplete('unavailable ${change.table}.$keyColumn identity');
+        final Object exact = keyColumn == 'key' ? key : _readInt64(key);
+        if (!receipt._before.containsKey((change.table, keyColumn, exact))) {
+          return incomplete('uncovered ${change.table}.$keyColumn change');
+        }
+        if (change.table == 'decks' && exact == receipt._insertedDeckId) {
+          confirmedInsert = change.operation == SqliteUpdateKind.insert;
+        }
+      }
+      return confirmedInsert || incomplete('new deck insertion not proven');
+    } on Object {
+      // An unsupported change cannot prove recovery. It must not cause a
+      // misleading complete receipt or introduce a new post-commit exception.
+      return incomplete('unsupported captured changeset shape');
+    }
+  }
+
+  bool _verifyCustomStudyPhysicalFile() {
+    final location = _openedLocation;
+    final verify = _driver.verifyCustomStudyPhysicalFile;
+    if (location == null ||
+        location.isEmpty ||
+        location == ':memory:' ||
+        verify == null)
+      return false;
+    try {
+      return verify(_database, location);
+    } on Object {
+      return false;
+    }
+  }
+
+  CustomStudyReceiptReadback readCustomStudyReceipt(
+    CustomStudyTransactionReceipt receipt,
+  ) {
+    if (_openedLocation == null ||
+        _openedLocation!.isEmpty ||
+        _openedLocation == ':memory:' ||
+        receipt._location != _openedLocation ||
+        !receipt._complete ||
+        receipt._after == null ||
+        !_database.autocommit ||
+        (receipt.state != CustomStudyTransactionState.sqlCommitted &&
+            receipt.state !=
+                CustomStudyTransactionState.persistenceConfirmed)) {
+      return CustomStudyReceiptReadback.changedOrIncomplete;
+    }
+    try {
+      for (final entry in receipt._after!.entries) {
+        if (_customStudyRawDigest(entry.key) != entry.value) {
+          return CustomStudyReceiptReadback.changedOrIncomplete;
+        }
+      }
+    } on Object {
+      return CustomStudyReceiptReadback.changedOrIncomplete;
+    }
+    if (identical(receipt._storage, this) &&
+        receipt.state == CustomStudyTransactionState.persistenceConfirmed) {
+      return CustomStudyReceiptReadback.confirmedCurrentPersistence;
+    }
+    // A different wrapper or matching location string alone proves nothing.
+    // Require actual original native file connection, its completed closure,
+    // and an independently opened actual native file with matching rows.
+    // This establishes current physical state, not identity across replacement.
+    if (!identical(receipt._storage, this) &&
+        receipt._physicalFileAtBind &&
+        receipt._storage?._closed == true &&
+        _verifyCustomStudyPhysicalFile()) {
+      return CustomStudyReceiptReadback.confirmedCurrentPersistence;
+    }
+    return CustomStudyReceiptReadback.matchingConnectionNotConfirmed;
+  }
+
   /// Creates/updates a filtered deck and moves matching cards into it.
   /// Search parsing, filtering, ordering and limits run on this collection.
   Future<FilteredDeckBuildResult> buildFilteredDeck(
-    protoDeck.FilteredDeckForUpdate request,
-  ) async {
+    protoDeck.FilteredDeckForUpdate request, {
+    CustomStudyMutationAdmission? admission,
+  }) async {
+    final receipt = admission?.transactionReceipt;
+    receipt?._bind(this);
+    admission?.requireCurrent();
     if (request.config.searchTerms.isEmpty ||
         request.config.searchTerms.length > 2) {
       throw ArgumentError('filtered decks require one or two search terms');
@@ -8377,7 +8762,37 @@ GROUP BY deck_id
     await runUndoableCollectionOperation(
       operation: CollectionUndoOperation.buildFilteredDeck,
       captureSqlChanges: true,
+      advanceCounterOnCommitOnly: admission != null,
+      verifyBeforeCommit: admission?.requireCurrent,
+      onCommitted: admission?.onCommitted,
+      customStudyReceipt: receipt,
       prepare: () async {
+        if (admission != null) {
+          admission.requireCurrent();
+          // The request was assembled outside the undo queue. Check all
+          // precomputed target/undo inputs again while holding the actual
+          // SQLite transaction, before reading/moving any session cards.
+          final liveExisting = deckId == Int64.ZERO
+              ? null
+              : _deckStorage.getDeck(deckId);
+          if ((existing == null) != (liveExisting == null) ||
+              (existing != null &&
+                  !_sameBytes(
+                    existing.toProto().writeToBuffer(),
+                    liveExisting!.toProto().writeToBuffer(),
+                  )) ||
+              currentDeckId != previousCurrentDeckId ||
+              collectionModifiedAt != beforeMtime ||
+              _deckStorage.getAllDecks().any(
+                (deck) =>
+                    deck.id != deckId &&
+                    compareUniCase(normalizeDeckName(deck.name), name) == 0,
+              )) {
+            throw StateError('Custom Study target changed before write');
+          }
+          await admission.verifyBeforeWrite();
+          admission.requireCurrent();
+        }
         if (existing != null) {
           final rows = _database.select(
             'SELECT id FROM cards WHERE did = ? ORDER BY id',
@@ -8386,6 +8801,7 @@ GROUP BY deck_id
           final cards = await getCardsByIds(
             rows.map((row) => _readInt64(row['id'])),
           );
+          admission?.requireCurrent();
           for (final card in cards) {
             cardsBefore[card.id.toString()] = card;
           }
@@ -8393,7 +8809,22 @@ GROUP BY deck_id
         return true;
       },
       apply: () async {
+        admission?.requireCurrent();
         final targetName = name;
+        receipt?._capture(this, ('config', 'key', 'curDeck'));
+        receipt?._capture(this, ('col', 'id', Int64.ONE));
+        final sourceId = admission?.sourceDeckId;
+        if (receipt != null && sourceId != null) {
+          receipt._capture(this, ('decks', 'id', sourceId));
+        }
+        receipt?._capture(this, (
+          'decks',
+          'name',
+          targetName.replaceAll('::', '\u001f'),
+        ));
+        if (existing != null) {
+          receipt?._capture(this, ('decks', 'id', existing.id));
+        }
         var targetDeck = existing;
         if (targetDeck == null) {
           final now = Int64(
@@ -8411,6 +8842,15 @@ GROUP BY deck_id
             ),
           );
           deckId = targetDeck.id;
+          if (receipt != null) {
+            // The successful new INSERT has a previously absent primary key.
+            // The changeset coverage check also verifies the actual inserted ID.
+            final raw = _customStudyRawRows(('decks', 'id', deckId)) as List;
+            receipt._insertedDeckId = deckId;
+            receipt._before[('decks', 'id', deckId)] = sha256
+                .convert(utf8.encode(jsonEncode([raw[0], raw[1]])))
+                .toString();
+          }
         } else {
           targetDeck = Deck(
             id: targetDeck.id,
@@ -8428,6 +8868,7 @@ GROUP BY deck_id
         }
 
         // Rebuilding first returns cards already in this deck to their home queues.
+        receipt?._capture(this, ('cards', 'did', deckId));
         final inDeck = await getCardsByIds(
           _database
               .select('SELECT id FROM cards WHERE did = ? ORDER BY id', [
@@ -8435,9 +8876,13 @@ GROUP BY deck_id
               ])
               .map((row) => Int64.parseInt(_readInt64(row['id']).toString())),
         );
+        admission?.requireCurrent();
         for (final card in inDeck) {
+          admission?.requireCurrent();
           cardsBefore.putIfAbsent(card.id.toString(), () => card);
+          receipt?._capture(this, ('cards', 'id', card.id));
           await updateCard(_cardRestoredFromFilteredDeck(card));
+          admission?.requireCurrent();
           cardsAfter[card.id.toString()] = _cardRestoredFromFilteredDeck(card);
         }
 
@@ -8445,6 +8890,7 @@ GROUP BY deck_id
         final searchTiming = _filteredSearchTiming();
         final movedIds = <String>{};
         for (final term in config.searchTerms) {
+          admission?.requireCurrent();
           final order = _filteredOrderSql(term.order.value, searchTiming);
           final query = term.search.trim().isEmpty
               ? '-is:suspended -is:buried'
@@ -8474,12 +8920,15 @@ GROUP BY deck_id
             preparationSql: compiledPlan.preparationSql,
           );
           final ids = await executeSearchPlan(plan);
+          admission?.requireCurrent();
           for (final bigId in ids) {
             final id = Int64.parseInt(bigId.toString());
             if (movedIds.contains(id.toString())) continue;
             final card = await getCard(id);
+            admission?.requireCurrent();
             if (card == null || card.originalDeckId != Int64.ZERO) continue;
             cardsBefore.putIfAbsent(card.id.toString(), () => card);
+            receipt?._capture(this, ('cards', 'id', card.id));
             movedIds.add(id.toString());
             final moved = Card.fromProto(
               card.toProto()
@@ -8494,6 +8943,7 @@ GROUP BY deck_id
                 ..usn = -1,
             );
             await updateCard(moved);
+            admission?.requireCurrent();
             cardsAfter[id.toString()] = moved;
             position++;
           }
@@ -8501,7 +8951,9 @@ GROUP BY deck_id
         if (movedIds.isEmpty && !request.allowEmpty) {
           throw StateError('filtered deck search returned no cards');
         }
+        admission?.requireCurrent();
         await selectDeck(deckId);
+        admission?.requireCurrent();
         deckAfter = _deckStorage.getDeck(deckId);
         afterMtime = Int64(
           (_nowMillis?.call() ??
@@ -8513,6 +8965,10 @@ GROUP BY deck_id
           deckId: deckId,
           cardsMoved: movedIds.length,
         );
+        if (receipt != null) {
+          receipt._filteredDeckId = deckId;
+          receipt._cardsMoved = movedIds.length;
+        }
       },
       undo: () async {
         for (final card in cardsBefore.values) {
@@ -8645,6 +9101,7 @@ GROUP BY deck_id
         driver,
         nowMillis,
         options,
+        location,
       );
     } catch (error, stackTrace) {
       try {
@@ -9010,7 +9467,11 @@ GROUP BY did
     Int64 deckId, {
     int newDelta = 0,
     int reviewDelta = 0,
+    CustomStudyMutationAdmission? admission,
   }) async {
+    final receipt = admission?.transactionReceipt;
+    receipt?._bind(this);
+    admission?.requireCurrent();
     if (newDelta < -0x80000000 ||
         newDelta > 0x7fffffff ||
         reviewDelta < -0x80000000 ||
@@ -9024,14 +9485,22 @@ GROUP BY did
     }
     if (newDelta == 0 && reviewDelta == 0) return;
     final today = timingTodayForNow().daysElapsed;
-    final before = <Deck>[selected];
-    if (_readConfigBool('applyAllParentLimits') ?? false) {
-      final names = selected.name.split('::');
-      for (var i = 1; i < names.length; i++) {
-        final parent = _deckStorage.getDeckByName(names.take(i).join('\u001f'));
-        if (parent != null) before.add(parent);
+    final applyParentLimits = _readConfigBool('applyAllParentLimits') ?? false;
+    List<Deck> limitTargets(Deck deck) {
+      final targets = <Deck>[deck];
+      if (applyParentLimits) {
+        final names = deck.name.split('::');
+        for (var i = 1; i < names.length; i++) {
+          final parent = _deckStorage.getDeckByName(
+            names.take(i).join('\u001f'),
+          );
+          if (parent != null) targets.add(parent);
+        }
       }
+      return targets;
     }
+
+    final before = limitTargets(selected);
     final after = <Deck>[];
     for (final deck in before) {
       final common = deck.common.deepCopy();
@@ -9068,8 +9537,51 @@ GROUP BY did
     await runUndoableCollectionOperation(
       operation: CollectionUndoOperation.extendStudyLimits,
       captureSqlChanges: true,
+      advanceCounterOnCommitOnly: admission != null,
+      verifyBeforeCommit: admission?.requireCurrent,
+      onCommitted: admission?.onCommitted,
+      customStudyReceipt: receipt,
+      prepare: admission == null
+          ? null
+          : () async {
+              admission.requireCurrent();
+              final live = _deckStorage.getDeck(deckId);
+              if (live == null ||
+                  live.kind is! NormalDeckKind ||
+                  timingTodayForNow().daysElapsed != today ||
+                  (_readConfigBool('applyAllParentLimits') ?? false) !=
+                      applyParentLimits) {
+                throw StateError('Custom Study limit target changed');
+              }
+              final targets = limitTargets(live);
+              if (targets.length != before.length) {
+                throw StateError('Custom Study limit inputs changed');
+              }
+              for (var index = 0; index < before.length; index++) {
+                if (!_sameBytes(
+                  before[index].toProto().writeToBuffer(),
+                  targets[index].toProto().writeToBuffer(),
+                )) {
+                  throw StateError('Custom Study limit inputs changed');
+                }
+              }
+              await admission.verifyBeforeWrite();
+              admission.requireCurrent();
+              return true;
+            },
       apply: () async {
+        admission?.requireCurrent();
+        receipt?._capture(this, ('config', 'key', 'applyAllParentLimits'));
+        receipt?._capture(this, ('config', 'key', 'curDeck'));
+        for (final key in ['schedVer', 'rollover', 'creationOffset']) {
+          receipt?._capture(this, ('config', 'key', key));
+        }
+        receipt?._capture(this, ('col', 'id', Int64.ONE));
+        for (final deck in before) {
+          receipt?._capture(this, ('decks', 'id', deck.id));
+        }
         for (final deck in after) {
+          admission?.requireCurrent();
           _deckStorage.updateDeck(deck);
         }
       },

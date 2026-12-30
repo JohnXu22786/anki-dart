@@ -131,6 +131,22 @@ final class ReviewerWhiteboardPreferences {
   }
 }
 
+/// The Deck Picker constructs this only when the actual reviewer session is
+/// created on its captured collection. The finished page never re-captures
+/// active collection identity when rendering or opening a dialog.
+final class ReviewerFinishedCustomStudy {
+  const ReviewerFinishedCustomStudy({
+    required this.isCurrent,
+    required this.changes,
+    required this.hasCards,
+    required this.open,
+  });
+  final bool Function() isCurrent;
+  final Stream<Object> changes;
+  final Future<bool> Function(bool Function() routeCurrent) hasCards;
+  final Future<void> Function(bool Function() routeCurrent) open;
+}
+
 /// Shared cross-platform surface for a collection-backed study session.
 final class ReviewerScreen extends StatefulWidget {
   const ReviewerScreen({
@@ -138,6 +154,7 @@ final class ReviewerScreen extends StatefulWidget {
     this.onClose,
     this.onOpenStatistics,
     this.onOpenDeckOptions,
+    this.finishedCustomStudy,
     this.onOpenCardInfo,
     this.resumeCheckpoint,
     this.profileId,
@@ -157,6 +174,7 @@ final class ReviewerScreen extends StatefulWidget {
   final VoidCallback? onClose;
   final FutureOr<void> Function()? onOpenStatistics;
   final Future<bool> Function()? onOpenDeckOptions;
+  final ReviewerFinishedCustomStudy? finishedCustomStudy;
   final ValueChanged<BigInt>? onOpenCardInfo;
   final ReviewSessionCheckpoint? resumeCheckpoint;
   final String? profileId;
@@ -185,6 +203,106 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   Timer? _answerTimerTicker;
   bool _timeboxDialogShowing = false;
   _ReviewerInputBindings? _inputBindings;
+  StreamSubscription<Object>? _finishedCustomStudyChanges;
+  Future<bool>? _finishedCustomStudyEligibility;
+  int _finishedCustomStudyGeneration = 0;
+  bool _openingFinishedCustomStudy = false;
+
+  void _invalidateFinishedCustomStudyEligibility() {
+    _finishedCustomStudyGeneration++;
+    _finishedCustomStudyEligibility = null;
+  }
+
+  void _bindFinishedCustomStudy() {
+    unawaited(_finishedCustomStudyChanges?.cancel());
+    _invalidateFinishedCustomStudyEligibility();
+    final action = widget.finishedCustomStudy;
+    _finishedCustomStudyChanges = action?.changes.listen((_) {
+      if (!mounted || !identical(widget.finishedCustomStudy, action)) return;
+      setState(_invalidateFinishedCustomStudyEligibility);
+    });
+  }
+
+  bool _finishedCustomStudyCurrent(
+    ReviewerFinishedCustomStudy action,
+    ModalRoute<dynamic> route,
+  ) {
+    final controller = _boundController;
+    return mounted &&
+        !_invalidControllerReplacement &&
+        identical(widget.controller, controller) &&
+        identical(widget.finishedCustomStudy, action) &&
+        action.isCurrent() &&
+        identical(ModalRoute.of(context), route) &&
+        route.isActive &&
+        controller.phase == ReviewSessionPhase.finished &&
+        !controller.isBusy &&
+        controller.error == null &&
+        (controller is! ReviewSessionControllerAdapter ||
+            !controller.ratingPending);
+  }
+
+  Future<bool>? _finishedCustomStudyFuture() {
+    final action = widget.finishedCustomStudy;
+    final route = ModalRoute.of(context);
+    if (action == null ||
+        route == null ||
+        !_finishedCustomStudyCurrent(action, route) ||
+        (!route.isCurrent && !_openingFinishedCustomStudy)) {
+      return null;
+    }
+    if (_finishedCustomStudyEligibility != null) {
+      return _finishedCustomStudyEligibility;
+    }
+    final generation = _finishedCustomStudyGeneration;
+    bool current() =>
+        generation == _finishedCustomStudyGeneration &&
+        _finishedCustomStudyCurrent(action, route) &&
+        route.isCurrent;
+    return _finishedCustomStudyEligibility = action.hasCards(current);
+  }
+
+  Future<void> _openFinishedCustomStudy(
+    ReviewerFinishedCustomStudy action,
+    ModalRoute<dynamic> route,
+  ) async {
+    if (_openingFinishedCustomStudy ||
+        !route.isCurrent ||
+        !_finishedCustomStudyCurrent(action, route)) {
+      return;
+    }
+    setState(() => _openingFinishedCustomStudy = true);
+    final generation = _finishedCustomStudyGeneration;
+    bool current() =>
+        generation == _finishedCustomStudyGeneration &&
+        _finishedCustomStudyCurrent(action, route);
+    try {
+      // Recheck actual contents rather than treating the drawn button as an
+      // authorization to open a mutating chooser.
+      if (!await action.hasCards(() => current() && route.isCurrent) ||
+          !current() ||
+          !route.isCurrent) {
+        return;
+      }
+      await action.open(current);
+    } on Object {
+      if (mounted && current() && route.isCurrent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.deckActionFailed),
+          ),
+        );
+      }
+    } finally {
+      if (mounted && identical(widget.finishedCustomStudy, action)) {
+        setState(() {
+          _openingFinishedCustomStudy = false;
+          _invalidateFinishedCustomStudyEligibility();
+        });
+      }
+    }
+  }
+
   Object? _menuCard;
   ReviewSessionPhase? _menuPhase;
   int? _menuBoardIntent;
@@ -762,6 +880,9 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       }
       return;
     }
+    if (!identical(oldWidget.finishedCustomStudy, widget.finishedCustomStudy)) {
+      _bindFinishedCustomStudy();
+    }
     if (oldWidget.profileId != widget.profileId ||
         oldWidget.selectedStudyDeckId != widget.selectedStudyDeckId ||
         !identical(oldWidget.linkLauncher, widget.linkLauncher) ||
@@ -831,6 +952,7 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
   void initState() {
     super.initState();
     _boundController = widget.controller;
+    _bindFinishedCustomStudy();
     _refreshLinkPresentation();
     final bound = _boundController;
     if (bound is CollectionReviewerSessionController) {
@@ -874,6 +996,11 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
 
   void _onControllerChanged() {
     if (_invalidControllerReplacement) return;
+    if (widget.controller.phase != ReviewSessionPhase.finished ||
+        widget.controller.isBusy ||
+        widget.controller.error != null) {
+      _invalidateFinishedCustomStudyEligibility();
+    }
     _refreshLinkPresentation();
     _reportShowingAnswer();
   }
@@ -1237,6 +1364,8 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
     _inputBindings?.gestureParser.dispose();
     _reviewScrollController.dispose();
     _boundController.stopAutoAdvance();
+    unawaited(_finishedCustomStudyChanges?.cancel());
+    _invalidateFinishedCustomStudyEligibility();
     unawaited(_voiceRecording.close());
     _boundController.dispose();
     super.dispose();
@@ -1423,22 +1552,55 @@ final class _ReviewerScreenState extends State<ReviewerScreen>
       return const Center(child: CircularProgressIndicator());
     }
     if (controller.phase == ReviewSessionPhase.finished) {
+      final action = widget.finishedCustomStudy;
+      final route = ModalRoute.of(context);
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(strings.reviewerNoCards, textAlign: TextAlign.center),
-              if (controller is ReviewSessionControllerAdapter &&
-                  controller.canUndoFinishedReview)
-                TextButton(
-                  onPressed: controller.isBusy ? null : controller.undo,
-                  child: Text(strings.controlsUndo),
-                ),
-              const SizedBox(height: 16),
-              FilledButton(onPressed: _close, child: Text(strings.backToDecks)),
-            ],
+          child: FutureBuilder<bool>(
+            future: _finishedCustomStudyFuture(),
+            builder: (context, snapshot) {
+              final available =
+                  snapshot.connectionState == ConnectionState.done &&
+                  snapshot.data == true &&
+                  action != null &&
+                  route != null &&
+                  _finishedCustomStudyCurrent(action, route);
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(strings.reviewerNoCards, textAlign: TextAlign.center),
+                  if (controller is ReviewSessionControllerAdapter &&
+                      controller.canUndoFinishedReview)
+                    TextButton(
+                      onPressed:
+                          controller.isBusy || _openingFinishedCustomStudy
+                          ? null
+                          : controller.undo,
+                      child: Text(strings.controlsUndo),
+                    ),
+                  const SizedBox(height: 16),
+                  if (available) ...[
+                    FilledButton(
+                      key: const ValueKey('reviewer-finished-custom-study'),
+                      onPressed: _openingFinishedCustomStudy || !route.isCurrent
+                          ? null
+                          : () => _openFinishedCustomStudy(action, route),
+                      child: Text(strings.customStudy),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _close,
+                      child: Text(strings.backToDecks),
+                    ),
+                  ] else
+                    FilledButton(
+                      onPressed: _close,
+                      child: Text(strings.backToDecks),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       );

@@ -416,7 +416,17 @@ void main() {
             (Float32List(1)..[0] = average)[0],
             reason: search,
           );
-          expect(result.hasDifficulty(), isFalse);
+          // New independent FSRS graphs are known-empty for valid no-memory
+          // selections, but corrupt selected CardData still makes them absent.
+          final knownEmpty =
+              search == 'deck:"Ease other"' || search == 'deck:Missing';
+          expect(result.hasDifficulty(), knownEmpty);
+          expect(result.hasStability(), knownEmpty);
+          if (knownEmpty) {
+            expect(result.difficulty.eases, isEmpty);
+            expect(result.difficulty.average, 0);
+            expect(result.stability.intervals, isEmpty);
+          }
           expect(result.hasAdded(), isTrue);
           expect(result.hasIntervals(), isTrue);
           expect(result.hasFutureDue(), isTrue);

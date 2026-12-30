@@ -721,6 +721,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                     : Text(strings.localNoCards),
                 if (report.hasEases() || report.hasFutureDue())
                   _localEaseGraph(report),
+                ..._localMemoryGraphs(strings, report),
                 _localDailyReviews(strings, report),
                 ..._localRetentionCharts(strings, report, _days),
                 _localCalendar(strings, loaded, report),
@@ -890,6 +891,7 @@ final class _StatisticsScreenState extends State<StatisticsScreen> {
                 _localCalendar(strings, loaded, report),
                 if (report.hasEases() || report.hasFutureDue())
                   _localEaseGraph(report),
+                ..._localMemoryGraphs(strings, report),
                 if (report.hasIntervals())
                   if (report.intervals.intervals.isEmpty)
                     Card(
@@ -1293,6 +1295,49 @@ Widget _localEaseGraph(GraphsResponse report) {
       ),
     ],
   );
+}
+
+List<Widget> _localMemoryGraphs(
+  AppLocalizations strings,
+  GraphsResponse report,
+) {
+  // Translation follow-up is deferred, as for the existing local ease
+  // distribution. Distinguish known zero samples from unavailable input.
+  final stabilityTitle = '${strings.statisticsStabilityGraph} (days)';
+  final difficultyTitle = '${strings.statisticsDifficultyGraph} (%)';
+  Widget status(String title, String message) => Card(
+    child: ListTile(title: Text(title), subtitle: Text(message)),
+  );
+  Widget distribution(String title, bool known, Map<int, int> bins) => !known
+      ? status(title, 'Unavailable for these cards')
+      : bins.isEmpty
+      ? status(title, 'No eligible FSRS cards')
+      : StatisticsBarChart(title: title, values: _numericBars(bins));
+  return [
+    distribution(
+      stabilityTitle,
+      report.hasStability(),
+      report.stability.intervals,
+    ),
+    distribution(
+      difficultyTitle,
+      report.hasDifficulty(),
+      report.difficulty.eases,
+    ),
+    if (report.hasDifficulty())
+      ListTile(
+        title: const Text('Median difficulty'),
+        trailing: Text(
+          report.difficulty.eases.isEmpty
+              ? '—'
+              : '${report.difficulty.average.toStringAsFixed(2)}%',
+        ),
+      ),
+    status(
+      strings.statisticsRetrievabilityGraph,
+      'Unavailable without Anki Core',
+    ),
+  ];
 }
 
 List<MapEntry<String, num>> _numericBars(Map<int, int> data) {

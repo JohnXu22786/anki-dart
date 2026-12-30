@@ -33,6 +33,7 @@ import 'fnvhash.dart';
 import 'fsrs_retrievability_functions.dart';
 import 'fsrs_short_term_settings.dart';
 import 'fsrs_variable_function.dart';
+import 'lossless_json.dart';
 import 'process_text.dart';
 import 'regex_functions.dart';
 import 'search_executor.dart';
@@ -998,6 +999,22 @@ typedef StatisticsReportCardData = ({
   Map<Int64, StatisticsEaseCard> easeCards,
 });
 
+/// A separate, conservative read-only projection for the FSRS graphs.
+/// Unknown input is distinct from a valid card without memory state.
+enum StatisticsMemoryKind { noMemory, memory, unavailable }
+
+typedef StatisticsMemoryCard = ({
+  StatisticsMemoryKind kind,
+  double? stability,
+  double? difficulty,
+});
+
+typedef StatisticsReportCardDataWithMemory = ({
+  Map<Int64, StatisticsScheduledCard> scheduledCards,
+  Map<Int64, StatisticsEaseCard> easeCards,
+  Map<Int64, StatisticsMemoryCard> memoryCards,
+});
+
 final class CollectionSqliteStorage
     implements CollectionOpenDatabase, CollectionSchemaMigrationDatabase {
   static const _validFsrsParameterCounts = {0, 17, 19, 21};
@@ -1105,20 +1122,45 @@ final class CollectionSqliteStorage
   Future<StatisticsReportCardData> statisticsCardsForReport(
     String search, {
     DateTime? now,
-  }) => _statisticsReportCardData(search, now: now, includeEase: true);
+  }) async {
+    final data = await _statisticsReportCardData(
+      search,
+      now: now,
+      includeEase: true,
+    );
+    return (scheduledCards: data.scheduledCards, easeCards: data.easeCards);
+  }
 
-  Future<StatisticsReportCardData> _statisticsReportCardData(
+  /// Enrich the same single selected-card scan with known/unknown FSRS state
+  /// while preserving the legacy scheduled/ease return contract.
+  Future<StatisticsReportCardDataWithMemory> statisticsCardsForReportWithMemory(
+    String search, {
+    DateTime? now,
+  }) => _statisticsReportCardData(
+    search,
+    now: now,
+    includeEase: true,
+    includeMemory: true,
+  );
+
+  Future<StatisticsReportCardDataWithMemory> _statisticsReportCardData(
     String search, {
     DateTime? now,
     required bool includeEase,
+    bool includeMemory = false,
   }) async {
     final ids = search.trim().isEmpty
         ? null
         : await _statisticsCardIds(search, now: now);
     final result = <Int64, StatisticsScheduledCard>{};
     final ease = <Int64, StatisticsEaseCard>{};
+    final memory = <Int64, StatisticsMemoryCard>{};
     for (final row in _database.select(
-      includeEase
+      includeMemory
+          ? 'SELECT id,type,queue,ivl,due,odue,odid,factor,data,'
+                'typeof(data) AS statistics_data_type,'
+                'hex(CAST(data AS BLOB)) AS statistics_data_hex FROM cards ORDER BY id'
+          : includeEase
           ? 'SELECT id,type,queue,ivl,due,odue,odid,factor,data FROM cards ORDER BY id'
           : 'SELECT id,type,queue,ivl,due,odue,odid FROM cards ORDER BY id',
     )) {
@@ -1138,9 +1180,15 @@ final class CollectionSqliteStorage
             hasMemoryState: _cardData(row['data']).memoryState != null,
           );
         }
+        if (includeMemory) {
+          memory[id] = _statisticsMemoryCard(
+            row['statistics_data_type'],
+            row['statistics_data_hex'],
+          );
+        }
       }
     }
-    return (scheduledCards: result, easeCards: ease);
+    return (scheduledCards: result, easeCards: ease, memoryCards: memory);
   }
 
   Future<Set<BigInt>> _statisticsCardIds(String search, {DateTime? now}) async {
@@ -15383,6 +15431,123 @@ List<String> _splitTags(String tags) => tags
     .split(RegExp('[ \\u3000]'))
     .where((tag) => tag.isNotEmpty)
     .toList(growable: false);
+
+// This projection deliberately does not change _cardData (and therefore
+// the legacy ease graph). Core CardData's entire value defaults on invalid
+// input; an uncertain local decode cannot establish a known sample count.
+StatisticsMemoryCard _statisticsMemoryCard(Object? storageType, Object? hex) {
+  const unavailable = (
+    kind: StatisticsMemoryKind.unavailable,
+    stability: null,
+    difficulty: null,
+  );
+  const noMemory = (
+    kind: StatisticsMemoryKind.noMemory,
+    stability: null,
+    difficulty: null,
+  );
+  if (storageType != 'text' || hex is! String || hex.length.isOdd) {
+    return unavailable;
+  }
+  // The host's decoded TEXT can silently strip a UTF-8 BOM. Core reads the
+  // actual column bytes. Preserve the old ease path, and independently
+  // verify the exact new projection bytes before decoding any JSON.
+  final bytes = Uint8List(hex.length ~/ 2);
+  for (var i = 0; i < bytes.length; i++) {
+    final byte = int.tryParse(hex.substring(i * 2, i * 2 + 2), radix: 16);
+    if (byte == null || byte < 0 || byte > 255) return unavailable;
+    bytes[i] = byte;
+  }
+  if (bytes.length >= 3 &&
+      bytes[0] == 0xef &&
+      bytes[1] == 0xbb &&
+      bytes[2] == 0xbf) {
+    return unavailable;
+  }
+  if (bytes.isEmpty) return noMemory; // Core CardData::from_str defaults.
+  try {
+    final rawData = utf8.decode(bytes);
+    final roundtrip = utf8.encode(rawData);
+    if (roundtrip.length != bytes.length) return unavailable;
+    for (var i = 0; i < bytes.length; i++) {
+      if (roundtrip[i] != bytes[i]) return unavailable;
+    }
+    final decoded = parseLosslessCardData(rawData);
+    // Core also accepts sequence storage; until the entire sequence contract
+    // is verified here, do not present uncertain samples as no memory.
+    if (decoded is! Map<String, Object?> ||
+        (decoded.containsKey('cd') && decoded['cd'] is! String) ||
+        !_validStatisticsJsonUnicode(decoded)) {
+      return unavailable;
+    }
+    // The entire typed CardData struct must be decodable. Serde first
+    // deserializes optional fields as JSON Values, so an unproven optional
+    // field (even one not used by these graphs) cannot establish memory.
+    const keys = {'pos', 's', 'd', 'dr', 'decay', 'lrt', 'cd'};
+    if (decoded.keys.any((key) => !keys.contains(key))) return unavailable;
+    final rawPosition = decoded['pos'];
+    final position = losslessJsonInteger(rawPosition);
+    if (rawPosition != null &&
+        (position == null ||
+            position < BigInt.zero ||
+            position > BigInt.from(0xffffffff))) {
+      return unavailable;
+    }
+    final rawReview = decoded['lrt'];
+    final review = losslessJsonInteger(rawReview);
+    if (rawReview != null &&
+        (review == null ||
+            review < -(BigInt.one << 63) ||
+            review > (BigInt.one << 63) - BigInt.one)) {
+      return unavailable;
+    }
+    final floats = <String, double?>{};
+    for (final field in ['s', 'd', 'dr', 'decay']) {
+      final raw = decoded[field];
+      final value = losslessJsonFloat32(raw);
+      if (raw != null && (value == null || !value.isFinite)) return unavailable;
+      floats[field] = value;
+    }
+    final stability = floats['s'];
+    final difficulty = floats['d'];
+    if (stability == null || difficulty == null) return noMemory;
+    return (
+      kind: StatisticsMemoryKind.memory,
+      stability: stability,
+      difficulty: difficulty,
+    );
+  } on FormatException {
+    return unavailable;
+  } on StackOverflowError {
+    // The input cannot safely be decoded; keep the other graphs available.
+    return unavailable;
+  }
+}
+
+bool _validStatisticsJsonUnicode(Object? value) {
+  if (value is String) {
+    final units = value.codeUnits;
+    for (var i = 0; i < units.length; i++) {
+      final unit = units[i];
+      if (unit >= 0xd800 && unit <= 0xdbff) {
+        if (++i >= units.length || units[i] < 0xdc00 || units[i] > 0xdfff) {
+          return false;
+        }
+      } else if (unit >= 0xdc00 && unit <= 0xdfff) {
+        return false;
+      }
+    }
+  } else if (value is Map<String, Object?>) {
+    return value.entries.every(
+      (e) =>
+          _validStatisticsJsonUnicode(e.key) &&
+          _validStatisticsJsonUnicode(e.value),
+    );
+  } else if (value is List<Object?>) {
+    return value.every(_validStatisticsJsonUnicode);
+  }
+  return true;
+}
 
 _StoredCardData _cardData(Object? rawData) {
   if (rawData is! String) return const _StoredCardData();

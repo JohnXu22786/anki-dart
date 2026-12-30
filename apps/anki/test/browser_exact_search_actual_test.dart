@@ -644,18 +644,18 @@ void main() {
             'restore cards mode',
             () => controller.updateMode(BrowserColumnMode.cards),
           );
-          // The initial real loaded row must differ from the first submitted
-          // search. A stale frame cannot accidentally satisfy the new result.
+          // Ordinary Core Browser mount resets the request to its empty
+          // search. Warm the same real all-cards result in both backends.
           _ids(
             _rows(
               await _real(
                 tester,
-                'warm different exact result',
-                () => controller.search('cid:${cards[1]}'),
+                'warm ordinary empty search',
+                () => controller.search(''),
               ),
             ),
-            [cards[1]],
-            'initial different exact result',
+            cards,
+            'initial all-cards exact IDs',
           );
           await tester.pumpWidget(
             MaterialApp(
@@ -677,6 +677,11 @@ void main() {
             (w) =>
                 w.key == const ValueKey('browser-layout-wide') ||
                 w.key == const ValueKey('browser-layout-narrow'),
+          );
+          final renderedRows = find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('browser-row-'),
           );
           final searchArrow = find.descendant(
             of: field,
@@ -720,7 +725,8 @@ void main() {
                 retry.evaluate().isEmpty &&
                 layout.evaluate().length == 1 &&
                 target.evaluate().length == 1 &&
-                old.evaluate().isEmpty;
+                old.evaluate().isEmpty &&
+                renderedRows.evaluate().length == 1;
             await _until(
               tester,
               stage,
@@ -767,11 +773,35 @@ void main() {
             await tester.pump();
           }
 
-          await exactVisible(
-            'actual initial distinct loaded row',
-            recovered,
-            row,
+          // Both the sought row and a distinct control exist in the initial
+          // real all-cards view; that old broad result cannot pass the later
+          // one-row predicate after submitting the exact ID.
+          bool initialReady() =>
+              idle() &&
+              retry.evaluate().isEmpty &&
+              layout.evaluate().length == 1 &&
+              field.evaluate().length == 1 &&
+              tester.widget<TextField>(field).controller!.text.isEmpty &&
+              row.evaluate().length == 1 &&
+              recovered.evaluate().length == 1;
+          await _until(
+            tester,
+            'actual initial all-cards loaded view',
+            initialReady,
+            diagnostics: diagnostics,
           );
+          for (final target in [row, recovered]) {
+            if (target.hitTestable().evaluate().isEmpty) {
+              await tester.ensureVisible(target);
+              await tester.pump();
+            }
+            expect(
+              target.hitTestable(),
+              findsOneWidget,
+              reason: diagnostics(target),
+            );
+          }
+          expect(initialReady(), isTrue, reason: diagnostics());
           await submit('cid:${cards.first}');
           await exactVisible('exact first row', row, recovered);
           final uiBefore = await _real(tester, 'UI warm raw12', f.live);

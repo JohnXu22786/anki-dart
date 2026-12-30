@@ -1059,6 +1059,88 @@ async function exerciseSavedSearchJourney(browser) {
     await press(toolbar('Saved searches'),'Saved searches');
     await unique(page.getByRole('alertdialog'),'saved search list modal');
   }
+  async function listAfterSubmit() {
+    // A WebKit run observed the correct filtered result and enabled toolbar
+    // but no modal after implicit focus + Enter. Do not replay a key or
+    // click: establish a stable actual focus target before one activation.
+    const deadline=Date.now()+15000;
+    const target=toolbar('Saved searches');
+    const save=toolbar('Save search');
+    const modal=page.getByRole('alertdialog');
+    const frame=()=>page.evaluate(remaining=>new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('post-Submit real frame deadline')),remaining);
+      requestAnimationFrame(()=>{clearTimeout(timer);resolve();});
+    }),Math.max(1,deadline-Date.now()));
+    async function ready() {
+      return await modal.count()===0 && await row(one).count()===0 &&
+        await row(two).count()===1 && await row(two).isVisible() &&
+        await save.count()===1 && await save.isVisible() && await save.isEnabled() &&
+        await target.count()===1 && await target.isVisible() && await target.isEnabled();
+    }
+    const observation=await page.evaluateHandle(()=>{
+      const events=[];
+      const describe=node=>node && ({
+        tag:node.tagName,role:node.getAttribute('role'),
+        label:node.getAttribute('aria-label'),disabled:node.getAttribute('aria-disabled'),
+        text:node.textContent?.slice(0,120),html:node.outerHTML?.slice(0,300),
+        connected:node.isConnected,
+      });
+      const record=event=>{
+        if(events.length<40) events.push({type:event.type,key:event.key,
+          target:describe(event.target),active:describe(document.activeElement)});
+      };
+      for(const type of ['focusin','keydown','keyup']) document.addEventListener(type,record,true);
+      return {events,describe,dispose:()=>{
+        for(const type of ['focusin','keydown','keyup']) document.removeEventListener(type,record,true);
+      }};
+    });
+    try {
+      let activated=false;
+      while(Date.now()<deadline) {
+        if(!await ready()){await frame();continue;}
+        const node=await target.elementHandle({timeout:Math.max(1,deadline-Date.now())});
+        try {
+          const same=()=>target.count().then(async count=>count===1 &&
+            await target.evaluate((element,expected)=>element===expected && element.isConnected,node));
+          let stable=true;
+          for(let i=0;i<2;i++){
+            await frame();
+            if(!await ready() || !await same()){stable=false;break;}
+          }
+          if(!stable) continue;
+          try {await node.focus();}
+          catch(error) {
+            if(!await node.evaluate(element=>element.isConnected)) continue;
+            throw error;
+          }
+          for(let i=0;i<2;i++){
+            await frame();
+            if(!await ready() || !await same() ||
+                !await node.evaluate(element=>element===document.activeElement)){
+              stable=false;break;
+            }
+          }
+          if(!stable) continue;
+          assert(await node.evaluate(element=>element.isConnected && element===document.activeElement),
+            'post-Submit actual toolbar focus');
+          await page.keyboard.press('Enter');
+          activated=true;
+          break;
+        } finally {await node.dispose();}
+      }
+      assert(activated,'post-Submit stable enabled Saved searches focus missing');
+      await unique(modal,'saved search list modal after Submit');
+    } catch(error) {
+      console.error('A11 post-Submit toolbar focus diagnostic',JSON.stringify({
+        ready:await ready(),modalCount:await modal.count(),targetCount:await target.count(),
+        observation:await observation.evaluate(o=>({events:o.events,active:o.describe(document.activeElement)})),
+      }));
+      throw error;
+    } finally {
+      await observation.evaluate(o=>o.dispose());
+      await observation.dispose();
+    }
+  }
   async function closeList() {
     await press(btn('Close',page.getByRole('alertdialog')),'Close saved searches');
     await flowReady();
@@ -1197,7 +1279,7 @@ db.close()
     await press(btn('Search with this query',await entry('alpha',q2)),'Submit');
     await row(one).waitFor({state:'hidden'});
     await unique(row(two),'submitted actual Two');
-    await list();
+    await listAfterSubmit();
     await remove('Alpha',q1,false);
     await entry('Alpha',q1);
     await remove('Alpha',q1,true);

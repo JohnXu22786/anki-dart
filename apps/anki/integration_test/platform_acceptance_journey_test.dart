@@ -1001,17 +1001,24 @@ void main() {
                   ),
             ),
           );
-          final keys = tester
-              .widgetList<Semantics>(rendered)
+          final rows = tester.widgetList<Semantics>(rendered).toList();
+          final keys = rows
               .map((widget) => (widget.key! as ValueKey<String>).value)
               .toList();
+          final selected = [
+            for (final row in rows)
+              if (row.properties.selected == true)
+                (row.key! as ValueKey<String>).value,
+          ];
           debugPrint(
             'A11-05 $stage $phase view=${view.physicalSize} '
             'dpr=${view.devicePixelRatio} insets=${view.viewInsets} '
             'layout=${tester.getRect(layout)} viewport=$bounds '
             'offset=${metrics.pixels} min=${metrics.minScrollExtent} '
-            'max=${metrics.maxScrollExtent} rows=$keys',
+            'max=${metrics.maxScrollExtent} rows=$keys selected=$selected '
+            'physics=${metrics.physics.runtimeType}',
           );
+          expect(selected, isEmpty, reason: '$stage scroll selected a row');
           expect(
             keys.toSet().length,
             keys.length,
@@ -1050,16 +1057,62 @@ void main() {
             if (remaining <= 0) return;
             final before = metrics.pixels;
             final bounds = viewport();
-            final distance = (bounds.height * .7).clamp(0.0, 80.0).toDouble();
-            // Move slowly (25 logical px/s, below Flutter's default minimum
-            // fling velocity 50). Still measure the settled real displacement:
-            // no ballistic jump may skip an unobserved slice of the viewport.
-            await tester.timedDragFrom(
-              bounds.center,
-              Offset(0, end ? -distance : distance),
-              Duration(milliseconds: (distance * 40).ceil()),
+            final distance = (bounds.height * .4).clamp(0.0, 80.0).toDouble();
+            // The result rows have InkWell long-press handlers. Cross the
+            // normal 18 logical px touch slop well before the 500ms long
+            // press deadline, then move in small increments and hold before
+            // lifting to avoid a ballistic skip on bouncing iOS physics.
+            const initial = 24.0;
+            expect(
+              distance,
+              greaterThan(initial),
+              reason: '$stage gesture room',
             );
+            final hit = tester.hitTestOnBinding(bounds.center);
+            final scrollBounds = tester.getRect(vertical);
+            final center = bounds.center;
+            final alignment = Alignment(
+              2 * (center.dx - scrollBounds.left) / scrollBounds.width - 1,
+              2 * (center.dy - scrollBounds.top) / scrollBounds.height - 1,
+            );
+            expect(
+              vertical.hitTestable(at: alignment),
+              findsOneWidget,
+              reason: '$stage actual result scrollable hit',
+            );
+            debugPrint(
+              'A11-05 $stage gesture start=$center distance=$distance '
+              'hit=${hit.path.map((entry) => entry.target.runtimeType).toList()}',
+            );
+            final direction = end ? -1.0 : 1.0;
+            final gesture = await tester.startGesture(center);
+            var elapsed = const Duration(milliseconds: 32);
+            await tester.pump(elapsed);
+            await gesture.moveBy(
+              Offset(0, direction * initial),
+              timeStamp: elapsed,
+            );
+            const firstFrame = Duration(milliseconds: 16);
+            await tester.pump(firstFrame);
+            elapsed += firstFrame;
+            var moved = initial;
+            while (moved < distance) {
+              final delta = (distance - moved).clamp(0.0, 8.0).toDouble();
+              const interval = Duration(milliseconds: 80);
+              await tester.pump(interval);
+              elapsed += interval;
+              await gesture.moveBy(
+                Offset(0, direction * delta),
+                timeStamp: elapsed,
+              );
+              moved += delta;
+            }
+            const pause = Duration(milliseconds: 160);
+            await tester.pump(pause);
+            elapsed += pause;
+            await gesture.up(timeStamp: elapsed);
             await settle();
+            observe('${end ? 'forward' : 'back'}-$step settled');
             final after = position();
             final nextBounds = viewport();
             final displacement = end

@@ -210,7 +210,10 @@ final class _Fixture {
     // pumps the active popup; keep all checks synchronous/unguarded.
     expectSync(runtime.openProfileId, profile);
     expectSync(runtime.coreBackend, same(trace));
-    expectSync(await runtime.currentCoreCollectionLocation(), location(profile));
+    expectSync(
+      await runtime.currentCoreCollectionLocation(),
+      location(profile),
+    );
   }
 
   DeckPickerUndoHistoryLease capture(ProfileId profile) =>
@@ -526,12 +529,17 @@ void main() {
       final semantics = tester.ensureSemantics();
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1100, 800);
+      var unresolvedNative = false;
       Future<T> io<T extends Object>(Future<T> Function() action) async {
+        // Only initial setup/independent real turns: no widget-zone queue
+        // operation is awaited wholesale inside runAsync.
         final value = await tester.runAsync(
           () => action().timeout(const Duration(seconds: 15)),
         );
         if (value == null) {
-          throw StateError('Native fixture operation incomplete');
+          unresolvedNative = true;
+          throw tester.takeException() ??
+              StateError('Native fixture operation incomplete');
         }
         return value;
       }
@@ -539,6 +547,8 @@ void main() {
       Future<void> wait(String stage, bool Function() ready) async {
         for (var i = 0; i < 150; i++) {
           await tester.pump(const Duration(milliseconds: 24));
+          final error = tester.takeException();
+          if (error != null) throw error;
           if (ready()) return;
           await io(() async {
             await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -546,6 +556,51 @@ void main() {
           });
         }
         fail('Native popup did not reach $stage');
+      }
+
+      Future<T> pumped<T extends Object>(
+        String stage,
+        Future<T> Function() action,
+      ) async {
+        var done = false;
+        T? result;
+        Object? error;
+        StackTrace? stack;
+        // Start the actual operation in the same zone as the mounted
+        // app's Core queue. Attach completion/error immediately; alternate
+        // real short yields with rendered frames until it actually finishes.
+        final completion = Future<T>.sync(action).then<void>(
+          (value) {
+            result = value;
+            done = true;
+          },
+          onError: (Object failure, StackTrace trace) {
+            error = failure;
+            stack = trace;
+            done = true;
+          },
+        );
+        final deadline = Stopwatch()..start();
+        while (!done && deadline.elapsed < const Duration(seconds: 15)) {
+          await tester.pump(const Duration(milliseconds: 24));
+          if (done) break;
+          await io(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+            return true;
+          });
+        }
+        if (!done) {
+          unresolvedNative = true;
+          fail('Native popup real deadline: $stage; calls=${f.trace.calls}');
+        }
+        await completion;
+        if (error != null) Error.throwWithStackTrace(error!, stack!);
+        final value = result;
+        if (value == null) {
+          throw StateError('Missing Native receipt for $stage');
+        }
+        debugPrint('A20-11 Native popup: $stage done');
+        return value;
       }
 
       final menu = find.byKey(const ValueKey('deck-picker-maintenance-menu'));
@@ -562,6 +617,7 @@ void main() {
         expect(properties.onTap, isNull);
       }
 
+      Object? originalError;
       try {
         final expected = await io(() async {
           await f.open(_a);
@@ -588,7 +644,10 @@ void main() {
           'actual deck load',
           () => find.text('Native menu A').evaluate().length == 1,
         );
-        final before = await io(() => _live(f.runtime));
+        final before = await pumped(
+          'actual live physical baseline before popup',
+          () => _live(f.runtime),
+        );
         final marker = f.media(_a);
         final time = marker.lastModifiedSync();
         f.trace.calls.clear();
@@ -600,7 +659,13 @@ void main() {
         expectHead(undo, expected.undo);
         expectHead(redo, expected.redo);
         expect(f.trace.calls, [_status]);
-        expect(await io(() => _live(f.runtime)), before);
+        expect(
+          await pumped(
+            'actual positive snapshot preserved',
+            () => _live(f.runtime),
+          ),
+          before,
+        );
         expect(marker.readAsBytesSync(), [4, 2]);
         expect(marker.lastModifiedSync(), time);
         await tester.binding.handlePopRoute();
@@ -620,23 +685,85 @@ void main() {
         expect(undo, findsNothing);
         expect(redo, findsNothing);
         expect(f.trace.calls, [_status]);
-        expect(await io(() => _live(f.runtime)), before);
+        expect(
+          await pumped(
+            'actual failed-read snapshot preserved',
+            () => _live(f.runtime),
+          ),
+          before,
+        );
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         f.trace.failStatus = false;
-        expect(tester.takeException(), isNull);
-      } finally {
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pumpAndSettle();
-        await io(() async {
-          await f.runtime.close();
+
+        // A genuine same-profile lifecycle transition with no popup must
+        // not trigger a hidden deck reload or contextual status RPC. The
+        // subsequent user-open captures this new actual owner, only a
+        // single GetUndoStatus, without using a stale visible deck receipt.
+        final contextualLabel = f.repo.collectionUndoLabel;
+        final contextualGeneration = f.repo.collectionUndoGeneration;
+        final epoch = f.runtime.coreAdvisoryEpoch;
+        f.trace.calls.clear();
+        await pumped('same-owner lifecycle without popup', () async {
+          await f.runtime.switchProfile(_a, () async {});
           return true;
         });
-        f.root.deleteSync(recursive: true);
-        semantics.dispose();
-        SharedPreferencesAsyncPlatform.instance = previousPrefs;
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
+        expect(identical(f.runtime.coreAdvisoryEpoch, epoch), isFalse);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 24));
+        expect(f.trace.calls, isEmpty);
+        expect(f.repo.collectionUndoLabel, contextualLabel);
+        expect(f.repo.collectionUndoGeneration, contextualGeneration);
+
+        await tester.tap(menu.hitTestable());
+        await wait(
+          'actual fresh post-lifecycle heads',
+          () => undo.evaluate().length == 1 && redo.evaluate().length == 1,
+        );
+        expectHead(undo, expected.undo);
+        expectHead(redo, expected.redo);
+        expect(f.trace.calls, [_status]);
+        expect(f.repo.collectionUndoLabel, contextualLabel);
+        expect(f.repo.collectionUndoGeneration, contextualGeneration);
+        expect(
+          await pumped(
+            'post-lifecycle actual raw rows',
+            () => _live(f.runtime),
+          ),
+          before,
+        );
+        expect(marker.readAsBytesSync(), [4, 2]);
+        expect(marker.lastModifiedSync(), time);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      } on Object catch (error) {
+        originalError = error;
+        rethrow;
+      } finally {
+        try {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          if (!unresolvedNative) {
+            await pumped('actual native fixture closed', () async {
+              await f.runtime.close();
+              return true;
+            });
+            f.root.deleteSync(recursive: true);
+          } else {
+            debugPrint(
+              'A20-11 Native popup: retained unfinished disposable fixture',
+            );
+          }
+        } on Object catch (cleanupError) {
+          debugPrint('A20-11 Native popup cleanup failure: $cleanupError');
+          if (originalError == null) rethrow;
+        } finally {
+          semantics.dispose();
+          SharedPreferencesAsyncPlatform.instance = previousPrefs;
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        }
       }
     },
   );
@@ -819,6 +946,43 @@ void main() {
         expect(f.trace.calls, [_status]);
         await closeMenu();
 
+        // Lifecycle invalidation while no menu exists has zero extra
+        // deck-tree, contextual cache or status traffic. Later reopening
+        // queries the actual fresh status owner, not a new deck load.
+        f.trace.failStatus = false;
+        final contextualLabel = f.repo.collectionUndoLabel;
+        final contextualGeneration = f.repo.collectionUndoGeneration;
+        f.trace.calls.clear();
+        final oldEpoch = f.runtime.coreAdvisoryEpoch;
+        await awaitPumped(
+          'same-profile lifecycle without popup',
+          f.runtime.switchProfile(_a, () async {}),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+        await tester.pump();
+        expect(identical(f.runtime.coreAdvisoryEpoch, oldEpoch), isFalse);
+        expect(f.trace.calls, isEmpty);
+        final switchedEpoch = f.runtime.coreAdvisoryEpoch;
+        await awaitPumped(
+          'same-handle advisory transition without popup',
+          f.runtime.withCoreAdvisoryTransition(() async {}),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+        expect(identical(f.runtime.coreAdvisoryEpoch, switchedEpoch), isFalse);
+        expect(f.trace.calls, isEmpty);
+        expect(f.repo.collectionUndoLabel, contextualLabel);
+        expect(f.repo.collectionUndoGeneration, contextualGeneration);
+        f.wire.status = collection.UndoStatus(undo: 'Fresh same-profile label');
+        await openMenu(
+          'fresh same-profile actual status',
+          () => headIs(undo, 'Fresh same-profile label'),
+        );
+        expectHead(undo, 'Fresh same-profile label');
+        expect(f.trace.calls, [_status]);
+        expect(f.repo.collectionUndoLabel, contextualLabel);
+        expect(f.repo.collectionUndoGeneration, contextualGeneration);
+        await closeMenu();
+
         // Retain the actual full popup while its physical owner changes.
         // Its old in-flight response must not publish; a new lease is
         // admitted only after the new visible profile's real deck load.
@@ -877,6 +1041,34 @@ void main() {
         expect(undo, findsNothing);
         expect(redo, findsNothing);
         expect(f.trace.calls, [_status]);
+        await closeMenu();
+
+        // Compact menu admission expires on a same-profile lifecycle
+        // even if the popup route remains mounted. Old compact callbacks
+        // must not cause a DeckTree or another status RPC on the new epoch.
+        final oldCompactOwner = f.trace;
+        oldCompactOwner.calls.clear();
+        final compactEntered = Completer<void>();
+        final compactRelease = Completer<void>();
+        oldCompactOwner.responseEntered = compactEntered;
+        oldCompactOwner.releaseResponse = compactRelease;
+        f.wire.status = collection.UndoStatus(undo: 'Old compact');
+        await openMenu(
+          'compact old owner held',
+          () => compactEntered.isCompleted && stateIs('Loading undo history…'),
+        );
+        final compactTransition = f.runtime.switchProfile(_b, () async {});
+        await awaitPumped(
+          'compact owner expiry',
+          compactTransition,
+          release: compactRelease.complete,
+        );
+        await waitFor(
+          'old compact owner unavailable',
+          () => stateIs('Undo history unavailable'),
+        );
+        expect(undo, findsNothing);
+        expect(oldCompactOwner.calls, [_status]);
         await closeMenu();
 
         // A real pending popup read is invalidated by its route being closed.

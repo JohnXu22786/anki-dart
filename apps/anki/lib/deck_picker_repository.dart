@@ -3239,6 +3239,9 @@ final class CollectionDeckPickerRepository
       : collections.sqliteViewEpoch;
 
   @override
+  bool get undoHistoryStatusUsesAsyncRead => collections.coreOwnsCollection;
+
+  @override
   bool undoHistoryStatusOwnerReadyFor(String? visibleProfileId) =>
       visibleProfileId != null &&
       collections.openProfileId?.value == visibleProfileId &&

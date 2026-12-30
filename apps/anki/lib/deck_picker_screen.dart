@@ -810,6 +810,7 @@ typedef _UndoHistoryDisplay = ({
 abstract interface class DeckPickerUndoHistoryStatusProvider {
   Stream<Object> get undoHistoryStatusOwnerChanges;
   Object get undoHistoryStatusOwnerEpoch;
+  bool get undoHistoryStatusUsesAsyncRead;
   bool undoHistoryStatusOwnerReadyFor(String? visibleProfileId);
   DeckPickerUndoHistorySnapshot? Function()? captureUndoHistoryStatus(
     String? visibleProfileId,
@@ -1083,6 +1084,12 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     with RestorationMixin {
   late Future<List<DeckPickerDeck>> _load;
   DeckPickerUndoHistoryLease? _undoHistoryLease;
+  DeckPickerUndoHistoryLease? _undoHistoryPendingLease;
+  ({
+    int generation,
+    DeckPickerRepository repository,
+    String? profile,
+  })? _undoHistoryLoadedView;
   DeckPickerUndoHistorySnapshot? _undoHistorySnapshot;
   _UndoHistoryPhase _undoHistoryPhase = _UndoHistoryPhase.unavailable;
   Object? _undoHistoryMenuToken;
@@ -1349,12 +1356,24 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
           if (!identical(eventEpoch, provider.undoHistoryStatusOwnerEpoch)) {
             return;
           }
+          if (provider.undoHistoryStatusUsesAsyncRead &&
+              (_undoHistoryLease?.isCurrent() == true ||
+                  _undoHistoryPendingLease?.isCurrent() == true)) {
+            // A delayed ready event already represented by this exact
+            // current lease must not cause a duplicate read/load.
+            return;
+          }
           _resetUndoHistoryView();
-          // A completed, ready owner gets a fresh lease only through an
-          // actual deck load, not from a popup rendering an old owner.
-          if (provider.undoHistoryStatusOwnerReadyFor(widget.profileId)) {
-            // Refresh this matching view without firing the app's
-            // mutation-related onDeckDataChanged callback.
+          if (!provider.undoHistoryStatusOwnerReadyFor(widget.profileId)) {
+            return;
+          }
+          if (provider.undoHistoryStatusUsesAsyncRead) {
+            // A consuming export or profile lifecycle can finish while
+            // history is closed (or the compact menu's owner has expired).
+            // Invalidate only, never queue unrelated Core deck operations.
+            _ensureCoreUndoHistoryLease();
+          } else {
+            // Preserve SQLite's original ready-event deck/view refresh.
             setState(() {
               _load = _requestDecks();
             });
@@ -1364,6 +1383,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   Future<List<DeckPickerDeck>> _requestDecks() {
     final generation = ++_loadGeneration;
+    _undoHistoryLoadedView = null;
     _resetUndoHistoryView();
     if (_currentCommittedRecovery() != null) {
       return Future.value(const <DeckPickerDeck>[]);
@@ -1375,6 +1395,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               .captureUndoHistoryView(profile)
         : null;
     if (undoStatus != null) {
+      _undoHistoryPendingLease = undoStatus;
       _undoHistoryPhase = _UndoHistoryPhase.loading;
       _refreshOpenUndoHistoryMenu();
     }
@@ -1427,6 +1448,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   void _resetUndoHistoryView() {
     _undoHistoryReadToken = null;
     _undoHistoryLease = null;
+    _undoHistoryPendingLease = null;
     _undoHistorySnapshot = null;
     _undoHistoryPhase = _UndoHistoryPhase.unavailable;
     _refreshOpenUndoHistoryMenu();
@@ -1436,6 +1458,56 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     if (!mounted || !menuCurrent()) return;
     _undoHistoryMenuToken = token;
     _undoHistoryMenuCurrent = menuCurrent;
+    final repository = widget.repository;
+    if (repository is DeckPickerUndoHistoryStatusProvider &&
+        (repository as DeckPickerUndoHistoryStatusProvider)
+            .undoHistoryStatusUsesAsyncRead &&
+        _undoHistoryLease?.isCurrent() != true) {
+      _ensureCoreUndoHistoryLease();
+    } else {
+      _refreshUndoHistoryMenu();
+    }
+  }
+
+  void _ensureCoreUndoHistoryLease() {
+    final repository = widget.repository;
+    final profile = widget.profileId;
+    final view = _undoHistoryLoadedView;
+    if (!mounted ||
+        _undoHistoryMenuToken == null ||
+        _undoHistoryMenuCurrent?.call() != true ||
+        repository is! DeckPickerUndoHistoryStatusProvider ||
+        _currentCommittedRecovery() != null) {
+      return;
+    }
+    final provider = repository as DeckPickerUndoHistoryStatusProvider;
+    if (!provider.undoHistoryStatusUsesAsyncRead ||
+        !provider.undoHistoryStatusOwnerReadyFor(profile)) {
+      return;
+    }
+    if (_undoHistoryLease?.isCurrent() == true) {
+      _refreshUndoHistoryMenu();
+      return;
+    }
+    // A genuine current-generation deck load may still be underway. Do
+    // not race it or capture a new view before its actual completion.
+    if (_undoHistoryPendingLease?.isCurrent() == true) {
+      _refreshOpenUndoHistoryMenu();
+      return;
+    }
+    if (view == null ||
+        view.generation != _loadGeneration ||
+        !identical(view.repository, repository) ||
+        view.profile != profile) {
+      return;
+    }
+    // This prior matching visible deck view is only admission to the UI,
+    // not evidence of the current Core owner after an epoch transition.
+    // Capture the actual new owner NOW and ask only GetUndoStatus. Never
+    // reload the deck list or touch its contextual undo cache for history.
+    final lease = provider.captureUndoHistoryView(profile);
+    if (lease == null || !lease.isCurrent()) return;
+    _undoHistoryLease = lease;
     _refreshUndoHistoryMenu();
   }
 
@@ -1538,10 +1610,17 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     try {
       await loaded;
       if (!viewCurrent()) return;
-      if (!lease.isCurrent()) {
+      if (!lease.isCurrent() ||
+          !identical(_undoHistoryPendingLease, lease)) {
         _resetUndoHistoryView();
         return;
       }
+      _undoHistoryPendingLease = null;
+      _undoHistoryLoadedView = (
+        generation: generation,
+        repository: repository,
+        profile: profile,
+      );
       _undoHistoryLease = lease;
       _undoHistoryPhase = _UndoHistoryPhase.loading;
       _refreshUndoHistoryMenu();

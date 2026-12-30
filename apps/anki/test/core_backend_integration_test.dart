@@ -3149,6 +3149,14 @@ Map<String, String> _templateRawRow(
   String value,
 ) => raw[table]!.singleWhere((row) => row[key] == value);
 
+// SQLite preserves the declared column spelling (config.KEY in schema 14).
+// Resolve only the column name; never case-fold the stored value. singleWhere
+// also rejects an absent or ambiguous column rather than masking a row.
+String _templateRawColumn(Map<String, String> row, String name) =>
+    row.entries.singleWhere(
+      (entry) => entry.key.toLowerCase() == name.toLowerCase(),
+    ).value;
+
 Map<String, String> _templateWithout(
   Map<String, String> row,
   Set<String> excluded,
@@ -3224,12 +3232,16 @@ void _expectTemplateRawScope(
           final key = _templateText('nextPos');
           final oldRows = before[table]!;
           final newRows = after[table]!;
-          expect(
-            newRows.where((row) => row['key'] != key).toList(),
-            oldRows.where((row) => row['key'] != key).toList(),
+          final old = oldRows.singleWhere(
+            (r) => _templateRawColumn(r, 'key') == key,
           );
-          final old = oldRows.singleWhere((r) => r['key'] == key);
-          final next = newRows.singleWhere((r) => r['key'] == key);
+          final next = newRows.singleWhere(
+            (r) => _templateRawColumn(r, 'key') == key,
+          );
+          expect(
+            newRows.where((row) => !identical(row, next)).toList(),
+            oldRows.where((row) => !identical(row, old)).toList(),
+          );
           if (old.length != next.length ||
               old.entries.any((entry) => next[entry.key] != entry.value)) {
             expect(

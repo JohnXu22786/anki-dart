@@ -556,6 +556,23 @@ void main() {
         );
         await warned();
         await f.tap('actual duplicate cancel', find.byTooltip('Cancel'));
+        final discardPrompt1 = find.byWidgetPredicate(
+          (widget) => widget is AlertDialog &&
+              widget.title is Text &&
+              (widget.title as Text).data == 'Discard changes',
+        );
+        await f.until(
+          'discard confirmation is visible',
+          () => discardPrompt1.evaluate().length == 1,
+        );
+        await f.tap(
+          'confirm discard of unsaved note',
+          find.descendant(
+            of: discardPrompt1,
+            matching: find.widgetWithText(FilledButton, 'Discard changes'),
+          ),
+        );
+        await f.settle('discard confirmation closed');
         await f.settle('return to original editor');
         expect(
           find.byKey(const Key('note-editor-select-note-type')),
@@ -600,6 +617,23 @@ void main() {
           );
           await noWarning();
           await f.tap('cancel unsupported seed', find.byTooltip('Cancel'));
+          final discardPrompt2 = find.byWidgetPredicate(
+            (widget) => widget is AlertDialog &&
+                widget.title is Text &&
+                (widget.title as Text).data == 'Discard changes',
+          );
+          await f.until(
+            'discard confirmation is visible',
+            () => discardPrompt2.evaluate().length == 1,
+          );
+          await f.tap(
+            'confirm discard of unsaved note',
+            find.descendant(
+              of: discardPrompt2,
+              matching: find.widgetWithText(FilledButton, 'Discard changes'),
+            ),
+          );
+          await f.settle('discard confirmation closed');
           await unmount();
         }
         expect(cancelled, 2);
@@ -851,6 +885,23 @@ void main() {
         await enter(front, controlFirst);
         await warned();
         await f.tap('actual cancel B duplicate', find.byTooltip('Cancel'));
+        final discardPrompt3 = find.byWidgetPredicate(
+          (widget) => widget is AlertDialog &&
+              widget.title is Text &&
+              (widget.title as Text).data == 'Discard changes',
+        );
+        await f.until(
+          'discard confirmation is visible',
+          () => discardPrompt3.evaluate().length == 1,
+        );
+        await f.tap(
+          'confirm discard of unsaved note',
+          find.descendant(
+            of: discardPrompt3,
+            matching: find.widgetWithText(FilledButton, 'Discard changes'),
+          ),
+        );
+        await f.settle('discard confirmation closed');
         await unmount();
         expect(cancelled, 3);
         await f.action(

@@ -334,7 +334,7 @@ VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A16-04](areas/A16.md) | 查看新增卡片图 | IMPLEMENTED |
 | [A16-05](areas/A16.md) | 查看未来到期图 | IMPLEMENTED |
 | [A16-06](areas/A16.md) | 查看间隔分布图 | IMPLEMENTED |
-| [A16-07](areas/A16.md) | 查看稳定性、难度及可检索性图 | PARTIAL |
+| [A16-07](areas/A16.md) | 查看稳定性、难度及可检索性图（[#701](https://github.com/JohnXu22786/anki-dart/pull/701) 本地稳定性/难度实际双后端验证，可检索性仍缺） | PARTIAL |
 | [A16-08](areas/A16.md) | 每日复习次数及耗时 | PARTIAL |
 | [A16-09](areas/A16.md) | 按小时和回答按钮统计 | IMPLEMENTED |
 | [A16-10](areas/A16.md) | 按牌组搜索并切换时间跨度过滤统计 | IMPLEMENTED |

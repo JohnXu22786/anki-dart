@@ -719,7 +719,8 @@ bool _isRemoteMedia(String name) =>
 
 /// SQLite computes today's summary, card counts, review counts and times,
 /// added cards, intervals, future due, hourly answers, answer buttons and
-/// true retention and SM-2 ease. Stability, difficulty and retrievability require Core.
+/// true retention, SM-2 ease, stability and difficulty from known stored FSRS
+/// memory state. Retrievability still requires Core.
 final class CollectionStatisticsMediaProvider
     implements StatisticsMediaProvider, StatisticsReportSnapshotProvider {
   const CollectionStatisticsMediaProvider(
@@ -839,9 +840,12 @@ final class CollectionStatisticsMediaProvider
         timing.nextDayAt,
         now.toLocal().timeZoneOffset.inMinutes,
       );
-      late final StatisticsReportCardData cards;
+      late final StatisticsReportCardDataWithMemory cards;
       try {
-        cards = await storage.statisticsCardsForReport(search, now: now);
+        cards = await storage.statisticsCardsForReportWithMemory(
+          search,
+          now: now,
+        );
       } catch (_) {
         requireCurrentOwner();
         rethrow;
@@ -852,6 +856,7 @@ final class CollectionStatisticsMediaProvider
         storage.revlog.getAllRevlogEntriesInCardOrder(),
         scheduledCards: cards.scheduledCards,
         easeCards: cards.easeCards,
+        memoryCards: cards.memoryCards,
         filter: search.trim().isNotEmpty,
         now: now,
         days: days,
@@ -1266,6 +1271,72 @@ GraphsResponse_Eases? _localEase(
   return GraphsResponse_Eases(eases: bins, average: average[0]);
 }
 
+({GraphsResponse_Intervals? stability, GraphsResponse_Eases? difficulty})
+_localMemoryGraphs(
+  Map<Int64, ({int type, int queue, int interval})> cards,
+  Map<Int64, StatisticsMemoryCard>? memoryCards,
+) {
+  const absent = (stability: null, difficulty: null);
+  if (memoryCards == null || memoryCards.length != cards.length) return absent;
+  final stabilityBins = <int, int>{};
+  final difficultyBins = <int, int>{};
+  final normalized = <double>[];
+  var stabilityKnown = true;
+  var difficultyKnown = true;
+  double f32(double value) => (Float32List(1)..[0] = value)[0];
+  for (final id in cards.keys) {
+    final state = memoryCards[id];
+    if (state == null || state.kind == StatisticsMemoryKind.unavailable) {
+      return absent;
+    }
+    final s = state.stability;
+    final d = state.difficulty;
+    if (state.kind == StatisticsMemoryKind.noMemory) {
+      if (s != null || d != null) return absent;
+      continue;
+    }
+    if (s == null || d == null) return absent;
+    // Core's state already has f32 precision. Rust round() is half away
+    // from zero; its f32-to-u32 conversion saturates. Clamp before round()
+    // to avoid converting a huge floating-point value into a Dart integer.
+    final s32 = f32(s);
+    if (!s32.isFinite || s32 < 0) {
+      stabilityKnown = false;
+    } else {
+      final bucket = s32 >= 4294967296.0 ? 0xffffffff : s32.round();
+      stabilityBins.update(bucket, (count) => count + 1, ifAbsent: () => 1);
+    }
+    final d32 = f32(d);
+    if (!d32.isFinite || d32 < 1 || d32 > 10) {
+      difficultyKnown = false;
+    } else {
+      final value = f32(f32(d32 - 1) / 9);
+      final percent = f32(value * 100);
+      final bucket = percent == 100 ? 99 : percent.floor();
+      difficultyBins.update(bucket, (count) => count + 1, ifAbsent: () => 1);
+      normalized.add(value);
+    }
+  }
+  normalized.sort();
+  final mid = normalized.length ~/ 2;
+  final median = normalized.isEmpty
+      ? 0.0
+      : normalized.length.isEven
+      ? f32(f32(normalized[mid - 1] + normalized[mid]) / 2)
+      : normalized[mid];
+  return (
+    stability: stabilityKnown
+        ? GraphsResponse_Intervals(intervals: stabilityBins)
+        : null,
+    difficulty: difficultyKnown
+        ? GraphsResponse_Eases(
+            eases: difficultyBins,
+            average: f32(median * 100),
+          )
+        : null,
+  );
+}
+
 /// Local calendar dates use UTC date components to avoid DST rounding.
 GraphsResponse localStatisticsReport(
   Iterable<RevlogEntry> entries, {
@@ -1277,6 +1348,7 @@ GraphsResponse localStatisticsReport(
   Map<Int64, ({int type, int queue, int interval})> cards = const {},
   Map<Int64, StatisticsScheduledCard>? scheduledCards,
   Map<Int64, StatisticsEaseCard>? easeCards,
+  Map<Int64, StatisticsMemoryCard>? memoryCards,
   int? daysElapsed,
   int? localOffsetSeconds,
   Map<int, int>? allCalendarCounts,
@@ -1550,6 +1622,7 @@ GraphsResponse localStatisticsReport(
         break;
     }
   }
+  final memory = _localMemoryGraphs(cards, memoryCards);
   return GraphsResponse(
     cardCounts: GraphsResponse_CardCounts(
       excludingInactive: active,
@@ -1572,6 +1645,8 @@ GraphsResponse localStatisticsReport(
     ),
     added: GraphsResponse_Added(added: added),
     eases: _localEase(cards, easeCards),
+    stability: memory.stability,
+    difficulty: memory.difficulty,
     futureDue: scheduledCards != null && daysElapsed != null
         ? _localFutureDue(scheduledCards, cutoff, daysElapsed)
         : null,

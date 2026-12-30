@@ -3229,22 +3229,31 @@ final class CollectionDeckPickerRepository
 
   @override
   Stream<Object> get undoHistoryStatusOwnerChanges =>
-      collections.sqliteViewChanges;
+      collections.coreOwnsCollection
+      ? collections.coreAdvisoryChanges
+      : collections.sqliteViewChanges;
 
   @override
-  Object get undoHistoryStatusOwnerEpoch => collections.sqliteViewEpoch;
+  Object get undoHistoryStatusOwnerEpoch => collections.coreOwnsCollection
+      ? collections.coreAdvisoryEpoch
+      : collections.sqliteViewEpoch;
 
   @override
   bool undoHistoryStatusOwnerReadyFor(String? visibleProfileId) =>
       visibleProfileId != null &&
       collections.openProfileId?.value == visibleProfileId &&
-      collections.sqliteViewReady &&
-      !collections.sqliteViewTransitionPending;
+      (collections.coreOwnsCollection
+          ? collections.coreAdvisoryReady
+          : collections.sqliteViewReady &&
+                !collections.sqliteViewTransitionPending);
 
   @override
   DeckPickerUndoHistorySnapshot? Function()? captureUndoHistoryStatus(
     String? visibleProfileId,
-  ) {
+  ) => _captureSqliteUndoHistory(visibleProfileId)?.read;
+
+  ({bool Function() isCurrent, DeckPickerUndoHistorySnapshot? Function() read})?
+  _captureSqliteUndoHistory(String? visibleProfileId) {
     final owner = collections.storage;
     final profile = collections.openProfileId;
     final lifecycle = collections.pendingCollectionLifecycle;
@@ -3283,7 +3292,75 @@ final class CollectionDeckPickerRepository
     // lifecycle queue. Its admission epoch, pending flag and exact handle
     // fence capture and every later synchronous read, with no await between
     // the freshness check and access to that handle.
-    return isCurrent() ? read : null;
+    return isCurrent() ? (isCurrent: isCurrent, read: read) : null;
+  }
+
+  @override
+  DeckPickerUndoHistoryLease? captureUndoHistoryView(String? visibleProfileId) {
+    if (!collections.coreOwnsCollection) {
+      final lease = _captureSqliteUndoHistory(visibleProfileId);
+      if (lease == null) return null;
+      return DeckPickerUndoHistoryLease(
+        isCurrent: lease.isCurrent,
+        read: (stillCurrent) => stillCurrent() ? lease.read() : null,
+        readSync: lease.read,
+      );
+    }
+    final profile = collections.openProfileId;
+    final backend = collections.coreBackend;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.coreAdvisoryEpoch;
+    bool current() =>
+        profile != null &&
+        visibleProfileId == profile.value &&
+        backend != null &&
+        collections.openProfileId == profile &&
+        collections.isOpenFor(profile) &&
+        identical(collections.coreBackend, backend) &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.coreAdvisoryEpoch, epoch) &&
+        collections.coreAdvisoryReady;
+    if (!current()) return null;
+
+    Future<DeckPickerUndoHistorySnapshot?> read(
+      bool Function() stillCurrent,
+    ) async {
+      bool admitted() => current() && stillCurrent();
+      try {
+        if (!admitted()) return null;
+        final expectedPath = await collections.currentCoreCollectionLocation();
+        if (!admitted()) return null;
+        final snapshot = await collections.withCoreCollection((actual, path) async {
+          // The runtime awaits its collection path before calling us. A
+          // request captured for the old handle/path must not even dispatch
+          // GetUndoStatus to a successor, including same-profile reopen.
+          if (!admitted() ||
+              !identical(actual, backend) ||
+              path != expectedPath) {
+            return null;
+          }
+          final status = await _coreServices(actual).getUndoStatus();
+          if (!admitted()) return null;
+          return DeckPickerUndoHistorySnapshot(
+            canUndo: status.undo.isNotEmpty,
+            canRedo: status.redo.isNotEmpty,
+            undoLabel: status.undo.isEmpty ? null : status.undo,
+            redoLabel: status.redo.isEmpty ? null : status.redo,
+            undoIsCustom: false,
+            redoIsCustom: false,
+            generation: status.lastStep,
+            labelsAlreadyLocalized: true,
+          );
+        }, exclusive: true);
+        return admitted() ? snapshot : null;
+      } on Object {
+        // A failure is not an empty undo stack. Do not fall back to the
+        // contextual operation cache, which may contain a synthetic label.
+        return null;
+      }
+    }
+
+    return DeckPickerUndoHistoryLease(isCurrent: current, read: read);
   }
 
   @override

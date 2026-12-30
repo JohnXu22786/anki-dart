@@ -934,6 +934,167 @@ void main() {
         );
       }
 
+      Future<void> verifyActualResultRows(
+        List<Int64> ids,
+        String query,
+        String stage,
+      ) async {
+        await flowReady();
+        await settle();
+        expect(tester.widget<TextField>(search).controller!.text, query);
+        // A small host (including an iOS keyboard inset) can lazily unmount
+        // a perfectly valid result. Traverse the actual result viewport; do
+        // not read a controller snapshot, submit, or scroll the controls.
+        final layout = find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              (widget.key == const ValueKey('browser-layout-narrow') ||
+                  widget.key == const ValueKey('browser-layout-wide')),
+        );
+        final vertical = find.descendant(
+          of: layout,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                axisDirectionToAxis(widget.axisDirection) == Axis.vertical,
+          ),
+        );
+        final expected = {for (final id in ids) 'browser-row-$id'};
+        final mountedKeys = <String>{};
+        final reachableKeys = <String>{};
+        ScrollPosition position() {
+          expect(layout, findsOneWidget, reason: stage);
+          expect(vertical, findsOneWidget, reason: stage);
+          final state = tester.state<ScrollableState>(vertical);
+          expect(state.widget.axisDirection, AxisDirection.down, reason: stage);
+          final result = state.position;
+          expect(result.hasContentDimensions, isTrue, reason: stage);
+          expect(result.minScrollExtent.isFinite, isTrue, reason: stage);
+          expect(result.maxScrollExtent.isFinite, isTrue, reason: stage);
+          return result;
+        }
+
+        Rect viewport() {
+          final bounds = tester
+              .getRect(layout)
+              .intersect(tester.getRect(vertical));
+          expect(
+            bounds.isEmpty,
+            isFalse,
+            reason: '$stage empty results viewport',
+          );
+          return bounds;
+        }
+
+        void observe(String phase) {
+          final view = tester.view;
+          final metrics = position();
+          final bounds = viewport();
+          final rendered = find.descendant(
+            of: layout,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics &&
+                  widget.key is ValueKey<String> &&
+                  (widget.key! as ValueKey<String>).value.startsWith(
+                    'browser-row-',
+                  ),
+            ),
+          );
+          final keys = tester
+              .widgetList<Semantics>(rendered)
+              .map((widget) => (widget.key! as ValueKey<String>).value)
+              .toList();
+          debugPrint(
+            'A11-05 $stage $phase view=${view.physicalSize} '
+            'dpr=${view.devicePixelRatio} insets=${view.viewInsets} '
+            'layout=${tester.getRect(layout)} viewport=$bounds '
+            'offset=${metrics.pixels} min=${metrics.minScrollExtent} '
+            'max=${metrics.maxScrollExtent} rows=$keys',
+          );
+          expect(
+            keys.toSet().length,
+            keys.length,
+            reason: '$stage duplicate row keys',
+          );
+          mountedKeys.addAll(keys);
+          for (final value in keys) {
+            final finder = key(value);
+            expect(finder, findsOneWidget, reason: stage);
+            final rowBounds = tester.getRect(finder);
+            final visible = rowBounds.intersect(bounds);
+            if (visible.isEmpty || rowBounds.isEmpty) continue;
+            final point = visible.center;
+            final hitAlignment = Alignment(
+              2 * (point.dx - rowBounds.left) / rowBounds.width - 1,
+              2 * (point.dy - rowBounds.top) / rowBounds.height - 1,
+            );
+            if (finder.hitTestable(at: hitAlignment).evaluate().length == 1) {
+              reachableKeys.add(value);
+            }
+          }
+          expect(
+            tester.widget<TextField>(search).controller!.text,
+            query,
+            reason: '$stage scroll must not submit/change the query',
+          );
+        }
+
+        Future<void> toBoundary({required bool end}) async {
+          for (var step = 0; step < 32; step++) {
+            final metrics = position();
+            observe('${end ? 'forward' : 'back'}-$step');
+            final remaining = end
+                ? metrics.maxScrollExtent - metrics.pixels
+                : metrics.pixels - metrics.minScrollExtent;
+            if (remaining <= 0) return;
+            final before = metrics.pixels;
+            final bounds = viewport();
+            final distance = (bounds.height * .7).clamp(0.0, 80.0).toDouble();
+            // Move slowly (25 logical px/s, below Flutter's default minimum
+            // fling velocity 50). Still measure the settled real displacement:
+            // no ballistic jump may skip an unobserved slice of the viewport.
+            await tester.timedDragFrom(
+              bounds.center,
+              Offset(0, end ? -distance : distance),
+              Duration(milliseconds: (distance * 40).ceil()),
+            );
+            await settle();
+            final after = position();
+            final nextBounds = viewport();
+            final displacement = end
+                ? after.pixels - before
+                : before - after.pixels;
+            final coveredHeight = bounds.height < nextBounds.height
+                ? bounds.height
+                : nextBounds.height;
+            expect(
+              displacement,
+              greaterThan(0),
+              reason: '$stage result-axis gesture did not advance the viewport',
+            );
+            expect(
+              displacement,
+              lessThanOrEqualTo(coveredHeight),
+              reason:
+                  '$stage result-axis gesture skipped an unobserved viewport '
+                  '(displacement=$displacement, height=$coveredHeight)',
+            );
+          }
+          fail('$stage did not reach the real result boundary');
+        }
+
+        await toBoundary(end: false);
+        await toBoundary(end: true);
+        expect(mountedKeys, expected, reason: '$stage exact rendered row set');
+        expect(
+          reachableKeys,
+          expected,
+          reason: '$stage exact reachable row set',
+        );
+        expect(tester.widget<TextField>(search).controller!.text, query);
+      }
+
       Future<void> dialog(String query) async {
         await flowReady();
         await tester.enterText(search, query);
@@ -1132,18 +1293,20 @@ void main() {
           );
         }
         await press(action('apply', 'Alpha'));
+        await flowReady();
+        await settle();
         expect(tester.widget<TextField>(search).controller!.text, '$q1 ');
-        for (final id in cardsA) {
-          expect(row(id), findsOneWidget);
-        }
+        await verifyActualResultRows(
+          cardsA,
+          '$q1 ',
+          'Apply Alpha without submit',
+        );
         await list();
         await press(action('submit', 'alpha'));
-        await _pumpUntil(
-          tester,
-          () =>
-              row(cardsA.last).evaluate().length == 1 &&
-              row(cardsA.first).evaluate().isEmpty,
-        );
+        await flowReady();
+        await settle();
+        await verifyActualResultRows([cardsA.last], q2, 'Submit alpha');
+        expect(row(cardsA.first), findsNothing);
         await list();
         await press(action('delete', 'Alpha'));
         await waitFor(deletion);

@@ -411,7 +411,7 @@ VERIFIED 1 · IMPLEMENTED 322 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A20-08](areas/A20.md) | 空卡报告为空时给出无结果状态 | IMPLEMENTED |
 | [A20-09](areas/A20.md) | 删除报告中的空卡，并可选择保留无有效卡的笔记 | IMPLEMENTED |
 | [A20-10](areas/A20.md) | 删除空卡后提供撤销入口并在完成页报告删除数 | PARTIAL |
-| [A20-11](areas/A20.md) | 展示当前撤销可用状态和历史动作 | PARTIAL |
+| [A20-11](areas/A20.md) | 展示当前撤销可用状态和历史动作（[#697](https://github.com/JohnXu22786/anki-dart/pull/697) 局部实际证据） | PARTIAL |
 | [A20-12](areas/A20.md) | 撤销/重做最近集合操作 | IMPLEMENTED |
 | [A20-13](areas/A20.md) | 浏览器笔记修改及集合操作的撤销/重做 | IMPLEMENTED |
 | [A20-14](areas/A20.md) | 复习回答和复习后操作使用集合历史回退并刷新队列 | IMPLEMENTED |

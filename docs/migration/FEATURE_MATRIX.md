@@ -211,7 +211,7 @@ VERIFIED 1 · IMPLEMENTED 322 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A10-12](areas/A10.md) | `is:` 状态限定：new/review/learn/due/buried/buried-manually/buried-sibling/suspended | IMPLEMENTED |
 | [A10-13](areas/A10.md) | `flag:0..7` 与非法旗标输入 | IMPLEMENTED |
 | [A10-14](areas/A10.md) | `prop:` 属性比较：ivl/due/reps/lapses/ease/pos/rated/resched/s/d/r、`cdn:`/`cds:` | IMPLEMENTED |
-| [A10-15](areas/A10.md) | `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 | PARTIAL |
+| [A10-15](areas/A10.md) | `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在（[#699](https://github.com/JohnXu22786/anki-dart/pull/699) 局部实际对照证据） | PARTIAL |
 | [A10-16](areas/A10.md) | `preset:` 牌组选项预设名搜索；转义和未知语法错误 | PARTIAL |
 | [A10-17](areas/A10.md) | 查询排序、列排序及选中牌组过滤联动 | IMPLEMENTED |
 | [A10-18](areas/A10.md) | 保存搜索、历史选择和编辑后再次提交 | IMPLEMENTED |

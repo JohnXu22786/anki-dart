@@ -289,7 +289,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A10-12](areas/A10.md) `is:` 状态限定：new/review/learn/due/buried/buried-manually/buried-sibling/suspended · IMPLEMENTED · 构造每种队列/埋藏/暂停卡并比对命中，覆盖无效状态报错
 - [ ] [A10-13](areas/A10.md) `flag:0..7` 与非法旗标输入 · IMPLEMENTED · 验证0–7、越界/非数字、结果与行色图例
 - [ ] [A10-14](areas/A10.md) `prop:` 属性比较：ivl/due/reps/lapses/ease/pos/rated/resched/s/d/r、`cdn:`/`cds:` · IMPLEMENTED · 对`< <= = != >= >`、负due/rated/resched、浮点边界、自定义数据缺值和转义逐属性验算
-- [ ] [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 · PARTIAL · 验证空/非法/大ID、重复字段规范化、缺失custom data以及Core/SQLite结果
+- [ ] [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 · PARTIAL · 验证空/非法/大ID、重复字段规范化、缺失custom data以及Core/SQLite结果。[#699](https://github.com/JohnXu22786/anki-dart/pull/699) 仅新增实测、未改生产：真实 Native Core/SQLite 两端 Cards/Notes 的23个正例、8个错误（含 Unicode Nd 通过解析但 SQL 失败）、3个 dupe 规范化对照；相邻 >2^53 的精确 ID、卡片 signed-max、笔记 signed-max−1、前导零/重复/溢出/缺失，has-cd 对象/序列、JSON null 与缺失/大小写/转义/畸形数据；实际 Browser 空查询→单 ID→选择（真实批量/编辑入口可见）→非法查询清除旧行及入口→合法查询恢复未选中；两独立物理集合、12表及媒体 SHA/mtime、冷重开一致；未覆盖实际 Web/Apple 该功能用户路径、在途旧搜索 receipt/全部 ABA、额外序列/Unicode 畸形边界及完整平台对照，保持 PARTIAL 未勾选。
 - [ ] [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 · PARTIAL · 验证存在/缺失preset、冒号空值、坏数值/日期/regex及错误文本回显；避免把无效语法静默降级
 - [ ] [A10-17](areas/A10.md) 查询排序、列排序及选中牌组过滤联动 · IMPLEMENTED · 核对每个可选排序方向、并列稳定性、切换牌组保留查询与重载行为
 - [ ] [A10-18](areas/A10.md) 保存搜索、历史选择和编辑后再次提交 · IMPLEMENTED · 在设备重启后验证新增、重名、删除、回填编辑与直接应用历史项

@@ -38,7 +38,7 @@
 - [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — 比较未知限定符、冒号转义、字段名大小写及不存在字段在两后端行为
 - [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — 验证同名、层级名、空格牌组名、ID列表与filtered deck；逐项确认Core/SQLite结果一致
 - [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — 对照Core parser及sqlwriter测试全集，覆盖regex转义/非法模式、NFC、cloze、word-boundary及字段可见性
-- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 验证空/非法/大ID、重复字段规范化、缺失custom data以及Core/SQLite结果
+- [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 验证空/非法/大ID、重复字段规范化、缺失custom data以及Core/SQLite结果。[#699](https://github.com/JohnXu22786/anki-dart/pull/699) 完成上述标准中的局部真实双后端对照（仅测试，无生产修复）：真实 Native Core/SQLite 两端 Cards/Notes 的23个正例、8个错误（含 Unicode Nd 通过解析但 SQL 失败）、3个 dupe 规范化对照；相邻 >2^53 的精确 ID、卡片 signed-max、笔记 signed-max−1、前导零/重复/溢出/缺失，has-cd 对象/序列、JSON null 与缺失/大小写/转义/畸形数据；实际 Browser 空查询→单 ID→选择（真实批量/编辑入口可见）→非法查询清除旧行及入口→合法查询恢复未选中；两独立物理集合、12表及媒体 SHA/mtime、冷重开一致；仍需实际 Web/Apple 该功能用户路径、在途旧搜索 receipt/全部 ABA、额外序列/Unicode 畸形边界及完整平台对照。
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 验证存在/缺失preset、冒号空值、坏数值/日期/regex及错误文本回显；避免把无效语法静默降级
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 逐项验字段、精确/空/非空/regex选项生成的查询，插入后提交并与Android对照
 - [A10-25](areas/A10.md) 本地浏览器 普通文本重音及字段可见性 — 配置忽略重音并排除某字段后比较匹配 ID

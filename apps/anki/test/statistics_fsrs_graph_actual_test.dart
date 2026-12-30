@@ -326,7 +326,17 @@ void main() {
           .writeToBuffer(),
       legacy.writeToBuffer(),
     );
-    _graph(make({for (final id in ids) id: _noMemory}), {}, {}, 0);
+    expect(value.difficulty.hasAverage(), isTrue);
+    final noMemory = make({for (final id in ids) id: _noMemory});
+    _graph(noMemory, {}, {}, 0);
+    expect(noMemory.hasDifficulty(), isTrue);
+    expect(noMemory.difficulty.hasAverage(), isFalse);
+    expect(noMemory.difficulty, GraphsResponse_Eases());
+    final zero = make({for (final id in ids) id: _memory(2, 1)});
+    _graph(zero, {2: 4}, {0: 4}, 0);
+    expect(zero.hasDifficulty(), isTrue);
+    expect(zero.difficulty.hasAverage(), isFalse);
+    expect(zero.difficulty, GraphsResponse_Eases(eases: {0: 4}));
     _graph(make({...states, ids[0]: _unknown}), null, null, null);
     _graph(make({...states}..remove(ids[0])), null, null, null);
     _graph(make({...states, ids[0]: _memory(-1, 1)}), null, {

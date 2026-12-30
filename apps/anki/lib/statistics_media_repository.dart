@@ -1324,6 +1324,7 @@ _localMemoryGraphs(
       : normalized.length.isEven
       ? f32(f32(normalized[mid - 1] + normalized[mid]) / 2)
       : normalized[mid];
+  final average = f32(median * 100);
   return (
     stability: stabilityKnown
         ? GraphsResponse_Intervals(intervals: stabilityBins)
@@ -1331,7 +1332,10 @@ _localMemoryGraphs(
     difficulty: difficultyKnown
         ? GraphsResponse_Eases(
             eases: difficultyBins,
-            average: f32(median * 100),
+            // The pinned Core Eases average is a proto3 nonoptional
+            // float. Its zero default is omitted on the wire, while the
+            // enclosing difficulty graph remains present (including empty).
+            average: average == 0 ? null : average,
           )
         : null,
   );

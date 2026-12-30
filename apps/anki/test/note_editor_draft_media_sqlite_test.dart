@@ -17,6 +17,9 @@ import 'package:anki_app/statistics_media_repository.dart';
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart'
     show Notetype_Template_Config;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
+// Use the production collation for physical readback of the unchanged rows.
+// ignore: implementation_imports
+import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -771,6 +774,14 @@ void main() {
           find.byTooltip('Cancel'),
           'cancel unsaved Cloze',
         );
+        await tapReady(
+          tester,
+          find.widgetWithText(
+            FilledButton,
+            AppLocalizationsEn().discardChanges,
+          ),
+          'confirm discard of unsaved Cloze',
+        );
         await reach(
           tester,
           'returned after cancel',
@@ -1041,6 +1052,415 @@ void main() {
     },
   );
 
+  testWidgets(
+    'ordinary discard keeps private image bytes until confirmation and preserves physical collection',
+    (tester) async {
+      final picker = _DelayedPicker();
+      final store = stores[profileA]!;
+      final strings = AppLocalizationsEn();
+      Map<String, List<List<Object?>>> raw(Database db) => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('revlog', 'id'),
+          ('graves', 'oid,type,usn'),
+          ('notetypes', 'id'),
+          ('fields', 'ntid,ord'),
+          ('templates', 'ntid,ord'),
+          ('decks', 'id'),
+          ('deck_config', 'id'),
+          ('config', 'key'),
+          ('tags', 'tag COLLATE BINARY'),
+          ('col', 'id'),
+        ])
+          table: [
+            for (final row in db.select('SELECT * FROM $table ORDER BY $order'))
+              row.values.toList(),
+          ],
+      };
+      final discard = find.widgetWithText(FilledButton, strings.discardChanges);
+      final dialog = find.byType(AlertDialog);
+      try {
+        final draft = await realStep(
+          tester,
+          'seed original draft',
+          controller.loadNewNote,
+        );
+        expect(
+          await realStep(
+            tester,
+            'seed existing note',
+            () => controller.saveNewNote(
+              draft: draft,
+              fields: const ['original front', 'original back'],
+              tags: const ['Original'],
+            ),
+          ),
+          1,
+        );
+        final noteId = draft.note!.id;
+        final unrelated = store.file('unrelated.bin');
+        await realStep(tester, 'seed unrelated media', () async {
+          await unrelated.writeAsBytes([9, 8, 7], flush: true);
+          return true;
+        });
+        final unrelatedMtime = unrelated.lastModifiedSync();
+        await mountEditor(tester, picker, noteId: noteId);
+        final baseline = raw(writer);
+        Future<void> toggleOriginalTag() async {
+          await tapReady(
+            tester,
+            find.byKey(const Key('note-editor-tags')),
+            'open ordinary tags',
+            revealInEditorForm: true,
+          );
+          await tapReady(
+            tester,
+            find.byKey(const Key('tag-select-Original')),
+            'toggle persisted original tag in draft',
+          );
+          await tapReady(tester, find.text('Confirm'), 'confirm draft tags');
+          await reach(
+            tester,
+            'tag dialog closed',
+            () => dialog.evaluate().isEmpty,
+          );
+        }
+
+        await toggleOriginalTag();
+        await enterField(tester, 0, 'unsaved front');
+        await enterField(tester, 1, 'original back');
+        await startPicker(tester, picker);
+        await finishPicker(tester, picker, 'original back$markup');
+        final back = fieldWidget(tester, 1)!.controller!;
+        back.selection = const TextSelection(baseOffset: 2, extentOffset: 5);
+        final selection = back.selection;
+        expect(store.file(filename).existsSync(), false);
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tapReady(
+          tester,
+          find.descendant(
+            of: dialog,
+            matching: find.widgetWithText(TextButton, strings.cancel),
+          ),
+          'keep staged draft',
+        );
+        await reach(
+          tester,
+          'ordinary draft retained',
+          () =>
+              dialog.evaluate().isEmpty &&
+              fieldWidget(tester, 1)?.controller?.text ==
+                  'original back$markup',
+        );
+        expect(back.selection, selection);
+        expect(fieldWidget(tester, 0)!.controller!.text, 'unsaved front');
+        expect(raw(writer), baseline);
+        expect(store.publishWrites, 0);
+        expect(store.trashMoves, 0);
+        // Real duplicate route reveals the copied private bytes, which must
+        // still be present after declining the first discard. It is a new
+        // unsaved draft and must itself ask before leaving.
+        await tapReady(
+          tester,
+          find.byTooltip('Change selected text'),
+          'open editor actions',
+        );
+        await tapReady(
+          tester,
+          find.text(strings.editCopy),
+          'duplicate retained private image',
+        );
+        await reach(
+          tester,
+          'seeded duplicate visible',
+          () =>
+              find.byType(NoteEditorScreen).evaluate().length == 1 &&
+              tester
+                      .widget<NoteEditorScreen>(find.byType(NoteEditorScreen))
+                      .seedDraftMedia !=
+                  null &&
+              fieldWidget(tester, 1)?.controller?.text ==
+                  'original back$markup',
+        );
+        final copiedEditor = tester.widget<NoteEditorScreen>(
+          find.byType(NoteEditorScreen),
+        );
+        final copied = copiedEditor.seedDraftMedia!;
+        expect(copiedEditor.seed!.tags, isEmpty);
+        expect(copied.images[filename]!.bytes, bytes);
+        final beforeExit = raw(writer);
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tapReady(tester, discard, 'discard unsaved duplicate');
+        await reach(
+          tester,
+          'return existing editor',
+          () =>
+              find.byType(NoteEditorScreen).evaluate().length == 1 &&
+              tester
+                      .widget<NoteEditorScreen>(find.byType(NoteEditorScreen))
+                      .noteId ==
+                  noteId &&
+              fieldWidget(tester, 1)?.controller?.text ==
+                  'original back$markup',
+        );
+        expect(raw(writer), beforeExit);
+        // Even restoring tags and fields exactly must not silently release held bytes.
+        await toggleOriginalTag();
+        await enterField(tester, 0, 'original front');
+        await enterField(tester, 1, 'original back');
+        await tapReady(
+          tester,
+          find.byTooltip(strings.noteEditorCancel),
+          'open discard of held image',
+        );
+        await tapReady(
+          tester,
+          discard,
+          'confirm discard of held private image',
+        );
+        await reach(
+          tester,
+          'returned from original editor',
+          () =>
+              find
+                      .text('Open editor fixture')
+                      .hitTestable()
+                      .evaluate()
+                      .length ==
+                  1 &&
+              field(0).evaluate().isEmpty,
+        );
+        expect(raw(writer), beforeExit);
+        expect(store.publishWrites, 0);
+        expect(store.trashMoves, 0);
+        expect(store.file(filename).existsSync(), false);
+        expect(unrelated.readAsBytesSync(), [9, 8, 7]);
+        expect(unrelated.lastModifiedSync(), unrelatedMtime);
+        final cold = await realStep(tester, 'cold physical original', () async {
+          await runtime.close();
+          final db = sqlite3.open(aFile(), mode: OpenMode.readOnly);
+          try {
+            registerUnicaseCollation(db);
+            return raw(db);
+          } finally {
+            db.close();
+          }
+        });
+        expect(cold, beforeExit);
+        expect(cold['notes'], baseline['notes']);
+        expect(cold['cards'], baseline['cards']);
+        expect(cold['revlog'], baseline['revlog']);
+      } finally {
+        await closeWidgetFixture(tester, picker);
+      }
+    },
+  );
+
+  for (final hasMedia in [true, false]) {
+    testWidgets(
+      hasMedia
+          ? 'actual same-port owner switch invalidates old discard and permits fresh local-only exit'
+          : 'actual same-port stale ordinary Save cannot write a matching B note ID',
+      (tester) async {
+        final picker = _DelayedPicker();
+        final strings = AppLocalizationsEn();
+        final discard = find.widgetWithText(
+          FilledButton,
+          strings.discardChanges,
+        );
+        final dialog = find.byType(AlertDialog);
+        Map<String, List<List<Object?>>> raw(Database db) => {
+          for (final (table, order) in [
+            ('notes', 'id'),
+            ('cards', 'id'),
+            ('revlog', 'id'),
+            ('graves', 'oid,type,usn'),
+            ('notetypes', 'id'),
+            ('fields', 'ntid,ord'),
+            ('templates', 'ntid,ord'),
+            ('decks', 'id'),
+            ('deck_config', 'id'),
+            ('config', 'key'),
+            ('tags', 'tag COLLATE BINARY'),
+            ('col', 'id'),
+          ])
+            table: [
+              for (final row in db.select(
+                'SELECT * FROM $table ORDER BY $order',
+              ))
+                row.values.toList(),
+            ],
+        };
+        try {
+          final aDraft = await realStep(
+            tester,
+            'seed A draft',
+            controller.loadNewNote,
+          );
+          expect(
+            await realStep(
+              tester,
+              'seed existing A note',
+              () => controller.saveNewNote(
+                draft: aDraft,
+                fields: const ['A original', 'A back'],
+                tags: const ['A-tag'],
+              ),
+            ),
+            1,
+          );
+          final id = aDraft.note!.id;
+          await mountEditor(tester, picker, noteId: id);
+          final beforeA = raw(writer);
+          await enterField(tester, 0, 'unsaved A');
+          await enterField(tester, 1, 'A back');
+          if (hasMedia) {
+            await startPicker(tester, picker);
+            await finishPicker(tester, picker, 'A back$markup');
+          }
+          await tapReady(
+            tester,
+            find.byTooltip(strings.noteEditorCancel),
+            'old A discard',
+          );
+          await reach(
+            tester,
+            'old valid-owner discard dialog',
+            () => discard.evaluate().length == 1,
+          );
+          final oldConfirm = tester.widget<FilledButton>(discard).onPressed!;
+          // Keep the same actual controller and mounted route, change only the
+          // selected physical owner. The old pending confirmation is stale.
+          expect(
+            await realStep(
+              tester,
+              'switch actual owner to B while dialog pending',
+              () async {
+                await runtime.switchProfile(profileB, () async {});
+                await open(profileB);
+                final draft = await controller.loadNewNote();
+                await controller.saveNewNote(
+                  draft: draft,
+                  fields: const ['B control', 'B back'],
+                  tags: const ['B-tag'],
+                );
+                // Deliberately give the independent B note the same ID as
+                // the stale A editor. Without owner admission, ID-based Save
+                // would resolve to this real, writable B record.
+                if (draft.note!.id != id) {
+                  writer.execute('UPDATE notes SET id = ? WHERE id = ?', [
+                    id.toInt(),
+                    draft.note!.id.toInt(),
+                  ]);
+                  writer.execute('UPDATE cards SET nid = ? WHERE nid = ?', [
+                    id.toInt(),
+                    draft.note!.id.toInt(),
+                  ]);
+                }
+                expect(
+                  writer
+                      .select('SELECT flds FROM notes WHERE id = ?', [
+                        id.toInt(),
+                      ])
+                      .single
+                      .columnAt(0),
+                  contains('B control'),
+                );
+                await stores[profileB]!.file(filename).writeAsBytes([
+                  9,
+                  5,
+                  1,
+                ], flush: true);
+                return true;
+              },
+            ),
+            true,
+          );
+          final beforeB = raw(writer);
+          final bMedia = stores[profileB]!.file(filename);
+          final bMtime = bMedia.lastModifiedSync();
+          oldConfirm();
+          await tester.pump();
+          await reach(
+            tester,
+            'old prompt closes without dismissing editor',
+            () =>
+                dialog.evaluate().isEmpty &&
+                fieldWidget(tester, 0)?.controller?.text == 'unsaved A',
+          );
+          expect(
+            fieldWidget(tester, 1)!.controller!.text,
+            hasMedia ? 'A back$markup' : 'A back',
+          );
+          // Both the un-staged direct saveNote path and the staged-media
+          // save path must reject before entering B's mutation path.
+          await tapReady(
+            tester,
+            find.byKey(const Key('note-editor-save')),
+            'try stale A Save against matching B ID',
+            revealInEditorForm: true,
+          );
+          await reach(
+            tester,
+            'stale Save refused with visible error',
+            () => find.text(strings.noteEditorSaveError).evaluate().length == 1,
+          );
+          expect(raw(writer), beforeB);
+          expect(bMedia.readAsBytesSync(), [9, 5, 1]);
+          expect(bMedia.lastModifiedSync(), bMtime);
+          // A newly requested, explicitly confirmed local exit may release
+          // that stale editor, without calling cleanup on B.
+          await tapReady(
+            tester,
+            find.byTooltip(strings.noteEditorCancel),
+            'fresh stale A discard',
+          );
+          await tapReady(tester, discard, 'confirm stale local-only discard');
+          await reach(
+            tester,
+            'stale editor exited',
+            () =>
+                find
+                        .text('Open editor fixture')
+                        .hitTestable()
+                        .evaluate()
+                        .length ==
+                    1 &&
+                field(0).evaluate().isEmpty,
+          );
+          expect(raw(writer), beforeB);
+          expect(stores[profileB]!.publishWrites, 0);
+          expect(stores[profileB]!.trashMoves, 0);
+          expect(stores[profileA]!.publishWrites, 0);
+          expect(stores[profileA]!.trashMoves, 0);
+          expect(stores[profileA]!.file(filename).existsSync(), false);
+          expect(bMedia.readAsBytesSync(), [9, 5, 1]);
+          expect(bMedia.lastModifiedSync(), bMtime);
+          final cold = await realStep(tester, 'read cold A and B', () async {
+            await runtime.close();
+            Map<String, List<List<Object?>>> read(String location) {
+              final db = sqlite3.open(location, mode: OpenMode.readOnly);
+              try {
+                registerUnicaseCollation(db);
+                return raw(db);
+              } finally {
+                db.close();
+              }
+            }
+
+            return (read(aFile()), read(bFile()));
+          });
+          expect(cold.$1, beforeA);
+          expect(cold.$2, beforeB);
+        } finally {
+          await closeWidgetFixture(tester, picker);
+        }
+      },
+    );
+  }
   testWidgets('mounted editor ignores a delayed chooser after A to B to A', (
     tester,
   ) async {

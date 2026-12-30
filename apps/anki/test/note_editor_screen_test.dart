@@ -153,6 +153,12 @@ void main() {
       // and no change to the existing note draft may result.
       await tester.tap(find.byTooltip('Cancel'));
       await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(FilledButton, 'Discard changes'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard changes'));
+      await tester.pumpAndSettle();
       expect(find.byType(NoteEditorScreen), findsOneWidget);
       expect(
         find.byKey(const Key('note-editor-select-note-type')),
@@ -176,6 +182,18 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      // Revert the two unsaved fields explicitly before requesting a
+      // schema restore; dirty ordinary editors must not lose live input
+      // through a metadata reload. The original duplicate no-write
+      // assertions above still cover both edited values.
+      await tester.enterText(field(0), 'front value');
+      await tester.enterText(field(1), 'back value');
+      await tester.pumpAndSettle();
+      expect(input(0).controller!.text, 'front value');
+      expect(input(1).controller!.text, 'back value');
+      expect(port.addCalls, 0);
+      expect(port.saveCalls, 0);
+      expect(port._existing.savedFields, isNull);
       // A real management-menu action and subsequent reload deliberately
       // remove the two previous hints; the second response changes one.
       await restore();
@@ -394,6 +412,12 @@ void main() {
       expect(port.fieldsBeforeTypeChange, ['Unsaved front', '漢字']);
       expect(port.tagsBeforeTypeChange, ['Science::Chemistry']);
       await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(FilledButton, 'Discard changes'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard changes'));
       await tester.pumpAndSettle();
       expect(entry, findsOneWidget);
       expect(port.addCalls, 0);
@@ -642,6 +666,12 @@ void main() {
       expect(input(0).text, composing.text);
       expect(port.savedFields, isNull);
       await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(FilledButton, 'Discard changes'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard changes'));
       await tester.pumpAndSettle();
       expect(cancelled, isTrue);
       expect(port.savedFields, isNull);
@@ -1809,6 +1839,41 @@ void main() {
     },
   );
 
+  testWidgets('ordinary new note owner changes during held validation', (
+    tester,
+  ) async {
+    final port = _GuardedValidationPort();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NoteEditorScreen.newNote(newNotePort: port),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final front = find.byKey(const Key('note-field-0'));
+    final save = find.byKey(const Key('note-editor-save'));
+    final error = find.text('Changes could not be saved. Try again.');
+    await tester.enterText(front, 'A new draft');
+    await _scrollToEditorSave(tester);
+    await tester.tap(save);
+    await tester.pump();
+    expect(port.validationCalls, 1);
+    expect(port.addCalls, 0);
+    port.owner = Object();
+    port.pendingValidation.complete(const NoteFieldsCheckSuccess());
+    await tester.pumpAndSettle();
+    expect(error, findsOneWidget);
+    expect(port.addCalls, 0);
+    expect(tester.widget<TextField>(front).controller!.text, 'A new draft');
+    await _scrollToEditorSave(tester);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(port.validationCalls, 1);
+    expect(port.addCalls, 0);
+    expect(error, findsOneWidget);
+  });
+
   testWidgets('new note validates and treats duplicate as nonfatal', (
     tester,
   ) async {
@@ -2537,8 +2602,488 @@ void main() {
     expect(port.savedFields, ['edited', 'back value']);
   });
 
-  testWidgets('cancel closes the editor without saving', (tester) async {
-    final port = _FakeNoteEditorPort();
+  testWidgets(
+    'ordinary cancel and system back retain draft until explicit discard',
+    (tester) async {
+      final port = _FakeNoteEditorPort();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        NoteEditorScreen(noteId: Int64(7), port: port),
+                  ),
+                ),
+                child: const Text('Open editor'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final entry = find.text('Open editor');
+      final front = find.byKey(const Key('note-field-0'));
+      final discard = find.widgetWithText(FilledButton, 'Discard changes');
+      final dialog = find.byType(AlertDialog);
+      Future<void> open() async {
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> stay() async {
+        expect(discard, findsOneWidget);
+        await tester.tap(
+          find.descendant(
+            of: dialog,
+            matching: find.widgetWithText(TextButton, 'Cancel'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(dialog, findsNothing);
+      }
+
+      // Clean and exact edit/revert do not need confirmation.
+      await open();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+      await open();
+      await tester.enterText(front, 'changed');
+      await tester.pump();
+      await tester.enterText(front, 'front value');
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+      expect(dialog, findsNothing);
+      // App bar and system back share the same dialog. Cancel keeps input
+      // and selection; repeated back dismisses only the dialog, not editor.
+      await open();
+      await tester.enterText(front, 'discarded text');
+      await tester.pump();
+      final input = tester.widget<TextField>(front).controller!;
+      input.selection = const TextSelection(baseOffset: 2, extentOffset: 5);
+      final selected = input.selection;
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      await stay();
+      expect(input.text, 'discarded text');
+      expect(input.selection, selected);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(discard, findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(input.text, 'discarded text');
+      await _scrollToEditorSave(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(discard);
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+      expect(port.savedFields, isNull);
+
+      // Tags alone are meaningful dirty input. Dialog cancel retains them;
+      // confirming discard leaves the actual port untouched.
+      await open();
+      await tester.tap(find.byKey(const Key('note-editor-tags')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tag-select-Science::Chemistry')));
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await stay();
+      expect(
+        find.byKey(const Key('note-editor-tag-Science::Chemistry')),
+        findsOneWidget,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(discard);
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+      expect(port.savedTags, isNull);
+    },
+  );
+
+  testWidgets(
+    'ordinary stale discard callback cannot pop replacement or covering route',
+    (tester) async {
+      final old = _FakeNoteEditorPort(), next = _FakeNoteEditorPort();
+      final selected = ValueNotifier<NoteEditorPort>(old);
+      addTearDown(selected.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ValueListenableBuilder<NoteEditorPort>(
+            valueListenable: selected,
+            builder: (_, port, _) =>
+                NoteEditorScreen(noteId: Int64(7), port: port),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final front = find.byKey(const Key('note-field-0'));
+      await tester.enterText(front, 'old unsaved');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      final discard = find.widgetWithText(FilledButton, 'Discard changes');
+      final oldConfirm = tester.widget<FilledButton>(discard).onPressed!;
+      final nav = Navigator.of(tester.element(discard));
+      unawaited(
+        nav.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Cover')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      oldConfirm();
+      await tester.pumpAndSettle();
+      expect(find.text('Cover'), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+      expect(discard, findsOneWidget);
+      selected.value = next;
+      await tester.pumpAndSettle();
+      expect(discard, findsNothing);
+      await tester.enterText(front, 'replacement unsaved');
+      await tester.pump();
+      oldConfirm();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(front).controller!.text,
+        'replacement unsaved',
+      );
+      expect(old.savedFields, isNull);
+      expect(next.savedFields, isNull);
+    },
+  );
+
+  testWidgets('ordinary new-note sticky carry is clean after successful Save', (
+    tester,
+  ) async {
+    final port = _FakeNewNoteEditorPort()..sticky = {0};
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => NoteEditorScreen.newNote(newNotePort: port),
+                ),
+              ),
+              child: const Text('Open add fixture'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final entry = find.text('Open add fixture');
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    final front = find.byKey(const Key('note-field-0'));
+    await tester.enterText(front, 'sticky carry');
+    await tester.enterText(find.byKey(const Key('note-field-1')), 'once');
+    await _scrollToEditorSave(tester);
+    await tester.tap(find.byKey(const Key('note-editor-save')));
+    await tester.pumpAndSettle();
+    expect(port.addCalls, 1);
+    expect(tester.widget<TextField>(front).controller!.text, 'sticky carry');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(entry, findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(port.addCalls, 1);
+  });
+
+  testWidgets(
+    'ordinary blank duplicate and clean type/deck choices need no discard prompt',
+    (tester) async {
+      final port = _FakeNewNoteEditorPort();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => NoteEditorScreen.newNote(
+                      newNotePort: port,
+                      seed: NoteEditorContent(
+                        labels: const ['Front', 'Back'],
+                        values: const ['', ''],
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Text('Open blank duplicate'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final entry = find.text('Open blank duplicate');
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('note-editor-select-deck')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('note-editor-deck-9007199254740993')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('note-editor-select-note-type')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cloze').last);
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(port.addCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'dirty ordinary editor disables remove/restore and refuses retained management callback',
+    (tester) async {
+      final port = _GuardedOrdinaryPort();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NoteEditorScreen(noteId: Int64(7), port: port),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final manage = find.byKey(const Key('note-editor-manage-types'));
+      final retained = tester
+          .widget<PopupMenuButton<String>>(manage)
+          .onSelected!;
+      final front = find.byKey(const Key('note-field-0'));
+      await tester.enterText(front, 'unsaved fields');
+      await tester.pump();
+      final input = tester.widget<TextField>(front).controller!;
+      input.selection = const TextSelection(baseOffset: 2, extentOffset: 5);
+      await tester.tap(find.byKey(const Key('note-editor-tags')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tag-select-Science::Chemistry')));
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      for (final action in ['remove', 'restore']) {
+        final item = find.byWidgetPredicate(
+          (widget) => widget is PopupMenuItem<String> && widget.value == action,
+        );
+        expect(tester.widget<PopupMenuItem<String>>(item).enabled, false);
+        // Directly retained pre-dirty menu callback also cannot write.
+        retained(action);
+        await tester.pump();
+      }
+      expect(port.removeCalls, 0);
+      expect(port.restoreCalls, 0);
+      expect(port.savedFields, isNull);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(input.text, 'unsaved fields');
+      expect(
+        input.selection,
+        const TextSelection(baseOffset: 2, extentOffset: 5),
+      );
+      expect(
+        find.byKey(const Key('note-editor-tag-Science::Chemistry')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('note-editor-tag-selected')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'stale callback embedding never invokes callback; valid owner callback once',
+    (tester) async {
+      final port = _GuardedOrdinaryPort();
+      var cancelled = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NoteEditorScreen(
+            noteId: Int64(7),
+            port: port,
+            onCancel: () => cancelled++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final front = find.byKey(const Key('note-field-0'));
+      final discard = find.widgetWithText(FilledButton, 'Discard changes');
+      await tester.enterText(front, 'dirty');
+      await tester.pump();
+      final owner = port.activeOwner;
+      port.activeOwner = Object();
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(discard);
+      await tester.pumpAndSettle();
+      expect(cancelled, 0);
+      expect(port.savedFields, isNull);
+      expect(tester.widget<TextField>(front).controller!.text, 'dirty');
+      // Restore the actual owner only in this disposable test; a normal
+      // current callback remains one explicit operation.
+      port.activeOwner = owner;
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      final callback = tester.widget<FilledButton>(discard).onPressed!;
+      callback();
+      await tester.pumpAndSettle();
+      callback();
+      await tester.pumpAndSettle();
+      expect(cancelled, 1);
+      expect(port.savedFields, isNull);
+    },
+  );
+
+  testWidgets(
+    'save response for replaced same-port owner cannot pop old editor',
+    (tester) async {
+      final port = _GuardedOrdinaryPort()..pendingSave = Completer<void>();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        NoteEditorScreen(noteId: Int64(7), port: port),
+                  ),
+                ),
+                child: const Text('Open owner save'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open owner save'));
+      await tester.pumpAndSettle();
+      final front = find.byKey(const Key('note-field-0'));
+      await tester.enterText(front, 'old owner submitted');
+      await tester.pump();
+      await _scrollToEditorSave(tester);
+      await tester.tap(find.byKey(const Key('note-editor-save')));
+      await tester.pump();
+      port.activeOwner = Object();
+      port.pendingSave!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteEditorScreen), findsOneWidget);
+      expect(find.text('Open owner save'), findsNothing);
+      expect(port.saveAdmissions, 1);
+      expect(
+        find.text('Changes could not be saved. Try again.'),
+        findsOneWidget,
+      );
+      await tester.enterText(front, 'stale retry must not submit');
+      await tester.pump();
+      await _scrollToEditorSave(tester);
+      await tester.tap(find.byKey(const Key('note-editor-save')));
+      await tester.pumpAndSettle();
+      expect(port.saveAdmissions, 1);
+      expect(port.savedFields, ['old owner submitted', 'back value']);
+      expect(
+        find.text('Changes could not be saved. Try again.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open owner save'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'stale local discard denied by containing pop scope resets exit permit',
+    (tester) async {
+      final port = _GuardedOrdinaryPort();
+      final allow = ValueNotifier(false);
+      addTearDown(allow.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => ValueListenableBuilder<bool>(
+                      valueListenable: allow,
+                      builder: (_, canPop, child) =>
+                          PopScope(canPop: canPop, child: child!),
+                      child: NoteEditorScreen(noteId: Int64(7), port: port),
+                    ),
+                  ),
+                ),
+                child: const Text('Open denied exit'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open denied exit'));
+      await tester.pumpAndSettle();
+      final front = find.byKey(const Key('note-field-0'));
+      final discard = find.widgetWithText(FilledButton, 'Discard changes');
+      await tester.enterText(front, 'old local draft');
+      await tester.pump();
+      port.activeOwner = Object();
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(discard);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(front).controller!.text,
+        'old local draft',
+      );
+      expect(find.byType(AlertDialog), findsNothing);
+      allow.value = true;
+      await tester.pumpAndSettle();
+      // If the failed pop left the permit set, Back would silently remove
+      // the editor now instead of presenting a fresh explicit confirmation.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(discard, findsOneWidget);
+      await tester.tap(discard);
+      await tester.pumpAndSettle();
+      expect(find.text('Open denied exit'), findsOneWidget);
+      expect(port.savedFields, isNull);
+    },
+  );
+
+  testWidgets('acknowledged same-port save rechecks owner before pop frame', (
+    tester,
+  ) async {
+    final port = _GuardedOrdinaryPort()..pendingSave = Completer<void>();
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -2553,22 +3098,35 @@ void main() {
                       NoteEditorScreen(noteId: Int64(7), port: port),
                 ),
               ),
-              child: const Text('Open editor'),
+              child: const Text('Open frame save'),
             ),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('Open editor'));
+    await tester.tap(find.text('Open frame save'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('note-field-0')), 'discarded');
-    await tester.tap(find.text('Cancel'));
+    final front = find.byKey(const Key('note-field-0'));
+    await tester.enterText(front, 'acknowledged old owner');
+    await tester.pump();
+    await _scrollToEditorSave(tester);
+    await tester.tap(find.byKey(const Key('note-editor-save')));
+    await tester.pump();
+    port.pendingSave!.complete();
+    // Deliver the acknowledged save and first rebuild; post-frame pop
+    // waits for its own permit frame.
+    await tester.pump();
+    expect(port.savedFields, ['acknowledged old owner', 'back value']);
+    expect(find.byType(NoteEditorScreen), findsOneWidget);
+    port.activeOwner = Object();
     await tester.pumpAndSettle();
-
-    expect(find.text('Open editor'), findsOneWidget);
-    expect(port.savedFields, isNull);
+    expect(find.byType(NoteEditorScreen), findsOneWidget);
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Discard changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open frame save'), findsOneWidget);
   });
-
   testWidgets('locks field values while an asynchronous save is pending', (
     tester,
   ) async {
@@ -2611,7 +3169,64 @@ void main() {
     port.pendingSave!.complete();
     await tester.pumpAndSettle();
     expect(port.savedFields, ['submitted', 'back value']);
+    expect(find.text('Open editor'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
   });
+  testWidgets('ordinary acknowledged save cannot pop a covering route', (
+    tester,
+  ) async {
+    final port = _FakeNoteEditorPort()..pendingSave = Completer<void>();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      NoteEditorScreen(noteId: Int64(7), port: port),
+                ),
+              ),
+              child: const Text('Open save fixture'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open save fixture'));
+    await tester.pumpAndSettle();
+    final front = find.byKey(const Key('note-field-0'));
+    await tester.enterText(front, 'committed under cover');
+    await tester.pump();
+    await _scrollToEditorSave(tester);
+    await tester.tap(find.byKey(const Key('note-editor-save')));
+    await tester.pump();
+    final navigator = Navigator.of(
+      tester.element(find.byType(NoteEditorScreen)),
+    );
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Save cover')),
+        ),
+      ),
+    );
+    await tester.pump();
+    port.pendingSave!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Save cover'), findsOneWidget);
+    expect(port.savedFields, ['committed under cover', 'back value']);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Open save fixture'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
 }
 
 final _copyRouteField = find.byKey(const Key('note-type-copy-name'));
@@ -2771,6 +3386,7 @@ final class _FakeNoteEditorPort implements NoteEditorPort {
   bool failLoad = false;
   bool failSave = false;
   Completer<void>? pendingSave;
+  int saveAdmissions = 0;
   Int64? savedNoteId;
   List<String>? savedFields;
   List<String>? savedTags;
@@ -2802,6 +3418,7 @@ final class _FakeNoteEditorPort implements NoteEditorPort {
     List<String> fields,
     List<String> tags,
   ) async {
+    saveAdmissions++;
     if (failSave) throw StateError('write failed');
     await pendingSave?.future;
     savedNoteId = noteId;
@@ -2810,6 +3427,55 @@ final class _FakeNoteEditorPort implements NoteEditorPort {
   }
 }
 
+final class _GuardedOrdinaryPort extends _FakeNoteEditorPort
+    implements MaskOwnerGuard, NoteTypeManagementPort {
+  Object activeOwner = Object();
+  int removeCalls = 0, restoreCalls = 0;
+  @override
+  Future<NoteEditorContent> loadNote(Int64 noteId) async {
+    final source = await super.loadNote(noteId);
+    return NoteEditorContent(
+      owner: activeOwner,
+      labels: source.labels,
+      values: source.values,
+      tags: source.tags,
+      availableTags: source.availableTags,
+      notetypeId: Int64(12),
+      noteTypes: [NewNoteEditorNoteType(id: Int64(12), name: 'Basic')],
+    );
+  }
+
+  @override
+  void checkMaskOwner(Object? owner) {
+    if (!identical(owner, activeOwner)) throw StateError('Stale draft owner');
+  }
+
+  @override
+  Future<void> discardUnusedMask(
+    Object? owner,
+    String name,
+    PickedNoteImage image,
+  ) async => throw StateError('Unexpected mask cleanup');
+  @override
+  bool get canManageNoteTypes => true;
+  @override
+  Future<List<NewNoteEditorNoteType>> loadNoteTypes() async => [
+    NewNoteEditorNoteType(id: Int64(12), name: 'Basic'),
+  ];
+  @override
+  Future<void> addStockNoteType({required bool cloze}) async {}
+  @override
+  Future<void> addImageOcclusionNoteType() async {}
+  @override
+  Future<void> removeNoteType(Int64 id) async {
+    removeCalls++;
+  }
+
+  @override
+  Future<void> restoreNoteType(Int64 id) async {
+    restoreCalls++;
+  }
+}
 final class _FakeNewNoteEditorPort
     implements NewNoteEditorPort, CardTemplateEditorPort {
   final _FakeNoteEditorPort _existing = _FakeNoteEditorPort();
@@ -3150,6 +3816,32 @@ final class _LocaleTemplateRestorePort extends _FakeNewNoteEditorPort
       fields: fields,
       tags: tags,
     );
+  }
+}
+
+final class _GuardedValidationPort extends _FakeNewNoteEditorPort
+    implements MaskOwnerGuard {
+  final pendingValidation = Completer<NoteFieldsCheckResult>();
+
+  @override
+  void checkMaskOwner(Object? expected) {
+    if (!identical(expected, owner)) throw StateError('Stale draft owner');
+  }
+
+  @override
+  Future<void> discardUnusedMask(
+    Object? owner,
+    String name,
+    PickedNoteImage image,
+  ) async => throw StateError('Unexpected mask cleanup');
+
+  @override
+  Future<NoteFieldsCheckResult> validateNewNote(
+    Int64 notetypeId,
+    List<String> fields,
+  ) {
+    validationCalls++;
+    return pendingValidation.future;
   }
 }
 

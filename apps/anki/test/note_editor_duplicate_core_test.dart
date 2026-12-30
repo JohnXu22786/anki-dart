@@ -718,6 +718,23 @@ void main() {
         );
         await warned();
         await f.tap('actual duplicate cancel', find.byTooltip('Cancel'));
+        final discardPrompt1 = find.byWidgetPredicate(
+          (widget) => widget is AlertDialog &&
+              widget.title is Text &&
+              (widget.title as Text).data == 'Discard changes',
+        );
+        await f.until(
+          'discard confirmation is visible',
+          () => discardPrompt1.evaluate().length == 1,
+        );
+        await f.tap(
+          'confirm discard of unsaved note',
+          find.descendant(
+            of: discardPrompt1,
+            matching: find.widgetWithText(FilledButton, 'Discard changes'),
+          ),
+        );
+        await f.settle('discard confirmation closed');
         await f.settle('return to existing native editor');
         expect(warning, findsNothing);
         await unmount();
@@ -928,6 +945,23 @@ void main() {
         await enter(front, 'Independent owner');
         await warned();
         await f.tap('cancel fresh B draft', find.byTooltip('Cancel'));
+        final discardPrompt2 = find.byWidgetPredicate(
+          (widget) => widget is AlertDialog &&
+              widget.title is Text &&
+              (widget.title as Text).data == 'Discard changes',
+        );
+        await f.until(
+          'discard confirmation is visible',
+          () => discardPrompt2.evaluate().length == 1,
+        );
+        await f.tap(
+          'confirm discard of unsaved note',
+          find.descendant(
+            of: discardPrompt2,
+            matching: find.widgetWithText(FilledButton, 'Discard changes'),
+          ),
+        );
+        await f.settle('discard confirmation closed');
         expect(cancelled, 1);
         await unmount();
         await f.action(

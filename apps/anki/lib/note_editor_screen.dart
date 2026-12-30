@@ -791,6 +791,111 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   NewNoteEditorDraft? _newNoteDraft;
   NoteEditorDraftMedia? _draftMedia;
 
+  List<String>? _exitBaselineFields;
+  List<String>? _exitBaselineTags;
+  bool _dirtyAcrossNewType = false;
+  bool _lastOrdinaryDirty = false;
+  DialogRoute<bool>? _discardDialog;
+  Object? _ordinaryExitOperation;
+  Object? _ordinaryExitPermit;
+  ({
+    int generation,
+    NoteEditorPort port,
+    NoteEditorContent? content,
+    List<TextEditingController> fields,
+    NoteEditorDraftMedia? media,
+  })?
+  _localOnlyExit;
+
+  bool _actualOwnerValid(NoteEditorPort port, Object? owner) {
+    try {
+      if (port is MaskOwnerGuard) {
+        (port as MaskOwnerGuard).checkMaskOwner(owner);
+      }
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  bool _isCapturedLocalOnlyExit(NoteEditorPort port) {
+    final exit = _localOnlyExit;
+    return exit != null &&
+        exit.generation == _generation &&
+        identical(exit.port, port) &&
+        identical(exit.content, _content) &&
+        identical(exit.fields, _fields) &&
+        identical(exit.media, _draftMedia);
+  }
+
+  void _releaseStaleLocalDraft() {
+    // The physical collection is no longer owned by this draft. Discard
+    // only memory held by this editor; never run an old cleanup closure or
+    // pass a staged filename to the current collection's media port.
+    _maskCleanup.clear();
+    _stagedImageNames.clear();
+    _uploadedMedia.clear();
+    _pendingMask = null;
+    _draftMedia = null;
+  }
+
+  bool get _ordinaryEditor =>
+      _content != null && !_content!.isImageOcclusion && _pendingMask == null;
+
+  bool get _ordinaryDirty =>
+      _ordinaryEditor &&
+      (_dirtyAcrossNewType ||
+          (_exitBaselineFields != null &&
+              !listEquals(_exitBaselineFields, [
+                for (final field in _fields) field.text,
+              ])) ||
+          (_exitBaselineTags != null &&
+              !listEquals(_exitBaselineTags, _tags)) ||
+          _draftMedia?.images.isNotEmpty == true ||
+          _uploadedMedia.isNotEmpty ||
+          _stagedImageNames.isNotEmpty);
+
+  void _setExitBaseline({
+    List<String>? fields,
+    List<String>? tags,
+    bool preserveDirty = false,
+  }) {
+    _exitBaselineFields = List.unmodifiable(
+      fields ?? [for (final field in _fields) field.text],
+    );
+    _exitBaselineTags = List.unmodifiable(tags ?? _tags);
+    _dirtyAcrossNewType = preserveDirty;
+    _lastOrdinaryDirty = _ordinaryDirty;
+  }
+
+  void _dirtyFieldChanged() {
+    final dirty = _ordinaryDirty;
+    if (mounted && dirty != _lastOrdinaryDirty) {
+      setState(() => _lastOrdinaryDirty = dirty);
+    }
+  }
+
+  void _bindDirtyFields() {
+    for (final field in _fields) {
+      field.addListener(_dirtyFieldChanged);
+    }
+    _lastOrdinaryDirty = _ordinaryDirty;
+  }
+
+  void _invalidateOrdinaryExit() {
+    final route = _discardDialog;
+    _discardDialog = null;
+    _ordinaryExitOperation = null;
+    _ordinaryExitPermit = null;
+    _localOnlyExit = null;
+    if (route == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = route.navigator;
+      if (nav != null && nav.mounted && route.isActive) nav.removeRoute(route);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   Timer? _duplicateTimer;
   StreamSubscription<Object>? _duplicateOwnerChanges;
   int _duplicateRevision = 0;
@@ -1061,13 +1166,22 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         oldWidget.resolveNoteId != widget.resolveNoteId ||
         oldWidget.port != widget.port ||
         oldWidget._isNewNote != widget._isNewNote) {
+      final localOnly = _isCapturedLocalOnlyExit(oldWidget.port);
+      _invalidateOrdinaryExit();
+      _exitBaselineFields = null;
+      _exitBaselineTags = null;
+      _dirtyAcrossNewType = false;
       _maskFloor = 0;
       _saving = false;
       _changingType = false;
       _copyTypeRequiresReopen = false;
       _renameTypeRequiresReopen = false;
       _newNoteDraft = null;
-      _discardStagedImages();
+      if (localOnly) {
+        _releaseStaleLocalDraft();
+      } else {
+        _discardStagedImages();
+      }
       _draftMedia = null;
       _disposeFields();
       _load();
@@ -1076,9 +1190,15 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   @override
   void dispose() {
+    final localOnly = _isCapturedLocalOnlyExit(widget.port);
+    _invalidateOrdinaryExit();
     _invalidateCopyDialog();
     _invalidateRenameDialog();
-    _discardStagedImages();
+    if (localOnly) {
+      _releaseStaleLocalDraft();
+    } else {
+      _discardStagedImages();
+    }
     _draftMedia = null;
     _disposeFields();
     super.dispose();
@@ -1135,6 +1255,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _undoCase.clear();
     _clozeMenuTarget = null;
     for (final field in _fields) {
+      field.removeListener(_dirtyFieldChanged);
       field.dispose();
     }
     _fields = [];
@@ -1146,6 +1267,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     NewNoteEditorDraft? previous,
     List<String>? saved,
   }) async {
+    _invalidateOrdinaryExit();
     _invalidateCopyDialog();
     _invalidateRenameDialog();
     _invalidateDuplicateCheck();
@@ -1161,6 +1283,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     });
     try {
       late final NoteEditorContent content;
+      NoteEditorContent? seedBaseline;
       if (widget._isNewNote) {
         final port = widget.port as NewNoteEditorPort;
         final seed = _seedConsumed ? null : widget.seed;
@@ -1189,6 +1312,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             _draftMedia = media;
           }
           _seedConsumed = true;
+          seedBaseline = draft.content;
         }
         _newNoteDraft = draft;
         content = seed ?? draft.content;
@@ -1226,6 +1350,20 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         }
       }
       _tags = List.of(content.tags);
+      final seedMeaningful =
+          seedBaseline != null &&
+          (content.values.any((v) => v.isNotEmpty) ||
+              content.tags.isNotEmpty ||
+              _draftMedia?.images.isNotEmpty == true);
+      _setExitBaseline(
+        fields: seedMeaningful ? seedBaseline.values : null,
+        tags: seedMeaningful ? seedBaseline.tags : null,
+        preserveDirty:
+            seedMeaningful &&
+            listEquals(seedBaseline.values, content.values) &&
+            listEquals(seedBaseline.tags, content.tags),
+      );
+      _bindDirtyFields();
       setState(() => _loading = false);
       _bindDuplicateCheck();
       if (widget.openTags) await _editTags();
@@ -1904,13 +2042,49 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       final media = _draftMedia;
       final draftPort = _draftMediaPort;
       final editorPort = widget.port;
+      final saveOwner = _currentNoteTypeOwner;
+      final saveContent = _content;
+      final saveDraft = _newNoteDraft;
+      final guardedOrdinarySave = _ordinaryEditor && !_committedRetryPending;
       final route = ModalRoute.of(context);
+      bool ordinarySaveCurrent() =>
+          mounted &&
+          generation == _generation &&
+          identical(editorPort, widget.port) &&
+          identical(saveContent, _content) &&
+          identical(saveDraft, _newNoteDraft) &&
+          identical(saveOwner, _currentNoteTypeOwner) &&
+          _actualOwnerValid(editorPort, saveOwner);
+      bool admitOrdinarySave() {
+        if (!guardedOrdinarySave || ordinarySaveCurrent()) return true;
+        // A same-port owner change can leave the old draft visible. In
+        // particular, a note ID alone does not authorize writing the newly
+        // selected physical collection. Keep the old draft for local exit.
+        if (mounted &&
+            generation == _generation &&
+            identical(editorPort, widget.port) &&
+            identical(saveContent, _content)) {
+          setState(() {
+            _saving = false;
+            _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
+          });
+        }
+        return false;
+      }
+
+      bool savedOwnerCurrent() =>
+          mounted &&
+          generation == _generation &&
+          identical(editorPort, widget.port) &&
+          identical(saveOwner, _currentNoteTypeOwner) &&
+          _actualOwnerValid(editorPort, saveOwner);
       bool isCurrent() =>
           mounted &&
           generation == _generation &&
           identical(editorPort, widget.port) &&
           identical(media, _draftMedia) &&
           (route == null || route.isCurrent);
+      if (!admitOrdinarySave()) return;
       if (widget._isNewNote) {
         final port = widget.port as NewNoteEditorPort;
         final draft = _newNoteDraft!;
@@ -1919,6 +2093,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         if (!coreNoteAlreadyCommitted && media == null) {
           final result = await port.validateNewNote(draft.notetypeId, fields);
           if (!mounted || generation != _generation) return;
+          if (!admitOrdinarySave()) return;
           if (result case NoteFieldsCheckFailure(:final localizedMessage)) {
             setState(() {
               _saving = false;
@@ -1932,6 +2107,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         }
         await _materializePendingMaskImage(fields);
         if (!mounted || generation != _generation) return;
+        if (!admitOrdinarySave()) return;
         final cardCount = media != null
             ? await draftPort!.saveNewNoteWithDraftMedia(
                 draft: draft,
@@ -1943,6 +2119,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               )
             : await port.saveNewNote(draft: draft, fields: fields, tags: tags);
         if (!mounted || generation != _generation) return;
+        if (!admitOrdinarySave()) return;
         _discardStagedImages(saved: fields);
         final strings = AppLocalizations.of(context)!;
         setState(() {
@@ -1957,6 +2134,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       }
       await _materializePendingMaskImage(fields);
       if (!mounted || generation != _generation) return;
+      if (!admitOrdinarySave()) return;
       if (media != null) {
         await draftPort!.saveNoteWithDraftMedia(
           noteId: _resolvedNoteId!,
@@ -1971,8 +2149,23 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         await widget.port.saveNote(_resolvedNoteId!, fields, tags);
       }
       if (!mounted || generation != _generation) return;
+      if (!admitOrdinarySave()) return;
+      if (_ordinaryEditor && !savedOwnerCurrent()) {
+        // The response belongs to the old editor. Do not clean up through
+        // the port now attached to another collection or pop its route.
+        setState(() => _saving = false);
+        return;
+      }
       _discardStagedImages(saved: fields);
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        if (_ordinaryEditor) {
+          // The ordinary save is acknowledged. The private batch is no
+          // longer unsaved; release only its in-memory reference, not files.
+          _draftMedia = null;
+          _setExitBaseline(fields: fields, tags: tags);
+        }
+      });
       final strings = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(strings.noteEditorSaved)));
@@ -1980,7 +2173,20 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         if (mounted &&
             generation == _generation &&
             (media == null || route == null || route.isCurrent)) {
-          Navigator.of(context).maybePop();
+          if (_ordinaryEditor) {
+            if (route != null && route.isCurrent && savedOwnerCurrent()) {
+              unawaited(
+                _popOrdinaryEditor(
+                  route,
+                  generation,
+                  editorPort,
+                  stillOwned: savedOwnerCurrent,
+                ),
+              );
+            }
+          } else {
+            Navigator.of(context).maybePop();
+          }
         }
       });
     } catch (error) {
@@ -2287,11 +2493,179 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
   }
 
+  Future<void> _popOrdinaryEditor(
+    ModalRoute<dynamic> route,
+    int generation,
+    NoteEditorPort port, {
+    bool Function()? stillOwned,
+    bool localOnly = false,
+  }) async {
+    final navigator = route.navigator;
+    bool current() =>
+        mounted &&
+        generation == _generation &&
+        identical(widget.port, port) &&
+        identical(ModalRoute.of(context), route) &&
+        route.isCurrent &&
+        navigator != null &&
+        navigator.mounted &&
+        stillOwned?.call() != false &&
+        !_saving &&
+        !_changingType &&
+        !_insertingImage;
+    if (!current() || !navigator!.canPop()) return;
+    final permit = Object();
+    setState(() => _ordinaryExitPermit = permit);
+    await WidgetsBinding.instance.endOfFrame;
+    bool popped = false;
+    try {
+      if (current() && identical(_ordinaryExitPermit, permit)) {
+        if (localOnly) {
+          _localOnlyExit = (
+            generation: generation,
+            port: port,
+            content: _content,
+            fields: _fields,
+            media: _draftMedia,
+          );
+          // Preserve the exact local-only marker until disposal after the
+          // route's pop animation, but not if maybePop is refused.
+          unawaited(route.popped.then((_) => popped = true));
+        }
+        await navigator.maybePop();
+        await Future<void>.value();
+      }
+    } finally {
+      if (mounted && identical(_ordinaryExitPermit, permit)) {
+        setState(() {
+          _ordinaryExitPermit = null;
+          if (localOnly && !popped) _localOnlyExit = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _cancelOrdinary() async {
+    if (_ordinaryExitOperation != null ||
+        _saving ||
+        _changingType ||
+        _insertingImage) {
+      return;
+    }
+    final generation = _generation;
+    final port = widget.port;
+    final owner = _currentNoteTypeOwner;
+    final content = _content;
+    final controllers = _fields;
+    final media = _draftMedia;
+    final fields = [for (final field in controllers) field.text];
+    final tags = List<String>.of(_tags);
+    final route = ModalRoute.of(context);
+    final navigator = route?.navigator;
+    final onCancel = widget.onCancel;
+    if (route == null || navigator == null || !route.isCurrent) return;
+    final operation = Object();
+    _ordinaryExitOperation = operation;
+    bool ownsRequest() =>
+        mounted &&
+        identical(_ordinaryExitOperation, operation) &&
+        generation == _generation &&
+        identical(widget.port, port) &&
+        identical(_currentNoteTypeOwner, owner) &&
+        identical(content, _content) &&
+        identical(controllers, _fields) &&
+        identical(media, _draftMedia) &&
+        listEquals(fields, [for (final field in _fields) field.text]) &&
+        listEquals(tags, _tags) &&
+        identical(widget.onCancel, onCancel) &&
+        route.isActive &&
+        identical(ModalRoute.of(context), route) &&
+        identical(route.navigator, navigator) &&
+        navigator.mounted &&
+        !_saving &&
+        !_changingType &&
+        !_insertingImage &&
+        !_committedRetryPending;
+    final ownerWasValid = _actualOwnerValid(port, owner);
+    bool ownerCurrent() =>
+        ownsRequest() && _actualOwnerValid(port, owner) == ownerWasValid;
+
+    try {
+      if (!ownerCurrent()) return;
+      if (_ordinaryDirty || !ownerWasValid) {
+        final strings = AppLocalizations.of(context)!;
+        late final DialogRoute<bool> dialog;
+        void finish(bool discard) {
+          // A retained callback must never pop an overlay or another editor.
+          if (!navigator.mounted ||
+              !identical(dialog.navigator, navigator) ||
+              !dialog.isCurrent) {
+            return;
+          }
+          navigator.pop<bool>(
+            ownerCurrent() && identical(_discardDialog, dialog)
+                ? discard
+                : null,
+          );
+        }
+
+        dialog = DialogRoute<bool>(
+          context: context,
+          themes: InheritedTheme.capture(from: context, to: navigator.context),
+          builder: (_) => AlertDialog(
+            title: Text(strings.discardChanges),
+            actions: [
+              TextButton(
+                onPressed: () => finish(false),
+                child: Text(strings.cancel),
+              ),
+              FilledButton(
+                onPressed: () => finish(true),
+                child: Text(strings.discardChanges),
+              ),
+            ],
+          ),
+        );
+        _discardDialog = dialog;
+        final discard = await navigator.push(dialog);
+        if (identical(_discardDialog, dialog)) _discardDialog = null;
+        if (discard != true || !ownerCurrent() || !route.isCurrent) return;
+      }
+      if (!ownerCurrent() || !route.isCurrent) return;
+      if (onCancel != null) {
+        // A custom embedding callback is not authority to close or mutate
+        // its now-stale containing context. Production editors use their
+        // own pushed route; do not invoke a stale callback or pop its parent.
+        if (!ownerWasValid) return;
+        _discardStagedImages();
+        onCancel();
+      } else {
+        // Disposal retains the existing cleanup behavior. No draft byte or
+        // staged name is released merely because the dialog was opened.
+        await _popOrdinaryEditor(
+          route,
+          generation,
+          port,
+          stillOwned: ownerCurrent,
+          localOnly: !ownerWasValid,
+        );
+      }
+    } finally {
+      if (identical(_ordinaryExitOperation, operation)) {
+        _ordinaryExitOperation = null;
+      }
+    }
+  }
+
   Future<void> _cancel() async {
     if (_changingType ||
         _saving ||
         _insertingImage ||
         _pendingRecoveryDialogOpen) {
+      return;
+    }
+    if (!_committedRetryPending && _ordinaryEditor) {
+      await _cancelOrdinary();
       return;
     }
     final navigator = widget.onCancel == null ? Navigator.of(context) : null;
@@ -2337,13 +2711,17 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
+    _lastOrdinaryDirty = _ordinaryDirty;
     return PopScope(
       canPop:
           !_changingType &&
           !_saving &&
           !_insertingImage &&
           (!_committedRetryPending ||
-              (_canLeaveCommittedRecovery && _allowPendingRecoveryExit)),
+              (_canLeaveCommittedRecovery && _allowPendingRecoveryExit)) &&
+          (_committedRetryPending ||
+              !_ordinaryDirty ||
+              _ordinaryExitPermit != null),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _allowPendingRecoveryExit) {
           setState(() => _allowPendingRecoveryExit = false);
@@ -2355,6 +2733,14 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             _canLeaveCommittedRecovery &&
             !_allowPendingRecoveryExit) {
           unawaited(_cancel());
+        } else if (!didPop &&
+            !_committedRetryPending &&
+            _ordinaryDirty &&
+            _ordinaryExitPermit == null &&
+            !_saving &&
+            !_changingType &&
+            !_insertingImage) {
+          unawaited(_cancelOrdinary());
         }
       },
       child: Scaffold(
@@ -2535,10 +2921,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       _content?.notetypeId != null) ...[
                     PopupMenuItem(
                       value: 'remove',
+                      enabled: !_ordinaryDirty,
                       child: Text(strings.noteEditorRemoveCurrentType),
                     ),
                     PopupMenuItem(
                       value: 'restore',
+                      enabled: !_ordinaryDirty,
                       child: Text(strings.noteEditorRestoreCurrentType),
                     ),
                   ],
@@ -2957,6 +3345,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   Future<void> _selectNoteType(Int64 notetypeId) async {
     final generation = _generation;
     final draft = _newNoteDraft!;
+    final wasDirty = _ordinaryDirty;
     if (notetypeId == draft.notetypeId || _changingType || _insertingImage) {
       return;
     }
@@ -3021,6 +3410,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _tags = List.of(updated.content.tags);
         _changingType = false;
       });
+      if (_ordinaryEditor) {
+        // A new type can persist defaults and replace field controllers.
+        // Prior unsaved input is not an authoritative note save.
+        _setExitBaseline(preserveDirty: wasDirty);
+      }
+      _bindDirtyFields();
       _bindDuplicateCheck();
     } catch (_) {
       if (!mounted || generation != _generation) return;
@@ -3128,6 +3523,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         ];
         _tags = List.of(content.tags);
         _changingType = false;
+        if (_ordinaryEditor) _setExitBaseline();
+        _bindDirtyFields();
       });
     } catch (_) {
       if (!mounted || generation != _generation) return;
@@ -3145,7 +3542,13 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       return;
     }
     final generation = _generation;
-    if (_saving || _changingType || _insertingImage || _committedRetryPending) {
+    if (_saving ||
+        _changingType ||
+        _insertingImage ||
+        _committedRetryPending ||
+        (_newNoteDraft == null &&
+            _ordinaryDirty &&
+            (action == 'remove' || action == 'restore'))) {
       return;
     }
     final port = widget.port;
@@ -3239,6 +3642,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       if (!mounted || generation != _generation) return;
       final noteTypes = copiedTypes ?? await typePort.loadNoteTypes();
       if (!mounted || generation != _generation) return;
+      final wasDirty = _ordinaryDirty;
       final refreshedContent =
           _newNoteDraft == null &&
               _resolvedNoteId != null &&
@@ -3293,6 +3697,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 TextEditingController(text: value),
             ];
             _tags = List.of(refreshedContent.tags);
+            if (_ordinaryEditor) _setExitBaseline(preserveDirty: wasDirty);
+            _bindDirtyFields();
           }
         }
         _changingType = false;

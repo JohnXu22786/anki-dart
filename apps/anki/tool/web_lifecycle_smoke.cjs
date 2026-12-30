@@ -620,25 +620,92 @@ async function exerciseDeckSearchJourney(browser) {
   const clear = exactAction('Clear search');
   const close = exactAction('Close search');
   const input = page.getByRole('textbox', { name: 'Search decks', exact: true });
+  // Flutter semantics can be rebuilt between Playwright's waitFor and
+  // count calls. Observe the same exact locator's count and rendered
+  // visibility together, freshly on consecutive actual browser frames.
+  const observe = locator => locator.evaluateAll(nodes => ({
+    count: nodes.length,
+    visible: nodes.filter(node => {
+      const bounds = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return node.isConnected && bounds.width > 0 && bounds.height > 0 &&
+        style.display !== 'none' && style.visibility !== 'hidden' &&
+        style.visibility !== 'collapse';
+    }).length,
+  }));
+  const oneVisible = sample => sample.count === 1 && sample.visible === 1;
+  async function stableFrames(observation, accept, label) {
+    const deadline = Date.now() + 30000;
+    let previous = null;
+    let last = null;
+    let timer;
+    try {
+      return await Promise.race([
+        (async () => {
+          while (Date.now() < deadline) {
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+            last = await observation();
+            const signature = JSON.stringify(last);
+            if (accept(last)) {
+              if (signature === previous) return last;
+              previous = signature;
+            } else {
+              previous = null;
+            }
+          }
+          assert.fail(label + ': no stable exact semantics; last=' + JSON.stringify(last));
+        })(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(
+            label + ': no stable exact semantics; last=' + JSON.stringify(last),
+          )), 30000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   async function unique(locator, label) {
-    await locator.waitFor({ timeout: 30000 });
-    assert.equal(await locator.count(), 1, label);
+    const result = await stableFrames(() => observe(locator), oneVisible, label);
+    assert.equal(result.count, 1, label);
+    assert.equal(result.visible, 1, label);
   }
   async function click(locator, label) {
     await unique(locator, label);
     await locator.click();
   }
-  async function absent(locator, label) {
-    await locator.waitFor({ state: 'hidden', timeout: 30000 });
-    assert.equal(await locator.count(), 0, label);
+  async function absent(locator, label, anchor) {
+    // An empty semantics tree during a route repaint is not evidence of
+    // absence. Require the expected positive result in the very same frames.
+    const result = await stableFrames(async () => {
+      const [hidden, positive] = await Promise.all([observe(locator), observe(anchor)]);
+      return {hidden, anchor: positive};
+    }, sample => sample.hidden.count === 0 && oneVisible(sample.anchor), label);
+    assert.equal(result.hidden.count, 0, label);
+    assert.equal(result.anchor.count, 1, label + ' positive anchor');
+    assert.equal(result.anchor.visible, 1, label + ' visible anchor');
   }
   async function ensureExpanded(name) {
-    // New parent state is determined from the actual persisted deck.
-    await expand(name).or(collapse(name)).waitFor({ timeout: 30000 });
-    if (await expand(name).count() === 1) {
+    const expandedState = async () => {
+      const [expandState, collapseState, row] = await Promise.all([
+        observe(expand(name)), observe(collapse(name)), observe(study(name)),
+      ]);
+      return {expand: expandState, collapse: collapseState, row};
+    };
+    const isCollapsed = state => oneVisible(state.expand) && state.collapse.count === 0;
+    const isExpanded = state => oneVisible(state.collapse) && state.expand.count === 0;
+    // New parent state is determined from stable exclusive real actions.
+    const state = await stableFrames(expandedState,
+      sample => oneVisible(sample.row) && (isCollapsed(sample) || isExpanded(sample)),
+      'exclusive parent expansion state ' + name);
+    if (isCollapsed(state)) {
+      // Exactly one mutation; do not retry a click based on later paint state.
       await click(expand(name), 'expand ' + name);
     }
-    await unique(collapse(name), 'expanded ' + name);
+    const result = await stableFrames(expandedState,
+      sample => oneVisible(sample.row) && isExpanded(sample), 'expanded ' + name);
+    assert.equal(result.collapse.count, 1, 'expanded ' + name);
+    assert.equal(result.expand.count, 0, 'expanded parent has no Expand ' + name);
   }
   async function add(fullName, leaf, ancestor = null) {
     await click(exactAction('Add'), 'Deck Picker Add');
@@ -656,11 +723,13 @@ async function exerciseDeckSearchJourney(browser) {
   async function restoredRows() {
     await unique(study(parent), 'restored parent');
     await unique(expand(parent), 'restored parent remains collapsed');
-    await absent(study(middle), 'middle remains hidden');
-    await absent(study(target), 'target remains hidden');
-    await absent(study(sibling), 'sibling remains hidden');
+    await absent(collapse(parent), 'restored parent has no Collapse', expand(parent));
+    await absent(study(middle), 'middle remains hidden', study(parent));
+    await absent(study(target), 'target remains hidden', study(parent));
+    await absent(study(sibling), 'sibling remains hidden', study(parent));
     await unique(study(control), 'restored control');
     await unique(collapse(control), 'control remains expanded');
+    await absent(expand(control), 'restored control has no Expand', collapse(control));
     await unique(study(controlChild), 'restored control child');
   }
   async function typeSearch(value) {
@@ -682,29 +751,23 @@ async function exerciseDeckSearchJourney(browser) {
     await typeSearch(parent);
     await unique(study(parent), 'direct collapsed parent hit');
     await unique(expand(parent), 'direct collapsed parent retains Expand');
+    await absent(collapse(parent), 'direct collapsed parent has no Collapse', expand(parent));
     for (const name of allDecks.filter(name => name !== parent)) {
-      await absent(study(name), 'collapsed parent search excludes ' + name);
+      await absent(study(name), 'collapsed parent search excludes ' + name, study(parent));
     }
     await typeSearch(control);
     await unique(study(control), 'direct expanded control hit');
     await unique(study(controlChild), 'expanded control child remains visible');
     await unique(collapse(control), 'expanded control retains Collapse');
+    await absent(expand(control), 'expanded control has no Expand', collapse(control));
     const controlBounds = await Promise.all([control, controlChild].map(name => study(name).boundingBox()));
     assert(controlBounds.every(box => box !== null) && controlBounds[0].y < controlBounds[1].y,
       'expanded control parent precedes its visible child');
     for (const name of allDecks.filter(name => name !== control && name !== controlChild)) {
-      await absent(study(name), 'expanded control search excludes ' + name);
+      await absent(study(name), 'expanded control search excludes ' + name, study(control));
     }
     const missingQuery = 'A01 no such deck xyz';
     await typeSearch(missingQuery);
-    for (const name of allDecks) {
-      await absent(study(name), 'missing search excludes ' + name);
-      // Also reject the actual semantic deck-row group, even if its
-      // Study action were disabled.
-      await absent(page.getByRole('group', {
-        name: new RegExp('^' + name + ', '),
-      }), 'missing search excludes row ' + name);
-    }
     await page.waitForFunction(
       expected => document.activeElement.value === expected,
       missingQuery,
@@ -718,13 +781,21 @@ async function exerciseDeckSearchJourney(browser) {
       'flt-semantics-host flt-semantics > span:text-is("No decks match this search")',
     );
     await unique(noMatches, 'localized empty search result');
+    for (const name of allDecks) {
+      await absent(study(name), 'missing search excludes ' + name, noMatches);
+      // Also reject the actual semantic deck-row group, even if its
+      // Study action were disabled.
+      await absent(page.getByRole('group', {
+        name: new RegExp('^' + name + ', '),
+      }), 'missing search excludes row ' + name, noMatches);
+    }
     assert.equal(await noMatches.evaluate(node =>
       node.getAttribute('aria-label') ?? node.textContent), missingLabel);
     const missingBounds = await noMatches.boundingBox();
     assert(missingBounds && missingBounds.width > 0 && missingBounds.height > 0,
       'localized empty search label has rendered semantic geometry');
     await clearAndRestore();
-    await noMatches.waitFor({ state: 'hidden', timeout: 30000 });
+    await absent(noMatches, 'empty search label dismissed', study(parent));
   }
   async function childHit() {
     await typeSearch(target);
@@ -732,11 +803,11 @@ async function exerciseDeckSearchJourney(browser) {
       await unique(study(name), 'child match path ' + name);
     }
     for (const name of [sibling, control, controlChild, 'Default', ...fillers]) {
-      await absent(study(name), 'nonmatching row ' + name);
+      await absent(study(name), 'nonmatching row ' + name, study(target));
     }
     for (const name of [parent, middle]) {
-      await absent(expand(name), 'unmatched ancestor has no expand action ' + name);
-      await absent(collapse(name), 'unmatched ancestor has no collapse action ' + name);
+      await absent(expand(name), 'unmatched ancestor has no expand action ' + name, study(target));
+      await absent(collapse(name), 'unmatched ancestor has no collapse action ' + name, study(target));
     }
     const bounds = await Promise.all([parent, middle, target].map(name => study(name).boundingBox()));
     assert(bounds.every(box => box !== null), 'path rows have actual rendered geometry');
@@ -782,7 +853,7 @@ async function exerciseDeckSearchJourney(browser) {
     await clearAndRestore();
     await childHit();
     await click(close, 'Close nonempty search');
-    await absent(input, 'Close dismisses search input');
+    await absent(input, 'Close dismisses search input', study(parent));
     await restoredRows();
     await click(search, 'Reopen deck search');
     await assertEmptySearch('Close clears previous search');
@@ -802,7 +873,7 @@ async function exerciseDeckSearchJourney(browser) {
     await childHit();
     await clearAndRestore();
     await click(close, 'Close search after IndexedDB reopen');
-    await absent(input, 'close after reload');
+    await absent(input, 'close after reload', study(parent));
     console.log('A01-09 actual Web search ancestor path and IndexedDB collapse state passed');
   } catch (error) {
     // Observe the isolated A01-09 page before its context closes. The outer

@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 1 · IMPLEMENTED 322 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -226,7 +226,7 @@ VERIFIED 1 · IMPLEMENTED 322 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A11-02](areas/A11.md) | 按标签、旗标、卡片状态、笔记类型等过滤结果 | IMPLEMENTED |
 | [A11-03](areas/A11.md) | 选择牌组范围并与用户查询组合 | IMPLEMENTED |
 | [A11-04](areas/A11.md) | 查看/选择最近搜索并清空搜索输入 | IMPLEMENTED |
-| [A11-05](areas/A11.md) | 将搜索命名保存、读取和删除（[#687](https://github.com/JohnXu22786/anki-dart/pull/687) 局部实际证据） | IMPLEMENTED |
+| [A11-05](areas/A11.md) | 将搜索命名保存、读取和删除（[#687](https://github.com/JohnXu22786/anki-dart/pull/687)、[#691](https://github.com/JohnXu22786/anki-dart/pull/691) 双后端、五原生宿主及三浏览器具名实测） | VERIFIED |
 | [A11-06](areas/A11.md) | 更换排序字段/方向并重查结果 | IMPLEMENTED |
 | [A11-07](areas/A11.md) | 开关可见列 | IMPLEMENTED |
 | [A11-08](areas/A11.md) | 调整列顺序 | IMPLEMENTED |

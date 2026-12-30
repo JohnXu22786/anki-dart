@@ -262,7 +262,7 @@ VERIFIED 1 · IMPLEMENTED 322 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A12-14](areas/A12.md) | 在字段选中文本后插入 cloze 标记并检查生成卡片 | PARTIAL |
 | [A12-15](areas/A12.md) | 为编辑操作提供撤销并在保存或切换字段后维持正确状态 | PARTIAL |
 | [A12-16](areas/A12.md) | 插入、修改和移除图片遮挡笔记的遮挡、图像及辅助字段 | PARTIAL |
-| [A12-17](areas/A12.md) | 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体 | PARTIAL |
+| [A12-17](areas/A12.md) | 离开编辑器前识别未保存修改并在适当时机丢弃临时媒体（[#695](https://github.com/JohnXu22786/anki-dart/pull/695) 局部实际证据） | PARTIAL |
 | [A12-18](areas/A12.md) | 新笔记重复检测与提示 | PARTIAL |
 | [A13-01](areas/A13.md) | 从编辑器管理笔记类型并刷新 | PARTIAL |
 | [A13-02](areas/A13.md) | 新增内置基础、填空及图像遮挡类型 | PARTIAL |

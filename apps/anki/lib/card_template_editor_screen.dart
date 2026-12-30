@@ -98,6 +98,25 @@ abstract interface class CardTemplateSortFieldPort {
   );
 }
 
+/// Immutable Core source receipt carried by the editor and its draft copies.
+/// Successful saves return the confirmed document from the same open owner.
+abstract interface class CardTemplateCoreSavePort {
+  bool get isCurrent;
+  Future<CardTemplateEditorDocument> save(
+    CardTemplateEditorDocument edited,
+    VoidCallback verifyRoute,
+  );
+}
+
+final class CardTemplateCoreSaveUnconfirmed implements Exception {
+  const CardTemplateCoreSaveUnconfirmed(this.cause);
+  final Object cause;
+  @override
+  String toString() =>
+      'The Core template save was attempted, but its result could not be '
+      'confirmed. Reload the card templates before retrying. $cause';
+}
+
 /// Owner-bound, format-only capability for local non-IO Cloze types.
 /// A save returns the exact same-owner readback, never a fresh route lookup.
 abstract interface class CardTemplateClozeFormatPort {
@@ -130,6 +149,7 @@ final class CardTemplateEditorDocument {
     required List<CardTemplateEditorTemplate> templates,
     List<String> fieldNames = const [],
     this.sortField,
+    this.coreSave,
     this.canInsertClozeFields = false,
     this.clozeFormat,
     this.canManageTemplates = true,
@@ -144,6 +164,7 @@ final class CardTemplateEditorDocument {
   final List<CardTemplateEditorTemplate> templates;
   final List<String> fieldNames;
   final CardTemplateSortFieldPort? sortField;
+  final CardTemplateCoreSavePort? coreSave;
   final bool canInsertClozeFields;
   final CardTemplateClozeFormatPort? clozeFormat;
   final bool canManageTemplates;
@@ -166,6 +187,7 @@ final class CardTemplateEditorDocument {
     canRestoreStock: canRestoreStock ?? this.canRestoreStock,
     fieldNames: fieldNames ?? this.fieldNames,
     sortField: sortField,
+    coreSave: coreSave,
     canInsertClozeFields: canInsertClozeFields,
     clozeFormat: clozeFormat,
   );
@@ -285,6 +307,7 @@ final class _CardTemplateEditorScreenState
   int _templateIndex = 0;
   bool _loading = true;
   bool _saving = false;
+  Object? _coreSaveOperation;
   bool _saveReadbackFailed = false;
   String? _error;
   String? _savedMessage;
@@ -335,6 +358,7 @@ final class _CardTemplateEditorScreenState
   }
 
   Future<void> _load() async {
+    _coreSaveOperation = null;
     final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
@@ -652,6 +676,10 @@ final class _CardTemplateEditorScreenState
       return;
     }
     final draft = _edited!;
+    if (draft.coreSave case final core?) {
+      await _saveCore(draft, core);
+      return;
+    }
     if (!_clozeOwnerCurrent(draft)) {
       setState(
         () => _error = 'The collection changed. Reopen the template editor.',
@@ -774,6 +802,148 @@ final class _CardTemplateEditorScreenState
                   'Reload the card templates before making more changes.\n$error'
             : error.toString();
       });
+    }
+  }
+
+  Future<void> _saveCore(
+    CardTemplateEditorDocument edited,
+    CardTemplateCoreSavePort access,
+  ) async {
+    // Capture the displayed source, draft, route and target before the
+    // destructive confirmation can yield to a different editor.
+    final original = _original!;
+    final port = _activePort;
+    final id = _activeNotetypeId;
+    final generation = _loadGeneration;
+    final route = ModalRoute.of(context);
+    final operation = Object();
+    bool sameOperation() =>
+        mounted &&
+        identical(_coreSaveOperation, operation) &&
+        generation == _loadGeneration &&
+        identical(port, _activePort) &&
+        _activeNotetypeId == id &&
+        identical(original, _original) &&
+        identical(edited, _edited);
+    bool differentTarget() =>
+        !identical(port, widget.port) || widget.notetypeId != id;
+    bool routeCurrent() =>
+        sameOperation() &&
+        identical(port, widget.port) &&
+        widget.notetypeId == id &&
+        edited.notetypeId == id &&
+        !_targetChangePending &&
+        identical(route, ModalRoute.of(context)) &&
+        route?.isCurrent == true;
+    void verifyRoute() {
+      if (!routeCurrent() || !_saving || !access.isCurrent) {
+        throw StateError('The template editor collection changed');
+      }
+    }
+
+    _coreSaveOperation = operation;
+    setState(() {
+      _saving = true;
+      _error = null;
+      _savedMessage = null;
+    });
+    try {
+      verifyRoute();
+      final retained = edited.templates.map((t) => t.sourceOrdinal).toSet();
+      final removed = original.templates
+          .where(
+            (t) =>
+                t.sourceOrdinal != null && !retained.contains(t.sourceOrdinal),
+          )
+          .map((t) => t.name)
+          .toList();
+      if (removed.isNotEmpty) {
+        final strings = AppLocalizations.of(context)!;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            scrollable: true,
+            title: Text(strings.mappingCards),
+            content: Text([...removed, '', strings.mappingLoss].join('\n')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(strings.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(strings.save),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+      }
+      verifyRoute();
+      final refreshed = await access.save(edited, verifyRoute);
+      // The old receipt is consumed on success. Validate the returned
+      // receipt rather than the consumed one.
+      if (!routeCurrent()) {
+        if (sameOperation()) {
+          setState(() {
+            _saveReadbackFailed = true;
+            if (!differentTarget()) {
+              _error = 'The template editor changed. Reload before saving again.';
+            }
+          });
+        }
+        return;
+      }
+      if (refreshed.notetypeId != id ||
+          refreshed.coreSave?.isCurrent != true ||
+          refreshed.templates.length != edited.templates.length ||
+          refreshed.templates.indexed.any(
+            (entry) =>
+                entry.$2.sourceOrdinal != entry.$1 ||
+                entry.$2.name.trim() != edited.templates[entry.$1].name.trim(),
+          )) {
+        throw const CardTemplateCoreSaveUnconfirmed(
+          'The saved card template list did not match the draft.',
+        );
+      }
+      setState(() {
+        _original = refreshed;
+        _edited = refreshed;
+        _syncText(preserveUnchanged: true);
+        _saving = false;
+        _savedMessage = AppLocalizations.of(context)!.cardTemplateSaved;
+      });
+    } on Object catch (error) {
+      if (!sameOperation()) return;
+      if (routeCurrent()) {
+        setState(() {
+          _saveReadbackFailed =
+              error is CardTemplateCoreSaveUnconfirmed || !access.isCurrent;
+          _error = error.toString();
+        });
+      } else if (error is CardTemplateCoreSaveUnconfirmed) {
+        // The old dirty draft cannot be replayed. Do not show a save result
+        // for the newly requested target.
+        setState(() {
+          _saveReadbackFailed = true;
+          if (!differentTarget()) {
+            _error = error.toString();
+          }
+        });
+      }
+    } finally {
+      if (mounted && identical(_coreSaveOperation, operation)) {
+        _coreSaveOperation = null;
+        if (_saving) setState(() => _saving = false);
+        // A target changed while a write was unconfirmed. The old receipt is
+        // invalid; load only the newly requested target, without replay.
+        if (_targetChangePending && _saveReadbackFailed && differentTarget()) {
+          _activePort = widget.port;
+          _activeNotetypeId = widget.notetypeId;
+          _targetChangePending = false;
+          await _load();
+        }
+      }
     }
   }
 
@@ -954,6 +1124,29 @@ final class _CardTemplateEditorScreenState
 
   VoidCallback? _retryLoadForVisibleTarget() {
     final document = _edited;
+    final core = document?.coreSave;
+    if (core != null) {
+      final port = widget.port;
+      final id = widget.notetypeId;
+      final generation = _loadGeneration;
+      final route = ModalRoute.of(context);
+      return () {
+        if (!mounted ||
+            !identical(document, _edited) ||
+            !identical(port, widget.port) ||
+            id != widget.notetypeId ||
+            generation != _loadGeneration ||
+            _saving ||
+            !identical(route, ModalRoute.of(context)) ||
+            route?.isCurrent != true) {
+          return;
+        }
+        _activePort = port;
+        _activeNotetypeId = id;
+        _targetChangePending = false;
+        unawaited(_load());
+      };
+    }
     final access = document?.clozeFormat;
     if (access == null) return _load;
     if (!access.isCurrent) return null;

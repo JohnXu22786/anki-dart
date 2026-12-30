@@ -9,6 +9,9 @@ import 'package:anki_backend_protocol/anki/card_rendering.pb.dart' as rendering;
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart' show CollectionSqliteDriver;
+// Read-only closed database verification uses the registered Anki collation.
+// ignore: implementation_imports
+import 'package:anki_collection_sqlite/src/unicase_collation.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'dart:io';
 import 'dart:async';
@@ -21,7 +24,7 @@ import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/core_collection_flows.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/card_template_editor_screen.dart'
-    show SampleTemplateIssue;
+    show CardTemplateEditorDocument, CardTemplateEditorTemplate, CardTemplateCoreSaveUnconfirmed, SampleTemplateIssue;
 import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/note_editor_media.dart';
 import 'package:anki_app/import_file.dart' show ImportFile;
@@ -40,6 +43,8 @@ import 'package:anki_backend_protocol/anki/generic.pb.dart' show Empty;
 import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/cards.pb.dart' as cards;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
+import 'package:anki_backend_protocol/anki/media.pb.dart' as media;
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:anki_backend_protocol/anki/scheduler.pb.dart' as scheduler;
 import 'package:anki_backend_protocol/anki/notetypes.pb.dart' as notetypes;
 import 'package:anki_dart/profile_onboarding.dart' show ProfileId;
@@ -468,16 +473,584 @@ void main() {
     },
   );
 
+  test(
+    'Native Core template receipt preserves live data, cold reopen and undo',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final root = await Directory.systemTemp.createTemp(
+        'anki-core-template-receipt-',
+      );
+      late _FailAfterCoreOperationTransport observed;
+      var nativeDrainComplete = true;
+      Object? testFailure;
+      final runtime = CollectionRuntime(
+        locationForProfile: (profile) async =>
+            '${root.path}/${profile.value}/collection.anki2',
+        coreOwnsCollection: true,
+        createCoreBackend: (_) async {
+          final native = await NativeCoreBackendTransport.open(
+            initRequest: BackendInit().writeToBuffer(),
+          );
+          return observed = _FailAfterCoreOperationTransport(native);
+        },
+        openCoreCollectionForProfile: (_, backend, location) async {
+          final dir = Directory(File(location).parent.path);
+          final mediaDirectory = await Directory('${dir.path}/media')
+              .create(recursive: true);
+          await backend.openCollection(
+            collectionPath: location,
+            mediaFolderPath: mediaDirectory.path,
+            mediaDbPath: '${dir.path}/media.db',
+          );
+        },
+      );
+      try {
+        await runtime.openCore(ProfileId.defaultId);
+        final services = CoreCollectionServices(runtime.runCoreServiceMethod);
+        final catalog = (await services.getNotetypeNames()).entries;
+        final id = catalog.firstWhere((entry) => entry.name == 'Basic').id;
+        final clozeId = catalog.firstWhere((entry) => entry.name == 'Cloze').id;
+        final defaults = await services.defaultsForAdding();
+        final filename = (await services.addMediaFile(
+          media.AddMediaFileRequest(
+            desiredName: 'receipt-media.png',
+            data: [0x89, 0x50, 0x4e, 0x47, 1, 2, 3],
+          ),
+        )).val;
+        final file = File(
+          '${root.path}/${ProfileId.defaultId.value}/media/$filename',
+        );
+        final mediaHash = sha256.convert(await file.readAsBytes());
+        final note = await services.newNote(id);
+        note.fields[0] = 'Front 中文 <img src="$filename">';
+        note.fields[1] = 'Literal Back';
+        note.tags.add('receipt');
+        final nid = (await services.addNote(
+          notes.AddNoteRequest(note: note, deckId: defaults.deckId),
+        )).noteId;
+        final cid = (await services.cardsOfNote(nid)).cids.single;
+        Future<Object?> rawNote() async => jsonDecode(
+          utf8.decode(
+            await runtime.runCoreDbCommand(
+              Uint8List.fromList(
+                utf8.encode(
+                  jsonEncode({
+                    'kind': 'query',
+                    'sql': 'SELECT *,hex(flds),hex(sfld) FROM notes WHERE id=?',
+                    'args': [nid.toInt()],
+                    'first_row_only': false,
+                  }),
+                ),
+              ),
+            ),
+          ),
+        );
+        final a = CollectionCardBrowserController(runtime);
+        final b = CollectionCardBrowserController(runtime);
+        await (await a.previewBatch(
+          [BrowserRowId.bigInt(BigInt.parse(cid.toString()))],
+          BrowserBatchKind.grade,
+          '2',
+          '',
+        )).apply();
+        Future<Object?> rawReviewHistory() async => jsonDecode(
+          utf8.decode(
+            await runtime.runCoreDbCommand(
+              Uint8List.fromList(
+                utf8.encode(
+                  jsonEncode({
+                    'kind': 'query',
+                    'sql': 'SELECT * FROM revlog WHERE cid=? ORDER BY id',
+                    'args': [cid.toInt()],
+                    'first_row_only': false,
+                  }),
+                ),
+              ),
+            ),
+          ),
+        );
+        final history = await rawReviewHistory();
+        expect(history, isNotEmpty);
+        final raw = await rawNote();
+        final initialNote = await services.getNote(nid);
+        final initialType = await services.getNotetype(id);
+        final first = await a.loadNotetypeTemplates(id);
+        final stale = await b.loadNotetypeTemplates(id);
+        final defaultPath =
+            '${root.path}/${ProfileId.defaultId.value}/collection.anki2';
+        final defaultMedia = '${root.path}/${ProfileId.defaultId.value}/media';
+        Future<_TemplateRaw> currentRaw() =>
+            _templateLiveRaw(runtime, ProfileId.defaultId, defaultPath);
+        final beforeStructure = await currentRaw();
+        final beforeMedia = _templateMedia(defaultMedia);
+        _expectTemplateRawType(beforeStructure, initialType);
+
+        // Foreign, fabricated and invalid-deck drafts must never dispatch a
+        // real Update, nor affect any of the twelve tables or media.
+        await expectLater(b.saveNotetypeTemplates(first), throwsStateError);
+        final missing = CardTemplateEditorDocument(
+          notetypeId: id,
+          notetypeName: first.notetypeName,
+          styling: first.styling,
+          templates: first.templates,
+        );
+        await expectLater(a.saveNotetypeTemplates(missing), throwsStateError);
+        final badDeck = first.copyWith(
+          templates: [
+            first.templates.single.copyWith(
+              deck: Int64.parseInt('9223372036854775807'),
+            ),
+          ],
+        );
+        await expectLater(
+          a.saveNotetypeTemplates(badDeck),
+          throwsA(anyOf(isA<StateError>(), isA<CoreBackendException>())),
+        );
+        expect(observed.notetypeUpdateCalls, 0);
+        expect(await currentRaw(), beforeStructure);
+        expect(_templateMedia(defaultMedia), beforeMedia);
+
+        final insertion = first.copyWith(
+          templates: [
+            const CardTemplateEditorTemplate(
+              name: 'Receipt extra',
+              question: '{{Back}}',
+              answer: '{{Front}}',
+            ),
+            ...first.templates,
+          ],
+        );
+        await a.saveNotetypeTemplates(insertion);
+        final insertedCards = (await services.cardsOfNote(nid)).cids;
+        expect(insertedCards.length, 2);
+        final extraId = insertedCards.singleWhere((value) => value != cid);
+        final extraCard = await services.getCard(extraId);
+        expect(extraCard.noteId, nid);
+        expect(extraCard.deckId, defaults.deckId);
+        expect(extraCard.templateIdx, 0);
+        expect(extraCard.queue, 0);
+        expect(extraCard.ctype, 0);
+        expect((await services.getCard(cid)).templateIdx, 1);
+        expect(observed.notetypeUpdateCalls, 1);
+        final afterInsert = await currentRaw();
+        final insertedType = await services.getNotetype(id);
+        _expectTemplateRawScope(
+          beforeStructure,
+          afterInsert,
+          [insertedType],
+          structure: true,
+          generate: true,
+        );
+        expect(insertedType.templates.length, 2);
+        expect(insertedType.templates.first.name, 'Receipt extra');
+        expect(insertedType.templates.first.config.qFormat, '{{Back}}');
+        expect(insertedType.templates.first.config.aFormat, '{{Front}}');
+        expect(insertedType.templates.first.config.id, isNot(Int64.ZERO));
+        expect(
+          insertedType.templates.first.config.id,
+          isNot(initialType.templates.single.config.id),
+        );
+        expect(
+          insertedType.templates.first.config,
+          notetypes.Notetype_Template_Config(
+            id: insertedType.templates.first.config.id,
+            qFormat: '{{Back}}',
+            aFormat: '{{Front}}',
+          ),
+        );
+        expect(
+          insertedType.templates.last.config,
+          initialType.templates.single.config,
+        );
+        expect(
+          insertedType.templates.last.mtimeSecs,
+          initialType.templates.single.mtimeSecs,
+        );
+        expect(
+          insertedType.templates.last.usn,
+          initialType.templates.single.usn,
+        );
+        expect(
+          insertedType.templates.last.name,
+          initialType.templates.single.name,
+        );
+        _expectTemplateStructureConfig(initialType, insertedType, [1, 0]);
+        expect(
+          afterInsert['cards']!.length,
+          beforeStructure['cards']!.length + 1,
+        );
+        _expectMovedTemplateCard(beforeStructure, afterInsert, cid, 1);
+        final extraRow = _templateRawRow(
+          afterInsert,
+          'cards',
+          'id',
+          _templateInteger(extraId),
+        );
+        expect(extraRow['nid'], _templateInteger(nid));
+        expect(extraRow['did'], _templateInteger(defaults.deckId));
+        expect(extraRow['ord'], _templateInteger(0));
+        expect(extraRow['type'], _templateInteger(0));
+        expect(extraRow['queue'], _templateInteger(0));
+        expect(afterInsert['graves'], beforeStructure['graves']);
+        expect(_templateMedia(defaultMedia), beforeMedia);
+        await expectLater(b.saveNotetypeTemplates(stale), throwsStateError);
+        expect(observed.notetypeUpdateCalls, 1);
+        expect(await currentRaw(), afterInsert);
+        expect(_templateMedia(defaultMedia), beforeMedia);
+        final inserted = await a.loadNotetypeTemplates(id);
+        await a.saveNotetypeTemplates(
+          inserted.copyWith(templates: inserted.templates.reversed.toList()),
+        );
+        expect((await services.getCard(cid)).templateIdx, 0);
+        final afterMove = await currentRaw();
+        final movedType = await services.getNotetype(id);
+        _expectTemplateRawScope(afterInsert, afterMove, [
+          movedType,
+        ], structure: true);
+        expect(afterMove['cards']!.length, afterInsert['cards']!.length);
+        _expectMovedTemplateCard(afterInsert, afterMove, cid, 0);
+        _expectMovedTemplateCard(afterInsert, afterMove, extraId, 1);
+        expect(afterMove['graves'], afterInsert['graves']);
+        expect(
+          movedType.templates.map((t) => t.config).toList(),
+          insertedType.templates.reversed.map((t) => t.config).toList(),
+        );
+        _expectTemplateStructureConfig(insertedType, movedType, [0, 1]);
+        expect(_templateMedia(defaultMedia), beforeMedia);
+        final moved = await a.loadNotetypeTemplates(id);
+        await a.saveNotetypeTemplates(
+          moved.copyWith(
+            templates: [
+              moved.templates.first.copyWith(
+                deck: defaults.deckId,
+                browserQ: '{{Front}} browse',
+                browserA: '{{Back}} browse',
+              ),
+            ],
+          ),
+        );
+        expect((await services.cardsOfNote(nid)).cids, [cid]);
+        expect(await rawNote(), raw);
+        expect(await rawReviewHistory(), history);
+        expect(await services.getNote(nid), initialNote);
+        final afterStructure = await services.getNotetype(id);
+        expect(
+          afterStructure.config.sortFieldIdx,
+          initialType.config.sortFieldIdx,
+        );
+        expect(afterStructure.fields, initialType.fields);
+        expect(
+          afterStructure.templates.single.config.qFormatBrowser,
+          '{{Front}} browse',
+        );
+        expect(
+          afterStructure.templates.single.config.aFormatBrowser,
+          '{{Back}} browse',
+        );
+        expect(
+          afterStructure.templates.single.config.targetDeckId,
+          defaults.deckId,
+        );
+        expect(sha256.convert(await file.readAsBytes()), mediaHash);
+        final afterDelete = await currentRaw();
+        _expectTemplateRawScope(afterMove, afterDelete, [
+          afterStructure,
+        ], structure: true);
+        _expectTemplateStructureConfig(movedType, afterStructure, [0]);
+        final expectedOverride =
+            notetypes.Notetype_Template_Config.fromBuffer(
+                movedType.templates.first.config.writeToBuffer(),
+              )
+              ..targetDeckId = defaults.deckId
+              ..qFormatBrowser = '{{Front}} browse'
+              ..aFormatBrowser = '{{Back}} browse';
+        expect(afterStructure.templates.single.config, expectedOverride);
+        expect(
+          afterStructure.templates.single.name,
+          movedType.templates.first.name,
+        );
+        expect(
+          afterDelete['cards'],
+          afterMove['cards']!
+              .where((row) => row['id'] != _templateInteger(extraId))
+              .toList(),
+        );
+        expect(afterDelete['graves']!.length, afterMove['graves']!.length + 1);
+        final grave = _templateRawRow(
+          afterDelete,
+          'graves',
+          'oid',
+          _templateInteger(extraId),
+        );
+        expect(grave, {
+          'oid': _templateInteger(extraId),
+          'type': _templateInteger(0),
+          'usn': _templateInteger(-1),
+        });
+        expect(
+          afterDelete['graves']!.where((row) => row != grave).toList(),
+          afterMove['graves'],
+        );
+        expect(_templateMedia(defaultMedia), beforeMedia);
+
+        final clearOverrides = await a.loadNotetypeTemplates(id);
+        await a.saveNotetypeTemplates(
+          clearOverrides.copyWith(
+            styling: '',
+            templates: [
+              clearOverrides.templates.single.copyWith(
+                deck: Int64.ZERO,
+                browserQ: '',
+                browserA: '',
+              ),
+            ],
+          ),
+        );
+        final cleared = await services.getNotetype(id);
+        expect(cleared.config.css, isEmpty);
+        expect(cleared.templates.single.config.targetDeckId, Int64.ZERO);
+        expect(cleared.templates.single.config.qFormatBrowser, isEmpty);
+        expect(cleared.templates.single.config.aFormatBrowser, isEmpty);
+        final afterClear = await currentRaw();
+        _expectTemplateRawScope(afterDelete, afterClear, [cleared]);
+        _expectTemplateFormatConfig(
+          afterStructure,
+          cleared,
+          css: '',
+          deck: Int64.ZERO,
+          browserQ: '',
+          browserA: '',
+        );
+        expect(_templateMedia(defaultMedia), beforeMedia);
+
+        final stable = await a.loadNotetypeTemplates(id);
+        final clozeBefore = await services.getNotetype(clozeId);
+        final clozeChange = notetypes.Notetype.fromBuffer(
+          clozeBefore.writeToBuffer(),
+        )..config.css = '.card { color: green; }';
+        observed.notetypeGetEntered = Completer<void>();
+        final release = observed.notetypeGetRelease = Completer<void>();
+        final started = <Future<({Object error, StackTrace stack})?>>[];
+        ({Object error, StackTrace stack})? primary;
+        late int updatesBefore;
+        try {
+          // Attach the outcome immediately so an RPC error cannot escape
+          // while the test is still waiting on the observation gate.
+          started.add(
+            _templateHeldOutcome(
+              a.saveNotetypeTemplates(
+                stable.copyWith(styling: '.card { color: blue; }'),
+              ),
+            ),
+          );
+          await observed.notetypeGetEntered!.future.timeout(
+            const Duration(seconds: 15),
+          );
+          updatesBefore = observed.notetypeUpdateCalls;
+          started.add(_templateHeldOutcome(services.updateNotetype(clozeChange)));
+          await Future<void>.delayed(Duration.zero);
+          expect(observed.notetypeUpdateCalls, updatesBefore);
+        } on Object catch (error, stack) {
+          primary = (error: error, stack: stack);
+        } finally {
+          // This also releases a request that reaches the gate after the
+          // observation timeout. Never abandon a held Core call.
+          if (!release.isCompleted) release.complete();
+          try {
+            final outcomes = await Future.wait(started)
+                .timeout(const Duration(seconds: 15));
+            for (final outcome in outcomes) {
+              primary ??= outcome;
+            }
+          } on Object catch (error, stack) {
+            nativeDrainComplete = false;
+            primary ??= (error: error, stack: stack);
+          }
+        }
+        if (primary != null) {
+          Error.throwWithStackTrace(primary.error, primary.stack);
+        }
+        expect(observed.notetypeUpdateCalls, updatesBefore + 2);
+        expect(
+          (await services.getNotetype(id)).config.css,
+          '.card { color: blue; }',
+        );
+        expect(
+          (await services.getNotetype(clozeId)).config.css,
+          '.card { color: green; }',
+        );
+
+        final blue = await services.getNotetype(id);
+        final green = await services.getNotetype(clozeId);
+        final afterCompeting = await currentRaw();
+        _expectTemplateRawScope(afterClear, afterCompeting, [blue, green]);
+        _expectTemplateFormatConfig(
+          cleared,
+          blue,
+          css: '.card { color: blue; }',
+        );
+        _expectTemplateFormatConfig(
+          clozeBefore,
+          green,
+          css: '.card { color: green; }',
+        );
+        final cloze = await a.loadNotetypeTemplates(clozeId);
+        await a.saveNotetypeTemplates(
+          cloze.copyWith(styling: '.card { color: orange; }'),
+        );
+        expect(
+          (await services.getNotetype(clozeId)).config.css,
+          '.card { color: orange; }',
+        );
+        final orange = await services.getNotetype(clozeId);
+        final beforeLoss = await currentRaw();
+        _expectTemplateRawScope(afterCompeting, beforeLoss, [orange]);
+        _expectTemplateFormatConfig(
+          green,
+          orange,
+          css: '.card { color: orange; }',
+        );
+        final fresh = await a.loadNotetypeTemplates(id);
+        final lost = fresh.copyWith(styling: '.card { color: purple; }');
+        observed.loseNextNotetypeUpdateResponse = true;
+        final beforeLost = observed.notetypeUpdateCalls;
+        await expectLater(
+          a.saveNotetypeTemplates(lost),
+          throwsA(isA<CardTemplateCoreSaveUnconfirmed>()),
+        );
+        expect(observed.notetypeUpdateCalls, beforeLost + 1);
+        final purple = await services.getNotetype(id);
+        final afterLoss = await currentRaw();
+        _expectTemplateRawScope(beforeLoss, afterLoss, [purple]);
+        _expectTemplateFormatConfig(
+          blue,
+          purple,
+          css: '.card { color: purple; }',
+        );
+        await expectLater(a.saveNotetypeTemplates(lost), throwsStateError);
+        expect(observed.notetypeUpdateCalls, beforeLost + 1);
+        expect(await currentRaw(), afterLoss);
+        expect(_templateMedia(defaultMedia), beforeMedia);
+        final reloaded = await a.loadNotetypeTemplates(id);
+        expect(reloaded.styling, '.card { color: purple; }');
+        expect(observed.notetypeUpdateCalls, beforeLost + 1);
+        expect((await services.getUndoStatus()).undo, isNotEmpty);
+        await services.undoCollection();
+        expect(
+          (await services.getNotetype(id)).config.css,
+          '.card { color: blue; }',
+        );
+        final afterUndo = await currentRaw();
+        // Core records Modified/Schema collection timestamp undo items too
+        // (pinned collection/undo.rs). Compare the exact whole previous state.
+        expect(afterUndo, beforeLoss);
+        await services.redoCollection();
+        expect(
+          (await services.getNotetype(id)).config.css,
+          '.card { color: purple; }',
+        );
+        final afterRedo = await currentRaw();
+        expect(afterRedo, afterLoss);
+        expect(_templateMedia(defaultMedia), beforeMedia);
+        const alternate = ProfileId('template-receipt-alternate');
+        await runtime.switchProfile(alternate, () async {});
+        // Source is truly closed here; compare all raw12 rows from a separate
+        // read-only SQLite handle before reopening either collection.
+        expect(await _templateClosedRaw(defaultPath), afterRedo);
+        expect(_templateMedia(defaultMedia), beforeMedia);
+        await runtime.openCore(alternate);
+        final alternateId = (await services.getNotetypeNames()).entries
+            .firstWhere((entry) => entry.name == 'Basic')
+            .id;
+        final alternateBefore = await services.getNotetype(alternateId);
+        final alternatePath =
+            '${root.path}/${alternate.value}/collection.anki2';
+        final alternateMedia = '${root.path}/${alternate.value}/media';
+        final alternateFile = (await services.addMediaFile(
+          media.AddMediaFileRequest(
+            desiredName: 'alternate-receipt.png',
+            data: [7, 8, 9, 10],
+          ),
+        )).val;
+        final alternateNote = await services.newNote(alternateId);
+        alternateNote.fields[0] = 'Other profile <img src="$alternateFile">';
+        alternateNote.fields[1] = 'Other back';
+        await services.addNote(
+          notes.AddNoteRequest(
+            note: alternateNote,
+            deckId: (await services.defaultsForAdding()).deckId,
+          ),
+        );
+        final alternateRaw = await _templateLiveRaw(
+          runtime,
+          alternate,
+          alternatePath,
+        );
+        final alternateMediaBefore = _templateMedia(alternateMedia);
+        await expectLater(a.saveNotetypeTemplates(reloaded), throwsStateError);
+        expect(observed.notetypeUpdateCalls, 0);
+        expect(await services.getNotetype(alternateId), alternateBefore);
+        expect(
+          await _templateLiveRaw(runtime, alternate, alternatePath),
+          alternateRaw,
+        );
+        expect(_templateMedia(alternateMedia), alternateMediaBefore);
+        await runtime.switchProfile(ProfileId.defaultId, () async {});
+        expect(await _templateClosedRaw(alternatePath), alternateRaw);
+        expect(_templateMedia(alternateMedia), alternateMediaBefore);
+        await runtime.openCore(ProfileId.defaultId);
+        final rawReopened = await currentRaw();
+        expect(rawReopened, afterRedo);
+        await expectLater(a.saveNotetypeTemplates(reloaded), throwsStateError);
+        expect(observed.notetypeUpdateCalls, 0);
+        expect(
+          (await a.loadNotetypeTemplates(id)).styling,
+          '.card { color: purple; }',
+        );
+        expect(await currentRaw(), rawReopened);
+        expect(await rawNote(), raw);
+        expect(await rawReviewHistory(), history);
+        expect(await services.getNote(nid), initialNote);
+        expect((await services.cardsOfNote(nid)).cids, [cid]);
+        expect(sha256.convert(await file.readAsBytes()), mediaHash);
+      } on Object catch (error) {
+        testFailure = error;
+        rethrow;
+      } finally {
+        if (nativeDrainComplete) {
+          try {
+            await runtime.close();
+            await root.delete(recursive: true);
+          } on Object catch (cleanupError) {
+            // Preserve the assertion/timeout that first failed this fixture.
+            if (testFailure == null) rethrow;
+            debugPrint(
+              'Native template fixture cleanup failed; retained ${root.path}: $cleanupError',
+            );
+          }
+        } else {
+          debugPrint(
+            'Native template fixture call did not drain; retained ${root.path}',
+          );
+        }
+      }
+    },
+  );
+
   test('Core Reviewer presents, grades, persists, and undoes a card', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final root = await Directory.systemTemp.createTemp('anki-core-reviewer-');
+    late _FailAfterCoreOperationTransport observedTemplates;
     final runtime = CollectionRuntime(
       locationForProfile: (profileId) async =>
           '${root.path}/${profileId.value}/collection.anki2',
       coreOwnsCollection: true,
-      createCoreBackend: (_) => NativeCoreBackendTransport.open(
-        initRequest: BackendInit().writeToBuffer(),
-      ),
+      createCoreBackend: (_) async {
+        final native = await NativeCoreBackendTransport.open(
+          initRequest: BackendInit().writeToBuffer(),
+        );
+        return observedTemplates = _FailAfterCoreOperationTransport(native);
+      },
       openCoreCollectionForProfile: (_, backend, location) async {
         final profileDirectory = Directory(File(location).parent.path);
         final mediaDirectory = Directory('${profileDirectory.path}/media');
@@ -853,10 +1426,21 @@ void main() {
         original.templates.first.copyWith(deck: defaults.deckId,browserQ:"{{Front}} browse",browserA:"{{Back}} browse"),
         ...original.templates.skip(1),
       ]));
-      await editor.saveNotetypeTemplates(original.copyWith(templates:[
-        original.templates.first.copyWith(deck: defaults.deckId,browserQ:"{{Front}} browse",browserA:"{{Back}} again"),
-        ...original.templates.skip(1),
+      final updatesBeforeStale = observedTemplates.notetypeUpdateCalls;
+      await expectLater(
+        editor.saveNotetypeTemplates(original.copyWith(templates:[
+          original.templates.first.copyWith(deck: defaults.deckId,browserQ:"{{Front}} browse",browserA:"{{Back}} again"),
+          ...original.templates.skip(1),
+        ])),
+        throwsStateError,
+      );
+      expect(observedTemplates.notetypeUpdateCalls, updatesBeforeStale);
+      final freshTemplate = await editor.loadNotetypeTemplates(target.id);
+      await editor.saveNotetypeTemplates(freshTemplate.copyWith(templates:[
+        freshTemplate.templates.first.copyWith(deck: defaults.deckId,browserQ:"{{Front}} browse",browserA:"{{Back}} again"),
+        ...freshTemplate.templates.skip(1),
       ]));
+      expect(observedTemplates.notetypeUpdateCalls, updatesBeforeStale + 1);
       final overrides = (await editor.loadNotetypeTemplates(target.id)).templates.first;
       expect(overrides.deck,defaults.deckId);
       expect(overrides.browserQ,"{{Front}} browse");
@@ -2315,6 +2899,10 @@ final class _FailAfterCoreOperationTransport implements CoreBackendTransport {
   int noteFinalizationCalls = 0;
   int setFlagCalls = 0;
   int answerCalls = 0;
+  int notetypeUpdateCalls = 0;
+  bool loseNextNotetypeUpdateResponse = false;
+  Completer<void>? notetypeGetEntered;
+  Completer<void>? notetypeGetRelease;
 
   @override
   Future<Uint8List> runServiceMethod(
@@ -2327,12 +2915,29 @@ final class _FailAfterCoreOperationTransport implements CoreBackendTransport {
       failNextAnswerBeforeDispatch = false;
       throw StateError('injected answer failure before dispatch');
     }
+    if (serviceId == 23 && methodId == 1) {
+      notetypeUpdateCalls++;
+    }
     final response = await _delegate.runServiceMethod(
       serviceId,
       methodId,
       protobufRequest,
       allowConcurrent: allowConcurrent,
     );
+    if (serviceId == 23 && methodId == 6) {
+      final gate = notetypeGetRelease;
+      if (gate != null) {
+        notetypeGetRelease = null;
+        notetypeGetEntered!.complete();
+        await gate.future;
+      }
+    }
+    if (serviceId == 23 && methodId == 1) {
+      if (loseNextNotetypeUpdateResponse) {
+        loseNextNotetypeUpdateResponse = false;
+        throw StateError('injected notetype update response loss after commit');
+      }
+    }
     if (serviceId == 13 && methodId == 3 && failNextQueuedCardsResponse) {
       failNextQueuedCardsResponse = false;
       throw StateError('injected queue response loss');
@@ -2381,6 +2986,381 @@ final class _FailAfterCoreOperationTransport implements CoreBackendTransport {
 
   @override
   Future<void> close() => _delegate.close();
+}
+
+Future<({Object error, StackTrace stack})?> _templateHeldOutcome<T>(
+  Future<T> operation,
+) async {
+  try {
+    await operation;
+    return null;
+  } on Object catch (error, stack) {
+    return (error: error, stack: stack);
+  }
+}
+
+typedef _TemplateRaw = Map<String, List<Map<String, String>>>;
+typedef _TemplateQuery = Future<List<List<Object?>>> Function(
+  String sql,
+  List<Object?> args,
+);
+
+const _templateRawTables = [
+  ('notes', 'id'),
+  ('cards', 'id'),
+  ('revlog', 'id'),
+  ('graves', 'oid,type,usn'),
+  ('fields', 'ntid,ord'),
+  ('templates', 'ntid,ord'),
+  ('notetypes', 'id'),
+  ('decks', 'id'),
+  ('deck_config', 'id'),
+  ('config', 'key'),
+  ('tags', 'tag'),
+  ('col', 'id'),
+];
+
+String _templateHex(Iterable<int> bytes) => bytes
+    .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+    .join()
+    .toUpperCase();
+String _templateInteger(Object value) =>
+    'integer:${_templateHex(utf8.encode(value.toString()))}';
+String _templateText(String value) =>
+    'text:${_templateHex(utf8.encode(value))}';
+String _templateBlob(Iterable<int> value) => 'blob:${_templateHex(value)}';
+
+String _templateRawText(String cell, String type) {
+  expect(cell.startsWith('$type:'), isTrue);
+  final hex = cell.substring(type.length + 1);
+  return utf8.decode([
+    for (var i = 0; i < hex.length; i += 2)
+      int.parse(hex.substring(i, i + 2), radix: 16),
+  ], allowMalformed: false);
+}
+
+Future<_TemplateRaw> _templateRawSnapshot(_TemplateQuery query) async {
+  final raw = <String, List<Map<String, String>>>{};
+  for (final (table, order) in _templateRawTables) {
+    // Use the table-valued pragma as a SELECT: Core's dbproxy interprets a
+    // standalone PRAGMA as a mutation and may clear undo/study state.
+    final columns = [
+      for (final row in await query(
+        'SELECT name FROM pragma_table_info(?) ORDER BY cid',
+        [table],
+      ))
+        row.single as String,
+    ];
+    expect(columns, isNotEmpty, reason: table);
+    final projection = columns
+        .map((name) {
+          final quoted = '"${name.replaceAll('"', '""')}"';
+          return "typeof($quoted)||':'||hex(CAST($quoted AS BLOB))";
+        })
+        .join(',');
+    final rows = await query(
+      'SELECT $projection FROM $table ORDER BY $order',
+      [],
+    );
+    raw[table] = [
+      for (final row in rows)
+        {
+          for (final (index, name) in columns.indexed)
+            name: row[index] as String,
+        },
+    ];
+  }
+  expect(raw.length, 12);
+  return raw;
+}
+
+Future<_TemplateRaw> _templateLiveRaw(
+  CollectionRuntime runtime,
+  ProfileId profile,
+  String path,
+) {
+  final owner = runtime.coreBackend;
+  final lifecycle = runtime.pendingCollectionLifecycle;
+  final epoch = runtime.coreAdvisoryEpoch;
+  void checkOwner(CoreBackendTransport backend, String actualPath) {
+    expect(identical(owner, backend), isTrue);
+    expect(identical(owner, runtime.coreBackend), isTrue);
+    expect(runtime.openProfileId, profile);
+    expect(actualPath, path);
+    expect(identical(runtime.pendingCollectionLifecycle, lifecycle), isTrue);
+    expect(identical(runtime.coreAdvisoryEpoch, epoch), isTrue);
+    expect(runtime.coreAdvisoryReady, isTrue);
+  }
+
+  return runtime.withCoreCollection((backend, actualPath) async {
+    checkOwner(backend, actualPath);
+    return _templateRawSnapshot((sql, args) async {
+      checkOwner(backend, actualPath);
+      expect(sql.startsWith('SELECT '), isTrue);
+      final bytes = await backend.runDbCommand(
+        Uint8List.fromList(
+          utf8.encode(
+            jsonEncode({
+              'kind': 'query',
+              'sql': sql,
+              'args': args,
+              'first_row_only': false,
+            }),
+          ),
+        ),
+      );
+      checkOwner(backend, actualPath);
+      return (jsonDecode(utf8.decode(bytes)) as List)
+          .map((row) => (row as List).cast<Object?>())
+          .toList();
+    });
+  }, exclusive: true);
+}
+
+Future<_TemplateRaw> _templateClosedRaw(String path) async {
+  final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
+  try {
+    registerUnicaseCollation(db);
+    expect(db.select('PRAGMA quick_check').single.values.single, 'ok');
+    return await _templateRawSnapshot(
+      (sql, args) async => [
+        for (final row in db.select(sql, args)) row.values.toList(),
+      ],
+    );
+  } finally {
+    db.close();
+  }
+}
+
+Map<String, Object> _templateMedia(String path) => {
+  for (final file in Directory(
+    path,
+  ).listSync(followLinks: false).whereType<File>())
+    file.uri.pathSegments.last: (
+      sha256.convert(file.readAsBytesSync()).toString(),
+      file.lastModifiedSync(),
+    ),
+};
+
+Map<String, String> _templateRawRow(
+  _TemplateRaw raw,
+  String table,
+  String key,
+  String value,
+) => raw[table]!.singleWhere((row) => row[key] == value);
+
+Map<String, String> _templateWithout(
+  Map<String, String> row,
+  Set<String> excluded,
+) => Map.of(row)..removeWhere((key, _) => excluded.contains(key));
+
+void _expectTemplateRawType(_TemplateRaw raw, notetypes.Notetype type) {
+  final id = _templateInteger(type.id);
+  expect(_templateRawRow(raw, 'notetypes', 'id', id), {
+    'id': id,
+    'name': _templateText(type.name),
+    'mtime_secs': _templateInteger(type.mtimeSecs),
+    'usn': _templateInteger(type.usn),
+    'config': _templateBlob(type.config.writeToBuffer()),
+  });
+  expect(raw['templates']!.where((row) => row['ntid'] == id).toList(), [
+    for (final (ord, template) in type.templates.indexed)
+      {
+        'ntid': id,
+        'ord': _templateInteger(ord),
+        'name': _templateText(template.name),
+        'mtime_secs': _templateInteger(template.mtimeSecs),
+        'usn': _templateInteger(template.usn),
+        'config': _templateBlob(template.config.writeToBuffer()),
+      },
+  ]);
+}
+
+void _expectTemplateRawScope(
+  _TemplateRaw before,
+  _TemplateRaw after,
+  List<notetypes.Notetype> changedTypes, {
+  bool structure = false,
+  bool generate = false,
+}) {
+  final ids = changedTypes.map((type) => _templateInteger(type.id)).toSet();
+  for (final (table, _) in _templateRawTables) {
+    switch (table) {
+      case 'notetypes':
+      case 'templates':
+        final field = table == 'notetypes' ? 'id' : 'ntid';
+        expect(
+          after[table]!.where((row) => !ids.contains(row[field])).toList(),
+          before[table]!.where((row) => !ids.contains(row[field])).toList(),
+          reason: 'unrelated $table',
+        );
+      case 'col':
+        // Pinned Core writes mod for completed changes and scm for ordinal
+        // schema transitions. No other col column may change.
+        final allowed = {'mod', if (structure) 'scm'};
+        expect(
+          _templateWithout(after[table]!.single, allowed),
+          _templateWithout(before[table]!.single, allowed),
+        );
+        for (final key in allowed) {
+          final old = int.parse(
+            _templateRawText(before[table]!.single[key]!, 'integer'),
+          );
+          final time = int.parse(
+            _templateRawText(after[table]!.single[key]!, 'integer'),
+          );
+          expect(time, greaterThanOrEqualTo(old));
+          expect(
+            time,
+            lessThanOrEqualTo(DateTime.now().millisecondsSinceEpoch),
+          );
+        }
+      case 'config':
+        if (!generate) {
+          expect(after[table], before[table], reason: table);
+        } else {
+          // Cardgen obtains a single nextPos when no existing new-card due
+          // can be reused. Only that key may advance, and by exactly 1.
+          final key = _templateText('nextPos');
+          final oldRows = before[table]!;
+          final newRows = after[table]!;
+          expect(
+            newRows.where((row) => row['key'] != key).toList(),
+            oldRows.where((row) => row['key'] != key).toList(),
+          );
+          final old = oldRows.singleWhere((r) => r['key'] == key);
+          final next = newRows.singleWhere((r) => r['key'] == key);
+          if (old.length != next.length ||
+              old.entries.any((entry) => next[entry.key] != entry.value)) {
+            expect(
+              _templateWithout(next, {'val', 'usn', 'mtime_secs'}),
+              _templateWithout(old, {'val', 'usn', 'mtime_secs'}),
+            );
+            expect(
+              jsonDecode(_templateRawText(next['val']!, 'blob')),
+              (jsonDecode(_templateRawText(old['val']!, 'blob')) as int) + 1,
+            );
+            expect(_templateRawText(next['usn']!, 'integer'), '-1');
+            expect(
+              int.parse(_templateRawText(next['mtime_secs']!, 'integer')),
+              greaterThanOrEqualTo(
+                int.parse(_templateRawText(old['mtime_secs']!, 'integer')),
+              ),
+            );
+          }
+        }
+      case 'cards':
+      case 'graves':
+        if (!structure) expect(after[table], before[table], reason: table);
+      default:
+        expect(after[table], before[table], reason: table);
+    }
+  }
+  for (final type in changedTypes) {
+    _expectTemplateRawType(after, type);
+  }
+}
+
+void _expectMovedTemplateCard(
+  _TemplateRaw before,
+  _TemplateRaw after,
+  Int64 cid,
+  int ord,
+) {
+  final old = _templateRawRow(before, 'cards', 'id', _templateInteger(cid));
+  final current = _templateRawRow(after, 'cards', 'id', _templateInteger(cid));
+  expect(
+    _templateWithout(current, {'ord', 'mod', 'usn'}),
+    _templateWithout(old, {'ord', 'mod', 'usn'}),
+  );
+  expect(current['ord'], _templateInteger(ord));
+  expect(current['usn'], _templateInteger(-1));
+  expect(
+    int.parse(_templateRawText(current['mod']!, 'integer')),
+    greaterThanOrEqualTo(int.parse(_templateRawText(old['mod']!, 'integer'))),
+  );
+  expect(
+    int.parse(_templateRawText(current['mod']!, 'integer')),
+    lessThanOrEqualTo(DateTime.now().millisecondsSinceEpoch ~/ 1000),
+  );
+}
+
+void _expectTemplateStructureConfig(
+  notetypes.Notetype before,
+  notetypes.Notetype after,
+  List<int> requiredFields,
+) {
+  expect(after.id, before.id);
+  expect(after.name, before.name);
+  expect(after.fields, before.fields);
+  final source = notetypes.Notetype_Config.fromBuffer(
+    before.config.writeToBuffer(),
+  );
+  final result = notetypes.Notetype_Config.fromBuffer(
+    after.config.writeToBuffer(),
+  );
+  source.reqs.clear();
+  result.reqs.clear();
+  expect(result, source);
+  expect(after.config.reqs.length, requiredFields.length);
+  for (final (ord, field) in requiredFields.indexed) {
+    final requirement = after.config.reqs[ord];
+    expect(requirement.cardOrd, ord);
+    expect(
+      requirement.kind,
+      notetypes.Notetype_Config_CardRequirement_Kind.KIND_ANY,
+    );
+    expect(requirement.fieldOrds, [field]);
+  }
+}
+
+void _expectTemplateFormatConfig(
+  notetypes.Notetype before,
+  notetypes.Notetype after, {
+  required String css,
+  Int64? deck,
+  String? browserQ,
+  String? browserA,
+}) {
+  expect(after.id, before.id);
+  expect(after.name, before.name);
+  expect(after.fields, before.fields);
+  expect(after.config.css, css);
+  final source = notetypes.Notetype_Config.fromBuffer(
+    before.config.writeToBuffer(),
+  )..clearCss();
+  final result = notetypes.Notetype_Config.fromBuffer(
+    after.config.writeToBuffer(),
+  )..clearCss();
+  expect(result, source);
+  expect(after.templates.length, before.templates.length);
+  for (final (ord, template) in after.templates.indexed) {
+    final previous = before.templates[ord];
+    expect(template.ord.val, ord);
+    expect(template.name, previous.name);
+    final old = notetypes.Notetype_Template_Config.fromBuffer(
+      previous.config.writeToBuffer(),
+    );
+    final current = notetypes.Notetype_Template_Config.fromBuffer(
+      template.config.writeToBuffer(),
+    );
+    if (deck != null) {
+      expect(current.targetDeckId, deck);
+      old.clearTargetDeckId();
+      current.clearTargetDeckId();
+    }
+    if (browserQ != null) {
+      expect(current.qFormatBrowser, browserQ);
+      old.clearQFormatBrowser();
+      current.clearQFormatBrowser();
+    }
+    if (browserA != null) {
+      expect(current.aFormatBrowser, browserA);
+      old.clearAFormatBrowser();
+      current.clearAFormatBrowser();
+    }
+    expect(current, old);
+  }
 }
 
 Future<int> _countTags(CoreBackendTransport backend) async {

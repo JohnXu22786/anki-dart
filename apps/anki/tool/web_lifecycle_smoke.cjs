@@ -151,6 +151,7 @@ async function flutterContext(browser) {
     assertCollectionDatabase(databases);
     await page.getByRole('button', { name: 'Open decks' }).click();
     await exerciseDeckSearchJourney(browser);
+    await exerciseSavedSearchJourney(browser);
     await exerciseDraftImageJourney(browser);
     // The isolated feature context may have taken browser focus, especially on WebKit.
     await page.bringToFront();
@@ -619,25 +620,92 @@ async function exerciseDeckSearchJourney(browser) {
   const clear = exactAction('Clear search');
   const close = exactAction('Close search');
   const input = page.getByRole('textbox', { name: 'Search decks', exact: true });
+  // Flutter semantics can be rebuilt between Playwright's waitFor and
+  // count calls. Observe the same exact locator's count and rendered
+  // visibility together, freshly on consecutive actual browser frames.
+  const observe = locator => locator.evaluateAll(nodes => ({
+    count: nodes.length,
+    visible: nodes.filter(node => {
+      const bounds = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return node.isConnected && bounds.width > 0 && bounds.height > 0 &&
+        style.display !== 'none' && style.visibility !== 'hidden' &&
+        style.visibility !== 'collapse';
+    }).length,
+  }));
+  const oneVisible = sample => sample.count === 1 && sample.visible === 1;
+  async function stableFrames(observation, accept, label) {
+    const deadline = Date.now() + 30000;
+    let previous = null;
+    let last = null;
+    let timer;
+    try {
+      return await Promise.race([
+        (async () => {
+          while (Date.now() < deadline) {
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+            last = await observation();
+            const signature = JSON.stringify(last);
+            if (accept(last)) {
+              if (signature === previous) return last;
+              previous = signature;
+            } else {
+              previous = null;
+            }
+          }
+          assert.fail(label + ': no stable exact semantics; last=' + JSON.stringify(last));
+        })(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(
+            label + ': no stable exact semantics; last=' + JSON.stringify(last),
+          )), 30000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   async function unique(locator, label) {
-    await locator.waitFor({ timeout: 30000 });
-    assert.equal(await locator.count(), 1, label);
+    const result = await stableFrames(() => observe(locator), oneVisible, label);
+    assert.equal(result.count, 1, label);
+    assert.equal(result.visible, 1, label);
   }
   async function click(locator, label) {
     await unique(locator, label);
     await locator.click();
   }
-  async function absent(locator, label) {
-    await locator.waitFor({ state: 'hidden', timeout: 30000 });
-    assert.equal(await locator.count(), 0, label);
+  async function absent(locator, label, anchor) {
+    // An empty semantics tree during a route repaint is not evidence of
+    // absence. Require the expected positive result in the very same frames.
+    const result = await stableFrames(async () => {
+      const [hidden, positive] = await Promise.all([observe(locator), observe(anchor)]);
+      return {hidden, anchor: positive};
+    }, sample => sample.hidden.count === 0 && oneVisible(sample.anchor), label);
+    assert.equal(result.hidden.count, 0, label);
+    assert.equal(result.anchor.count, 1, label + ' positive anchor');
+    assert.equal(result.anchor.visible, 1, label + ' visible anchor');
   }
   async function ensureExpanded(name) {
-    // New parent state is determined from the actual persisted deck.
-    await expand(name).or(collapse(name)).waitFor({ timeout: 30000 });
-    if (await expand(name).count() === 1) {
+    const expandedState = async () => {
+      const [expandState, collapseState, row] = await Promise.all([
+        observe(expand(name)), observe(collapse(name)), observe(study(name)),
+      ]);
+      return {expand: expandState, collapse: collapseState, row};
+    };
+    const isCollapsed = state => oneVisible(state.expand) && state.collapse.count === 0;
+    const isExpanded = state => oneVisible(state.collapse) && state.expand.count === 0;
+    // New parent state is determined from stable exclusive real actions.
+    const state = await stableFrames(expandedState,
+      sample => oneVisible(sample.row) && (isCollapsed(sample) || isExpanded(sample)),
+      'exclusive parent expansion state ' + name);
+    if (isCollapsed(state)) {
+      // Exactly one mutation; do not retry a click based on later paint state.
       await click(expand(name), 'expand ' + name);
     }
-    await unique(collapse(name), 'expanded ' + name);
+    const result = await stableFrames(expandedState,
+      sample => oneVisible(sample.row) && isExpanded(sample), 'expanded ' + name);
+    assert.equal(result.collapse.count, 1, 'expanded ' + name);
+    assert.equal(result.expand.count, 0, 'expanded parent has no Expand ' + name);
   }
   async function add(fullName, leaf, ancestor = null) {
     await click(exactAction('Add'), 'Deck Picker Add');
@@ -655,11 +723,13 @@ async function exerciseDeckSearchJourney(browser) {
   async function restoredRows() {
     await unique(study(parent), 'restored parent');
     await unique(expand(parent), 'restored parent remains collapsed');
-    await absent(study(middle), 'middle remains hidden');
-    await absent(study(target), 'target remains hidden');
-    await absent(study(sibling), 'sibling remains hidden');
+    await absent(collapse(parent), 'restored parent has no Collapse', expand(parent));
+    await absent(study(middle), 'middle remains hidden', study(parent));
+    await absent(study(target), 'target remains hidden', study(parent));
+    await absent(study(sibling), 'sibling remains hidden', study(parent));
     await unique(study(control), 'restored control');
     await unique(collapse(control), 'control remains expanded');
+    await absent(expand(control), 'restored control has no Expand', collapse(control));
     await unique(study(controlChild), 'restored control child');
   }
   async function typeSearch(value) {
@@ -681,29 +751,23 @@ async function exerciseDeckSearchJourney(browser) {
     await typeSearch(parent);
     await unique(study(parent), 'direct collapsed parent hit');
     await unique(expand(parent), 'direct collapsed parent retains Expand');
+    await absent(collapse(parent), 'direct collapsed parent has no Collapse', expand(parent));
     for (const name of allDecks.filter(name => name !== parent)) {
-      await absent(study(name), 'collapsed parent search excludes ' + name);
+      await absent(study(name), 'collapsed parent search excludes ' + name, study(parent));
     }
     await typeSearch(control);
     await unique(study(control), 'direct expanded control hit');
     await unique(study(controlChild), 'expanded control child remains visible');
     await unique(collapse(control), 'expanded control retains Collapse');
+    await absent(expand(control), 'expanded control has no Expand', collapse(control));
     const controlBounds = await Promise.all([control, controlChild].map(name => study(name).boundingBox()));
     assert(controlBounds.every(box => box !== null) && controlBounds[0].y < controlBounds[1].y,
       'expanded control parent precedes its visible child');
     for (const name of allDecks.filter(name => name !== control && name !== controlChild)) {
-      await absent(study(name), 'expanded control search excludes ' + name);
+      await absent(study(name), 'expanded control search excludes ' + name, study(control));
     }
     const missingQuery = 'A01 no such deck xyz';
     await typeSearch(missingQuery);
-    for (const name of allDecks) {
-      await absent(study(name), 'missing search excludes ' + name);
-      // Also reject the actual semantic deck-row group, even if its
-      // Study action were disabled.
-      await absent(page.getByRole('group', {
-        name: new RegExp('^' + name + ', '),
-      }), 'missing search excludes row ' + name);
-    }
     await page.waitForFunction(
       expected => document.activeElement.value === expected,
       missingQuery,
@@ -717,13 +781,21 @@ async function exerciseDeckSearchJourney(browser) {
       'flt-semantics-host flt-semantics > span:text-is("No decks match this search")',
     );
     await unique(noMatches, 'localized empty search result');
+    for (const name of allDecks) {
+      await absent(study(name), 'missing search excludes ' + name, noMatches);
+      // Also reject the actual semantic deck-row group, even if its
+      // Study action were disabled.
+      await absent(page.getByRole('group', {
+        name: new RegExp('^' + name + ', '),
+      }), 'missing search excludes row ' + name, noMatches);
+    }
     assert.equal(await noMatches.evaluate(node =>
       node.getAttribute('aria-label') ?? node.textContent), missingLabel);
     const missingBounds = await noMatches.boundingBox();
     assert(missingBounds && missingBounds.width > 0 && missingBounds.height > 0,
       'localized empty search label has rendered semantic geometry');
     await clearAndRestore();
-    await noMatches.waitFor({ state: 'hidden', timeout: 30000 });
+    await absent(noMatches, 'empty search label dismissed', study(parent));
   }
   async function childHit() {
     await typeSearch(target);
@@ -731,11 +803,11 @@ async function exerciseDeckSearchJourney(browser) {
       await unique(study(name), 'child match path ' + name);
     }
     for (const name of [sibling, control, controlChild, 'Default', ...fillers]) {
-      await absent(study(name), 'nonmatching row ' + name);
+      await absent(study(name), 'nonmatching row ' + name, study(target));
     }
     for (const name of [parent, middle]) {
-      await absent(expand(name), 'unmatched ancestor has no expand action ' + name);
-      await absent(collapse(name), 'unmatched ancestor has no collapse action ' + name);
+      await absent(expand(name), 'unmatched ancestor has no expand action ' + name, study(target));
+      await absent(collapse(name), 'unmatched ancestor has no collapse action ' + name, study(target));
     }
     const bounds = await Promise.all([parent, middle, target].map(name => study(name).boundingBox()));
     assert(bounds.every(box => box !== null), 'path rows have actual rendered geometry');
@@ -781,7 +853,7 @@ async function exerciseDeckSearchJourney(browser) {
     await clearAndRestore();
     await childHit();
     await click(close, 'Close nonempty search');
-    await absent(input, 'Close dismisses search input');
+    await absent(input, 'Close dismisses search input', study(parent));
     await restoredRows();
     await click(search, 'Reopen deck search');
     await assertEmptySearch('Close clears previous search');
@@ -801,7 +873,7 @@ async function exerciseDeckSearchJourney(browser) {
     await childHit();
     await clearAndRestore();
     await click(close, 'Close search after IndexedDB reopen');
-    await absent(input, 'close after reload');
+    await absent(input, 'close after reload', study(parent));
     console.log('A01-09 actual Web search ancestor path and IndexedDB collapse state passed');
   } catch (error) {
     // Observe the isolated A01-09 page before its context closes. The outer
@@ -840,6 +912,464 @@ async function exerciseDeckSearchJourney(browser) {
     throw error;
   } finally {
     await context.close();
+  }
+}
+
+// A11-05 uses isolated real profiles and read-only portable SQLite copies.
+// Never seed savedFilters through JavaScript or the database.
+async function exerciseSavedSearchJourney(browser) {
+  const context = await flutterContext(browser);
+  const assert = require('node:assert/strict');
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { execFileSync } = require('node:child_process');
+  const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-a11-'));
+  const errors = [];
+  let page;
+  const control = 'A11 Control';
+  const deck = 'A11 Saved Search Deck';
+  const one = 'A11 Needle One';
+  const two = 'A11 Needle Two';
+  const q1 = 'One';
+  const q2 = 'Two';
+  const duplicatedIconLabels = new Set(['Preferences','Save search','Saved searches','Search with this query','Apply query for editing','Delete']);
+  const btn = (name, scope = page) => scope.getByRole('button', {
+    name: duplicatedIconLabels.has(name) ? new RegExp('^'+name+'(?:\\s+'+name+')?$') : name,
+    exact: true,
+  });
+  async function unique(locator, label) {
+    // Await the actual single attached visible semantics node. Never pick the
+    // first match when outgoing and incoming Flutter routes overlap.
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      if (await locator.count() === 1 && await locator.isVisible()) return locator;
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+    }
+    throw new Error('A11 unique visible control missing: ' + label);
+  }
+  async function press(locator, label) {
+    await (await unique(locator,label)).press('Enter');
+  }
+  async function searchInput() {
+    // Flutter removes the hint/accessibility name when the real Search
+    // field has a value. The visible Search action and sole textbox identify
+    // this Browser route without matching an arbitrary input.
+    await unique(page.getByRole('button',{name:/^Search(?:\s+Search)?$/}),'Browser search action');
+    await page.getByRole('textbox',{name:'Search name',exact:true}).waitFor({state:'hidden'});
+    return unique(page.getByRole('textbox'),'sole Browser query field');
+  }
+  async function type(label,value) {
+    const input = label==='Search cards' ? await searchInput() :
+      await unique(page.getByRole('textbox', {name:label,exact:true}),label);
+    await input.click();
+    const focused = input.and(page.locator(':focus'));
+    await unique(focused,label+' focused');
+    await focused.evaluate(el => new Promise(resolve => requestAnimationFrame(() =>
+      requestAnimationFrame(() => {el.select();resolve();}))));
+    await page.keyboard.insertText(value);
+    await page.waitForFunction(expected => document.activeElement.value === expected,value);
+  }
+  const row = front => page.getByRole('button',{name:new RegExp('^Sort field: '+front)});
+  async function openPage(first,wanted) {
+    page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.stack || error.message));
+    await page.bringToFront();
+    await page.goto(baseUrl,{waitUntil:'networkidle'});
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    if (first) {
+      await unique(page.getByText('Welcome to Anki',{exact:true}),'Welcome');
+      await press(btn('Set up Anki'),'Set up');
+    }
+    await unique(page.getByText(/^Active profile: /),'active profile');
+    const active = page.getByText('Active profile: '+wanted,{exact:true});
+    if (!await active.isVisible()) {
+      await press(btn('Profiles'),'Profiles');
+      // Profile selection is an exact label inside its visible row.
+      await press(btn(wanted[0]+' '+wanted),'select exact avatar/profile '+wanted);
+      await press(btn('Close'),'Close profiles');
+    }
+    await unique(active,wanted);
+    await press(btn('Open decks'),'Open decks');
+    await unique(page.getByText('Decks',{exact:true}),'Decks');
+  }
+  async function seed() {
+    await (await unique(page.getByRole('button',{name:/^Add(?:\s+Add)?$/}),'Deck Picker Add')).click();
+    await press(btn('Create deck'),'Create deck');
+    await page.getByLabel('Deck name',{exact:true}).fill(deck);
+    await press(btn('Create'),'Confirm new deck');
+    await unique(page.getByRole('button',{name:new RegExp('^'+deck+' New: 0(?: |$)')}),'created empty deck');
+    const menu = () => page.getByRole('button',{name:new RegExp('^More actions for '+deck)});
+    for (const front of [one,two]) {
+      await press(menu(),'Deck menu');
+      await press(btn('Add card'),'Add card');
+      await type('Front',front);
+      await type('Back','Answer '+front);
+      await (await unique(page.getByRole('button',{name:'Save',exact:true,disabled:false}),'Save note')).click();
+      // A persistent deck-creation Undo snackbar can queue the Add success
+      // announcement. Instead prove the actual new nonsticky Basic draft
+      // replaces both previously nonempty fields after _load completes.
+      for (const field of ['Front','Back']) {
+        const input=await unique(page.getByRole('textbox',{name:field,exact:true,disabled:false}),'new draft '+field);
+        await input.click();
+        const focused=input.and(page.locator(':focus'));
+        await unique(focused,'new draft focused '+field);
+        await page.waitForFunction(()=>document.activeElement.value==='');
+        assert.equal(await focused.inputValue(),'','new draft field reset '+field);
+      }
+      const save = await unique(page.getByRole('button',{name:'Save',exact:true,disabled:false}),'note saved and editor reloaded');
+      // Actual Flutter semantics contain a toolbar Cancel and a footer
+      // Cancel. The footer action shares one parent with the exact Save.
+      const cancel = btn('Cancel',save.locator('..')).and(page.getByRole('button',{disabled:false}));
+      await (await unique(cancel,'Close Add footer enabled')).click();
+      await unique(page.getByText('Decks',{exact:true}),'return deck picker');
+      await unique(page.getByRole('button',{name:new RegExp('^'+deck+' New: '+(front===one?1:2)+'(?: |$)')}),'actual card count after Save');
+    }
+  }
+  async function browse() {
+    await press(page.getByRole('button',{name:new RegExp('^More actions for '+deck)}),'Deck menu');
+    await press(btn('Browse cards'),'Browse');
+    await unique(row(one),'first actual note');
+    await unique(row(two),'second actual note');
+  }
+  function toolbar(name) {
+    return btn(name).and(page.getByRole('button',{disabled:false}));
+  }
+  async function flowReady() {
+    await page.getByRole('alertdialog').waitFor({state:'hidden'});
+    await unique(toolbar('Save search'),'enabled saved-search Save');
+    await unique(toolbar('Saved searches'),'enabled saved-search list');
+  }
+  async function openName(query) {
+    await flowReady();
+    await type('Search cards',query);
+    await press(toolbar('Save search'),'Save search');
+    await unique(page.getByRole('textbox',{name:'Search name',exact:true}),'Name');
+    assert.equal(await btn('Save').isEnabled(),false,'blank Save must be disabled');
+  }
+  async function save(name,query) {
+    await openName(query);
+    await type('Search name',name);
+    await press(page.getByRole('button',{name:'Save',exact:true,disabled:false}),'Named Save');
+    await page.getByRole('textbox',{name:'Search name',exact:true}).waitFor({state:'hidden'});
+    await flowReady();
+  }
+  async function list() {
+    await flowReady();
+    await press(toolbar('Saved searches'),'Saved searches');
+    await unique(page.getByRole('alertdialog'),'saved search list modal');
+  }
+  async function listAfterSubmit() {
+    // A WebKit run observed the correct filtered result and enabled toolbar
+    // but no modal after implicit focus + Enter. Do not replay a key or
+    // click: establish a stable actual focus target before one activation.
+    const deadline=Date.now()+15000;
+    const target=toolbar('Saved searches');
+    const save=toolbar('Save search');
+    const modal=page.getByRole('alertdialog');
+    const frame=()=>page.evaluate(remaining=>new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('post-Submit real frame deadline')),remaining);
+      requestAnimationFrame(()=>{clearTimeout(timer);resolve();});
+    }),Math.max(1,deadline-Date.now()));
+    async function ready() {
+      return await modal.count()===0 && await row(one).count()===0 &&
+        await row(two).count()===1 && await row(two).isVisible() &&
+        await save.count()===1 && await save.isVisible() && await save.isEnabled() &&
+        await target.count()===1 && await target.isVisible() && await target.isEnabled();
+    }
+    const observation=await page.evaluateHandle(()=>{
+      const events=[];
+      const describe=node=>node && ({
+        tag:node.tagName,role:node.getAttribute('role'),
+        label:node.getAttribute('aria-label'),disabled:node.getAttribute('aria-disabled'),
+        text:node.textContent?.slice(0,120),html:node.outerHTML?.slice(0,300),
+        connected:node.isConnected,
+      });
+      const record=event=>{
+        if(events.length<40) events.push({type:event.type,key:event.key,
+          target:describe(event.target),active:describe(document.activeElement)});
+      };
+      for(const type of ['focusin','keydown','keyup']) document.addEventListener(type,record,true);
+      return {events,describe,dispose:()=>{
+        for(const type of ['focusin','keydown','keyup']) document.removeEventListener(type,record,true);
+      }};
+    });
+    try {
+      let activated=false;
+      while(Date.now()<deadline) {
+        if(!await ready()){await frame();continue;}
+        const node=await target.elementHandle({timeout:Math.max(1,deadline-Date.now())});
+        try {
+          const same=()=>target.count().then(async count=>count===1 &&
+            await target.evaluate((element,expected)=>element===expected && element.isConnected,node));
+          let stable=true;
+          for(let i=0;i<2;i++){
+            await frame();
+            if(!await ready() || !await same()){stable=false;break;}
+          }
+          if(!stable) continue;
+          try {await node.focus();}
+          catch(error) {
+            if(!await node.evaluate(element=>element.isConnected)) continue;
+            throw error;
+          }
+          for(let i=0;i<2;i++){
+            await frame();
+            if(!await ready() || !await same() ||
+                !await node.evaluate(element=>element===document.activeElement)){
+              stable=false;break;
+            }
+          }
+          if(!stable) continue;
+          assert(await node.evaluate(element=>element.isConnected && element===document.activeElement),
+            'post-Submit actual toolbar focus');
+          await page.keyboard.press('Enter');
+          activated=true;
+          break;
+        } finally {await node.dispose();}
+      }
+      assert(activated,'post-Submit stable enabled Saved searches focus missing');
+      await unique(modal,'saved search list modal after Submit');
+    } catch(error) {
+      console.error('A11 post-Submit toolbar focus diagnostic',JSON.stringify({
+        ready:await ready(),modalCount:await modal.count(),targetCount:await target.count(),
+        observation:await observation.evaluate(o=>({events:o.events,active:o.describe(document.activeElement)})),
+      }));
+      throw error;
+    } finally {
+      await observation.evaluate(o=>o.dispose());
+      await observation.dispose();
+    }
+  }
+  async function closeList() {
+    await press(btn('Close',page.getByRole('alertdialog')),'Close saved searches');
+    await flowReady();
+  }
+  async function readback(expected) {
+    await list();
+    const modal=page.getByRole('alertdialog');
+    // Each expected row is matched by exact name/query. Count the actual
+    // Delete controls to disallow any unexpected additional named rows.
+    for(const [label,query] of Object.entries(expected)) await entry(label,query);
+    assert.equal(await btn('Delete',modal).count(),Object.keys(expected).length,'exact saved list size');
+    if(!Object.keys(expected).length) await unique(modal.getByText('No saved searches',{exact:true}),'empty saved list');
+    await closeList();
+  }
+  const entryLocator = (name,query) => page.getByRole('alertdialog').getByRole('group',{name:name+' '+query,exact:true});
+  async function entry(name,query) {
+    // Real Flutter merges ListTile title/subtitle into one group name.
+    // Match the exact name-and-query pair in the actual modal, then ensure
+    // all three actions are unique within that row.
+    const scope=await unique(entryLocator(name,query),'saved entry '+name+' '+query);
+    await unique(btn('Search with this query',scope),'Submit '+name);
+    await unique(btn('Apply query for editing',scope),'Apply '+name);
+    await unique(btn('Delete',scope),'Delete '+name);
+    return scope;
+  }
+  async function remove(name,query,confirm) {
+    await press(btn('Delete',await entry(name,query)),'Delete '+name);
+    let scope = await unique(page.getByText(name,{exact:true}),'confirm exact name');
+    let found = false;
+    for (let depth=0;depth<8;depth++) {
+      if (await scope.getByText(query,{exact:true}).count()===1 &&
+          await btn('Delete',scope).count()===1 && await btn('Cancel',scope).count()===1) {
+        found=true;break;
+      }
+      scope=scope.locator('..');
+    }
+    assert(found,'exact named delete confirmation scope');
+    await press(btn(confirm?'Delete':'Cancel',scope),confirm?'Confirm delete':'Cancel delete');
+    await unique(btn('Close'),'returned list');
+  }
+  async function inspect(label) {
+    await press(btn('Preferences'),'Preferences');
+    await press(page.getByRole('button',{name:/Browser-local collection snapshots/}),'snapshot screen');
+    const exported = page.getByRole('button',{name:'Download with media',exact:true,disabled:false});
+    const [download] = await Promise.all([page.waitForEvent('download'),press(exported,'portable download')]);
+    const bytes = await fs.readFile(await download.path());
+    assert(bytes.length>=48 && bytes.length<4*1024*1024);
+    const start=48+bytes.readUInt32BE(8);
+    assert(start<=bytes.length);
+    const manifest=JSON.parse(bytes.subarray(48,start));
+    const end=start+manifest.database.length;
+    assert(Number.isSafeInteger(end) && end>start && end<=bytes.length);
+    const file=path.join(dir,label+'.anki2');
+    await fs.writeFile(file,bytes.subarray(start,end),{flag:'wx'});
+    const snapshot=JSON.parse(execFileSync('python3',['-c',`
+import sqlite3,json,sys,base64,pathlib
+db=sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri()+"?mode=ro&immutable=1",uri=True)
+def reject(a,b): raise RuntimeError("unexpected collation comparison")
+db.create_collation("unicase",reject)
+db.execute("PRAGMA query_only=ON")
+def enc(v):
+    if isinstance(v, bytes): return {"bytes":base64.b64encode(v).decode()}
+    if isinstance(v,int): return {"int64":str(v)}
+    return v
+rows={}
+cur_deck=[]
+deck_ids=[row[0] for row in db.execute("SELECT id,name FROM decks NOT INDEXED") if row[1]==sys.argv[2]]
+assert len(deck_ids)==1 and isinstance(deck_ids[0],int)
+assert [row[1].lower() for row in db.execute("PRAGMA table_info(config)")]==["key","usn","mtime_secs","val"]
+for table in ("notes","cards","revlog","graves","notetypes","fields","templates","decks","deck_config","tags","config","col"):
+    result=[]
+    for row in db.execute("SELECT * FROM "+table+" NOT INDEXED"):
+        if table=="config" and row[0]=="savedFilters": continue
+        if table=="config" and row[0]=="curDeck":
+            # Existing deck-picker Browse selects the current deck, rewriting
+            # only this row's mtime when selecting the very same ID.
+            assert len(row)==4 and row[1]==-1 and isinstance(row[2],int) and isinstance(row[3],bytes)
+            assert row[3]==str(deck_ids[0]).encode("utf-8")
+            cur_deck.append(row[2])
+            result.append([enc(row[0]),enc(row[1]),enc(row[3])])
+        else:
+            result.append([enc(v) for v in row])
+    rows[table]=sorted(result,key=lambda r:json.dumps(r,sort_keys=True))
+saved=db.execute("SELECT val FROM config WHERE key='savedFilters'").fetchall()
+assert len(saved)<=1
+assert len(cur_deck)==1
+print(json.dumps({"rows":rows,"curDeckMtime":str(cur_deck[0]),"saved":json.loads(saved[0][0]) if saved else {}},sort_keys=True))
+db.close()
+`,file,deck],{encoding:'utf8',timeout:10000,maxBuffer:16*1024*1024}));
+    snapshot.mediaDigest=require('node:crypto').createHash('sha256').update(bytes.subarray(end)).digest('hex');
+    return snapshot;
+  }
+  function compareUnrelated(before,after,label) {
+    assert.deepEqual(after.rows,before.rows,label+' exact unrelated rows');
+    assert(BigInt(after.curDeckMtime)>=BigInt(before.curDeckMtime),label+' current deck mtime must not regress');
+    assert.equal(after.mediaDigest,before.mediaDigest,label+' media bytes');
+  }
+  try {
+    await openPage(true,'Default');
+    await seed();
+    const before=await inspect('before');
+    assert.deepEqual(before.saved,{});
+    await page.close();
+    await openPage(false,'Default');
+    await browse();
+    await openName(q1);
+    await press(btn('Cancel'),'Cancel blank name');
+    await readback({});
+    await save('Alpha','  '+q1+'  ');
+    await readback({Alpha:q1});
+    await save('Alpha',q2);
+    await unique(page.locator('flt-announcement-polite[aria-live="polite"]').filter({hasText:/^A saved search already has that name$/}),'duplicate rejected announcement');
+    await readback({Alpha:q1});
+    await save('alpha',q2);
+    await readback({Alpha:q1,alpha:q2});
+    await save('Renamed',q1);
+    await readback({Alpha:q1,Renamed:q1,alpha:q2});
+    await list();
+    const alpha=await entry('Alpha',q1);
+    const renamed=await entry('Renamed',q1);
+    const lower=await entry('alpha',q2);
+    assert((await alpha.boundingBox()).y<(await renamed.boundingBox()).y);
+    assert((await renamed.boundingBox()).y<(await lower.boundingBox()).y);
+    await press(btn('Apply query for editing',alpha),'Apply only');
+    await unique(row(one),'apply retains One');
+    await unique(row(two),'apply retains Two');
+    const search=await searchInput();
+    // Flutter's inactive semantics input can have an empty DOM value.
+    // Focus the actual editor before reading the production text.
+    await search.click();
+    const focusedSearch=search.and(page.locator(':focus'));
+    await unique(focusedSearch,'focused applied query');
+    await page.waitForFunction(expected=>document.activeElement.value===expected,q1+' ');
+    assert.equal(await focusedSearch.inputValue(),q1+' ');
+    await list();
+    await press(btn('Search with this query',await entry('alpha',q2)),'Submit');
+    await row(one).waitFor({state:'hidden'});
+    await unique(row(two),'submitted actual Two');
+    await listAfterSubmit();
+    await remove('Alpha',q1,false);
+    await entry('Alpha',q1);
+    await remove('Alpha',q1,true);
+    await entryLocator('Alpha',q1).waitFor({state:'hidden'});
+    await entry('Renamed',q1);
+    await entry('alpha',q2);
+    await closeList();
+    await press(btn('Back'),'return deck picker');
+    const after=await inspect('after');
+    assert.deepEqual(after.saved,{Renamed:q1,alpha:q2});
+    compareUnrelated(before,after,'named search operations');
+    await page.close();
+    await openPage(false,'Default');
+    await browse();
+    await list();
+    await entry('Renamed',q1);
+    await entry('alpha',q2);
+    await closeList();
+    await press(btn('Back'),'Back to decks');
+    const cold=await inspect('cold');
+    compareUnrelated(after,cold,'cold persistent physical snapshot');
+    assert.deepEqual(cold.saved,after.saved);
+    await page.close();
+    // A real page can disappear with an unconfirmed named Save. This is a
+    // disposal boundary, not a claim of invoking a callback on a dead page.
+    await openPage(false,'Default');
+    await browse();
+    await openName(q1);
+    await type('Search name','Stale unconfirmed');
+    await unique(page.getByRole('button',{name:'Save',exact:true,disabled:false}),'unconfirmed stale Save');
+    await page.close();
+    // Create the other real profile through the onboarding UI. No direct
+    // profile-store or database injection is used.
+    page=await context.newPage();
+    page.on('pageerror',error=>errors.push(error.stack||error.message));
+    await page.goto(baseUrl,{waitUntil:'networkidle'});
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    await unique(page.getByText('Active profile: Default',{exact:true}),'Default before control');
+    await press(btn('Profiles'),'Profiles');
+    await press(page.getByRole('button',{name:/Add profile/}),'Add profile');
+    await page.getByLabel('Profile name').fill(control);
+    await press(btn('Add'),'Add control profile');
+    await press(btn('Close'),'Close profile dialog');
+    await page.close();
+    await openPage(false,control);
+    await seed();
+    await browse();
+    await list();
+    await unique(page.getByText('No saved searches',{exact:true}),'independent empty control');
+    await closeList();
+    await save('Control',q2);
+    await readback({Control:q2});
+    await press(btn('Back'),'Back control');
+    const other=await inspect('control');
+    assert.deepEqual(other.saved,{Control:q2});
+    await page.close();
+    await openPage(false,'Default');
+    await browse();
+    await list();
+    await entry('Renamed',q1);
+    await entry('alpha',q2);
+    await closeList();
+    await press(btn('Back'),'Back original');
+    const final=await inspect('final');
+    compareUnrelated(cold,final,'other profile cannot mutate original');
+    assert.deepEqual(final.saved,after.saved);
+    assert.deepEqual(errors,[],'A11 page errors');
+    console.log('A11-05 actual Web named searches and IndexedDB cold profile persistence passed');
+  } catch (error) {
+    // Diagnostic only: preserve the original failure and actual semantics
+    // before the isolated page/context is disposed.
+    if (page && !page.isClosed()) {
+      try {
+        console.error('A11-05 isolated semantics diagnostic', JSON.stringify(
+          await page.locator('flt-semantics[role]').evaluateAll(nodes => nodes.map(node => ({
+            role: node.getAttribute('role'),
+            label: node.getAttribute('aria-label'),
+            disabled: node.getAttribute('aria-disabled'),
+            text: node.textContent,
+          }))),
+        ));
+      } catch (diagnosticError) {
+        console.error('A11-05 semantics diagnostic unavailable', String(diagnosticError));
+      }
+    }
+    throw error;
+  } finally {
+    await context.close();
+    await fs.rm(dir,{recursive:true,force:true});
   }
 }
 

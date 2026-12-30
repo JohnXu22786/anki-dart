@@ -1330,6 +1330,291 @@ void main() {
     expect(controller.queries, ['is:due']);
   });
 
+  for (final narrow in [true, false]) {
+    testWidgets(
+      'saved-search actions stay reachable with ${narrow ? 'narrow' : 'wide'} dialog constraints',
+      (tester) async {
+        final viewport = narrow ? const Size(260, 640) : const Size(1000, 800);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = viewport;
+        tester.view.viewInsets = FakeViewPadding(bottom: narrow ? 160 : 0);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetViewInsets);
+        final semantics = tester.ensureSemantics();
+        try {
+          const name = '收藏夹 • étude très longue — 保存的检索名称';
+          const query =
+              'tag:非常长的标签 tag:biology tag:extraordinarily_long_review_marker';
+          const original = BrowserSavedSearch(name: name, query: query);
+          const control = BrowserSavedSearch(
+            name: 'Unrelated',
+            query: 'tag:other',
+          );
+          final controller = _Controller(_sample())
+            ..savedSearches = [original, control];
+          await tester.pumpWidget(
+            _app(
+              controller,
+              viewport,
+              textScaler: TextScaler.linear(1.6),
+              viewInsets: EdgeInsets.only(bottom: narrow ? 160 : 0),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          Finder key(String value) => find.byKey(ValueKey(value));
+          Finder action(String operation) =>
+              key('browser-saved-search-$operation-$name');
+          final row = key('browser-saved-search-$name');
+          final dialog = find.byType(AlertDialog);
+          Finder dialogText(String text) =>
+              find.descendant(of: dialog, matching: find.text(text));
+
+          Future<void> press(Finder finder) async {
+            expect(finder, findsOneWidget);
+            await tester.ensureVisible(finder);
+            await tester.pumpAndSettle();
+            expect(finder.hitTestable(), findsOneWidget);
+            await tester.tap(finder);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          }
+
+          Future<void> openList() async {
+            await press(key('browser-saved-searches'));
+            expect(row, findsOneWidget);
+            expect(
+              find.descendant(of: row, matching: find.text(name)),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(of: row, matching: find.text(query)),
+              findsOneWidget,
+            );
+          }
+
+          await openList();
+          if (narrow) {
+            expect(tester.getSize(row).width, lessThanOrEqualTo(152));
+            for (final text in [name, query]) {
+              final label = find.descendant(of: row, matching: find.text(text));
+              expect(tester.getSemantics(label).getSemanticsData().label, text);
+            }
+          } else {
+            expect(tester.widget(row), isA<ListTile>());
+            expect(tester.getSize(row).width, greaterThanOrEqualTo(360));
+          }
+          for (final operation in ['submit', 'apply', 'delete']) {
+            final finder = action(operation);
+            await tester.ensureVisible(finder);
+            await tester.pumpAndSettle();
+            expect(finder.hitTestable(), findsOneWidget);
+            expect(tester.getSize(finder).width, greaterThanOrEqualTo(48));
+            expect(tester.getSize(finder).height, greaterThanOrEqualTo(48));
+            final button = tester.widget<IconButton>(finder);
+            expect(button.tooltip, isNotEmpty);
+            expect(button.onPressed, isNotNull);
+          }
+          if (narrow) {
+            // At the measured width the third full-size target must wrap.
+            expect(
+              tester.getTopLeft(action('delete')).dy,
+              greaterThan(tester.getTopLeft(action('submit')).dy),
+            );
+          }
+          await press(action('apply'));
+          expect(dialog, findsNothing);
+          expect(controller.queries, isEmpty);
+          final search = key('browser-search');
+          expect(tester.widget<TextField>(search).controller!.text, '$query ');
+
+          await openList();
+          await press(action('submit'));
+          expect(dialog, findsNothing);
+          expect(controller.queries, [query]);
+
+          await openList();
+          await press(action('delete'));
+          expect(dialogText(name), findsOneWidget);
+          expect(dialogText(query), findsOneWidget);
+          await press(dialogText('Cancel'));
+          expect(controller.savedSearches, [original, control]);
+          expect(row, findsOneWidget);
+          await press(action('delete'));
+          await press(key('browser-saved-search-delete-confirm'));
+          expect(controller.savedSearches, [control]);
+          expect(row, findsNothing);
+          expect(key('browser-saved-search-${control.name}'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+  }
+
+  testWidgets('narrow saved-search recovery keeps the exact row read-only', (
+    tester,
+  ) async {
+    const viewport = Size(260, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = viewport;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    final semantics = tester.ensureSemantics();
+    try {
+      const name = '未确认的长名称 • sauvegarde longue';
+      const query =
+          'tag:很长的标签 tag:biology tag:extraordinarily_long_review_marker';
+      const entry = BrowserSavedSearch(name: name, query: query);
+      const controls = [
+        BrowserSavedSearch(name: 'A', query: 'tag:control_a'),
+        BrowserSavedSearch(name: 'B', query: 'tag:control_b'),
+        BrowserSavedSearch(name: 'C', query: 'tag:control_c'),
+        BrowserSavedSearch(name: 'D', query: 'tag:control_d'),
+      ];
+      final controller = _UnconfirmedSavedSearchController(_sample())
+        ..savedSearches = List.of(controls);
+      final expected = [...controls, entry];
+      await tester.pumpWidget(
+        _app(
+          controller,
+          viewport,
+          textScaler: const TextScaler.linear(1.6),
+          viewInsets: const EdgeInsets.only(bottom: 160),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder key(String value) => find.byKey(ValueKey(value));
+      final dialog = find.byType(AlertDialog);
+      Finder dialogText(String text) =>
+          find.descendant(of: dialog, matching: find.text(text));
+      Future<void> press(Finder finder) async {
+        expect(finder, findsOneWidget);
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        expect(finder.hitTestable(), findsOneWidget);
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      await tester.enterText(key('browser-search'), query);
+      await press(key('browser-save-search'));
+      await tester.enterText(key('browser-saved-search-name'), name);
+      await tester.pump();
+      await press(key('browser-saved-search-confirm'));
+      expect(controller.savedSearches, expected);
+      expect(controller.addCalls, 1);
+      expect(dialog, findsNothing);
+
+      await press(key('browser-save-search'));
+      expect(key('browser-saved-search-name'), findsNothing);
+      expect(controller.addCalls, 1);
+
+      await press(key('browser-saved-searches'));
+      final row = key('browser-saved-search-$name');
+      expect(row, findsOneWidget);
+      expect(tester.getSize(row).width, lessThanOrEqualTo(152));
+      for (final text in [name, query]) {
+        final label = find.descendant(of: row, matching: find.text(text));
+        await tester.ensureVisible(label);
+        await tester.pumpAndSettle();
+        expect(tester.getSemantics(label).getSemanticsData().label, text);
+      }
+      final deletion = key('browser-saved-search-delete-$name');
+      await tester.ensureVisible(deletion);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(deletion).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(deletion).height, greaterThanOrEqualTo(48));
+      final scroll = find.descendant(
+        of: dialog,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
+      );
+      expect(scroll, findsOneWidget);
+      bool fullyVisible = false;
+      for (var step = 0; step < 32; step++) {
+        final target = tester.getRect(deletion);
+        final viewportBounds = tester.getRect(scroll);
+        final position = tester.state<ScrollableState>(scroll).position;
+        final visible = target.intersect(viewportBounds);
+        debugPrint(
+          'A11 recovery step=$step target=$target viewport=$viewportBounds '
+          'offset=${position.pixels} min=${position.minScrollExtent} '
+          'max=${position.maxScrollExtent}',
+        );
+        // Only numerical roundoff is tolerated; the actual target remains
+        // 48×48. Never equate a built but clipped row with a visible control.
+        if (visible.width + 1e-6 >= 48 && visible.height + 1e-6 >= 48) {
+          fullyVisible = true;
+          break;
+        }
+        expect(
+          viewportBounds.height,
+          greaterThanOrEqualTo(48),
+          reason: 'recovery viewport must fit an entire action target',
+        );
+        final forward = target.center.dy > viewportBounds.center.dy;
+        final before = position.pixels;
+        expect(
+          forward
+              ? before < position.maxScrollExtent
+              : before > position.minScrollExtent,
+          isTrue,
+          reason:
+              'disabled action remains clipped at the actual scroll boundary',
+        );
+        final distance = (viewportBounds.height * .6)
+            .clamp(32.0, 80.0)
+            .toDouble();
+        await tester.timedDragFrom(
+          viewportBounds.center,
+          Offset(0, forward ? -distance : distance),
+          const Duration(milliseconds: 400),
+        );
+        await tester.pumpAndSettle();
+        final after = tester.state<ScrollableState>(scroll).position.pixels;
+        expect(
+          forward ? after > before : after < before,
+          isTrue,
+          reason: 'recovery content did not scroll toward the exact action',
+        );
+      }
+      expect(
+        fullyVisible,
+        isTrue,
+        reason: 'disabled action must be fully visible',
+      );
+      expect(tester.widget<IconButton>(deletion).onPressed, isNull);
+      final disabled = tester.getSemantics(deletion).getSemanticsData();
+      expect(disabled.flagsCollection.isEnabled, Tristate.isFalse);
+      expect(disabled.hasAction(SemanticsAction.tap), isFalse);
+      // A disabled IconButton need not itself be a hit-test target. Send a
+      // real pointer to its fully visible center and require no mutation.
+      await tester.tapAt(tester.getCenter(deletion));
+      await tester.pumpAndSettle();
+      expect(key('browser-saved-search-delete-confirm'), findsNothing);
+      expect(controller.savedSearches, expected);
+      expect(key('browser-saved-search-apply-$name'), findsNothing);
+      expect(key('browser-saved-search-submit-$name'), findsNothing);
+      await press(dialogText('Close'));
+      await press(key('browser-saved-searches'));
+      expect(tester.widget<IconButton>(deletion).onPressed, isNotNull);
+      expect(controller.addCalls, 1);
+      expect(controller.savedSearches, expected);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   testWidgets('history flattens LF without changing a literal backslash n', (
     tester,
   ) async {
@@ -1847,6 +2132,102 @@ void main() {
       const BrowserSavedSearch(name: 'Biology', query: 'tag:biology'),
     ]);
   });
+
+  testWidgets(
+    'saved-search toolbar stays disabled during a held confirmed write',
+    (tester) async {
+      final controller = _HeldSavedSearchController(_sample());
+      await tester.pumpWidget(_app(controller, const Size(1000, 800)));
+      await tester.pumpAndSettle();
+      final search = find.byKey(const ValueKey('browser-search'));
+      final save = find.byKey(const ValueKey('browser-save-search'));
+      final list = find.byKey(const ValueKey('browser-saved-searches'));
+      final name = find.byKey(const ValueKey('browser-saved-search-name'));
+      final confirm = find.byKey(
+        const ValueKey('browser-saved-search-confirm'),
+      );
+      await tester.enterText(search, 'tag:biology');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      await tester.enterText(name, 'Biology');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(name, findsNothing);
+      expect(controller.addCalls, 1);
+      expect(controller.savedSearches, isEmpty);
+      expect(tester.widget<IconButton>(save).onPressed, isNull);
+      expect(tester.widget<IconButton>(list).onPressed, isNull);
+      await tester.tap(save);
+      await tester.tap(list);
+      await tester.pumpAndSettle();
+      expect(controller.addCalls, 1);
+      expect(find.byType(AlertDialog), findsNothing);
+      controller.release.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(save).onPressed, isNotNull);
+      expect(tester.widget<IconButton>(list).onPressed, isNotNull);
+      await tester.tap(list);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Biology'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('tag:biology'),
+        ),
+        findsOneWidget,
+      );
+      expect(controller.addCalls, 1);
+    },
+  );
+
+  testWidgets(
+    'held saved-search receipt cannot dispatch into replacement controller',
+    (tester) async {
+      final old = _HeldSavedSearchController(_sample());
+      final replacement = _Controller(_sample());
+      await tester.pumpWidget(_app(old, const Size(1000, 800)));
+      await tester.pumpAndSettle();
+      final save = find.byKey(const ValueKey('browser-save-search'));
+      final list = find.byKey(const ValueKey('browser-saved-searches'));
+      await tester.enterText(
+        find.byKey(const ValueKey('browser-search')),
+        'tag:old',
+      );
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('browser-saved-search-name')),
+        'Old',
+      );
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const ValueKey('browser-saved-search-confirm')),
+      );
+      await tester.pumpAndSettle();
+      expect(old.addCalls, 1);
+      await tester.pumpWidget(_app(replacement, const Size(1000, 800)));
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(save).onPressed, isNull);
+      expect(tester.widget<IconButton>(list).onPressed, isNull);
+      expect(replacement.savedSearches, isEmpty);
+      old.release.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(list).onPressed, isNotNull);
+      await tester.tap(list);
+      await tester.pumpAndSettle();
+      expect(find.text('No saved searches'), findsOneWidget);
+      expect(replacement.savedSearches, isEmpty);
+      expect(old.addCalls, 1);
+    },
+  );
 
   testWidgets('search exposes searching, empty, and failure states', (
     tester,
@@ -3333,6 +3714,37 @@ class _Controller
     PreviewerFlag flag,
   ) async {
     flaggedRows.addAll(rows.map((row) => (row, flag)));
+  }
+}
+
+final class _UnconfirmedSavedSearchController extends _Controller {
+  _UnconfirmedSavedSearchController(super.snapshot);
+
+  int addCalls = 0;
+
+  @override
+  Future<(bool, List<BrowserSavedSearch>)> addSavedSearch(
+    BrowserSavedSearch savedSearch,
+  ) async {
+    addCalls++;
+    await super.addSavedSearch(savedSearch);
+    throw const BrowserSavedSearchPersistenceUnconfirmed();
+  }
+}
+
+final class _HeldSavedSearchController extends _Controller {
+  _HeldSavedSearchController(super.snapshot);
+
+  final release = Completer<void>();
+  int addCalls = 0;
+
+  @override
+  Future<(bool, List<BrowserSavedSearch>)> addSavedSearch(
+    BrowserSavedSearch savedSearch,
+  ) async {
+    addCalls++;
+    await release.future;
+    return super.addSavedSearch(savedSearch);
   }
 }
 

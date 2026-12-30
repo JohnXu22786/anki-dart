@@ -394,8 +394,9 @@ List<String> _rows(CardBrowserSnapshot snapshot) {
 Future<void> _until(
   WidgetTester tester,
   String stage,
-  bool Function() ready,
-) async {
+  bool Function() ready, {
+  String Function()? diagnostics,
+}) async {
   for (var frame = 0; frame < 480 && !ready(); frame++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 25)),
@@ -404,7 +405,12 @@ Future<void> _until(
     final error = tester.takeException();
     if (error != null) throw error;
   }
-  expect(ready(), isTrue, reason: stage);
+  final settled = ready();
+  expect(
+    settled,
+    isTrue,
+    reason: settled ? stage : '$stage: ${diagnostics?.call() ?? ""}',
+  );
 }
 
 Future<T> _real<T>(
@@ -638,10 +644,18 @@ void main() {
             'restore cards mode',
             () => controller.updateMode(BrowserColumnMode.cards),
           );
-          await _real(
-            tester,
-            'warm exact result',
-            () => controller.search('cid:${cards.first}'),
+          // The initial real loaded row must differ from the first submitted
+          // search. A stale frame cannot accidentally satisfy the new result.
+          _ids(
+            _rows(
+              await _real(
+                tester,
+                'warm different exact result',
+                () => controller.search('cid:${cards[1]}'),
+              ),
+            ),
+            [cards[1]],
+            'initial different exact result',
           );
           await tester.pumpWidget(
             MaterialApp(
@@ -651,26 +665,115 @@ void main() {
               home: CardBrowserScreen(controller: controller),
             ),
           );
+          final strings = AppLocalizationsEn();
           final field = find.byKey(const ValueKey('browser-search'));
           final row = find.byKey(ValueKey('browser-row-${cards.first}'));
+          final recovered = find.byKey(ValueKey('browser-row-${cards[1]}'));
           final retry = find.byKey(const ValueKey('browser-search-retry'));
+          final progress = find.byKey(
+            const ValueKey('browser-search-progress'),
+          );
+          final layout = find.byWidgetPredicate(
+            (w) =>
+                w.key == const ValueKey('browser-layout-wide') ||
+                w.key == const ValueKey('browser-layout-narrow'),
+          );
+          final searchArrow = find.descendant(
+            of: field,
+            matching: find.byTooltip(strings.search),
+          );
+          bool idle() => progress.evaluate().isEmpty;
+          String diagnostics([Finder? target]) {
+            final widgets = field.evaluate();
+            final input = widgets.length == 1
+                ? tester.widget<TextField>(field)
+                : null;
+            final rows = tester.allWidgets
+                .where(
+                  (w) =>
+                      w.key is ValueKey<String> &&
+                      (w.key! as ValueKey<String>).value.startsWith(
+                        'browser-row-',
+                      ),
+                )
+                .map((w) => (w.key! as ValueKey<String>).value)
+                .toList();
+            final rect = target != null && target.evaluate().length == 1
+                ? tester.getRect(target)
+                : null;
+            return 'query=${input?.controller?.text} focus=${input?.focusNode?.hasFocus} '
+                'selection=${input?.controller?.selection} progress=${progress.evaluate().length} '
+                'retry=${retry.evaluate().length} layout=${layout.evaluate().length} '
+                'emptyCards=${find.text(strings.browserNoCards).evaluate().length} '
+                'emptyNotes=${find.text(strings.browserNoNotes).evaluate().length} '
+                'rows=$rows targetRect=$rect targetHit=${target?.hitTestable().evaluate().length} '
+                'view=${tester.view.physicalSize}/${tester.view.devicePixelRatio}';
+          }
+
+          Future<void> exactVisible(
+            String stage,
+            Finder target,
+            Finder old,
+          ) async {
+            bool exact() =>
+                idle() &&
+                retry.evaluate().isEmpty &&
+                layout.evaluate().length == 1 &&
+                target.evaluate().length == 1 &&
+                old.evaluate().isEmpty;
+            await _until(
+              tester,
+              stage,
+              exact,
+              diagnostics: () => diagnostics(target),
+            );
+            // Only scroll a uniquely rendered target if clipping actually
+            // prevents the hit test. Do not find or manufacture missing rows.
+            if (target.hitTestable().evaluate().isEmpty) {
+              await tester.ensureVisible(target);
+              await tester.pump();
+            }
+            expect(exact(), isTrue, reason: diagnostics(target));
+            expect(
+              target.hitTestable(),
+              findsOneWidget,
+              reason: diagnostics(target),
+            );
+          }
+
           Future<void> submit(String text) async {
             await _until(
               tester,
-              'search input',
-              () => field.evaluate().length == 1,
+              'idle search input',
+              () => idle() && field.hitTestable().evaluate().length == 1,
+              diagnostics: diagnostics,
+            );
+            await tester.tap(field.hitTestable());
+            await _until(
+              tester,
+              'actual search focus',
+              () => tester.widget<TextField>(field).focusNode!.hasFocus,
+              diagnostics: diagnostics,
             );
             await tester.enterText(field, text);
-            await tester.testTextInput.receiveAction(TextInputAction.search);
+            expect(tester.widget<TextField>(field).controller!.text, text);
+            await _until(
+              tester,
+              'visible search arrow',
+              () => searchArrow.hitTestable().evaluate().length == 1,
+              diagnostics: diagnostics,
+            );
+            await tester.tap(searchArrow.hitTestable());
             await tester.pump();
           }
 
-          await submit('cid:${cards.first}');
-          await _until(
-            tester,
-            'exact first row',
-            () => row.hitTestable().evaluate().length == 1,
+          await exactVisible(
+            'actual initial distinct loaded row',
+            recovered,
+            row,
           );
+          await submit('cid:${cards.first}');
+          await exactVisible('exact first row', row, recovered);
           final uiBefore = await _real(tester, 'UI warm raw12', f.live);
           await tester.longPress(row.hitTestable());
           await tester.pump();
@@ -683,7 +786,8 @@ void main() {
           await _until(
             tester,
             'invalid real UI',
-            () => retry.evaluate().length == 1,
+            () => idle() && retry.hitTestable().evaluate().length == 1,
+            diagnostics: diagnostics,
           );
           expect(row, findsNothing);
           expect(
@@ -693,12 +797,7 @@ void main() {
           expect(bulk, findsNothing);
           expect(edit, findsNothing);
           await submit('cid:${cards[1]}');
-          final recovered = find.byKey(ValueKey('browser-row-${cards[1]}'));
-          await _until(
-            tester,
-            'valid retry real UI',
-            () => recovered.hitTestable().evaluate().length == 1,
-          );
+          await exactVisible('valid retry real UI', recovered, row);
           expect(
             tester.widget<Semantics>(recovered).properties.selected,
             isFalse,

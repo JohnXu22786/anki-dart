@@ -3493,6 +3493,8 @@ final class _SortNativeFixture {
   final ProfileId profile;
   final bool diagnose;
   List<String> diagnosticPaths = [];
+  ({int service, int method, Int64? rowId, CoreBackendException error})?
+  lastServiceFailure;
   String stage = 'initial';
   void mark(String value) {
     stage = value;
@@ -3586,12 +3588,34 @@ final class _SortMutationDiagnosticTransport implements CoreBackendTransport {
     bool allowConcurrent = false,
   }) => _observe(
     'service=$serviceId method=$methodId',
-    () => delegate.runServiceMethod(
-      serviceId,
-      methodId,
-      protobufRequest,
-      allowConcurrent: allowConcurrent,
-    ),
+    () async {
+      try {
+        return await delegate.runServiceMethod(
+          serviceId,
+          methodId,
+          protobufRequest,
+          allowConcurrent: allowConcurrent,
+        );
+      } on CoreBackendException catch (error) {
+        Int64? rowId;
+        if (serviceId == 29 && methodId == 7) {
+          try {
+            // Only the synthetic BrowserRowForId identity, never request
+            // bytes or user content, is retained for the exact assertion.
+            rowId = sort_generic.Int64.fromBuffer(protobufRequest).val;
+          } on Object {
+            // Preserve the original Native exception if decoding fails.
+          }
+        }
+        fixture.lastServiceFailure = (
+          service: serviceId,
+          method: methodId,
+          rowId: rowId,
+          error: error,
+        );
+        rethrow;
+      }
+    },
   );
 
   @override
@@ -4192,14 +4216,21 @@ Future<List<Int64>> _sortExactBrowserOrder(
   required bool cardsMode,
   required bool reverse,
   List<Int64>? actual,
+  Int64? excludedOrphan,
 }) async {
+  if (excludedOrphan != null) {
+    expect(actual, isNotNull, reason: 'only valid browser display is filtered');
+  }
   final sql = cardsMode
       ? 'SELECT CAST(c.id AS TEXT),typeof(n.sfld)||\':\'||hex(CAST(n.sfld AS BLOB)) FROM cards c JOIN notes n ON c.nid=n.id '
       : 'SELECT CAST(n.id AS TEXT),typeof(n.sfld)||\':\'||hex(CAST(n.sfld AS BLOB)) FROM notes n ';
   final rows = await _sortQuery(
     backend,
-    '$sql WHERE n.mid=CAST(? AS INTEGER) ORDER BY n.sfld COLLATE NOCASE ${reverse ? 'DESC' : 'ASC'}${cardsMode ? ', c.ord ${reverse ? 'DESC' : 'ASC'}' : ''}',
-    [mid.toString()],
+    '$sql WHERE n.mid=CAST(? AS INTEGER) '
+    '${excludedOrphan == null ? '' : 'AND n.id<>CAST(? AS INTEGER) '}'
+    'ORDER BY n.sfld COLLATE NOCASE ${reverse ? 'DESC' : 'ASC'}'
+    '${cardsMode ? ', c.ord ${reverse ? 'DESC' : 'ASC'}' : ''}',
+    [mid.toString(), if (excludedOrphan != null) excludedOrphan.toString()],
   );
   final map = {
     for (final row in rows) Int64.parseInt(row[0] as String): row[1] as String,
@@ -4218,6 +4249,106 @@ Future<List<Int64>> _sortExactBrowserOrder(
   // Equal sort values need not have a fixed row-ID tie ordering.
   expect(ids.map((id) => map[id]), rows.map((row) => row[1]));
   return ids;
+}
+
+// Pinned browser_table.rs rejects a real note with no cards in Note Mode.
+// Confirm the exact observed failure at the real BrowserRowForId RPC, not a
+// generic status. Any other failure remains red and must be investigated.
+Future<void> _sortExpectOrphanBrowserFailure(
+  _SortNativeFixture fixture,
+  Int64 orphan,
+  Future<Object?> Function() read,
+) async {
+  fixture.lastServiceFailure = null;
+  CoreBackendException? failure;
+  try {
+    await read();
+  } on CoreBackendException catch (error) {
+    failure = error;
+  }
+  expect(failure, isNotNull, reason: 'the orphan cannot supply a browser row');
+  final actual = failure!;
+  final recorded = fixture.lastServiceFailure;
+  expect(recorded, isNotNull);
+  final rpc = recorded!;
+  expect(rpc.service, 29);
+  expect(rpc.method, 7);
+  expect(rpc.rowId, orphan);
+  expect(identical(rpc.error, actual), isTrue);
+  expect(actual.status, 2);
+  final detail = BackendError.fromBuffer(actual.bytes);
+  expect(detail.kind, BackendError_Kind.INVALID_INPUT);
+  expect(
+    detail.message,
+    'Please use the Check Database action, then try again.',
+  );
+}
+
+// The real Core mode setter is a no-undo config write (and its legitimate
+// collection modification stamp). No other physical row may differ. A
+// failed mode switch restores cards mode, not the original config metadata.
+void _sortExpectBrowserModeOnly(
+  _TemplateRaw before,
+  _TemplateRaw after, {
+  required bool notesMode,
+  required int startMillis,
+  required int endMillis,
+}) {
+  const modeKey = 'browserTableShowNotesMode';
+  final key = _templateText(modeKey);
+  for (final (table, _) in _templateRawTables) {
+    if (table == 'config') {
+      final oldRows = before[table]!;
+      final newRows = after[table]!;
+      final oldMode = oldRows.where(
+        (row) => _templateRawColumn(row, 'key') == key,
+      ).toList();
+      final newMode = newRows.singleWhere(
+        (row) => _templateRawColumn(row, 'key') == key,
+      );
+      expect(oldMode.length, lessThanOrEqualTo(1));
+      expect(
+        newRows.where((row) => !identical(row, newMode)).toList(),
+        oldRows.where((row) => _templateRawColumn(row, 'key') != key).toList(),
+      );
+      expect(
+        newMode.keys,
+        unorderedEquals(['KEY', 'usn', 'mtime_secs', 'val']),
+      );
+      expect(
+        newMode['val'],
+        _templateBlob(utf8.encode(notesMode.toString())),
+      );
+      expect(newMode['usn'], _templateInteger(-1));
+      final time = int.parse(_sortDecode(newMode['mtime_secs']!, 'integer'));
+      if (oldMode.isEmpty ||
+          oldMode.single.entries.any((e) => newMode[e.key] != e.value)) {
+        expect(time, inInclusiveRange(startMillis ~/ 1000, endMillis ~/ 1000));
+      }
+    } else if (table == 'col') {
+      final old = before[table]!.single;
+      final saved = after[table]!.single;
+      expect(
+        _templateWithout(saved, {'mod'}),
+        _templateWithout(old, {'mod'}),
+      );
+      final oldMod = int.parse(_sortDecode(old['mod']!, 'integer'));
+      final newMod = int.parse(_sortDecode(saved['mod']!, 'integer'));
+      expect(newMod, greaterThanOrEqualTo(oldMod));
+      if (newMod != oldMod) {
+        expect(newMod, inInclusiveRange(startMillis, endMillis));
+      }
+    } else {
+      expect(after[table], before[table], reason: table);
+    }
+  }
+}
+
+Future<bool> _sortCoreNotesMode(_SortNativeFixture fixture) async {
+  final config = jsonDecode(
+    utf8.decode((await fixture.services.getAllConfig()).json),
+  ) as Map;
+  return config['browserTableShowNotesMode'] == true;
 }
 
 Future<({Object error, StackTrace stack})?> _sortCleanupFixture(
@@ -4566,12 +4697,87 @@ Future<void> _sortNativeMutationCharacterization() async {
     // browserTableShowNotesMode config. Do not mix those writes into the
     // preceding sort-only raw12/Undo/Redo/cold evidence.
     final browser = CollectionCardBrowserController(f.runtime);
+    final beforeBrowser = await f.raw();
+    final browserUpdates = f.observed.notetypeUpdateCalls;
+    final browserStart = DateTime.now().millisecondsSinceEpoch;
+    final orphanId = Int64(orphan);
+    expect(await _sortCoreNotesMode(f), isFalse);
+
+    // Keep the actual unfiltered entry point. The previous formal Linux App
+    // and Windows Native runs reached this exact RPC after both complete
+    // sort/Undo/Redo/cold paths and failed because this note has no cards.
+    f.mark('browser unfiltered notes mode: actual orphan failure');
+    await _sortExpectOrphanBrowserFailure(
+      f,
+      orphanId,
+      () => browser.updateMode(BrowserColumnMode.notes),
+    );
+    expect(await _sortCoreNotesMode(f), isFalse);
+    expect(f.observed.notetypeUpdateCalls, browserUpdates);
+    final afterFailedMode = await f.raw();
+    _sortExpectBrowserModeOnly(
+      beforeBrowser,
+      afterFailedMode,
+      notesMode: false,
+      startMillis: browserStart,
+      endMillis: DateTime.now().millisecondsSinceEpoch,
+    );
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    expect((await f.services.cardsOfNote(orphanId)).cids, isEmpty);
+    await f.runtime.withCoreCollection((backend, _) async {
+      final complete = await _sortExactBrowserOrder(
+        backend,
+        basic,
+        cardsMode: false,
+        reverse: false,
+      );
+      expect(complete, containsAll([Int64(wideNote), orphanId]));
+    }, exclusive: true);
+
+    // Recovery begins with a real valid cards query in the restored mode,
+    // excluding only the single known unrenderable note by its exact wide ID.
+    // This changes the browser query, never the underlying note collection.
+    final validBasicQuery = 'mid:$basic -nid:$orphanId';
+    final validCards = await browser.search(validBasicQuery);
+    expect(validCards.mode, BrowserColumnMode.cards);
+    expect(
+      validCards.rows.map((row) => row.id.bigValue),
+      contains(BigInt.parse(Int64(wideCard).toString())),
+    );
+    final validNotes = await browser.updateMode(BrowserColumnMode.notes);
+    expect(validNotes.mode, BrowserColumnMode.notes);
+    expect(await _sortCoreNotesMode(f), isTrue);
+    expect(
+      validNotes.rows.map((row) => row.id.bigValue),
+      contains(BigInt.parse(Int64(wideNote).toString())),
+    );
+    expect(
+      validNotes.rows.map((row) => row.id.bigValue),
+      isNot(contains(BigInt.parse(orphanId.toString()))),
+    );
+
+    // Actual notes mode and active columns are now installed by the real
+    // controller, so the same orphan must fail an independent direct row read.
+    f.mark('browser direct orphan row failure in actual notes mode');
+    final beforeOrphanRow = await f.raw();
+    final beforeOrphanUndo = await f.services.getUndoStatus();
+    await _sortExpectOrphanBrowserFailure(
+      f,
+      orphanId,
+      () => f.services.browserRowForId(orphanId),
+    );
+    expect(await f.raw(), beforeOrphanRow);
+    expect(await f.services.getUndoStatus(), beforeOrphanUndo);
+    expect(f.observed.notetypeUpdateCalls, browserUpdates);
+    expect(await _sortCoreNotesMode(f), isTrue);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+
     for (final mode in [BrowserColumnMode.notes, BrowserColumnMode.cards]) {
-      f.mark('browser updateMode=${mode.name}, current query');
+      f.mark('browser updateMode=${mode.name}, valid current query');
       await browser.updateMode(mode);
       for (final mid in [basic, cloze]) {
         f.mark('browser search mode=${mode.name} mid=$mid');
-        await browser.search('mid:$mid');
+        await browser.search(mid == basic ? validBasicQuery : 'mid:$mid');
         for (final reverse in [false, true]) {
           f.mark('browser sort mode=${mode.name} mid=$mid reverse=$reverse');
           final view = await browser.updateSort(
@@ -4589,6 +4795,7 @@ Future<void> _sortNativeMutationCharacterization() async {
               cardsMode: mode == BrowserColumnMode.cards,
               reverse: reverse,
               actual: actual,
+              excludedOrphan: mid == basic ? orphanId : null,
             ),
             exclusive: true,
           );
@@ -4598,12 +4805,31 @@ Future<void> _sortNativeMutationCharacterization() async {
               contains(
                 mode == BrowserColumnMode.cards
                     ? Int64(wideCard)
-                    : Int64(orphan),
+                    : Int64(wideNote),
               ),
             );
+            if (mode == BrowserColumnMode.notes) {
+              expect(actual, isNot(contains(orphanId)));
+            }
             expect(
               view.rows.any(
                 (row) => row.cells['noteFld']?.contains('Aardvark') ?? false,
+              ),
+              isTrue,
+            );
+            final wide = BigInt.parse(
+              (mode == BrowserColumnMode.cards ? wideCard : wideNote).toString(),
+            );
+            expect(
+              view.rows
+                  .singleWhere((row) => row.id.bigValue == wide)
+                  .cells['noteFld'],
+              contains('Aardvark'),
+            );
+          } else {
+            expect(
+              view.rows.any(
+                (row) => row.cells['noteFld']?.contains('Xylophone') ?? false,
               ),
               isTrue,
             );
@@ -4611,7 +4837,34 @@ Future<void> _sortNativeMutationCharacterization() async {
         }
       }
     }
+    // The filtered display never removed the orphan, changed any note or
+    // card, or issued another type mutation. Complete direct note search still
+    // includes it with its derived sort value and exact physical raw row.
+    expect(f.observed.notetypeUpdateCalls, browserUpdates);
+    expect((await f.services.cardsOfNote(orphanId)).cids, isEmpty);
+    await f.runtime.withCoreCollection((backend, _) async {
+      for (final reverse in [false, true]) {
+        final complete = await _sortExactBrowserOrder(
+          backend,
+          basic,
+          cardsMode: false,
+          reverse: reverse,
+        );
+        expect(complete, containsAll([Int64(wideNote), orphanId]));
+      }
+    }, exclusive: true);
+    expect(await _sortCoreNotesMode(f), isFalse);
+    final afterBrowser = await f.raw();
+    _sortExpectBrowserModeOnly(
+      beforeBrowser,
+      afterBrowser,
+      notesMode: false,
+      startMillis: browserStart,
+      endMillis: DateTime.now().millisecondsSinceEpoch,
+    );
     expect(_templateMedia(f.mediaPath), mediaBefore);
+    expect(await _templateClosedRaw(other.path), otherRaw);
+    expect(_templateMedia(other.mediaPath), otherMedia);
     f.mark('browser-checks-complete');
   } on Object catch (error, stack) {
     primary = error;

@@ -42,6 +42,32 @@ final class DirectoryCollectionMediaStorage implements CollectionMediaStorage {
   }
 }
 
+/// Verifies the native connection really uses the specified physical main
+/// file. A memory DB, URI alias, unavailable file or virtual/cache wrapper
+/// must not authorize a positive cold Custom Study receipt.
+bool verifyNativeCustomStudyPhysicalFile(
+  CommonDatabase database,
+  String location,
+) {
+  if (database is! Database || location.isEmpty || location == ':memory:')
+    return false;
+  try {
+    final main = database
+        .select('PRAGMA database_list')
+        .where((row) => row['name'] == 'main')
+        .toList();
+    if (main.length != 1 || main.single['file'] is! String) return false;
+    final actual = main.single['file'] as String;
+    if (actual.isEmpty ||
+        FileSystemEntity.typeSync(actual) != FileSystemEntityType.file ||
+        FileSystemEntity.typeSync(location) != FileSystemEntityType.file)
+      return false;
+    return FileSystemEntity.identicalSync(actual, location);
+  } on Object {
+    return false;
+  }
+}
+
 /// Builds a driver for native SQLite platforms using sqlite3's bundled SQLite.
 CollectionSqliteDriver nativeCollectionSqliteDriver({
   Sqlite3? engine,
@@ -50,6 +76,7 @@ CollectionSqliteDriver nativeCollectionSqliteDriver({
   final sqlite = engine ?? sqlite3;
   return CollectionSqliteDriver(
     openDatabase: (location) => sqlite.open(location),
+    verifyCustomStudyPhysicalFile: verifyNativeCustomStudyPhysicalFile,
     mediaStorage: mediaStorage,
     snapshot: (CommonDatabase database) async {
       final source = database as Database;

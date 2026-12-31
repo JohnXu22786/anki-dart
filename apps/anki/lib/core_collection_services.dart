@@ -5,8 +5,10 @@
 
 import 'package:anki_backend_protocol/anki/tags.pb.dart' as tags;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:anki_backend_protocol/anki/i18n.pb.dart' as i18n;
 import 'package:anki_backend_protocol/anki/image_occlusion.pb.dart' as io;
 import 'package:anki_backend_protocol/anki/media.pb.dart' as media;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
@@ -399,10 +401,71 @@ final class CoreCollectionServices {
     notetypes.NotetypeNames.fromBuffer,
   );
 
-  Future<decks.DeckNames> getDeckNames() => _call(
+  Future<decks.DeckNames> getDeckNames({bool includeFiltered = false}) => _call(
     backendDecksServiceId,
     13,
-    decks.GetDeckNamesRequest(skipEmptyDefault: false, includeFiltered: false),
+    decks.GetDeckNamesRequest(
+      skipEmptyDefault: false,
+      includeFiltered: includeFiltered,
+    ),
+    decks.DeckNames.fromBuffer,
+  );
+
+  Future<decks.DeckId> getDeckIdByName(String name) => _call(
+    backendDecksServiceId,
+    7,
+    generic.String(val: name),
+    decks.DeckId.fromBuffer,
+  );
+
+  /// Verifies the *actual backend* is using only the pinned English template
+  /// for this particular session name. A client locale is not evidence.
+  /// Other resource layouts/locales deliberately return no verified name.
+  Future<String?> verifiedCustomStudySessionName() async {
+    const backendI18nService = 35; // pinned descriptor index
+    const i18nResourcesMethod = 2;
+    final response = await _call(
+      backendI18nService,
+      i18nResourcesMethod,
+      i18n.I18nResourcesRequest(modules: ['custom_study']),
+      generic.Json.fromBuffer,
+    );
+    final decoded = jsonDecode(utf8.decode(response.json));
+    if (decoded is! Map<String, dynamic>) return null;
+    final languages = decoded['langs'];
+    final resources = decoded['resources'];
+    if (languages is! List ||
+        languages.length != 1 ||
+        languages.single != 'en-US' ||
+        resources is! List ||
+        resources.length != 1 ||
+        resources.single is! String) {
+      return null;
+    }
+    final lines = (resources.single as String).split('\n');
+    const key = 'custom-study-custom-study-session';
+    const name = 'Custom Study Session';
+    final matches = <int>[
+      for (var index = 0; index < lines.length; index++)
+        if (lines[index].startsWith('$key ')) index,
+    ];
+    if (matches.length != 1 || lines[matches.single] != '$key = $name') {
+      return null;
+    }
+    final next = matches.single + 1;
+    if (next < lines.length &&
+        (lines[next].startsWith(' ') || lines[next].startsWith('\t'))) {
+      return null;
+    }
+    return name;
+  }
+
+  /// Exact collection deck and descendant IDs, without scheduler due counts
+  /// or deck-name wildcard conversion (pinned DecksService RPC 14).
+  Future<decks.DeckNames> getDeckAndChildNames(Int64 deckId) => _call(
+    backendDecksServiceId,
+    14,
+    decks.DeckId(did: deckId),
     decks.DeckNames.fromBuffer,
   );
 

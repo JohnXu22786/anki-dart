@@ -5308,6 +5308,217 @@ Future<void> _sortProductDerivedAffinity(
   }
 }
 
+// This success fixture uses two actual SQLite builds, which can render the
+// same finite REAL differently in CAST AS TEXT/BLOB. Preserve every raw12
+// cell, replacing only proven REAL projections with actual IEEE-754 bits.
+typedef _SortProductRealCell = ({Int64 id, double value, String projected});
+
+const _sortProductAllRealSql =
+    "SELECT id,typeof(sfld),sfld,hex(CAST(sfld AS BLOB)) "
+    "FROM main.notes WHERE typeof(sfld)='real' ORDER BY id";
+
+Future<_TemplateRaw> _sortProductExactRaw(
+  _TemplateQuery query,
+  Future<List<_SortProductRealCell>> Function() queryReal,
+) async {
+  final raw = await _templateRawSnapshot(query);
+  final realCells = <String, Map<String, String>>{};
+  for (final (table, _) in _templateRawTables) {
+    final rows = raw[table]!;
+    final count = await query('SELECT CAST(count(*) AS TEXT) FROM main.$table', []);
+    final columns = await query(
+      "SELECT name FROM pragma_table_info(?, 'main') ORDER BY cid", [table],
+    );
+    expect(count.length, 1);
+    expect(count.single.length, 1);
+    expect(rows.length, int.parse(count.single.single as String));
+    final names = columns.map((row) => row.single as String).toList();
+    expect(names, isNotEmpty);
+    for (final row in rows) {
+      expect(row.keys.toList(), names);
+      for (final cell in row.entries) {
+        if (cell.value.startsWith('real:')) {
+          // The full actual fixture must prove this scope, never silently
+          // ignore a REAL in a different row or column.
+          expect(table, 'notes');
+          expect(cell.key, 'sfld');
+          final id = row['id']!;
+          expect(id.startsWith('integer:'), isTrue);
+          expect(realCells.containsKey(id), isFalse);
+          realCells[id] = row;
+        }
+      }
+    }
+  }
+  final typed = await queryReal();
+  expect(typed.length, realCells.length);
+  final seen = <String>{};
+  for (final cell in typed) {
+    final id = _templateInteger(cell.id);
+    expect(seen.add(id), isTrue);
+    final row = realCells[id];
+    expect(row, isNotNull);
+    expect(cell.value.isFinite, isTrue);
+    // Tie the independently typed row to the same engine's original exact
+    // projection, not the other SQLite build's rendering of that value.
+    expect(row!['sfld'], 'real:${cell.projected}');
+    row['sfld'] = 'real:${_sortProductBits(cell.value)}';
+  }
+  expect(seen, realCells.keys.toSet());
+  return raw;
+}
+
+Future<List<_SortProductRealCell>> _sortProductExactLiveReal(
+  CoreBackendTransport backend,
+  void Function() verifyOwner,
+) async {
+  verifyOwner();
+  final bytes = await backend.runServiceMethod(
+    15, 5,
+    sort_generic.Json(json: utf8.encode(jsonEncode({
+      'kind': 'query',
+      'sql': _sortProductAllRealSql,
+      'args': <Object?>[],
+      'first_row_only': false,
+    }))).writeToBuffer(),
+  );
+  final first = sort_db.DbResponse.fromBuffer(bytes);
+  final seq = first.sequenceNumber;
+  final cached = first.rowCount > first.result.rows.length;
+  final rows = <sort_db.Row>[];
+  Object? primary;
+  StackTrace? primaryStack;
+  const pageLimit = 2 * 1024 * 1024;
+  try {
+    verifyOwner();
+    expect(bytes.length, lessThanOrEqualTo(pageLimit));
+    expect(first.hasResult(), isTrue);
+    expect(first.startIndex, Int64.ZERO);
+    expect(first.rowCount, greaterThanOrEqualTo(0));
+    expect(first.result.rows.length, lessThanOrEqualTo(first.rowCount));
+    rows.addAll(first.result.rows);
+    while (rows.length < first.rowCount) {
+      verifyOwner();
+      final pageBytes = await backend.runServiceMethod(
+        15, 10,
+        sort_db.GetNextResultPageRequest(
+          sequence: seq, index: Int64(rows.length),
+        ).writeToBuffer(),
+      );
+      verifyOwner();
+      expect(pageBytes.length, lessThanOrEqualTo(pageLimit));
+      final page = sort_db.DbResponse.fromBuffer(pageBytes);
+      expect(page.hasResult(), isTrue);
+      expect(page.sequenceNumber, seq);
+      expect(page.rowCount, first.rowCount);
+      expect(page.startIndex, Int64(rows.length));
+      expect(page.result.rows, isNotEmpty);
+      expect(rows.length + page.result.rows.length,
+          lessThanOrEqualTo(first.rowCount));
+      rows.addAll(page.result.rows);
+    }
+    expect(rows.length, first.rowCount);
+    return rows.map((row) {
+      final fields = row.fields;
+      expect(fields.length, 4);
+      expect(fields[0].whichData(), sort_db.SqlValue_Data.longValue);
+      expect(fields[1].whichData(), sort_db.SqlValue_Data.stringValue);
+      expect(fields[1].stringValue, 'real');
+      expect(fields[2].whichData(), sort_db.SqlValue_Data.doubleValue);
+      expect(fields[3].whichData(), sort_db.SqlValue_Data.stringValue);
+      return (id: fields[0].longValue, value: fields[2].doubleValue,
+          projected: fields[3].stringValue);
+    }).toList();
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+    rethrow;
+  } finally {
+    if (cached) {
+      try {
+        verifyOwner();
+        await backend.runServiceMethod(
+          15, 9, sort_generic.Int32(val: seq).writeToBuffer(),
+        );
+        verifyOwner();
+      } on Object catch (error, stack) {
+        // Preserve the initial actual fixture error if cleanup also fails.
+        if (primary != null) {
+          Error.throwWithStackTrace(primary, primaryStack!);
+        }
+        Error.throwWithStackTrace(error, stack);
+      }
+    }
+  }
+}
+
+Future<_TemplateRaw> _sortProductExactLiveRaw(_SortNativeFixture f) {
+  final runtime = f.runtime;
+  final owner = runtime.coreBackend;
+  final lifecycle = runtime.pendingCollectionLifecycle;
+  final epoch = runtime.coreAdvisoryEpoch;
+  return runtime.withCoreCollection((backend, actualPath) async {
+    void verifyOwner() {
+      expect(identical(owner, backend), isTrue);
+      expect(identical(owner, runtime.coreBackend), isTrue);
+      expect(runtime.openProfileId, f.profile);
+      expect(actualPath, f.path);
+      expect(identical(runtime.pendingCollectionLifecycle, lifecycle), isTrue);
+      expect(identical(runtime.coreAdvisoryEpoch, epoch), isTrue);
+      expect(runtime.coreAdvisoryReady, isTrue);
+    }
+
+    verifyOwner();
+    final result = await _sortProductExactRaw((sql, args) async {
+      verifyOwner();
+      expect(sql.startsWith('SELECT '), isTrue);
+      final bytes = await backend.runDbCommand(Uint8List.fromList(
+        utf8.encode(jsonEncode({
+          'kind': 'query', 'sql': sql, 'args': args, 'first_row_only': false,
+        })),
+      ));
+      verifyOwner();
+      return (jsonDecode(utf8.decode(bytes)) as List)
+          .map((row) => (row as List).cast<Object?>()).toList();
+    }, () => _sortProductExactLiveReal(backend, verifyOwner));
+    verifyOwner();
+    return result;
+  }, exclusive: true);
+}
+
+Future<_TemplateRaw> _sortProductExactClosedRaw(String path) async {
+  final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
+  try {
+    registerUnicaseCollation(db);
+    expect(db.select('PRAGMA quick_check').single.values.single, 'ok');
+    // Both the entire byte snapshot and typed REAL rows use this exact
+    // independent read-only connection to the same closed physical file.
+    return await _sortProductExactRaw(
+      (sql, args) async => [
+        for (final row in db.select(sql, args)) row.values.toList(),
+      ],
+      () async => db.select(_sortProductAllRealSql).map((row) {
+        expect(row.values.length, 4);
+        expect(row.values[1], 'real');
+        return (
+          id: Int64(row.values[0] as int),
+          value: row.values[2] as double,
+          projected: row.values[3] as String,
+        );
+      }).toList(),
+    );
+  } finally {
+    db.close();
+  }
+}
+
+Map<String, ({String bits, String dataHex})> _sortProductRealComparable(
+  Map<String, ({String bits, String castText, String dataHex})> input,
+) => {
+  for (final entry in input.entries)
+    entry.key: (bits: entry.value.bits, dataHex: entry.value.dataHex),
+};
+
 Future<void> _sortProductSuccess() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final previous=SharedPreferencesAsyncPlatform.instance;
@@ -5320,7 +5531,7 @@ Future<void> _sortProductSuccess() async {
     await other.open();
     final otherMid=await other.type('Basic');
     await other.add(otherMid,['Private','Other']);
-    final otherRaw=await other.raw();
+    final otherRaw=await _sortProductExactLiveRaw(other);
     final otherMedia=_templateMedia(other.mediaPath);
     await other.close();
     await f.open();
@@ -5396,13 +5607,17 @@ Future<void> _sortProductSuccess() async {
     for(final (i,id) in outsideIds.indexed){
       expect(realBefore[id.toString()]!.bits,_sortProductBits(realValues[i]));
     }
-    final seeded=await _templateClosedRaw(f.path);
+    final seeded=await _sortProductExactClosedRaw(f.path);
     await f.open();
-    expect(await f.raw(),seeded);
+    expect(await _sortProductExactLiveRaw(f),seeded);
     final beforeRealUndo=await f.services.getUndoStatus();
-    expect(await _sortProductLiveReal(f,outside),realBefore);
+    final liveRealBefore = await _sortProductLiveReal(f, outside);
+    expect(_sortProductRealComparable(liveRealBefore),
+        _sortProductRealComparable(realBefore));
+    _sortLog('A13 pinned Core actual CAST first=${liveRealBefore[outsideIds[0].toString()]!.castText} '
+        'second=${liveRealBefore[outsideIds[1].toString()]!.castText}');
     expect(await f.services.getUndoStatus(),beforeRealUndo);
-    expect(await f.raw(),seeded);
+    expect(await _sortProductExactLiveRaw(f),seeded);
     for(final mid in [basic,cloze]){
       if(mid==cloze){
         await f.services.setConfigJsonNoUndo('normalize_note_text',utf8.encode('false'));
@@ -5412,14 +5627,14 @@ Future<void> _sortProductSuccess() async {
       final access=_sortProductAccess(loaded);
       expect(access.currentOrdinal,0);
       expect(access.fields.length,2);
-      final baseline=await f.raw();
+      final baseline=await _sortProductExactLiveRaw(f);
       final prior=await f.services.getNotetype(mid);
       final undoBefore=await f.services.getUndoStatus();
       final count=f.observed.notetypeUpdateCalls;
       final noop=await access.changeSortField(0,(){});
       expect(_sortProductAccess(noop).currentOrdinal,0);
       expect(access.isCurrent,isTrue);
-      expect(await f.raw(),baseline);
+      expect(await _sortProductExactLiveRaw(f),baseline);
       expect(f.observed.notetypeUpdateCalls,count);
       final expected=await f.runtime.withCoreCollection(
           (backend,_)=>_sortPreimage(backend,baseline,prior,1),exclusive:true);
@@ -5442,7 +5657,7 @@ Future<void> _sortProductSuccess() async {
       final expectedType=notetypes.Notetype.fromBuffer(prior.writeToBuffer())..config.sortFieldIdx=1
         ..mtimeSecs=actual.mtimeSecs..usn=actual.usn;
       expect(actual,expectedType);
-      final after=await f.raw();
+      final after=await _sortProductExactLiveRaw(f);
       _sortExpectScope(baseline,after,prior,actual,expected.typed,start,end);
       await f.runtime.withCoreCollection((backend,_) async {
         await _sortCheckDerived(backend,after,expected.selected,expected.checksum);
@@ -5450,29 +5665,29 @@ Future<void> _sortProductSuccess() async {
       },exclusive:true);
       await _sortProductDerivedAffinity(f,expected.selected);
       expect(await f.services.getUndoStatus(),isNot(undoBefore));
-      expect(await _sortProductLiveReal(f,outside),realBefore);
+      expect(await _sortProductLiveReal(f,outside),liveRealBefore);
       expect(_templateMedia(f.mediaPath),mediaBefore);
       await expectLater(access.changeSortField(0,(){}),throwsA(isA<CardTemplateCoreSortRejected>()));
       await expectLater(loaded.coreSave!.save(loaded,(){}),throwsStateError);
       expect(f.observed.notetypeUpdateCalls,count+1);
-      expect(await f.raw(),after);
+      expect(await _sortProductExactLiveRaw(f),after);
       await f.services.undoCollection();
-      expect(await f.raw(),baseline);
+      expect(await _sortProductExactLiveRaw(f),baseline);
       expect(await f.services.getNotetype(mid),prior);
       await f.services.redoCollection();
-      expect(await f.raw(),after);
+      expect(await _sortProductExactLiveRaw(f),after);
       expect(await f.services.getNotetype(mid),actual);
       await f.close();
-      expect(await _templateClosedRaw(f.path),after);
+      expect(await _sortProductExactClosedRaw(f.path),after);
       expect(_sortProductPhysicalReal(f.path,outside),realBefore);
       expect(_templateMedia(f.mediaPath),mediaBefore);
       await f.open();
-      expect(await f.raw(),after);
+      expect(await _sortProductExactLiveRaw(f),after);
       expect(await f.services.getNotetype(mid),actual);
-      expect(await _sortProductLiveReal(f,outside),realBefore);
+      expect(await _sortProductLiveReal(f,outside),liveRealBefore);
     }
     final browser=CollectionCardBrowserController(f.runtime);
-    final beforeBrowser=await f.raw();
+    final beforeBrowser=await _sortProductExactLiveRaw(f);
     final browserStart=DateTime.now().millisecondsSinceEpoch;
     final browserUpdates=f.observed.notetypeUpdateCalls;
     for(final mode in [BrowserColumnMode.notes,BrowserColumnMode.cards]){
@@ -5497,7 +5712,7 @@ Future<void> _sortProductSuccess() async {
       }
     }
     expect(f.observed.notetypeUpdateCalls,browserUpdates);
-    _sortExpectBrowserModeOnly(beforeBrowser,await f.raw(),notesMode:false,
+    _sortExpectBrowserModeOnly(beforeBrowser,await _sortProductExactLiveRaw(f),notesMode:false,
       startMillis:browserStart,endMillis:DateTime.now().millisecondsSinceEpoch);
     final controller=CollectionCardBrowserController(f.runtime);
     final fresh=await controller.loadNotetypeTemplates(basic);
@@ -5507,13 +5722,13 @@ Future<void> _sortProductSuccess() async {
     final ordinary=await fresh.coreSave!.save(edited,(){});
     expect((await f.services.getNotetype(basic)).config.sortFieldIdx,1);
     expect(_sortProductAccess(ordinary).currentOrdinal,1);
-    expect(await _sortProductLiveReal(f,outside),realBefore);
-    expect(await _templateClosedRaw(other.path),otherRaw);
+    expect(await _sortProductLiveReal(f,outside),liveRealBefore);
+    expect(await _sortProductExactClosedRaw(other.path),otherRaw);
     expect(_templateMedia(other.mediaPath),otherMedia);
     expect(_templateMedia(f.mediaPath),mediaBefore);
-    final finalRaw=await f.raw();
+    final finalRaw=await _sortProductExactLiveRaw(f);
     await f.close();
-    expect(await _templateClosedRaw(f.path),finalRaw);
+    expect(await _sortProductExactClosedRaw(f.path),finalRaw);
     expect(_sortProductPhysicalReal(f.path,outside),realBefore);
   } on Object catch(error,stack){
     primary=error;

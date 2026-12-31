@@ -3080,7 +3080,14 @@ String _templateRawText(String cell, String type) {
   ], allowMalformed: false);
 }
 
-Future<_TemplateRaw> _templateRawSnapshot(_TemplateQuery query) async {
+typedef _TemplateRawValidator = void Function(
+  Object? actual, Object? matcher, {String? reason}
+);
+
+Future<_TemplateRaw> _templateRawSnapshot(
+  _TemplateQuery query, {
+  _TemplateRawValidator validate = expect,
+}) async {
   final raw = <String, List<Map<String, String>>>{};
   for (final (table, order) in _templateRawTables) {
     // Use the table-valued pragma as a SELECT: Core's dbproxy interprets a
@@ -3092,7 +3099,7 @@ Future<_TemplateRaw> _templateRawSnapshot(_TemplateQuery query) async {
       ))
         row.single as String,
     ];
-    expect(columns, isNotEmpty, reason: table);
+    validate(columns, isNotEmpty, reason: table);
     final projection = columns
         .map((name) {
           final quoted = '"${name.replaceAll('"', '""')}"';
@@ -3111,33 +3118,34 @@ Future<_TemplateRaw> _templateRawSnapshot(_TemplateQuery query) async {
         },
     ];
   }
-  expect(raw.length, 12);
+  validate(raw.length, 12);
   return raw;
 }
 
 Future<_TemplateRaw> _templateLiveRaw(
   CollectionRuntime runtime,
   ProfileId profile,
-  String path,
-) {
+  String path, {
+  _TemplateRawValidator validate = expect,
+}) {
   final owner = runtime.coreBackend;
   final lifecycle = runtime.pendingCollectionLifecycle;
   final epoch = runtime.coreAdvisoryEpoch;
   void checkOwner(CoreBackendTransport backend, String actualPath) {
-    expect(identical(owner, backend), isTrue);
-    expect(identical(owner, runtime.coreBackend), isTrue);
-    expect(runtime.openProfileId, profile);
-    expect(actualPath, path);
-    expect(identical(runtime.pendingCollectionLifecycle, lifecycle), isTrue);
-    expect(identical(runtime.coreAdvisoryEpoch, epoch), isTrue);
-    expect(runtime.coreAdvisoryReady, isTrue);
+    validate(identical(owner, backend), isTrue);
+    validate(identical(owner, runtime.coreBackend), isTrue);
+    validate(runtime.openProfileId, profile);
+    validate(actualPath, path);
+    validate(identical(runtime.pendingCollectionLifecycle, lifecycle), isTrue);
+    validate(identical(runtime.coreAdvisoryEpoch, epoch), isTrue);
+    validate(runtime.coreAdvisoryReady, isTrue);
   }
 
   return runtime.withCoreCollection((backend, actualPath) async {
     checkOwner(backend, actualPath);
     return _templateRawSnapshot((sql, args) async {
       checkOwner(backend, actualPath);
-      expect(sql.startsWith('SELECT '), isTrue);
+      validate(sql.startsWith('SELECT '), isTrue);
       final bytes = await backend.runDbCommand(
         Uint8List.fromList(
           utf8.encode(
@@ -3154,7 +3162,7 @@ Future<_TemplateRaw> _templateLiveRaw(
       return (jsonDecode(utf8.decode(bytes)) as List)
           .map((row) => (row as List).cast<Object?>())
           .toList();
-    });
+    }, validate: validate);
   }, exclusive: true);
 }
 
@@ -5346,7 +5354,8 @@ Future<void> _sortProductSuccess() async {
     final mediaBefore=_templateMedia(f.mediaPath);
     await f.close();
     const wideNote=9007199254741991,wideCard=9007199254741993;
-    // Two adjacent representable values have the same lossy CAST text.
+    // Two adjacent representable values expose precision lost by a 15-digit
+    // projection. The actual SQLite CAST may preserve all distinguishable bits.
     final realValues=[1.0000000000000002,1.0000000000000004,5e-324,-3.141592653589793,1e300];
     final physical=sqlite.sqlite3.open(f.path);
     try {
@@ -5358,6 +5367,12 @@ Future<void> _sortProductSuccess() async {
       for(final (i,id) in outsideIds.indexed){
         physical.execute('UPDATE notes SET sfld=? WHERE id=?',[realValues[i],id.toInt()]);
       }
+      final truncated = physical.select(
+        "SELECT printf('%.15g',sfld) AS projected FROM notes WHERE id IN (?,?) ORDER BY id",
+        [outsideIds[0].toInt(), outsideIds[1].toInt()],
+      );
+      expect(truncated.length, 2);
+      expect(truncated[0]['projected'], truncated[1]['projected']);
       // This unrelated TEXT is intentionally malformed UTF-8, not a user
       // field being rewritten. The production proof must preserve bytes.
       physical.execute("UPDATE notes SET data=CAST(X'FF80' AS TEXT) WHERE id=?",[outsideIds.first.toInt()]);
@@ -5375,7 +5390,8 @@ Future<void> _sortProductSuccess() async {
     final a=realBefore[outsideIds[0].toString()]!;
     final b=realBefore[outsideIds[1].toString()]!;
     expect(a.bits,isNot(b.bits));
-    expect(a.castText,b.castText);
+    _sortLog('A13 actual SQLite CAST equal=${a.castText == b.castText} '
+        'first=${a.castText} second=${b.castText}; 15-digit projection equal');
     expect(realBefore[outsideIds.first.toString()]!.dataHex,'FF80');
     for(final (i,id) in outsideIds.indexed){
       expect(realBefore[id.toString()]!.bits,_sortProductBits(realValues[i]));
@@ -5617,12 +5633,67 @@ Future<void> _sortProductLease() async {
     expect(_sortProductAccess(reopened).currentOrdinal,0);
     expect(await f.raw(),after);
     final aba=_sortProductAccess(reopened);
-    await f.runtime.openCore(const ProfileId('sort-aba'));
-    await f.runtime.openCore(f.profile);
+    const alternate = ProfileId('sort-aba');
+    final selectedHistory = <ProfileId>[];
+    var selected = f.profile;
+    Future<void> selectProfile(ProfileId target) async {
+      await f.runtime.switchProfile(target, () async {
+        selected = target;
+        selectedHistory.add(target);
+      });
+      expect(selected, target);
+      expect(f.runtime.openProfileId, isNull);
+      await f.runtime.openCore(target);
+      expect(f.runtime.openProfileId, target);
+    }
+
+    final firstBackend = f.runtime.coreBackend;
+    expect(firstBackend, isNotNull);
+    await selectProfile(alternate);
+    final alternateBackend = f.runtime.coreBackend;
+    expect(alternateBackend, isNotNull);
+    expect(identical(alternateBackend, firstBackend), isFalse);
+    final alternatePath = '${f.root.path}/${alternate.value}/collection.anki2';
+    final alternateMedia = '${f.root.path}/${alternate.value}/media';
+    expect(alternatePath, isNot(f.path));
+    expect(await f.runtime.currentCoreCollectionLocation(), alternatePath);
+    final alternateMid = await f.type('Basic');
+    final alternateFile = (await f.services.addMediaFile(
+      media.AddMediaFileRequest(
+        desiredName: 'sort-aba.png',
+        data: [7, 8, 9, 10],
+      ),
+    )).val;
+    await f.add(alternateMid, ['Other <img src="$alternateFile">', 'Other back']);
+    final alternateRaw = await _templateLiveRaw(
+      f.runtime, alternate, alternatePath,
+    );
+    final alternateMediaBefore = _templateMedia(alternateMedia);
+    final alternateAttempts = f.observed.notetypeUpdateCalls;
+    expect(alternateAttempts, 0);
+    expect(aba.isCurrent, isFalse);
+    await expectLater(
+      aba.changeSortField(1, () {}),
+      throwsA(isA<CardTemplateCoreSortRejected>()),
+    );
+    expect(f.observed.notetypeUpdateCalls, alternateAttempts);
+    expect(await _templateLiveRaw(f.runtime, alternate, alternatePath),
+        alternateRaw);
+    expect(_templateMedia(alternateMedia), alternateMediaBefore);
+    await selectProfile(f.profile);
+    final returnedBackend = f.runtime.coreBackend;
+    expect(returnedBackend, isNotNull);
+    expect(identical(returnedBackend, firstBackend), isFalse);
+    expect(identical(returnedBackend, alternateBackend), isFalse);
+    expect(selectedHistory, [alternate, f.profile]);
+    expect(await f.runtime.currentCoreCollectionLocation(), f.path);
+    expect(await _templateClosedRaw(alternatePath), alternateRaw);
+    expect(_templateMedia(alternateMedia), alternateMediaBefore);
     final countAfterAba=f.observed.notetypeUpdateCalls;
     await expectLater(aba.changeSortField(1,(){}),throwsA(isA<CardTemplateCoreSortRejected>()));
     expect(f.observed.notetypeUpdateCalls,countAfterAba);
     expect(await f.raw(),after);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
   } on Object catch(error,stack){
     primary=error; primaryStack=stack;
   } finally {
@@ -6057,6 +6128,11 @@ Future<void> _sortProductWidget(WidgetTester tester) async {
   final field=find.byKey(const Key('card-template-editor-text'),skipOffstage:false);
   final progress=find.byKey(const Key('card-template-core-sort-progress'));
   final cancelProgress=find.byKey(const Key('card-template-core-sort-cancel'));
+  // Raw snapshot checks run as asynchronous Core callbacks concurrent with
+  // the explicit pump. Keep the same matcher assertions without guardSync.
+  Future<_TemplateRaw> readRaw() => _templateLiveRaw(
+    f.runtime, f.profile, f.path, validate: expectSync,
+  );
   bool enabled()=>sort.evaluate().length==1&&tester.widget<TextButton>(sort).onPressed!=null;
   Future<void> openPicker() async {
     await _sortProductWidgetUntil(tester,'sort entry enabled',enabled);
@@ -6086,8 +6162,21 @@ Future<void> _sortProductWidget(WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(420,640));
     await _sortProductWidgetOperation(tester,'open actual Core',f.open);
     final mid=await _sortProductWidgetOperation(tester,'load Basic',()=>f.type('Basic'));
-    await _sortProductWidgetOperation(tester,'seed actual note',()=>f.add(mid,['Front','Back']));
-    final rawBefore=await _sortProductWidgetOperation(tester,'raw baseline',f.raw);
+    final note = await _sortProductWidgetOperation(
+      tester, 'seed actual new note', () => f.services.newNote(mid),
+    );
+    expect(note.fields.length, 2);
+    note.fields.setAll(0, ['Front', 'Back']);
+    note.tags.addAll(['canonical', 'sort::fixture']);
+    final deckId = (await _sortProductWidgetOperation(
+      tester, 'seed actual defaults', f.services.defaultsForAdding,
+    )).deckId;
+    final seededNote = await _sortProductWidgetOperation(
+      tester, 'seed actual add note',
+      () => f.services.addNote(notes.AddNoteRequest(note: note, deckId: deckId)),
+    );
+    expect(seededNote.noteId > Int64.ZERO, isTrue);
+    final rawBefore=await _sortProductWidgetOperation(tester,'raw baseline',readRaw);
     final controller=CollectionCardBrowserController(f.runtime);
     final other=CollectionCardBrowserController(f.runtime);
     final notifier=visible=ValueNotifier<CardTemplateEditorPort>(controller);
@@ -6121,7 +6210,7 @@ Future<void> _sortProductWidget(WidgetTester tester) async {
     await tapApply(); // current ordinal, fresh read only
     await _sortProductWidgetUntil(tester,'no-op complete',enabled);
     expect(f.observed.notetypeUpdateCalls,attempts);
-    expect(await _sortProductWidgetOperation(tester,'raw after noop',f.raw),rawBefore);
+    expect(await _sortProductWidgetOperation(tester,'raw after noop',readRaw),rawBefore);
     // Invalidate a held confirmation through same-ID route ABA.
     await openPicker();
     await choose('2. Back');
@@ -6150,7 +6239,7 @@ Future<void> _sortProductWidget(WidgetTester tester) async {
     release.complete();
     await _sortProductWidgetUntil(tester,'preflight cancelled',enabled);
     expect(f.observed.notetypeUpdateCalls,attempts);
-    expect(await _sortProductWidgetOperation(tester,'raw after cancel',f.raw),rawBefore);
+    expect(await _sortProductWidgetOperation(tester,'raw after cancel',readRaw),rawBefore);
     // Real Navigator coverage ABA on the same editor, same port, same ID.
     // The held RPC must not revive the previously confirmed operation.
     await openPicker();
@@ -6181,7 +6270,7 @@ Future<void> _sortProductWidget(WidgetTester tester) async {
     release.complete();
     await _sortProductWidgetUntil(tester,'covered preflight permanently discarded',enabled);
     expect(f.observed.notetypeUpdateCalls,attempts);
-    expect(await _sortProductWidgetOperation(tester,'raw after real route ABA',f.raw),rawBefore);
+    expect(await _sortProductWidgetOperation(tester,'raw after real route ABA',readRaw),rawBefore);
     // Reuse the actual same fixture at desktop width, then a fresh explicit
     // confirmation is the only operation allowed to commit.
     await tester.binding.setSurfaceSize(const Size(1000,800));

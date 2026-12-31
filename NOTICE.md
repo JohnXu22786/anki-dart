@@ -5872,3 +5872,19 @@ Notes and Cards tab-separated text using Core's export metadata and record
 ordering. Its AGPL-3.0-or-later source mapping and pinned source hashes are
 recorded in that package's `NOTICE.md` and `SOURCE.sha256`. Root `COPYING`
 remains unchanged.
+
+## Core Unicode 16.0.0 conservative NFC proof data
+
+`apps/anki/lib/core_unicode16_quick_check_data.dart` contains only merged
+NFC_QC non-Yes property ranges and nonzero canonical combining-class ranges
+derived from Unicode 16.0.0 UCD. Copyright © 2024 Unicode, Inc. The data
+is distributed under Unicode License V3, with the full copyright and
+permission notice in `LICENSES/Unicode-License-V3.txt`. The original release
+is at <https://www.unicode.org/Public/16.0.0/ucd/>. The source SHA-256 values
+for DerivedNormalizationProps.txt, UnicodeData.txt and NormalizationTest.txt
+are pinned in the offline generator
+`apps/anki/tool/generate_core_unicode16_quick_check.py`. The proof uses the
+same Unicode 16.0.0 version as the Core's locked unicode-normalization
+0.1.24 crate. It rejects NFC Quick_Check Maybe rather than claiming the
+input is definitely NFC, so it deliberately rejects some normalized strings.
+This is not a normalizer; it is used only as a Core sort-field admission validator.

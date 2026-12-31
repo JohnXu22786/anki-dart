@@ -791,6 +791,17 @@ async function exerciseRapidCollapseJourney(browser) {
           role: node.getAttribute('role'), label: node.getAttribute('aria-label'),
           tappable: node.hasAttribute('flt-tappable'),
           pointerEvents: getComputedStyle(node).pointerEvents,
+          rect: bounds(node),
+          text: (node.textContent ?? '').slice(0, 300),
+          children: Array.from(node.children).slice(0, 12).map(child => ({
+            tag: child.localName, id: child.id || null,
+            role: child.getAttribute('role'),
+            text: (child.textContent ?? '').slice(0, 160),
+          })),
+          attributes: Array.from(node.attributes).slice(0, 24).map(
+            attr => [attr.name, attr.value.slice(0, 300)],
+          ),
+          overflow: [getComputedStyle(node).overflowX, getComputedStyle(node).overflowY],
         };
       };
       function onPointer(event) {
@@ -822,11 +833,36 @@ async function exerciseRapidCollapseJourney(browser) {
         // Neither an arbitrary node in the view nor geometry alone suffices.
         const rawViewTarget = !!target && !exactTarget && route.includes(view) &&
           actualSurface && surfaceVisible && topMatches && !competing;
+        // Diagnostic-only path for the precise ambiguous leaf observed in CI.
+        // This is NOT a supported route and can never pass the final gate.
+        const noninteractiveOverlay = node => node instanceof Element &&
+          !node.matches('button,a,input,select,textarea,[contenteditable],[role],[flt-tappable],[aria-modal="true"]') &&
+          !node.querySelector('flt-semantics,button,a,input,select,textarea,[contenteditable],[role],[flt-tappable]') &&
+          !['auto', 'scroll'].includes(getComputedStyle(node).overflowX) &&
+          !['auto', 'scroll'].includes(getComputedStyle(node).overflowY);
+        const semanticsHost = target?.element.closest('flt-semantics-host');
+        const overlayPath = route.slice(0, route.indexOf(semanticsHost));
+        const ambiguousDiagnostic = !!target && !!semanticsHost &&
+          current && hit && !exactTarget && !rawViewTarget && !competing &&
+          route.includes(view) && route.includes(semanticsHost) &&
+          top === hitStack[0] && route[0] === top &&
+          top instanceof Element && top.localName === 'flt-semantics' &&
+          top.closest('flutter-view') === view &&
+          top.closest('flt-semantics-host') === semanticsHost &&
+          top.getAttribute('aria-label') === null &&
+          getComputedStyle(top).pointerEvents === 'auto' &&
+          noninteractiveOverlay(top) &&
+          hitStack[1] === target.element &&
+          overlayPath.slice(1).every(node => node instanceof Element &&
+            !node.matches('button,a,input,select,textarea,[contenteditable],[role],[flt-tappable],[aria-modal="true"]') &&
+            !['auto', 'scroll'].includes(getComputedStyle(node).overflowX) &&
+            !['auto', 'scroll'].includes(getComputedStyle(node).overflowY));
         events.push({
           expected, phase: event.type, trusted: event.isTrusted,
           pointerId: event.pointerId, pointerType: event.pointerType,
           button: event.button, buttons: event.buttons, time: event.timeStamp,
           current, exactTarget, rawViewTarget, hit, topMatches, competing,
+          ambiguousDiagnostic,
           point, rect: target?.rect,
           target: describe(route[0]), top: describe(top),
           path: route.slice(0, 16).map(describe),
@@ -845,6 +881,7 @@ async function exerciseRapidCollapseJourney(browser) {
         document.removeEventListener('pointerup', onPointer, true);
       } };
     }, { controls, burst });
+    let diagnosticRoutes = [];
     try {
       // Each real input targets the same original enabled controls. Do not
       // wait for a prior click's reload or resolve a replacement locator.
@@ -864,15 +901,34 @@ async function exerciseRapidCollapseJourney(browser) {
         ]) {
           assert(event.expected === burst[i] && event.phase === phase &&
             event.trusted && event.pointerType === 'mouse' && event.button === 0 &&
-            event.buttons === buttons && event.current && event.hit && event.topMatches &&
-            (event.exactTarget || event.rawViewTarget),
-          'real rapid pointer route must be exact semantic or exact Flutter render surface: ' +
-            JSON.stringify(event));
+            event.buttons === buttons && event.current && event.hit,
+          'actual trusted rapid pointer identity and control geometry: ' + JSON.stringify(event));
+          const strictRoute = event.topMatches && (event.exactTarget || event.rawViewTarget);
+          if (!strictRoute) {
+            assert(event.ambiguousDiagnostic,
+              'real rapid pointer route must be exact semantic or exact Flutter render surface: ' +
+                JSON.stringify(event));
+            diagnosticRoutes.push(event);
+          }
         }
         assert(down.pointerId === up.pointerId && up.time >= down.time,
           'actual matched pointer pair');
         assert.deepEqual(down.point, up.point, 'fixed actual control coordinate');
         if (i > 0) assert(down.time >= events[2 * i - 1].time, 'actual pointer order');
+      }
+      if (diagnosticRoutes.length > 0) {
+        // The exact event-time DOM is above. A post-event screenshot is only
+        // supplemental evidence; it may show a later frame, not the leaf.
+        const screenshot = await page.screenshot({ timeout: 5000 }).catch(() => null);
+        if (screenshot) {
+          console.log('A01-03 synthetic post-event screenshot', JSON.stringify({
+            bytes: screenshot.length,
+            sha256: require('node:crypto').createHash('sha256').update(screenshot).digest('hex'),
+            pngBase64: screenshot.length <= 65536 ? screenshot.toString('base64') : null,
+          }));
+        }
+        console.error('A01-03 strict route remains unresolved; observing actual current burst only',
+          JSON.stringify(diagnosticRoutes));
       }
     } finally {
       await observer.evaluate(o => o.stop());
@@ -894,7 +950,9 @@ async function exerciseRapidCollapseJourney(browser) {
     await verifyView(expected);
     console.log('A01-03 actual Web burst', JSON.stringify({
       burst, expected, vfsTransactions: after.complete - before.complete,
+      unresolvedRouteCount: diagnosticRoutes.length,
     }));
+    return diagnosticRoutes;
   }
 
   async function inspect(label) {
@@ -1013,13 +1071,19 @@ async function exerciseRapidCollapseJourney(browser) {
     for (const burst of [
       [parent], [parent,parent], [parent,parent,parent], [control,parent,control],
     ]) {
-      await rapidBurst(burst, expected);
+      const diagnosticRoutes = await rapidBurst(burst, expected);
       // Independent actual portable copy after each rapid group, and cold
       // reopen from the same browser profile after each physical observation.
       comparePhysical(baseline, await inspect('burst-' + (++index)), expected);
       await page.close();
       await openPage(false);
       await verifyView(expected);
+      if (diagnosticRoutes.length > 0) {
+        assert.deepEqual(errors, [], 'isolated diagnostic pageErrors[]');
+        console.error('A01-03 unresolved route: actual current burst bitmap, portable raw and cold view observed',
+          JSON.stringify({ burst, expected, diagnosticRoutes }));
+        throw new Error('A01-03 strict pointer route unresolved; diagnostic observations do not accept the leaf');
+      }
     }
     comparePhysical(baseline, await inspect('cold'), expected);
     assert.deepEqual(errors, [], 'isolated pageErrors[]');

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:anki_app/app_collection_callbacks.dart';
@@ -25,14 +26,18 @@ import 'package:sqlite3/sqlite3.dart';
 void main() {
   late Directory directory;
   CollectionRuntime? runtimeForCleanup;
+  var retainUnsettledExpansionFixture = false;
 
   setUp(() {
     directory = Directory.systemTemp.createTempSync('anki-deck-delete-');
     runtimeForCleanup = null;
+    retainUnsettledExpansionFixture = false;
   });
 
   tearDown(() async {
     // Close SQLite before removing this test's isolated collection directory.
+    // The first test can retain its fixture after a bounded failed close.
+    if (retainUnsettledExpansionFixture) return;
     await runtimeForCleanup?.close();
     directory.deleteSync(recursive: true);
   });
@@ -188,10 +193,107 @@ void main() {
     Finder row(int id) => find.byKey(ValueKey('deck-row-$id'));
     // The persisted parent can be collapsed after creating a nested deck.
     // Expand it through the real picker before recording the deletion baseline.
-    final expandParent = find.byTooltip(strings.expandDeck('Parent'));
-    if (expandParent.evaluate().isNotEmpty) {
-      await tester.tap(expandParent);
-      await settle();
+    try {
+      final storage = runtime.storage!;
+      bool Function()? owner;
+      for (var frame = 0; frame < 160 && owner == null; frame++) {
+        owner = repository.captureCompactToolbarOwner(ProfileId.defaultId.value);
+        if (owner == null) {
+          await tester.pump(const Duration(milliseconds: 50));
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        }
+      }
+      expect(owner, isNotNull, reason: 'actual default SQLite owner must be ready');
+      bool currentOwner() =>
+          identical(runtime.storage, storage) &&
+          runtime.isOpenFor(ProfileId.defaultId) &&
+          owner?.call() == true;
+      bool storedCollapsed() {
+        expect(currentOwner(), isTrue);
+        final deck = storage.decks.getDeck(Int64(parentId));
+        if (deck == null) throw StateError('Actual parent deck $parentId missing');
+        expect(deck.id, Int64(parentId));
+        return deck.common.studyCollapsed;
+      }
+
+      Finder collapseControl(bool collapsed) => find.byWidgetPredicate(
+        (widget) => widget is IconButton &&
+            widget.tooltip == (collapsed
+                ? strings.expandDeck('Parent')
+                : strings.collapseDeck('Parent')),
+      );
+      bool actualReady(bool collapsed) {
+        final control = collapseControl(collapsed);
+        return currentOwner() &&
+            control.evaluate().length == 1 &&
+            control.hitTestable().evaluate().length == 1 &&
+            tester.widget<IconButton>(control).onPressed != null &&
+            ModalRoute.of(tester.element(control))?.isCurrent == true &&
+            collapseControl(!collapsed).evaluate().isEmpty &&
+            find.byType(CircularProgressIndicator).evaluate().isEmpty;
+      }
+
+      final initiallyCollapsed = storedCollapsed();
+      String expansionDiagnostic() =>
+          'initial=$initiallyCollapsed currentOwner=${currentOwner()} '
+          'stored=${currentOwner() ? storedCollapsed() : null} '
+          'expand=${collapseControl(true).evaluate().length} '
+          'collapse=${collapseControl(false).evaluate().length} '
+          'child=${row(childId).evaluate().length} '
+          'loader=${find.byType(CircularProgressIndicator).evaluate().length} '
+          'error=${find.text(strings.deckActionFailed).evaluate().length}';
+      Future<void> waitExpansion(bool Function() reached, String stage) async {
+        for (var frame = 0; frame < 160 && !reached(); frame++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        }
+        expect(reached(), isTrue, reason: '$stage: ${expansionDiagnostic()}');
+      }
+
+      await waitExpansion(
+        () => actualReady(initiallyCollapsed),
+        'actual parent control before expansion',
+      );
+      if (initiallyCollapsed) {
+        await tester.tap(collapseControl(true).hitTestable());
+      }
+      await waitExpansion(
+        () => currentOwner() && !storedCollapsed() &&
+            actualReady(false) && row(childId).evaluate().length == 1,
+        'actual persisted expansion and child visible after refresh',
+      );
+    } catch (error, stack) {
+      // The old failure left teardown waiting for ten minutes. Preserve this
+      // actual assertion and retain the disposable directory unless its
+      // original owner really closes within the existing frame bound.
+      retainUnsettledExpansionFixture = true;
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        var closed = false;
+        Object? closeFailure;
+        await tester.runAsync(() async {
+          unawaited(runtime.close().then<void>(
+            (_) { closed = true; },
+            onError: (Object error, StackTrace _) { closeFailure = error; },
+          ));
+        });
+        for (var frame = 0; frame < 160 && !closed && closeFailure == null; frame++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        }
+        if (closed && runtime.openProfileId == null) {
+          runtimeForCleanup = null;
+          retainUnsettledExpansionFixture = false;
+        } else {
+          debugPrint('Actual expansion cleanup unresolved: '
+              'closed=$closed owner=${runtime.openProfileId} '
+              'error=${closeFailure?.runtimeType}');
+        }
+      } catch (cleanup) {
+        debugPrint('Secondary actual expansion cleanup: ${cleanup.runtimeType}');
+      }
+      Error.throwWithStackTrace(error, stack);
     }
     final before = state();
     final startUndoGeneration = repository.collectionUndoGeneration;

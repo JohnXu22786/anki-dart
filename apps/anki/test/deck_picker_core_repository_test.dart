@@ -118,19 +118,38 @@ void main() {
     'collection export refreshes Core undo state after success and failure',
     () async {
       var undoStatus = collection.UndoStatus(undo: 'Previous collection edit');
+      var studyCollapsed = false;
       var failExport = false;
       final backend = _FakeCoreBackend((serviceId, methodId, request) async {
+        if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+            methodId == CoreCollectionServices.backendDeckGetMethodId) {
+          expect(decks.DeckId.fromBuffer(request).did, Int64(41));
+          return decks.Deck(
+            id: Int64(41),
+            name: 'Core deck',
+            common: decks.Deck_Common(studyCollapsed: studyCollapsed),
+          ).writeToBuffer();
+        }
         if (serviceId == CoreCollectionServices.backendDecksServiceId &&
             methodId == CoreCollectionServices.backendDeckTreeMethodId) {
           return decks.DeckTreeNode(
             children: [
-              decks.DeckTreeNode(deckId: Int64(41), name: 'Core deck'),
+              decks.DeckTreeNode(
+                deckId: Int64(41),
+                name: 'Core deck',
+                collapsed: studyCollapsed,
+              ),
             ],
           ).writeToBuffer();
         }
         if (serviceId == CoreCollectionServices.backendDecksServiceId &&
             methodId ==
                 CoreCollectionServices.backendDeckSetCollapsedMethodId) {
+          final change = decks.SetDeckCollapsedRequest.fromBuffer(request);
+          expect(change.deckId, Int64(41));
+          expect(change.scope, decks.SetDeckCollapsedRequest_Scope.REVIEWER);
+          expect(change.collapsed, !studyCollapsed);
+          studyCollapsed = change.collapsed;
           undoStatus = collection.UndoStatus(undo: 'Collection edit');
           return generic.Empty().writeToBuffer();
         }
@@ -192,18 +211,37 @@ void main() {
     'collection export invalidates earlier undo actions before it starts',
     () async {
       var undoStatus = collection.UndoStatus(undo: 'Previous collection edit');
+      var studyCollapsed = false;
       final backend = _FakeCoreBackend((serviceId, methodId, request) async {
+        if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+            methodId == CoreCollectionServices.backendDeckGetMethodId) {
+          expect(decks.DeckId.fromBuffer(request).did, Int64(41));
+          return decks.Deck(
+            id: Int64(41),
+            name: 'Core deck',
+            common: decks.Deck_Common(studyCollapsed: studyCollapsed),
+          ).writeToBuffer();
+        }
         if (serviceId == CoreCollectionServices.backendDecksServiceId &&
             methodId == CoreCollectionServices.backendDeckTreeMethodId) {
           return decks.DeckTreeNode(
             children: [
-              decks.DeckTreeNode(deckId: Int64(41), name: 'Core deck'),
+              decks.DeckTreeNode(
+                deckId: Int64(41),
+                name: 'Core deck',
+                collapsed: studyCollapsed,
+              ),
             ],
           ).writeToBuffer();
         }
         if (serviceId == CoreCollectionServices.backendDecksServiceId &&
             methodId ==
                 CoreCollectionServices.backendDeckSetCollapsedMethodId) {
+          final change = decks.SetDeckCollapsedRequest.fromBuffer(request);
+          expect(change.deckId, Int64(41));
+          expect(change.scope, decks.SetDeckCollapsedRequest_Scope.REVIEWER);
+          expect(change.collapsed, !studyCollapsed);
+          studyCollapsed = change.collapsed;
           return generic.Empty().writeToBuffer();
         }
         if (serviceId == CoreCollectionServices.backendCollectionServiceId &&
@@ -258,18 +296,39 @@ void main() {
 
   test('collection export ignores undo refreshes started before it', () async {
     var undoStatus = collection.UndoStatus(undo: 'Previous collection edit');
+    var studyCollapsed = false;
     var gateNextUndoStatus = false;
     final undoStatusReadStarted = Completer<void>();
     final releaseUndoStatus = Completer<void>();
     final backend = _FakeCoreBackend((serviceId, methodId, request) async {
       if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+          methodId == CoreCollectionServices.backendDeckGetMethodId) {
+        expect(decks.DeckId.fromBuffer(request).did, Int64(41));
+        return decks.Deck(
+          id: Int64(41),
+          name: 'Core deck',
+          common: decks.Deck_Common(studyCollapsed: studyCollapsed),
+        ).writeToBuffer();
+      }
+      if (serviceId == CoreCollectionServices.backendDecksServiceId &&
           methodId == CoreCollectionServices.backendDeckTreeMethodId) {
         return decks.DeckTreeNode(
-          children: [decks.DeckTreeNode(deckId: Int64(41), name: 'Core deck')],
+          children: [
+            decks.DeckTreeNode(
+              deckId: Int64(41),
+              name: 'Core deck',
+              collapsed: studyCollapsed,
+            ),
+          ],
         ).writeToBuffer();
       }
       if (serviceId == CoreCollectionServices.backendDecksServiceId &&
           methodId == CoreCollectionServices.backendDeckSetCollapsedMethodId) {
+        final change = decks.SetDeckCollapsedRequest.fromBuffer(request);
+        expect(change.deckId, Int64(41));
+        expect(change.scope, decks.SetDeckCollapsedRequest_Scope.REVIEWER);
+        expect(change.collapsed, !studyCollapsed);
+        studyCollapsed = change.collapsed;
         return generic.Empty().writeToBuffer();
       }
       if (serviceId == CoreCollectionServices.backendCollectionServiceId &&
@@ -341,13 +400,27 @@ void main() {
     () async {
       final calls = <(int, int, Uint8List)>[];
       var undoStatus = collection.UndoStatus(undo: 'Create Deck');
+      var studyCollapsed = false;
       final backend = _FakeCoreBackend((serviceId, methodId, request) async {
         calls.add((serviceId, methodId, request));
+        if (serviceId == CoreCollectionServices.backendDecksServiceId &&
+            methodId == CoreCollectionServices.backendDeckGetMethodId) {
+          expect(decks.DeckId.fromBuffer(request).did, Int64(41));
+          return decks.Deck(
+            id: Int64(41),
+            name: 'Core deck',
+            common: decks.Deck_Common(studyCollapsed: studyCollapsed),
+          ).writeToBuffer();
+        }
         if (serviceId == CoreCollectionServices.backendDecksServiceId &&
             methodId == CoreCollectionServices.backendDeckTreeMethodId) {
           return decks.DeckTreeNode(
             children: [
-              decks.DeckTreeNode(deckId: Int64(41), name: 'Core deck'),
+              decks.DeckTreeNode(
+                deckId: Int64(41),
+                name: 'Core deck',
+                collapsed: studyCollapsed,
+              ),
             ],
           ).writeToBuffer();
         }
@@ -367,6 +440,11 @@ void main() {
         if (serviceId == CoreCollectionServices.backendDecksServiceId &&
             methodId ==
                 CoreCollectionServices.backendDeckSetCollapsedMethodId) {
+          final change = decks.SetDeckCollapsedRequest.fromBuffer(request);
+          expect(change.deckId, Int64(41));
+          expect(change.scope, decks.SetDeckCollapsedRequest_Scope.REVIEWER);
+          expect(change.collapsed, !studyCollapsed);
+          studyCollapsed = change.collapsed;
           undoStatus = collection.UndoStatus(undo: 'Change deck collapse');
           return generic.Empty().writeToBuffer();
         }
@@ -386,12 +464,14 @@ void main() {
         }
         if (serviceId == CoreCollectionServices.backendCollectionServiceId &&
             methodId == CoreCollectionServices.backendCollectionUndoMethodId) {
+          studyCollapsed = false;
           undoStatus = collection.UndoStatus(redo: 'Change deck collapse');
           return collection.OpChangesAfterUndo(newStatus: undoStatus)
               .writeToBuffer();
         }
         if (serviceId == CoreCollectionServices.backendCollectionServiceId &&
             methodId == CoreCollectionServices.backendCollectionRedoMethodId) {
+          studyCollapsed = true;
           undoStatus = collection.UndoStatus(undo: 'Change deck collapse');
           return collection.OpChangesAfterUndo(newStatus: undoStatus)
               .writeToBuffer();

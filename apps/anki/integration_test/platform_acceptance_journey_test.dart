@@ -636,16 +636,41 @@ void main() {
         tester.widget<IconButton>(action(name, collapsed)).onPressed != null &&
         ModalRoute.of(tester.element(action(name, collapsed)))?.isCurrent == true;
 
-    Future<void> verifyView(Map<String, bool> expected) async {
-      await until('actual refreshed exclusive controls', () =>
-          ready(parent, expected[parent]!) &&
-          ready(control, expected[control]!));
-      expect(action(parent, !expected[parent]!), findsNothing);
-      expect(action(control, !expected[control]!), findsNothing);
-      expect(row(middlePath), expected[parent]! ? findsNothing : findsOneWidget);
-      expect(row(leafPath), expected[parent]! ? findsNothing : findsOneWidget);
-      expect(row(childPath), expected[control]! ? findsNothing : findsOneWidget);
-      expect(find.byType(CircularProgressIndicator).hitTestable(), findsNothing);
+    bool viewReady(
+      Map<String, bool> expected,
+      Map<String, VoidCallback>? previous,
+    ) {
+      if (!ready(parent, expected[parent]!) ||
+          !ready(control, expected[control]!) ||
+          action(parent, !expected[parent]!).evaluate().isNotEmpty ||
+          action(control, !expected[control]!).evaluate().isNotEmpty ||
+          row(middlePath).evaluate().length != (expected[parent]! ? 0 : 1) ||
+          row(leafPath).evaluate().length != (expected[parent]! ? 0 : 1) ||
+          row(childPath).evaluate().length != (expected[control]! ? 0 : 1) ||
+          find.byType(CircularProgressIndicator).evaluate().isNotEmpty) {
+        return false;
+      }
+      return previous == null ||
+          [parent, control].every((name) => !identical(
+            tester.widget<IconButton>(action(name, expected[name]!)).onPressed,
+            previous[name],
+          ));
+    }
+
+    String viewDiagnostic(Map<String, bool> expected, String stage) =>
+        'stage=$stage expected=$expected '
+        'loader=${find.byType(CircularProgressIndicator).evaluate().length} '
+        'controls=${[parent, control].map((name) =>
+            [name, action(name, true).evaluate().length,
+              action(name, false).evaluate().length,
+              ready(name, expected[name]!)]).toList()} '
+        'refreshes=$refreshes dispatches=${trace.dispatches} writes=${trace.writes}';
+
+    Future<void> verifyView(
+      Map<String, bool> expected, {
+      Map<String, VoidCallback>? previous,
+      required String stage,
+    }) async {
       final observed = await real('real Core state after actual actions', () async {
         final result = <String, decks.Deck>{};
         for (final name in [...expected.keys, middlePath]) {
@@ -662,6 +687,40 @@ void main() {
       }
       expect(observed[middlePath]!.id, id(middlePath));
       expect(observed[middlePath]!.common.studyCollapsed, isFalse);
+
+      // An even burst can leave the old rendered labels unchanged while its
+      // real refresh is still pending. Observe a fresh callback and two
+      // consecutive actual frames only after the actual Core read completes.
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      var stable = 0;
+      final clock = Stopwatch()..start();
+      try {
+        while (stable < 2 && clock.elapsed < const Duration(seconds: 30)) {
+          await tester.pump(const Duration(milliseconds: 16));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          stable = viewReady(expected, previous) ? stable + 1 : 0;
+        }
+        if (stable < 2) {
+          throw TimeoutException('A01-03 host refreshed controls: $stage');
+        }
+      } catch (_) {
+        debugPrint('A01-03 host refresh diagnostic ${viewDiagnostic(expected, stage)} '
+            'actual=${observed.map((name, deck) =>
+                MapEntry(name, (deck.id, deck.common.studyCollapsed)))}');
+        rethrow;
+      }
+      expect(action(parent, !expected[parent]!), findsNothing);
+      expect(action(control, !expected[control]!), findsNothing);
+      expect(row(middlePath), expected[parent]! ? findsNothing : findsOneWidget);
+      expect(row(leafPath), expected[parent]! ? findsNothing : findsOneWidget);
+      expect(row(childPath), expected[control]! ? findsNothing : findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(viewReady(expected, previous), isTrue);
     }
 
     Future<void> mount(Map<String, bool> expected) async {
@@ -679,7 +738,7 @@ void main() {
           ),
         ),
       );
-      await verifyView(expected);
+      await verifyView(expected, stage: 'mount actual current profile');
     }
 
     try {
@@ -741,6 +800,12 @@ void main() {
         [control, parent, control],
       ]) {
         final starting = Map<String, bool>.of(expected);
+        expect(viewReady(starting, null), isTrue,
+            reason: viewDiagnostic(starting, 'before group $names'));
+        final previousCallbacks = {
+          for (final name in [parent, control])
+            name: tester.widget<IconButton>(action(name, starting[name]!)).onPressed!,
+        };
         final writes = <(Int64, bool)>[];
         final writeStart = trace.writes.length;
         final dispatchStart = trace.dispatches.length;
@@ -753,7 +818,8 @@ void main() {
         final delivered = <String>[];
         for (final name in names) {
           final controlFinder = action(name, starting[name]!);
-          expect(ready(name, starting[name]!), isTrue);
+          expect(ready(name, starting[name]!), isTrue,
+              reason: viewDiagnostic(starting, 'group $names before tap $name'));
           await tester.ensureVisible(controlFinder);
           await tester.pump();
           expect(controlFinder.hitTestable(), findsOneWidget);
@@ -776,7 +842,7 @@ void main() {
             () => trace.writes.length >= writeStart + names.length &&
                 refreshes.skip(refreshStart).any((count) =>
                     count >= writeStart + names.length));
-        await verifyView(expected);
+        await verifyView(expected, previous: previousCallbacks, stage: 'after group $names');
         expect(trace.dispatches.sublist(dispatchStart), writes);
         expect(trace.writes.sublist(writeStart), writes);
         debugPrint('A01-03 real host burst=$names writes=$writes state=$expected');

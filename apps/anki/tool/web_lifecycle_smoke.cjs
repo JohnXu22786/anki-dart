@@ -1057,40 +1057,107 @@ async function exerciseRapidCollapseJourney(browser) {
           !['auto', 'scroll'].includes(getComputedStyle(node).overflowY);
         const semanticsHost = target?.element.closest('flt-semantics-host');
         const overlayPath = route.slice(0, route.indexOf(semanticsHost));
-        const fullViewRawTarget = !!target && !!semanticsHost &&
-          current && hit && surfaceVisible && !exactTarget && !rawViewTarget && !competing &&
-          route.includes(view) && route.includes(semanticsHost) &&
-          top === hitStack[0] && route[0] === top &&
-          top instanceof Element && top.localName === 'flt-semantics' &&
-          top.closest('flutter-view') === view &&
-          top.closest('flt-semantics-host') === semanticsHost &&
-          semanticsHost.parentElement === view &&
-          /^flt-semantic-node-\d+$/.test(top.id) &&
-          top.getAttribute('aria-label') === null &&
-          top.textContent === '' && top.childElementCount === 0 &&
-          Array.from(top.attributes).every(attr => attr.name === 'id' || attr.name === 'style') &&
-          sameBounds(bounds(top), bounds(view)) &&
-          getComputedStyle(top).pointerEvents === 'auto' &&
-          getComputedStyle(top).position === 'absolute' &&
-          getComputedStyle(top).zIndex === '2' &&
-          getComputedStyle(top).overflowX === 'visible' &&
-          getComputedStyle(top).overflowY === 'visible' &&
-          noninteractiveOverlay(top) &&
-          hitStack[1] === target.element &&
-          overlayPath.length === 3 &&
-          overlayPath.slice(1).every(node => node instanceof Element &&
-            node.localName === 'flt-semantics' &&
-            sameBounds(bounds(node), bounds(view)) &&
-            getComputedStyle(node).pointerEvents === 'none' &&
-            !node.matches('button,a,input,select,textarea,[contenteditable],[role],[flt-tappable],[aria-modal="true"]') &&
-            !['auto', 'scroll'].includes(getComputedStyle(node).overflowX) &&
-            !['auto', 'scroll'].includes(getComputedStyle(node).overflowY));
+        // A Flutter host wrapper may have no own layout box. The pinned
+        // DomManager listens on the owning flutter-view and places actual
+        // rendering in the OPEN shadow root of its direct glass host. Prove
+        // the visible current render leaf at the actual pointer coordinate,
+        // not the layout box of a non-rendering wrapper.
+        const currentGlasses = Array.from(view.children).filter(
+          node => node.localName === 'flt-glass-pane',
+        );
+        const shadow = glass.shadowRoot;
+        const sceneHosts = shadow ? Array.from(shadow.children).filter(
+          node => node.localName === 'flt-scene-host',
+        ) : [];
+        const sceneHost = sceneHosts.length === 1 ? sceneHosts[0] : null;
+        const scenes = sceneHost ? Array.from(sceneHost.children).filter(
+          node => node.localName === 'flt-scene',
+        ) : [];
+        const scene = scenes.length === 1 ? scenes[0] : null;
+        const cssVisible = node => {
+          if (!(node instanceof Element) || !node.isConnected) return false;
+          const css = getComputedStyle(node);
+          return css.display !== 'none' && css.visibility === 'visible' &&
+            Number(css.opacity) > 0;
+        };
+        const renderVisible = canvas => {
+          if (!(canvas instanceof HTMLCanvasElement) || canvas.width <= 0 ||
+              canvas.height <= 0 || !containsPoint(bounds(canvas), ...point)) return false;
+          for (let node = canvas; node; node = node.parentElement) {
+            if (!cssVisible(node)) return false;
+            if (node === sceneHost) return true;
+          }
+          return false;
+        };
+        const canvases = scene ? Array.from(scene.querySelectorAll('canvas')) : [];
+        const coveringCanvases = canvases.filter(renderVisible);
+        const renderChecks = {
+          owningView: cssVisible(view) && containsPoint(bounds(view), ...point),
+          exactGlass: currentGlasses.length === 1 && currentGlasses[0] === glass &&
+            glass.parentElement === view && cssVisible(glass),
+          openShadow: !!shadow && shadow.host === glass && shadow.mode === 'open',
+          exactSceneHost: !!sceneHost && sceneHost.parentNode === shadow && cssVisible(sceneHost),
+          exactCurrentScene: !!scene && scene.parentElement === sceneHost && cssVisible(scene),
+          coveringRenderLeaf: coveringCanvases.length > 0,
+        };
+        const describeRender = node => {
+          if (!(node instanceof Element)) return null;
+          const css = getComputedStyle(node);
+          return { tag: node.localName, rect: bounds(node), connected: node.isConnected,
+            display: css.display, visibility: css.visibility, opacity: css.opacity,
+            position: css.position, pointerEvents: css.pointerEvents,
+            children: Array.from(node.children).slice(0, 12).map(child => child.localName) };
+        };
+        const isElement = top instanceof Element;
+        const topStyle = isElement ? getComputedStyle(top) : null;
+        const fullLeafChecks = {
+          targetAndHost: !!target && !!semanticsHost,
+          originalCurrentAndHit: current && hit && !exactTarget && !rawViewTarget && !competing,
+          sameActualRoot: route.includes(view) && route.includes(semanticsHost),
+          actualTop: top === hitStack[0] && route[0] === top,
+          exactLeaf: isElement && top.localName === 'flt-semantics' &&
+            /^flt-semantic-node-\d+$/.test(top.id),
+          exactOwner: isElement && top.closest('flutter-view') === view &&
+            top.closest('flt-semantics-host') === semanticsHost &&
+            semanticsHost?.parentElement === view,
+          emptyLeaf: isElement && top.getAttribute('aria-label') === null &&
+            top.textContent === '' && top.childElementCount === 0 &&
+            Array.from(top.attributes).every(attr => attr.name === 'id' || attr.name === 'style'),
+          fullViewRect: isElement && sameBounds(bounds(top), bounds(view)),
+          exactLeafStyle: !!topStyle && topStyle.pointerEvents === 'auto' &&
+            topStyle.position === 'absolute' && topStyle.zIndex === '2' &&
+            topStyle.overflowX === 'visible' && topStyle.overflowY === 'visible',
+          noninteractiveLeaf: isElement && noninteractiveOverlay(top),
+          originalDirectlyBelow: !!target && hitStack[1] === target.element,
+          exactAncestorPath: overlayPath.length === 3 &&
+            overlayPath.slice(1).every(node => node instanceof Element &&
+              node.localName === 'flt-semantics' &&
+              sameBounds(bounds(node), bounds(view)) &&
+              getComputedStyle(node).pointerEvents === 'none' &&
+              !node.matches('button,a,input,select,textarea,[contenteditable],[role],[flt-tappable],[aria-modal="true"]') &&
+              !['auto', 'scroll'].includes(getComputedStyle(node).overflowX) &&
+              !['auto', 'scroll'].includes(getComputedStyle(node).overflowY)),
+        };
+        const fullViewRawTarget = Object.values(renderChecks).every(Boolean) &&
+          Object.values(fullLeafChecks).every(Boolean);
         events.push({
           expected, phase: event.type, trusted: event.isTrusted,
           pointerId: event.pointerId, pointerType: event.pointerType,
           button: event.button, buttons: event.buttons, time: event.timeStamp,
           current, exactTarget, rawViewTarget, hit, topMatches, competing,
-          fullViewRawTarget,
+          fullViewRawTarget, fullLeafChecks, renderChecks,
+          render: {
+            legacySurfaceVisible: surfaceVisible,
+            root: describeRender(view), glass: describeRender(glass),
+            shadowMode: shadow?.mode ?? null,
+            shadowChildren: shadow ? Array.from(shadow.children).slice(0, 12).map(node => node.localName) : [],
+            sceneHost: describeRender(sceneHost), scene: describeRender(scene),
+            canvasCount: canvases.length, coveringCanvasCount: coveringCanvases.length,
+            canvases: canvases.slice(0, 16).map(canvas => ({
+              ...describeRender(canvas), width: canvas.width, height: canvas.height,
+              coversActualPoint: coveringCanvases.includes(canvas),
+            })),
+          },
           point, rect: target?.rect,
           target: describe(route[0]), top: describe(top),
           path: route.slice(0, 16).map(describe),

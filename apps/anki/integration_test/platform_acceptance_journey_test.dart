@@ -646,14 +646,22 @@ void main() {
       expect(row(leafPath), expected[parent]! ? findsNothing : findsOneWidget);
       expect(row(childPath), expected[control]! ? findsNothing : findsOneWidget);
       expect(find.byType(CircularProgressIndicator).hitTestable(), findsNothing);
-      await real('real Core state after actual actions', () async {
-        for (final name in expected.keys) {
+      final observed = await real('real Core state after actual actions', () async {
+        final result = <String, decks.Deck>{};
+        for (final name in [...expected.keys, middlePath]) {
           final deck = await services.getDeck(id(name));
-          expect(deck.id, id(name));
-          expect(deck.common.studyCollapsed, expected[name]);
+          deck.freeze();
+          result[name] = deck;
         }
-        expect((await services.getDeck(id(middlePath))).common.studyCollapsed, isFalse);
+        return Map<String, decks.Deck>.unmodifiable(result);
       });
+      for (final name in expected.keys) {
+        final deck = observed[name]!;
+        expect(deck.id, id(name));
+        expect(deck.common.studyCollapsed, expected[name]);
+      }
+      expect(observed[middlePath]!.id, id(middlePath));
+      expect(observed[middlePath]!.common.studyCollapsed, isFalse);
     }
 
     Future<void> mount(Map<String, bool> expected) async {
@@ -675,7 +683,7 @@ void main() {
     }
 
     try {
-      await real('seed actual disposable Core collection', () async {
+      final seeded = await real('seed actual disposable Core collection', () async {
         root = await Directory.systemTemp.createTemp('anki-host-collapse-');
         await runtime.openCore(profile);
         for (final name in [
@@ -684,23 +692,44 @@ void main() {
           await repository.createDeck(name);
         }
         final initial = flatten(await repository.loadDecks()).toList();
+        final initialIds = <String, Int64>{};
         for (final name in [parentPath, middlePath, leafPath, controlPath, childPath]) {
           final deck = initial.singleWhere((deck) => deck.name == name);
-          ids[name] = deck.exactId!;
+          initialIds[name] = deck.exactId!;
           if (deck.children.isNotEmpty && deck.collapsed) {
             await repository.toggleDeckExpand(deck.id);
           }
         }
-        final configured = flatten(await repository.loadDecks()).toList();
-        expect(ids.values.toSet(), hasLength(ids.length));
-        expect(configured.singleWhere((deck) => deck.name == parentPath).collapsed, isFalse);
-        expect(configured.singleWhere((deck) => deck.name == middlePath).collapsed, isFalse);
-        expect(configured.singleWhere((deck) => deck.name == controlPath).collapsed, isFalse);
+        final configured = List<DeckPickerDeck>.unmodifiable(
+          flatten(await repository.loadDecks()),
+        );
+        final opened = runtime.openProfileId;
+        final actualOwner = runtime.coreOwnsCollection &&
+            runtime.isOpenFor(profile) &&
+            identical(runtime.coreBackend, trace);
         File(path.join(root!.path, 'media', 'collapse-control.bin'))
             .writeAsBytesSync([0, 4, 17, 255]);
         await runtime.flushPendingWrites();
         await runtime.close();
+        return (
+          ids: Map<String, Int64>.unmodifiable(initialIds),
+          configured: configured,
+          profile: opened,
+          owner: actualOwner,
+        );
       });
+      expect(seeded.profile, profile);
+      expect(seeded.owner, isTrue);
+      expect(runtime.openProfileId, isNull);
+      ids.addAll(seeded.ids);
+      expect(ids.values.toSet(), hasLength(ids.length));
+      for (final name in ids.keys) {
+        expect(seeded.configured.singleWhere((deck) => deck.name == name).exactId,
+            id(name));
+      }
+      expect(seeded.configured.singleWhere((deck) => deck.name == parentPath).collapsed, isFalse);
+      expect(seeded.configured.singleWhere((deck) => deck.name == middlePath).collapsed, isFalse);
+      expect(seeded.configured.singleWhere((deck) => deck.name == controlPath).collapsed, isFalse);
       final before = _hostCollapseRaw(path.join(root!.path, 'collection.anki2'));
       final expected = {parent: false, control: false};
       await real('reopen seeded Core', () => runtime.openCore(profile));
@@ -742,7 +771,7 @@ void main() {
           writes.add((id(name), expected[name]!));
         }
         expect(delivered, names);
-        release!.complete();
+        release.complete();
         await until('all actual reviewer collapse acknowledgements and final refresh',
             () => trace.writes.length >= writeStart + names.length &&
                 refreshes.skip(refreshStart).any((count) =>
@@ -778,7 +807,7 @@ void main() {
       primary = (error, stack);
       rethrow;
     } finally {
-      if (release != null && !release!.isCompleted) release!.complete();
+      if (release != null && !release.isCompleted) release.complete();
       try {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();

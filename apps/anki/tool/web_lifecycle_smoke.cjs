@@ -751,21 +751,91 @@ async function exerciseRapidCollapseJourney(browser) {
       s => s.active === 0, 'previous actual VFS writes settled');
     const observer = await page.evaluateHandle(({ controls, burst }) => {
       const events = [];
-      const initial = controls.map(({ handle }) => ({
-        element: handle, label: handle.getAttribute('aria-label') ?? handle.textContent,
+      const bounds = element => {
+        const r = element.getBoundingClientRect();
+        return [r.left, r.top, r.width, r.height];
+      };
+      const sameBounds = (a, b) => a.every((value, i) => value === b[i]);
+      const containsPoint = (rect, x, y) => rect[2] > 0 && rect[3] > 0 &&
+        x >= rect[0] && x <= rect[0] + rect[2] &&
+        y >= rect[1] && y <= rect[1] + rect[3];
+      const labelOf = element => element.getAttribute('aria-label') ?? element.textContent;
+      const initial = controls.map(({ name, handle, box }) => ({
+        name, element: handle, label: labelOf(handle),
+        rect: bounds(handle),
+        view: handle.closest('flutter-view'),
+        expectedPoint: [box.x + box.width / 2, box.y + box.height / 2],
       }));
+      const view = initial[0].view;
+      if (!view || !initial.every(c => c.view === view)) {
+        throw new Error('Actual collapse controls do not share one Flutter view');
+      }
+      const glassPanes = Array.from(view.children).filter(
+        element => element.localName === 'flt-glass-pane',
+      );
+      if (glassPanes.length !== 1) {
+        throw new Error('Expected unique direct Flutter rendering host');
+      }
+      const glass = glassPanes[0];
+      const isOriginal = (node, target) => node instanceof Element &&
+        (node === target.element || target.element.contains(node));
+      const isSurface = node => node instanceof Element &&
+        (node === view || node === glass || glass.contains(node));
+      const isCompetingControl = (node, target) => node instanceof Element &&
+        !isOriginal(node, target) && node.getAttribute('aria-disabled') !== 'true' &&
+        node.matches('button,[role="button"],[flt-tappable]');
+      const describe = node => {
+        if (!(node instanceof Element)) return { node: node?.constructor?.name ?? null };
+        return {
+          tag: node.localName, id: node.id || null,
+          role: node.getAttribute('role'), label: node.getAttribute('aria-label'),
+          tappable: node.hasAttribute('flt-tappable'),
+          pointerEvents: getComputedStyle(node).pointerEvents,
+        };
+      };
       function onPointer(event) {
         const expected = burst[Math.floor(events.length / 2)];
-        const target = controls.find(c => c.name === expected);
-        const current = initial.every(({ element, label }) =>
-          element.isConnected && (element.getAttribute('aria-label') ?? element.textContent) === label &&
-          element.getAttribute('aria-disabled') !== 'true');
-        const rect = target?.handle.getBoundingClientRect();
+        const target = initial.find(c => c.name === expected);
+        const current = initial.every(({ element, label, rect, view: owner }) =>
+          element.isConnected && element.closest('flutter-view') === owner &&
+          labelOf(element) === label && element.getAttribute('aria-disabled') !== 'true' &&
+          sameBounds(bounds(element), rect));
+        const route = event.composedPath();
+        const exactTarget = !!target && route.includes(target.element);
+        const point = [event.clientX, event.clientY];
+        const hitStack = document.elementsFromPoint(...point);
+        const top = document.elementFromPoint(...point);
+        const hit = !!target && containsPoint(target.rect, ...point) &&
+          point.every((value, i) => Math.abs(value - target.expectedPoint[i]) <= 1) &&
+          initial.filter(c => containsPoint(c.rect, ...point)).length === 1;
+        const actualSurface = route[0] === view || route.includes(glass);
+        const surfaceVisible = glass.isConnected && glass.parentElement === view &&
+          containsPoint(bounds(glass), ...point) &&
+          getComputedStyle(glass).visibility !== 'hidden' &&
+          getComputedStyle(glass).display !== 'none';
+        const topMatches = !!target && top === hitStack[0] &&
+          (isOriginal(top, target) || isSurface(top));
+        const competing = !!target && route.some(node => isCompetingControl(node, target));
+        // Pinned Flutter PointerBinding receives coordinate pointer events at
+        // this exact flutter-view root and forwards them to the framework;
+        // the alternate exact semantic target routes via SemanticsAction.tap.
+        // Neither an arbitrary node in the view nor geometry alone suffices.
+        const rawViewTarget = !!target && !exactTarget && route.includes(view) &&
+          actualSurface && surfaceVisible && topMatches && !competing;
         events.push({
-          expected, phase: event.type, trusted: event.isTrusted, current,
-          exactTarget: !!target && event.composedPath().includes(target.handle),
-          hit: !!rect && event.clientX >= rect.left && event.clientX <= rect.right &&
-            event.clientY >= rect.top && event.clientY <= rect.bottom,
+          expected, phase: event.type, trusted: event.isTrusted,
+          pointerId: event.pointerId, pointerType: event.pointerType,
+          button: event.button, buttons: event.buttons, time: event.timeStamp,
+          current, exactTarget, rawViewTarget, hit, topMatches, competing,
+          point, rect: target?.rect,
+          target: describe(route[0]), top: describe(top),
+          path: route.slice(0, 16).map(describe),
+          hitStack: hitStack.slice(0, 12).map(describe),
+          controls: initial.map(c => ({
+            name: c.name, rect: bounds(c.element), connected: c.element.isConnected,
+            label: labelOf(c.element), pointerEvents: getComputedStyle(c.element).pointerEvents,
+          })),
+          vfs: { ...window.a0103Vfs },
         });
       }
       document.addEventListener('pointerdown', onPointer, true);
@@ -785,10 +855,25 @@ async function exerciseRapidCollapseJourney(browser) {
         expected[name] = !expected[name];
       }
       const events = await observer.evaluate(o => o.events);
-      assert.deepEqual(events, burst.flatMap(expected =>
-        ['pointerdown', 'pointerup'].map(phase => ({
-          expected, phase, trusted: true, current: true, exactTarget: true, hit: true,
-        }))), 'real pointer pairs on exact original enabled controls');
+      console.log('A01-03 actual Web pointer routes', JSON.stringify(events));
+      assert.equal(events.length, burst.length * 2, 'one real pointer pair per intended tap');
+      for (let i = 0; i < burst.length; i++) {
+        const down = events[2 * i], up = events[2 * i + 1];
+        for (const [event, phase, buttons] of [
+          [down, 'pointerdown', 1], [up, 'pointerup', 0],
+        ]) {
+          assert(event.expected === burst[i] && event.phase === phase &&
+            event.trusted && event.pointerType === 'mouse' && event.button === 0 &&
+            event.buttons === buttons && event.current && event.hit && event.topMatches &&
+            (event.exactTarget || event.rawViewTarget),
+          'real rapid pointer route must be exact semantic or exact Flutter render surface: ' +
+            JSON.stringify(event));
+        }
+        assert(down.pointerId === up.pointerId && up.time >= down.time,
+          'actual matched pointer pair');
+        assert.deepEqual(down.point, up.point, 'fixed actual control coordinate');
+        if (i > 0) assert(down.time >= events[2 * i - 1].time, 'actual pointer order');
+      }
     } finally {
       await observer.evaluate(o => o.stop());
       await observer.dispose();

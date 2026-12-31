@@ -4082,7 +4082,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       if (admitted.pending == 0 &&
           identical(_deckCollapseGroup, admitted)) {
         _deckCollapseGroup = null;
-        if (admitted.current()) {
+        if (mounted && admitted.current()) {
           // Do not hide the row while another admitted tap is still pending.
           // The final refresh uses the actual persisted state, never the old
           // rendered boolean or a speculative count of visual clicks.

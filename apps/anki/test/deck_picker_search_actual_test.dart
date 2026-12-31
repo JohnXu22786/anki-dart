@@ -1975,7 +1975,7 @@ void _collapseAdditionalTests() {
               f.arm({parent});
               f.captureFlush = false;
               gate = Completer<void>();
-              final held = gate!;
+              final held = gate;
               bool Function() holder = () => true;
               if (core) {
                 f.trace.gate = held;
@@ -2068,7 +2068,7 @@ void _collapseAdditionalTests() {
               await tester.tap(action(false));
             }
             await until('one actual mutation and genuine refresh', () =>
-                f.events(f.a).length >= 1 &&
+                f.events(f.a).isNotEmpty &&
                 refreshes.any((count) => count >= 1) && ready(true));
             await drain();
             expect(f.dispatches(f.a), [(parent, true)]);
@@ -2099,7 +2099,7 @@ void _collapseAdditionalTests() {
             primary = (error, stack);
             rethrow;
           } finally {
-            if (gate != null && !gate!.isCompleted) gate!.complete();
+            if (gate != null && !gate.isCompleted) gate.complete();
             f.captureFlush = false;
             try {
               await tester.pumpWidget(const SizedBox());

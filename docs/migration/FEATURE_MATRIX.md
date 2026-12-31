@@ -56,7 +56,7 @@ VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A02-01](areas/A02.md) | 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 | PARTIAL |
 | [A02-02](areas/A02.md) | 从牌组数量/学习按钮打开选项，并开始学习 | PARTIAL |
 | [A02-03](areas/A02.md) | 选项页显示正常、空队列及祝贺状态 | PARTIAL |
-| [A02-04](areas/A02.md) | 祝贺页继续自定义学习或返回牌组 | PARTIAL |
+| [A02-04](areas/A02.md) | 祝贺页继续自定义学习或返回牌组（[#707](https://github.com/JohnXu22786/anki-dart/pull/707) 完成态主按钮已接入，实际额度/标签与返回路径验证，完整宿主六模式待验） | PARTIAL |
 | [A02-05](areas/A02.md) | 从牌组解除埋藏 | IMPLEMENTED |
 | [A02-06](areas/A02.md) | 通过自定义学习菜单选择按卡片状态或标签 | IMPLEMENTED |
 | [A02-07](areas/A02.md) | 标签/卡片状态自定义：选择新卡、到期卡、复习卡、全部卡并设数量 | IMPLEMENTED |

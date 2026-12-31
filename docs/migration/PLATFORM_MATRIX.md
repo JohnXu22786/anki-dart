@@ -339,7 +339,7 @@
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
 - [A02-03](areas/A02.md) 选项页显示正常、空队列及祝贺状态 — 原生分别渲染 Empty/Congrats；Dart状态和空队列反馈由牌组屏/学习入口组合
-- [A02-04](areas/A02.md) 祝贺页继续自定义学习或返回牌组 — 原生祝贺按钮可直接启动自定义学习；Dart从牌组菜单进入，祝贺页布局未一一对应
+- [A02-04](areas/A02.md) 祝贺页继续自定义学习或返回牌组 — [#707](https://github.com/JohnXu22786/anki-dart/pull/707) 现已接入普通非空牌组（含实际子牌组与借出卡原归属）的完成态主按钮，普通空牌组与筛选牌组不开放，保留 Undo/返回及原六模式菜单，共享既有选择器；取消回原完成态，确认额度后以真实新队列建立新 Reviewer，按标签创建后选中真实筛选牌组。捕获实际资料库/后端/生命周期/epoch/路由与精确 Int64 牌组，SQLite 锁内、首写前及提交前核对，Core 独占队列核对实际行及受影响牌组；未确认写入不重放，已证实回滚后允许独立新请求，畸形或不明实际数据拒绝危险替换。 上游 pinned AnkiDroid d9bf072f 的 StudyOptionsFragment/StudyOptionsViewModel：普通非空且无 due 时 Congrats 主按钮为 Custom Study，空牌组与筛选完成态不提供；Flutter 共享 Reviewer 完成态入口，非独立原生概览布局。真实 Linux/Windows Core 15 项与一般验收 11 项、Android 一般验收 11 项、Web Chromium/Firefox/WebKit A01/A11、4 项 A19、8 项 lifecycle 及 pageErrors=[]、8 package 通用基线正式与同头 push 均通过；合并前正式 macOS 运行中/iOS 排队，同头 push iOS 运行中/macOS 排队，双方各 13/15，无红。通用基线非 A02 各宿主专项验收。 新完成态实际提交已验证额度与标签两类；仍需六模式逐项真实确认/无匹配及各目标宿主（含 Web 持久化、Apple、移动实体设备）实际返回路径验收；未知 Core 丢失响应不作跨进程因果归属，不自动重放，不能以平台通用基线或现有六菜单显示代替全量专项。A02-04 保持 PARTIAL。
 - [A03-11](areas/A03.md) 创建预设、另存为新预设、重命名和删除预设 — 仅定位到当前预设编辑，未见创建、复制、改名、删除入口
 - [A03-12](areas/A03.md) 将牌组切换到另一预设并查看当前预设关联牌组 — Flutter 普通牌组选项在本地 SQLite 显示当前预设、精确关联普通牌组和数量，过滤牌组排除；Core 关联列表明确不可用，预设切换未实现。实际关联列表证据限 Linux Flutter SQLite 与 Widget，其他宿主待验。
 - [A05-14](areas/A05.md) 手动改到期日时限制 FSRS 排程 — SQLite 不支持的带记忆状态卡会触发 BrowserSchedulingLimit.fsrs，不能泛化为 Core 一律拒绝

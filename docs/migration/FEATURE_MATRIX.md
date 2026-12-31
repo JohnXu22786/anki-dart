@@ -288,7 +288,7 @@ VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A13-22](areas/A13.md) | 删除字段 | MISSING |
 | [A13-23](areas/A13.md) | 改字段名 | MISSING |
 | [A13-24](areas/A13.md) | 重排字段 | MISSING |
-| [A13-25](areas/A13.md) | 修改排序字段（[#703](https://github.com/JohnXu22786/anki-dart/pull/703) 普通 Core 模板保存回执保护，Core 排序字段仍缺） | PARTIAL |
+| [A13-25](areas/A13.md) | 修改排序字段（[#703](https://github.com/JohnXu22786/anki-dart/pull/703) 普通 Core 模板保存回执保护，[#706](https://github.com/JohnXu22786/anki-dart/pull/706) 固定 Core 排序特征测试通过，生产 Core 排序字段仍缺） | PARTIAL |
 | [A13-26](areas/A13.md) | 字段语言提示 | PARTIAL |
 | [A14-01](areas/A14.md) | 学习正面由当前卡片模板生成并显示 | IMPLEMENTED |
 | [A14-02](areas/A14.md) | 显示答案面并切换正反面 | IMPLEMENTED |

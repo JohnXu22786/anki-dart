@@ -67,7 +67,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:anki_app/typed_answer_comparison.dart';
 import 'browser_search_race.dart';
 
+import 'package:flutter/foundation.dart' as sort_foundation
+    show debugPrintSynchronously;
+import 'package:anki_backend_protocol/anki/generic.pb.dart' as sort_generic;
+import 'package:anki_backend_protocol/anki/search.pb.dart' as sort_search;
+import 'package:anki_backend_models/anki_backend_models.dart' as sort_models;
+import 'package:anki_dart/anki_dart.dart' show BrowserColumnMode, BrowserSortCollectionOrdering;
+
 void main() {
+  test('Native Core sort lease excludes actual outside writer and runtime competitor', _sortLeaseCharacterization);
+  test('Native Core sort RPC preserves raw notes, derives sort values, undo and cold reopen', _sortNativeMutationCharacterization);
+  for (final kind in _sortMalformedKinds) {
+    test(
+      'Native Core raw preimages expose lossy typed projection without mutation: $kind',
+      () => _sortMalformedCharacterization(kind),
+    );
+  }
   test('native Core roundtrips APKG media and CSV and recovers invalid replacement', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final root = await Directory.systemTemp.createTemp(
@@ -3389,3 +3404,1755 @@ Future<int> _countTags(CoreBackendTransport backend) async {
 
 Future<Uint8List> _db(CoreBackendTransport backend, String request) =>
     backend.runDbCommand(Uint8List.fromList(utf8.encode(request)));
+// Source characterization only: the application does not expose the Core sort
+// mutation yet. Never run these destructive probes on a non-fixture path.
+void _sortLog(String message) {
+  try {
+    sort_foundation.debugPrintSynchronously(message);
+  } on Object {
+    // A diagnostic sink must never change the test outcome.
+  }
+}
+
+void _sortRememberPaths(List<String> paths, Iterable<String> values) {
+  for (final value in values) {
+    if (value.isEmpty) {
+      continue;
+    }
+    for (final alias in [
+      value,
+      value.replaceAll('\\', '/'),
+      value.replaceAll('/', '\\'),
+      File(value).uri.toString(),
+    ]) {
+      if (!paths.contains(alias)) {
+        paths.add(alias);
+      }
+    }
+  }
+}
+
+String _sortDiagnosticText(String value, Iterable<String> fixturePaths) {
+  var clean = value;
+  final paths = fixturePaths.toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
+  for (final path in paths) {
+    if (path.isNotEmpty) {
+      clean = clean.replaceAll(
+        RegExp(RegExp.escape(path), caseSensitive: false),
+        '<fixture>',
+      );
+    }
+  }
+  clean = clean.replaceAll(
+    RegExp(r'[\x00-\x1f\x7f-\x9f\u2028\u2029]'),
+    ' ',
+  );
+  const limit = 512;
+  final runes = clean.runes;
+  return runes.length > limit
+      ? '${String.fromCharCodes(runes.take(limit))}…'
+      : clean;
+}
+
+final class _SortNativeFixture {
+  _SortNativeFixture(
+    this.root, {
+    this.profile = ProfileId.defaultId,
+    this.diagnose = false,
+  }) {
+    runtime = CollectionRuntime(
+      locationForProfile: (profile) async =>
+          '${root.path}/${profile.value}/collection.anki2',
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async {
+        observed = _FailAfterCoreOperationTransport(
+          await NativeCoreBackendTransport.open(
+            initRequest: BackendInit().writeToBuffer(),
+          ),
+        );
+        return diagnose
+            ? _SortMutationDiagnosticTransport(observed, this)
+            : observed;
+      },
+      openCoreCollectionForProfile: (_, backend, path) async {
+        final directory = Directory(File(path).parent.path);
+        final mediaDirectory = await Directory('${directory.path}/media')
+            .create(recursive: true);
+        await backend.openCollection(
+          collectionPath: path,
+          mediaFolderPath: mediaDirectory.path,
+          mediaDbPath: '${directory.path}/media.db',
+        );
+      },
+    );
+  }
+  final Directory root;
+  late final CollectionRuntime runtime;
+  late _FailAfterCoreOperationTransport observed;
+  final ProfileId profile;
+  final bool diagnose;
+  List<String> diagnosticPaths = [];
+  ({int service, int method, Int64? rowId, CoreBackendException error})?
+  lastServiceFailure;
+  String stage = 'initial';
+  void mark(String value) {
+    stage = value;
+    if (diagnose) {
+      _sortLog('A13 sort stage (${profile.value}): $value');
+    }
+  }
+
+  void rememberPaths(Iterable<String> paths) {
+    if (diagnose) {
+      try {
+        _sortRememberPaths(diagnosticPaths, paths);
+      } on Object {
+        // Diagnostic path collection must not alter fixture execution.
+      }
+    }
+  }
+
+  String get path => '${root.path}/${profile.value}/collection.anki2';
+  String get mediaPath => '${root.path}/${profile.value}/media';
+  CoreCollectionServices get services =>
+      CoreCollectionServices(runtime.runCoreServiceMethod);
+  Future<void> open() => runtime.openCore(profile);
+  Future<_TemplateRaw> raw() => _templateLiveRaw(runtime, profile, path);
+  Future<Int64> type(String name) async => (await services.getNotetypeNames())
+      .entries
+      .singleWhere((entry) => entry.name == name)
+      .id;
+  Future<Int64> add(Int64 type, List<String> fields) async {
+    final note = await services.newNote(type);
+    expect(note.fields.length, fields.length);
+    note.fields.setAll(0, fields);
+    note.tags.addAll(['canonical', 'sort::fixture']);
+    return (await services.addNote(
+      notes.AddNoteRequest(
+        note: note,
+        deckId: (await services.defaultsForAdding()).deckId,
+      ),
+    )).noteId;
+  }
+
+  Future<void> close() => runtime.close();
+  Future<void> dispose() async {
+    await close();
+    await root.delete(recursive: true);
+  }
+}
+
+// Diagnostic wrapper for the isolated mutation fixture only. Delegate the
+// exact original requests and preserve the actual exception/stack. No fixture
+// or production request is replaced; successful calls stay quiet.
+final class _SortMutationDiagnosticTransport implements CoreBackendTransport {
+  _SortMutationDiagnosticTransport(this.delegate, this.fixture);
+  final CoreBackendTransport delegate;
+  final _SortNativeFixture fixture;
+
+  Future<T> _observe<T>(String operation, Future<T> Function() call) async {
+    try {
+      return await call();
+    } on CoreBackendException catch (error) {
+      // Only selected diagnostic fields of this disposable synthetic test
+      // error are logged. No request/response wire or backtrace is logged.
+      var decoded = 'unparseable BackendError';
+      try {
+        final detail = BackendError.fromBuffer(error.bytes);
+        final message = _sortDiagnosticText(
+          detail.message,
+          fixture.diagnosticPaths,
+        );
+        final context = _sortDiagnosticText(
+          detail.context,
+          fixture.diagnosticPaths,
+        );
+        decoded = 'kind=${detail.kind} message=$message context=$context';
+      } on Object {
+        // Diagnostics must never supplant the original Native exception.
+      }
+      _sortLog(
+        'A13 sort failure (${fixture.profile.value}) stage=${fixture.stage} '
+        '$operation status=${error.status} $decoded',
+      );
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Uint8List> runServiceMethod(
+    int serviceId,
+    int methodId,
+    Uint8List protobufRequest, {
+    bool allowConcurrent = false,
+  }) => _observe(
+    'service=$serviceId method=$methodId',
+    () async {
+      try {
+        return await delegate.runServiceMethod(
+          serviceId,
+          methodId,
+          protobufRequest,
+          allowConcurrent: allowConcurrent,
+        );
+      } on CoreBackendException catch (error) {
+        Int64? rowId;
+        if (serviceId == 29 && methodId == 7) {
+          try {
+            // Only the synthetic BrowserRowForId identity, never request
+            // bytes or user content, is retained for the exact assertion.
+            rowId = sort_generic.Int64.fromBuffer(protobufRequest).val;
+          } on Object {
+            // Preserve the original Native exception if decoding fails.
+          }
+        }
+        fixture.lastServiceFailure = (
+          service: serviceId,
+          method: methodId,
+          rowId: rowId,
+          error: error,
+        );
+        rethrow;
+      }
+    },
+  );
+
+  @override
+  Future<Uint8List> runDbCommand(Uint8List jsonRequest) =>
+      _observe('db proxy', () => delegate.runDbCommand(jsonRequest));
+
+  @override
+  Future<void> openCollection({
+    required String collectionPath,
+    required String mediaFolderPath,
+    required String mediaDbPath,
+  }) {
+    fixture.rememberPaths([collectionPath, mediaFolderPath, mediaDbPath]);
+    return _observe(
+      'openCollection',
+      () => delegate.openCollection(
+        collectionPath: collectionPath,
+        mediaFolderPath: mediaFolderPath,
+        mediaDbPath: mediaDbPath,
+      ),
+    );
+  }
+
+  @override
+  Future<void> closeCollection() =>
+      _observe('closeCollection', delegate.closeCollection);
+
+  @override
+  Future<void> close() => _observe('close', delegate.close);
+}
+
+Future<List<List<Object?>>> _sortQuery(
+  CoreBackendTransport backend,
+  String sql,
+  List<Object?> args,
+) async {
+  expect(sql.startsWith('SELECT '), isTrue);
+  final result = await backend.runDbCommand(
+    Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'kind': 'query',
+          'sql': sql,
+          'args': args,
+          'first_row_only': false,
+        }),
+      ),
+    ),
+  );
+  return (jsonDecode(utf8.decode(result)) as List)
+      .map((row) => (row as List).cast<Object?>())
+      .toList();
+}
+
+CoreCollectionServices _sortServices(CoreBackendTransport backend) =>
+    CoreCollectionServices(
+      (service, method, bytes) =>
+          backend.runServiceMethod(service, method, bytes),
+    );
+
+Future<String> _sortStrip(CoreBackendTransport backend, String field) async {
+  final response = await backend.runServiceMethod(
+    27,
+    0,
+    rendering.StripHtmlRequest(
+      text: field,
+      mode: rendering.StripHtmlRequest_Mode.PRESERVE_MEDIA_FILENAMES,
+    ).writeToBuffer(),
+  );
+  return sort_generic.String.fromBuffer(response).val;
+}
+
+// External process control: the child must open the exact persisted fixture in
+// rw mode. A successful BEGIN/UPDATE while Core is held is a failed lock proof,
+// even if the rollback prevented damage. The positive control after close must
+// actually change the value inside a transaction and roll it back.
+const _sortWriterProbe = r'''
+import json, pathlib, sqlite3, sys
+p = pathlib.Path(sys.argv[1]).resolve(strict=True)
+nid = int(sys.argv[2]); db = None; stage = 'connect'
+result = {'path': str(p), 'nid': str(nid)}
+try:
+    db = sqlite3.connect(p.as_uri()+'?mode=rw', uri=True, timeout=0, isolation_level=None)
+    stage = 'begin'; db.execute('BEGIN IMMEDIATE')
+    stage = 'select'; old = db.execute('SELECT tags FROM notes WHERE id=?', (nid,)).fetchone()
+    if old is None: raise RuntimeError('missing fixture note')
+    sentinel = ' external-sort-lock-probe '
+    if old[0] == sentinel: raise RuntimeError('sentinel collision')
+    stage = 'update'; cur = db.execute('UPDATE notes SET tags=? WHERE id=?', (sentinel,nid))
+    if cur.rowcount != 1: raise RuntimeError('wrong updated row count')
+    stage = 'read'; actual = db.execute('SELECT tags FROM notes WHERE id=?',(nid,)).fetchone()
+    if actual != (sentinel,): raise RuntimeError('sentinel not read back')
+    stage = 'rollback'; db.execute('ROLLBACK')
+    if db.execute('SELECT tags FROM notes WHERE id=?',(nid,)).fetchone() != old: raise RuntimeError('rollback changed fixture')
+    result.update(outcome='wrote_rolled_back', stage=stage)
+except sqlite3.Error as e:
+    result.update(outcome='sqlite_error', stage=stage, code=getattr(e,'sqlite_errorcode',-1), message=str(e))
+finally:
+    if db is not None:
+        if db.in_transaction: db.execute('ROLLBACK')
+        db.close()
+print(json.dumps(result), flush=True)
+''';
+
+Future<Map<String, Object?>> _sortOutsideWriter(String path, Int64 id) async {
+  final absolute = await File(path).resolveSymbolicLinks();
+  final process = await Process.start(
+    Platform.isWindows ? 'python' : 'python3',
+    ['-c', _sortWriterProbe, absolute, id.toString()],
+    runInShell: false,
+  );
+  final stdout = process.stdout.transform(utf8.decoder).join();
+  final stderr = process.stderr.transform(utf8.decoder).join();
+  int status;
+  try {
+    status = await process.exitCode.timeout(const Duration(seconds: 10));
+  } on TimeoutException {
+    process.kill(ProcessSignal.sigkill);
+    await process.exitCode.timeout(const Duration(seconds: 5));
+    await Future.wait([stdout, stderr]).timeout(const Duration(seconds: 5));
+    throw StateError('External SQLite writer probe timed out and was reaped');
+  }
+  final out = await stdout;
+  final err = await stderr;
+  final stderrPaths = <String>[];
+  try {
+    _sortRememberPaths(stderrPaths, [
+      path,
+      absolute,
+      File(path).parent.path,
+      File(absolute).parent.path,
+    ]);
+  } on Object {
+    // Keep the actual process exit assertion even if diagnostics fail.
+  }
+  var safeStderr = 'diagnostic unavailable';
+  try {
+    safeStderr = _sortDiagnosticText(err, stderrPaths);
+  } on Object {
+    // Keep the actual process exit assertion even if diagnostics fail.
+  }
+  expect(status, 0, reason: 'External SQLite probe stderr: $safeStderr');
+  final result = (jsonDecode(out) as Map).cast<String, Object?>();
+  expect(await File(result['path'] as String).resolveSymbolicLinks(), absolute);
+  expect(result['nid'], id.toString());
+  _sortLog('A13 outside writer: ${_sortOutsideWriterSummary(result)}');
+  return result;
+}
+
+String _sortOutsideWriterSummary(Map<String, Object?> result) =>
+    'outcome=${result['outcome']} stage=${result['stage']} '
+    'code=${result['code']} nid=${result['nid']} path-match=true';
+
+void _sortExpectLocked(Map<String, Object?> result) {
+  expect(
+    result['outcome'],
+    'sqlite_error',
+    reason: _sortOutsideWriterSummary(result),
+  );
+  // A connect failure cannot establish an attempted write on this collection.
+  // Acquiring BEGIN IMMEDIATE is already a failure of the lock proof,
+  // even if a later UPDATE is refused.
+  expect(result['stage'], 'begin', reason: _sortOutsideWriterSummary(result));
+  expect(
+    (result['code'] as int) & 255,
+    anyOf(5, 6),
+    reason: _sortOutsideWriterSummary(result),
+  );
+}
+
+Future<void> _sortLeaseCharacterization() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final f = _SortNativeFixture(
+    await Directory.systemTemp.createTemp('anki-core-sort-lock-'),
+  );
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  Future<({Object error, StackTrace stack})?>? leaseOutcome;
+  Future<({Object error, StackTrace stack})?>? competitorOutcome;
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    await f.open();
+    final type = await f.type('Basic');
+    final nid = await f.add(type, ['lock control', 'sentinel control']);
+    await f.close();
+    final closedBefore = await _templateClosedRaw(f.path);
+    await f.open();
+    final before = await f.raw();
+    expect(before, closedBefore);
+    final original = await f.services.getNotetype(type);
+    final updated = notetypes.Notetype.fromBuffer(original.writeToBuffer())
+      ..config.css = '${original.config.css}\n/* actual queue competitor */';
+    final undo = await f.services.getUndoStatus();
+    final media = _templateMedia(f.mediaPath);
+    final owner = f.runtime.coreBackend;
+    final lifecycle = f.runtime.pendingCollectionLifecycle;
+    final epoch = f.runtime.coreAdvisoryEpoch;
+    final attempts = f.observed.notetypeUpdateCalls;
+    leaseOutcome = _templateHeldOutcome(
+      f.runtime.withCoreCollection((backend, path) async {
+        void verify() {
+          expect(identical(backend, owner), isTrue);
+          expect(identical(f.runtime.coreBackend, owner), isTrue);
+          expect(f.runtime.openProfileId, f.profile);
+          expect(path, f.path);
+          expect(
+            identical(f.runtime.pendingCollectionLifecycle, lifecycle),
+            isTrue,
+          );
+          expect(identical(f.runtime.coreAdvisoryEpoch, epoch), isTrue);
+          expect(f.runtime.coreAdvisoryReady, isTrue);
+        }
+
+        verify();
+        expect(
+          await _sortQuery(
+            backend,
+            'SELECT locking_mode FROM pragma_locking_mode',
+            [],
+          ),
+          [
+            ['exclusive'],
+          ],
+        );
+        expect(
+          await _sortQuery(
+            backend,
+            'SELECT journal_mode FROM pragma_journal_mode',
+            [],
+          ),
+          [
+            ['wal'],
+          ],
+        );
+        expect(
+          await _sortQuery(
+            backend,
+            'SELECT CAST(id AS TEXT) FROM notes WHERE id=CAST(? AS INTEGER)',
+            [nid.toString()],
+          ),
+          [
+            [nid.toString()],
+          ],
+        );
+        entered.complete();
+        await release.future;
+        verify();
+        _sortExpectLocked(await _sortOutsideWriter(path, nid));
+        expect(await _sortServices(backend).getNotetype(type), original);
+        expect(
+          await _sortStrip(backend, '<b>lock control</b>'),
+          'lock control',
+        );
+        verify();
+        _sortExpectLocked(await _sortOutsideWriter(path, nid));
+        expect(
+          await _templateRawSnapshot(
+            (sql, args) => _sortQuery(backend, sql, args),
+          ),
+          before,
+        );
+        expect(await _sortServices(backend).getUndoStatus(), undo);
+        expect(_templateMedia(f.mediaPath), media);
+        expect(f.observed.notetypeUpdateCalls, attempts);
+      }, exclusive: true),
+    );
+    await Future.any<void>([
+      entered.future,
+      leaseOutcome.then((result) {
+        if (result != null) {
+          Error.throwWithStackTrace(result.error, result.stack);
+        }
+        if (!entered.isCompleted) {
+          throw StateError('Native lease ended before first real read');
+        }
+      }),
+    ]).timeout(const Duration(seconds: 15));
+    var competitorFinished = false;
+    // Starting this future through the actual runtime queues the mutation;
+    // the wrapper counter increments before the actual Native delegate.
+    competitorOutcome = _templateHeldOutcome(f.services.updateNotetype(updated))
+        .whenComplete(() => competitorFinished = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(competitorFinished, isFalse);
+    expect(f.observed.notetypeUpdateCalls, attempts);
+    release.complete();
+    final leaseError = await leaseOutcome.timeout(const Duration(seconds: 45));
+    if (leaseError != null) {
+      Error.throwWithStackTrace(leaseError.error, leaseError.stack);
+    }
+    final competingError = await competitorOutcome.timeout(
+      const Duration(seconds: 15),
+    );
+    if (competingError != null) {
+      Error.throwWithStackTrace(competingError.error, competingError.stack);
+    }
+    expect(f.observed.notetypeUpdateCalls, attempts + 1);
+    expect((await f.services.getNotetype(type)).config.css, updated.config.css);
+    final after = await f.raw();
+    expect(after['notes'], before['notes']);
+    expect(_templateMedia(f.mediaPath), media);
+    await f.close();
+    expect(await _templateClosedRaw(f.path), after);
+    final positive = await _sortOutsideWriter(f.path, nid);
+    expect(positive['outcome'], 'wrote_rolled_back');
+    expect(await _templateClosedRaw(f.path), after);
+    expect(_templateMedia(f.mediaPath), media);
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+  } finally {
+    if (!release.isCompleted) release.complete();
+    try {
+      if (leaseOutcome != null) {
+        await leaseOutcome.timeout(const Duration(seconds: 45));
+      }
+      if (competitorOutcome != null) {
+        await competitorOutcome.timeout(const Duration(seconds: 15));
+      }
+      await f.dispose().timeout(const Duration(seconds: 15));
+    } on Object catch (error, stack) {
+      primary ??= error;
+      primaryStack ??= stack;
+      _sortLog(
+        'A13 lock cleanup retained fixture if unresolved: ${error.runtimeType}',
+      );
+    }
+    if (primary != null) Error.throwWithStackTrace(primary, primaryStack!);
+  }
+}
+
+String _sortDecode(String cell, String kind) {
+  expect(cell.startsWith('$kind:'), isTrue, reason: cell);
+  final hex = cell.substring(kind.length + 1);
+  final raw = [
+    for (var i = 0; i < hex.length; i += 2)
+      int.parse(hex.substring(i, i + 2), radix: 16),
+  ];
+  // Dart utf8.decode strips an initial BOM. Explicitly preserve it and prove
+  // the complete byte roundtrip, including a deliberate literal BOM.
+  final hasBom =
+      raw.length >= 3 && raw[0] == 239 && raw[1] == 187 && raw[2] == 191;
+  final value =
+      (hasBom ? '\uFEFF' : '') + utf8.decode(raw, allowMalformed: false);
+  expect(utf8.encode(value), raw);
+  return value;
+}
+
+Int64 _sortId(String cell) {
+  final text = _sortDecode(cell, 'integer');
+  final id = Int64.parseInt(text);
+  expect(id.toString(), text);
+  return id;
+}
+
+Future<List<Int64>> _sortPageIds(
+  CoreBackendTransport backend,
+  Int64 mid,
+) async {
+  final ids = <Int64>[];
+  Int64? last;
+  while (true) {
+    final rows = await _sortQuery(
+      backend,
+      'SELECT typeof(id),CAST(id AS TEXT) FROM notes WHERE mid=CAST(? AS INTEGER) '
+      '${last == null ? '' : 'AND id>CAST(? AS INTEGER) '}ORDER BY id LIMIT ?',
+      [mid.toString(), if (last != null) last.toString(), 2],
+    );
+    expect(rows.length, lessThanOrEqualTo(2));
+    if (rows.isEmpty) break;
+    for (final row in rows) {
+      expect(row.length, 2);
+      expect(row[0], 'integer');
+      final id = Int64.parseInt(row[1] as String);
+      expect(id.toString(), row[1]);
+      if (last != null) expect(id > last, isTrue);
+      ids.add(id);
+      last = id;
+    }
+  }
+  expect(
+    await _sortQuery(
+      backend,
+      'SELECT CAST(count(*) AS TEXT) FROM notes WHERE mid=CAST(? AS INTEGER)',
+      [mid.toString()],
+    ),
+    [
+      [ids.length.toString()],
+    ],
+  );
+  return ids;
+}
+
+Future<void> _sortCheckTypeRaw(
+  _TemplateRaw raw,
+  notetypes.Notetype type,
+) async {
+  _expectTemplateRawType(raw, type);
+  final id = _templateInteger(type.id);
+  expect(raw['fields']!.where((row) => row['ntid'] == id).toList(), [
+    for (final (ord, field) in type.fields.indexed)
+      {
+        'ntid': id,
+        'ord': _templateInteger(ord),
+        'name': _templateText(field.name),
+        'config': _templateBlob(field.config.writeToBuffer()),
+      },
+  ]);
+}
+
+Future<void> _sortCheckConfig(
+  CoreBackendTransport backend,
+  _TemplateRaw raw,
+  bool expected,
+) async {
+  final matches = raw['config']!
+      .where(
+        (row) =>
+            _templateRawColumn(row, 'key') ==
+            _templateText('normalize_note_text'),
+      )
+      .toList();
+  expect(matches.length, lessThanOrEqualTo(1));
+  if (matches.isEmpty) {
+    expect(expected, isTrue);
+  } else {
+    expect(
+      matches.single['val'],
+      _templateBlob(utf8.encode(expected.toString())),
+    );
+  }
+  final all = jsonDecode(
+    utf8.decode((await _sortServices(backend).getAllConfig()).json),
+  ) as Map;
+  expect(all['normalize_note_text'] ?? true, expected);
+}
+
+Future<
+  ({
+    List<Int64> ids,
+    Map<Int64, notes.Note> typed,
+    Map<Int64, String> selected,
+    Map<Int64, int> checksum,
+  })
+>
+_sortPreimage(
+  CoreBackendTransport backend,
+  _TemplateRaw raw,
+  notetypes.Notetype type,
+  int target,
+) async {
+  final services = _sortServices(backend);
+  final ids = await _sortPageIds(backend, type.id);
+  final typedIds = (await services.searchNotes(
+    'mid:${type.id}',
+    order: sort_search.SortOrder(none: Empty()),
+  )).ids;
+  expect(typedIds.toSet().length, typedIds.length);
+  expect(typedIds, unorderedEquals(ids));
+  final rows = raw['notes']!
+      .where((r) => r['mid'] == _templateInteger(type.id))
+      .toList();
+  expect(rows.map((r) => _sortId(r['id']!)), ids);
+  final typed = <Int64, notes.Note>{};
+  final selected = <Int64, String>{};
+  final checksum = <Int64, int>{};
+  for (final row in rows) {
+    final id = _sortId(row['id']!);
+    final note = await services.getNote(id);
+    expect(note.id, id);
+    expect(note.notetypeId, type.id);
+    expect(row['guid'], _templateText(note.guid));
+    expect(row['mod'], _templateInteger(note.mtimeSecs));
+    expect(row['usn'], _templateInteger(note.usn));
+    expect(note.fields.length, type.fields.length);
+    expect(_sortDecode(row['flds']!, 'text'), note.fields.join('\x1f'));
+    expect(
+      _sortDecode(row['tags']!, 'text'),
+      note.tags.isEmpty ? '' : ' ${note.tags.join(' ')} ',
+    );
+    typed[id] = note;
+    final first = await _sortStrip(backend, note.fields.first);
+    checksum[id] = sort_models.fieldChecksum(first);
+    expect(row['csum'], _templateInteger(checksum[id]!));
+    selected[id] = await _sortStrip(backend, note.fields[target]);
+  }
+  return (ids: ids, typed: typed, selected: selected, checksum: checksum);
+}
+
+Future<void> _sortCheckDerived(
+  CoreBackendTransport backend,
+  _TemplateRaw raw,
+  Map<Int64, String> selected,
+  Map<Int64, int> checksum,
+) async {
+  for (final entry in selected.entries) {
+    final id = entry.key;
+    final value = entry.value;
+    final row = _templateRawRow(raw, 'notes', 'id', _templateInteger(id));
+    // Real column affinity is applied to the bound expected TEXT; no
+    // arbitrary CAST of nonnumeric strings to zero. Assert exact TEXT bytes.
+    final actual = await _sortQuery(
+      backend,
+      'SELECT typeof(sfld), sfld COLLATE BINARY = ?, CAST(csum AS TEXT) '
+      'FROM notes WHERE id=CAST(? AS INTEGER)',
+      [value, id.toString()],
+    );
+    expect(actual.single[0], anyOf('integer', 'real', 'text'));
+    expect(actual.single[1], 1, reason: 'sfld affinity for $id ($value)');
+    expect(actual.single[2], checksum[id].toString());
+    expect(row['csum'], _templateInteger(checksum[id]!));
+    if (actual.single[0] == 'text') expect(row['sfld'], _templateText(value));
+    if (value == '00123') expect(row['sfld'], _templateInteger(123));
+    if (value == '1e2') expect(row['sfld'], _templateInteger(100));
+    if (value == '') expect(row['sfld'], _templateText(''));
+  }
+}
+
+void _sortExpectScope(
+  _TemplateRaw before,
+  _TemplateRaw after,
+  notetypes.Notetype prior,
+  notetypes.Notetype next,
+  Map<Int64, notes.Note> typed,
+  int startMillis,
+  int endMillis,
+) {
+  final id = _templateInteger(prior.id);
+  final targetIds = typed.keys.map(_templateInteger).toSet();
+  for (final (table, _) in _templateRawTables) {
+    if (table == 'notetypes') {
+      expect(
+        after[table]!.where((r) => r['id'] != id).toList(),
+        before[table]!.where((r) => r['id'] != id).toList(),
+      );
+      final old = _templateRawRow(before, table, 'id', id);
+      final saved = _templateRawRow(after, table, 'id', id);
+      expect(
+        _templateWithout(saved, {'config', 'mtime_secs', 'usn'}),
+        _templateWithout(old, {'config', 'mtime_secs', 'usn'}),
+      );
+      expect(saved['config'], _templateBlob(next.config.writeToBuffer()));
+      expect(saved['usn'], _templateInteger(-1));
+      expect(
+        int.parse(_sortDecode(saved['mtime_secs']!, 'integer')),
+        inInclusiveRange(startMillis ~/ 1000, endMillis ~/ 1000),
+      );
+    } else if (table == 'notes') {
+      expect(
+        after[table]!.where((r) => !targetIds.contains(r['id'])).toList(),
+        before[table]!.where((r) => !targetIds.contains(r['id'])).toList(),
+      );
+      for (final nid in typed.keys) {
+        final old = _templateRawRow(before, table, 'id', _templateInteger(nid));
+        final saved = _templateRawRow(
+          after,
+          table,
+          'id',
+          _templateInteger(nid),
+        );
+        expect(
+          _templateWithout(saved, {'sfld', 'csum', 'mod', 'usn'}),
+          _templateWithout(old, {'sfld', 'csum', 'mod', 'usn'}),
+        );
+        expect(saved['usn'], _templateInteger(-1));
+        expect(
+          int.parse(_sortDecode(saved['mod']!, 'integer')),
+          inInclusiveRange(startMillis ~/ 1000, endMillis ~/ 1000),
+        );
+      }
+    } else if (table == 'col') {
+      final old = before[table]!.single;
+      final saved = after[table]!.single;
+      expect(
+        _templateWithout(saved, {'mod', 'scm'}),
+        _templateWithout(old, {'mod', 'scm'}),
+      );
+      for (final key in ['mod', 'scm']) {
+        expect(
+          int.parse(_sortDecode(saved[key]!, 'integer')),
+          inInclusiveRange(startMillis, endMillis),
+        );
+      }
+      expect(
+        int.parse(_sortDecode(saved['scm']!, 'integer')),
+        greaterThan(int.parse(_sortDecode(saved['ls']!, 'integer'))),
+      );
+    } else {
+      expect(after[table], before[table], reason: table);
+    }
+  }
+}
+
+Future<List<Int64>> _sortExactBrowserOrder(
+  CoreBackendTransport backend,
+  Int64 mid, {
+  required bool cardsMode,
+  required bool reverse,
+  List<Int64>? actual,
+  Int64? excludedOrphan,
+}) async {
+  if (excludedOrphan != null) {
+    expect(actual, isNotNull, reason: 'only valid browser display is filtered');
+  }
+  final sql = cardsMode
+      ? 'SELECT CAST(c.id AS TEXT),typeof(n.sfld)||\':\'||hex(CAST(n.sfld AS BLOB)) FROM cards c JOIN notes n ON c.nid=n.id '
+      : 'SELECT CAST(n.id AS TEXT),typeof(n.sfld)||\':\'||hex(CAST(n.sfld AS BLOB)) FROM notes n ';
+  final rows = await _sortQuery(
+    backend,
+    '$sql WHERE n.mid=CAST(? AS INTEGER) '
+    '${excludedOrphan == null ? '' : 'AND n.id<>CAST(? AS INTEGER) '}'
+    'ORDER BY n.sfld COLLATE NOCASE ${reverse ? 'DESC' : 'ASC'}'
+    '${cardsMode ? ', c.ord ${reverse ? 'DESC' : 'ASC'}' : ''}',
+    [mid.toString(), if (excludedOrphan != null) excludedOrphan.toString()],
+  );
+  final map = {
+    for (final row in rows) Int64.parseInt(row[0] as String): row[1] as String,
+  };
+  final order = sort_search.SortOrder(
+    builtin: sort_search.SortOrder_Builtin(column: 'noteFld', reverse: reverse),
+  );
+  final services = _sortServices(backend);
+  final ids =
+      actual ??
+      (cardsMode
+              ? await services.searchCards('mid:$mid', order: order)
+              : await services.searchNotes('mid:$mid', order: order))
+          .ids;
+  expect(ids, unorderedEquals(map.keys));
+  // Equal sort values need not have a fixed row-ID tie ordering.
+  expect(ids.map((id) => map[id]), rows.map((row) => row[1]));
+  return ids;
+}
+
+// Pinned browser_table.rs rejects a real note with no cards in Note Mode.
+// Confirm the exact observed failure at the real BrowserRowForId RPC, not a
+// generic status. Any other failure remains red and must be investigated.
+Future<void> _sortExpectOrphanBrowserFailure(
+  _SortNativeFixture fixture,
+  Int64 orphan,
+  Future<Object?> Function() read,
+) async {
+  fixture.lastServiceFailure = null;
+  CoreBackendException? failure;
+  try {
+    await read();
+  } on CoreBackendException catch (error) {
+    failure = error;
+  }
+  expect(failure, isNotNull, reason: 'the orphan cannot supply a browser row');
+  final actual = failure!;
+  final recorded = fixture.lastServiceFailure;
+  expect(recorded, isNotNull);
+  final rpc = recorded!;
+  expect(rpc.service, 29);
+  expect(rpc.method, 7);
+  expect(rpc.rowId, orphan);
+  expect(identical(rpc.error, actual), isTrue);
+  expect(actual.status, 2);
+  final detail = BackendError.fromBuffer(actual.bytes);
+  expect(detail.kind, BackendError_Kind.INVALID_INPUT);
+  expect(
+    detail.message,
+    'Please use the Check Database action, then try again.',
+  );
+}
+
+// The real Core mode setter is a no-undo config write (and its legitimate
+// collection modification stamp). No other physical row may differ. A
+// failed mode switch restores cards mode, not the original config metadata.
+void _sortExpectBrowserModeOnly(
+  _TemplateRaw before,
+  _TemplateRaw after, {
+  required bool notesMode,
+  required int startMillis,
+  required int endMillis,
+}) {
+  const modeKey = 'browserTableShowNotesMode';
+  final key = _templateText(modeKey);
+  for (final (table, _) in _templateRawTables) {
+    if (table == 'config') {
+      final oldRows = before[table]!;
+      final newRows = after[table]!;
+      final oldMode = oldRows.where(
+        (row) => _templateRawColumn(row, 'key') == key,
+      ).toList();
+      final newMode = newRows.singleWhere(
+        (row) => _templateRawColumn(row, 'key') == key,
+      );
+      expect(oldMode.length, lessThanOrEqualTo(1));
+      expect(
+        newRows.where((row) => !identical(row, newMode)).toList(),
+        oldRows.where((row) => _templateRawColumn(row, 'key') != key).toList(),
+      );
+      expect(
+        newMode.keys,
+        unorderedEquals(['KEY', 'usn', 'mtime_secs', 'val']),
+      );
+      expect(
+        newMode['val'],
+        _templateBlob(utf8.encode(notesMode.toString())),
+      );
+      expect(newMode['usn'], _templateInteger(-1));
+      final time = int.parse(_sortDecode(newMode['mtime_secs']!, 'integer'));
+      if (oldMode.isEmpty ||
+          oldMode.single.entries.any((e) => newMode[e.key] != e.value)) {
+        expect(time, inInclusiveRange(startMillis ~/ 1000, endMillis ~/ 1000));
+      }
+    } else if (table == 'col') {
+      final old = before[table]!.single;
+      final saved = after[table]!.single;
+      expect(
+        _templateWithout(saved, {'mod'}),
+        _templateWithout(old, {'mod'}),
+      );
+      final oldMod = int.parse(_sortDecode(old['mod']!, 'integer'));
+      final newMod = int.parse(_sortDecode(saved['mod']!, 'integer'));
+      expect(newMod, greaterThanOrEqualTo(oldMod));
+      if (newMod != oldMod) {
+        expect(newMod, inInclusiveRange(startMillis, endMillis));
+      }
+    } else {
+      expect(after[table], before[table], reason: table);
+    }
+  }
+}
+
+Future<bool> _sortCoreNotesMode(_SortNativeFixture fixture) async {
+  final config = jsonDecode(
+    utf8.decode((await fixture.services.getAllConfig()).json),
+  ) as Map;
+  return config['browserTableShowNotesMode'] == true;
+}
+
+Future<({Object error, StackTrace stack})?> _sortCleanupFixture(
+  _SortNativeFixture fixture,
+) async {
+  try {
+    final closed = await _templateHeldOutcome(fixture.close())
+        .timeout(const Duration(seconds: 15));
+    if (closed != null) {
+      Error.throwWithStackTrace(closed.error, closed.stack);
+    }
+    await fixture.root.delete(recursive: true);
+    return null;
+  } on Object catch (error, stack) {
+    _sortLog(
+      'A13 fixture cleanup failed; retained if unresolved: ${error.runtimeType}',
+    );
+    return (error: error, stack: stack);
+  }
+}
+
+Future<void> _sortNativeMutationCharacterization() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final previousPreferences = SharedPreferencesAsyncPlatform.instance;
+  SharedPreferencesAsyncPlatform.instance =
+      InMemorySharedPreferencesAsync.empty();
+  final f = _SortNativeFixture(
+    await Directory.systemTemp.createTemp('anki-core-sort-mutation-'),
+    diagnose: true,
+  );
+  final other = _SortNativeFixture(
+    await Directory.systemTemp.createTemp('anki-core-sort-other-'),
+    profile: const ProfileId('sort-other'),
+    diagnose: true,
+  );
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    // Both fixtures share all known literal, slash-normalized and resolved
+    // path aliases. Capture them before either backend can fail to open.
+    final diagnosticPaths = <String>[];
+    for (final fixture in [f, other]) {
+      fixture.diagnosticPaths = diagnosticPaths;
+      fixture.rememberPaths([
+        fixture.root.path,
+        fixture.root.absolute.path,
+        fixture.path,
+        fixture.mediaPath,
+      ]);
+      try {
+        fixture.rememberPaths([fixture.root.resolveSymbolicLinksSync()]);
+      } on Object {
+        // The literal fixture paths remain available for redaction.
+      }
+    }
+    other.mark('seed-other-open');
+    await other.open();
+    other.mark('seed-other-media-note');
+    final otherFilename = (await other.services.addMediaFile(
+      media.AddMediaFileRequest(
+        desiredName: 'other-sort.png',
+        data: [4, 5, 6, 7],
+      ),
+    )).val;
+    await other.add(await other.type('Basic'), [
+      'unrelated profile <img src="$otherFilename">',
+      'private',
+    ]);
+    other.mark('seed-other-raw');
+    final otherRaw = await other.raw();
+    final otherMedia = _templateMedia(other.mediaPath);
+    other.mark('seed-other-close');
+    await other.close();
+    f.mark('seed-main-open');
+    await f.open();
+    f.mark('seed-main-types');
+    final basic = await f.type('Basic');
+    final cloze = await f.type('Cloze');
+    final outside = await f.type('Basic (and reversed card)');
+    f.mark('seed-main-media');
+    final filename = (await f.services.addMediaFile(
+      media.AddMediaFileRequest(
+        desiredName: 'sort-probe.png',
+        data: [137, 80, 78, 71, 1, 2, 3],
+      ),
+    )).val;
+    f.mark('seed-main-basic-notes');
+    final first = await f.add(basic, [
+      'Front Z 中文 <img src="$filename">',
+      'Aardvark',
+    ]);
+    await f.add(basic, ['Front A', 'Zulu <img src="$filename">']);
+    await f.add(basic, ['Front B', '00123']);
+    await f.add(basic, ['Front C', '1e2']);
+    await f.add(basic, ['Front D', '']);
+    await f.add(basic, ['Front E', 'Aardvark']);
+    f.mark('seed-main-cloze-notes');
+    await f.add(cloze, ['{{c1::Cloze B}}', 'Xylophone']);
+    await f.add(cloze, ['{{c1::Cloze A}}', '中文']);
+    await f.add(cloze, ['{{c1::Cloze C}}', '']);
+    f.mark('seed-control-type');
+    await f.add(outside, ['Control front', 'Control back']);
+    f.mark('seed-card-lookup-and-grade');
+    final cid = (await f.services.cardsOfNote(first)).cids.single;
+    final controller = CollectionCardBrowserController(f.runtime);
+    await (await controller.previewBatch(
+      [BrowserRowId.bigInt(BigInt.parse(cid.toString()))],
+      BrowserBatchKind.grade,
+      '2',
+      '',
+    )).apply();
+    final mediaBefore = _templateMedia(f.mediaPath);
+    f.mark('seed-close-before-offline-wide-orphan');
+    await f.close();
+    const wideNote = 9007199254741991;
+    const wideCard = 9007199254741993;
+    const orphan = 9007199254741995;
+    // Only the closed disposable fixture is seeded by SQL. The actual sort
+    // operation below is a real Native UpdateNotetype RPC, not SQL.
+    f.mark('offline-wide-orphan-edit');
+    final db = sqlite.sqlite3.open(f.path);
+    try {
+      registerUnicaseCollation(db);
+      db.execute('BEGIN IMMEDIATE');
+      try {
+        db.execute("DELETE FROM config WHERE KEY='normalize_note_text'");
+        db.execute('UPDATE notes SET id=? WHERE id=?', [
+          wideNote,
+          first.toInt(),
+        ]);
+        db.execute('UPDATE cards SET id=?,nid=? WHERE id=?', [
+          wideCard,
+          wideNote,
+          cid.toInt(),
+        ]);
+        db.execute('UPDATE revlog SET cid=? WHERE cid=?', [
+          wideCard,
+          cid.toInt(),
+        ]);
+        db.execute(
+          'INSERT INTO notes(id,guid,mid,mod,usn,tags,flds,sfld,csum,flags,data) SELECT ?,?,mid,mod,usn,tags,flds,sfld,csum,flags,data FROM notes WHERE id=?',
+          [orphan, 'sort-orphan-guid', wideNote],
+        );
+        expect(
+          db.select('SELECT id FROM cards WHERE nid=?', [orphan]),
+          isEmpty,
+        );
+        db.execute('COMMIT');
+      } on Object {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
+    } finally {
+      db.close();
+    }
+    f.mark('offline-raw12-before-reopen');
+    final seeded = await _templateClosedRaw(f.path);
+    f.mark('reopen-seeded-wide-orphan');
+    await f.open();
+    f.mark('reopened-raw12-and-card-lookup');
+    expect(await f.raw(), seeded);
+    expect((await f.services.cardsOfNote(Int64(orphan))).cids, isEmpty);
+    expect((await f.services.cardsOfNote(Int64(wideNote))).cids, [
+      Int64(wideCard),
+    ]);
+    expect(
+      seeded['revlog']!.any((r) => r['cid'] == _templateInteger(wideCard)),
+      isTrue,
+    );
+    for (final mid in [basic, cloze]) {
+      // Missing/default true and explicit true/false are characterized. Set
+      // only the disposable fixture config before taking its mutation baseline.
+      final normalize = mid == basic;
+      final label = mid == basic ? 'Basic' : 'Cloze';
+      f.mark('$label normalize-config-preflight');
+      if (!normalize) {
+        await f.services.setConfigJsonNoUndo(
+          'normalize_note_text',
+          utf8.encode('true'),
+        );
+        final explicitTrue = await f.raw();
+        await f.runtime.withCoreCollection(
+          (backend, _) => _sortCheckConfig(backend, explicitTrue, true),
+          exclusive: true,
+        );
+        await f.services.setConfigJsonNoUndo(
+          'normalize_note_text',
+          utf8.encode('false'),
+        );
+      }
+      f.mark('$label baseline-raw12-type-undo');
+      final before = await f.raw();
+      final undoBefore = await f.services.getUndoStatus();
+      final original = await f.services.getNotetype(mid);
+      expect(original.config.sortFieldIdx, 0);
+      final count = f.observed.notetypeUpdateCalls;
+      late _TemplateRaw after;
+      late notetypes.Notetype confirmed;
+      await f.runtime.withCoreCollection((backend, path) async {
+        expect(identical(backend, f.runtime.coreBackend), isTrue);
+        expect(path, f.path);
+        final services = _sortServices(backend);
+        f.mark('$label raw-type-config-proof');
+        await _sortCheckTypeRaw(before, original);
+        await _sortCheckConfig(backend, before, normalize);
+        f.mark('$label exact-strip-html-media');
+        expect(await _sortStrip(backend, '<b>中</b>'), '中');
+        expect(
+          await _sortStrip(backend, '<img src="$filename">'),
+          ' $filename ',
+        );
+        f.mark('$label preflight-complete-raw-typed-notes');
+        final pre = await _sortPreimage(backend, before, original, 1);
+        if (mid == basic) {
+          expect(pre.ids, containsAll([Int64(wideNote), Int64(orphan)]));
+          expect(pre.typed[Int64(wideNote)]!.fields[0], contains(filename));
+        }
+        f.mark('$label direct-notes-and-cards-order-before');
+        await _sortExactBrowserOrder(
+          backend,
+          mid,
+          cardsMode: false,
+          reverse: false,
+        );
+        await _sortExactBrowserOrder(
+          backend,
+          mid,
+          cardsMode: true,
+          reverse: true,
+        );
+        expect(
+          await _templateRawSnapshot(
+            (sql, args) => _sortQuery(backend, sql, args),
+          ),
+          before,
+        );
+        expect(await services.getUndoStatus(), undoBefore);
+        expect(_templateMedia(f.mediaPath), mediaBefore);
+        expect(f.observed.notetypeUpdateCalls, count);
+        f.mark('$label exact-sort-only-request-and-fresh-type');
+        final request = notetypes.Notetype.fromBuffer(original.writeToBuffer())
+          ..config.sortFieldIdx = 1;
+        final reconstruct = notetypes.Notetype.fromBuffer(
+          request.writeToBuffer(),
+        );
+        if (original.config.hasSortFieldIdx()) {
+          reconstruct.config.sortFieldIdx = original.config.sortFieldIdx;
+        } else {
+          reconstruct.config.clearSortFieldIdx();
+        }
+        expect(reconstruct, original);
+        expect(await services.getNotetype(mid), original);
+        final start = DateTime.now().millisecondsSinceEpoch;
+        f.mark('$label native-sort-update-dispatch');
+        await services.updateNotetype(request);
+        f.mark('$label native-sort-update-returned');
+        final end = DateTime.now().millisecondsSinceEpoch;
+        expect(f.observed.notetypeUpdateCalls, count + 1);
+        f.mark('$label full-type-readback');
+        confirmed = await services.getNotetype(mid);
+        final expected = notetypes.Notetype.fromBuffer(
+          confirmed.writeToBuffer(),
+        );
+        expected.mtimeSecs = original.mtimeSecs;
+        expected.usn = original.usn;
+        // Scalar proto3 default presence can be omitted by prost. Compare
+        // complete type after replacing the two legitimate metadata scalars.
+        if (!original.hasMtimeSecs()) expected.clearMtimeSecs();
+        if (!original.hasUsn()) expected.clearUsn();
+        expect(expected, request);
+        f.mark('$label raw12-scope-readback');
+        after = await _templateRawSnapshot(
+          (sql, args) => _sortQuery(backend, sql, args),
+        );
+        _sortExpectScope(
+          before,
+          after,
+          original,
+          confirmed,
+          pre.typed,
+          start,
+          end,
+        );
+        await _sortCheckTypeRaw(after, confirmed);
+        f.mark('$label derived-sfld-checksum-and-typed-readback');
+        await _sortCheckDerived(backend, after, pre.selected, pre.checksum);
+        expect(await _sortPageIds(backend, mid), pre.ids);
+        for (final entry in pre.typed.entries) {
+          final saved = await services.getNote(entry.key);
+          expect(saved.id, entry.key);
+          expect(saved.guid, entry.value.guid);
+          expect(saved.notetypeId, mid);
+          expect(saved.fields, entry.value.fields);
+          expect(saved.tags, entry.value.tags);
+          expect(saved.usn, -1);
+        }
+        expect(await services.getUndoStatus(), isNot(undoBefore));
+        f.mark('$label direct-notes-and-cards-order-after');
+        for (final cardsMode in [false, true]) {
+          final asc = await _sortExactBrowserOrder(
+            backend,
+            mid,
+            cardsMode: cardsMode,
+            reverse: false,
+          );
+          final desc = await _sortExactBrowserOrder(
+            backend,
+            mid,
+            cardsMode: cardsMode,
+            reverse: true,
+          );
+          expect(asc, unorderedEquals(desc));
+          if (mid == basic) {
+            expect(asc, contains(cardsMode ? Int64(wideCard) : Int64(orphan)));
+          }
+        }
+        expect(
+          await _templateRawSnapshot(
+            (sql, args) => _sortQuery(backend, sql, args),
+          ),
+          after,
+        );
+      }, exclusive: true);
+      expect(_templateMedia(f.mediaPath), mediaBefore);
+      f.mark('$label undo-and-raw12');
+      await f.services.undoCollection();
+      expect(await f.raw(), before);
+      expect(await f.services.getNotetype(mid), original);
+      f.mark('$label redo-and-raw12');
+      await f.services.redoCollection();
+      expect(await f.raw(), after);
+      expect(await f.services.getNotetype(mid), confirmed);
+      f.mark('$label close-and-independent-raw12');
+      await f.close();
+      expect(await _templateClosedRaw(f.path), after);
+      expect(_templateMedia(f.mediaPath), mediaBefore);
+      f.mark('$label cold-reopen-raw12-type');
+      await f.open();
+      expect(await f.raw(), after);
+      expect(await f.services.getNotetype(mid), confirmed);
+    }
+    f.mark('all-sort-mutations-undo-redo-cold-complete');
+    expect(await _templateClosedRaw(other.path), otherRaw);
+    expect(_templateMedia(other.mediaPath), otherMedia);
+    // Actual browser controller mode changes may themselves persist the
+    // browserTableShowNotesMode config. Do not mix those writes into the
+    // preceding sort-only raw12/Undo/Redo/cold evidence.
+    final browser = CollectionCardBrowserController(f.runtime);
+    final beforeBrowser = await f.raw();
+    final browserUpdates = f.observed.notetypeUpdateCalls;
+    final browserStart = DateTime.now().millisecondsSinceEpoch;
+    final orphanId = Int64(orphan);
+    expect(await _sortCoreNotesMode(f), isFalse);
+
+    // Keep the actual unfiltered entry point. The previous formal Linux App
+    // and Windows Native runs reached this exact RPC after both complete
+    // sort/Undo/Redo/cold paths and failed because this note has no cards.
+    f.mark('browser unfiltered notes mode: actual orphan failure');
+    await _sortExpectOrphanBrowserFailure(
+      f,
+      orphanId,
+      () => browser.updateMode(BrowserColumnMode.notes),
+    );
+    expect(await _sortCoreNotesMode(f), isFalse);
+    expect(f.observed.notetypeUpdateCalls, browserUpdates);
+    final afterFailedMode = await f.raw();
+    _sortExpectBrowserModeOnly(
+      beforeBrowser,
+      afterFailedMode,
+      notesMode: false,
+      startMillis: browserStart,
+      endMillis: DateTime.now().millisecondsSinceEpoch,
+    );
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    expect((await f.services.cardsOfNote(orphanId)).cids, isEmpty);
+    await f.runtime.withCoreCollection((backend, _) async {
+      final complete = await _sortExactBrowserOrder(
+        backend,
+        basic,
+        cardsMode: false,
+        reverse: false,
+      );
+      expect(complete, containsAll([Int64(wideNote), orphanId]));
+    }, exclusive: true);
+
+    // Recovery begins with a real valid cards query in the restored mode,
+    // excluding only the single known unrenderable note by its exact wide ID.
+    // This changes the browser query, never the underlying note collection.
+    final validBasicQuery = 'mid:$basic -nid:$orphanId';
+    final validCards = await browser.search(validBasicQuery);
+    expect(validCards.mode, BrowserColumnMode.cards);
+    expect(
+      validCards.rows.map((row) => row.id.bigValue),
+      contains(BigInt.parse(Int64(wideCard).toString())),
+    );
+    final validNotes = await browser.updateMode(BrowserColumnMode.notes);
+    expect(validNotes.mode, BrowserColumnMode.notes);
+    expect(await _sortCoreNotesMode(f), isTrue);
+    expect(
+      validNotes.rows.map((row) => row.id.bigValue),
+      contains(BigInt.parse(Int64(wideNote).toString())),
+    );
+    expect(
+      validNotes.rows.map((row) => row.id.bigValue),
+      isNot(contains(BigInt.parse(orphanId.toString()))),
+    );
+
+    // Actual notes mode and active columns are now installed by the real
+    // controller, so the same orphan must fail an independent direct row read.
+    f.mark('browser direct orphan row failure in actual notes mode');
+    final beforeOrphanRow = await f.raw();
+    final beforeOrphanUndo = await f.services.getUndoStatus();
+    await _sortExpectOrphanBrowserFailure(
+      f,
+      orphanId,
+      () => f.services.browserRowForId(orphanId),
+    );
+    expect(await f.raw(), beforeOrphanRow);
+    expect(await f.services.getUndoStatus(), beforeOrphanUndo);
+    expect(f.observed.notetypeUpdateCalls, browserUpdates);
+    expect(await _sortCoreNotesMode(f), isTrue);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+
+    for (final mode in [BrowserColumnMode.notes, BrowserColumnMode.cards]) {
+      f.mark('browser updateMode=${mode.name}, valid current query');
+      await browser.updateMode(mode);
+      for (final mid in [basic, cloze]) {
+        f.mark('browser search mode=${mode.name} mid=$mid');
+        await browser.search(mid == basic ? validBasicQuery : 'mid:$mid');
+        for (final reverse in [false, true]) {
+          f.mark('browser sort mode=${mode.name} mid=$mid reverse=$reverse');
+          final view = await browser.updateSort(
+            BrowserSortCollectionOrdering(key: 'noteFld', reverse: reverse),
+          );
+          expect(view.mode, mode);
+          expect(view.rows, isNotEmpty);
+          final actual = view.rows
+              .map((r) => Int64.parseInt(r.id.bigValue.toString()))
+              .toList();
+          await f.runtime.withCoreCollection(
+            (backend, _) => _sortExactBrowserOrder(
+              backend,
+              mid,
+              cardsMode: mode == BrowserColumnMode.cards,
+              reverse: reverse,
+              actual: actual,
+              excludedOrphan: mid == basic ? orphanId : null,
+            ),
+            exclusive: true,
+          );
+          if (mid == basic) {
+            expect(
+              actual,
+              contains(
+                mode == BrowserColumnMode.cards
+                    ? Int64(wideCard)
+                    : Int64(wideNote),
+              ),
+            );
+            if (mode == BrowserColumnMode.notes) {
+              expect(actual, isNot(contains(orphanId)));
+            }
+            expect(
+              view.rows.any(
+                (row) => row.cells['noteFld']?.contains('Aardvark') ?? false,
+              ),
+              isTrue,
+            );
+            final wide = BigInt.parse(
+              (mode == BrowserColumnMode.cards ? wideCard : wideNote).toString(),
+            );
+            expect(
+              view.rows
+                  .singleWhere((row) => row.id.bigValue == wide)
+                  .cells['noteFld'],
+              contains('Aardvark'),
+            );
+          } else {
+            expect(
+              view.rows.any(
+                (row) => row.cells['noteFld']?.contains('Xylophone') ?? false,
+              ),
+              isTrue,
+            );
+          }
+        }
+      }
+    }
+    // The filtered display never removed the orphan, changed any note or
+    // card, or issued another type mutation. Complete direct note search still
+    // includes it with its derived sort value and exact physical raw row.
+    expect(f.observed.notetypeUpdateCalls, browserUpdates);
+    expect((await f.services.cardsOfNote(orphanId)).cids, isEmpty);
+    await f.runtime.withCoreCollection((backend, _) async {
+      for (final reverse in [false, true]) {
+        final complete = await _sortExactBrowserOrder(
+          backend,
+          basic,
+          cardsMode: false,
+          reverse: reverse,
+        );
+        expect(complete, containsAll([Int64(wideNote), orphanId]));
+      }
+    }, exclusive: true);
+    expect(await _sortCoreNotesMode(f), isFalse);
+    final afterBrowser = await f.raw();
+    _sortExpectBrowserModeOnly(
+      beforeBrowser,
+      afterBrowser,
+      notesMode: false,
+      startMillis: browserStart,
+      endMillis: DateTime.now().millisecondsSinceEpoch,
+    );
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    expect(await _templateClosedRaw(other.path), otherRaw);
+    expect(_templateMedia(other.mediaPath), otherMedia);
+    f.mark('browser-checks-complete');
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+    _sortLog('A13 sort primary failure at ${f.stage}; other=${other.stage}');
+  } finally {
+    for (final fixture in [f, other]) {
+      final cleanup = await _sortCleanupFixture(fixture);
+      if (cleanup != null) {
+        primary ??= cleanup.error;
+        primaryStack ??= cleanup.stack;
+      }
+    }
+    SharedPreferencesAsyncPlatform.instance = previousPreferences;
+    if (primary != null) {
+      Error.throwWithStackTrace(primary, primaryStack!);
+    }
+  }
+}
+
+List<int> _sortMoveFirstWireField(List<int> bytes) {
+  // Stock Basic's first present config field is length-delimited CSS tag3.
+  expect(bytes.first, 0x1a);
+  var pos = 1;
+  var length = 0;
+  var shift = 0;
+  while (true) {
+    final b = bytes[pos++];
+    length |= (b & 127) << shift;
+    if (b < 128) break;
+    shift += 7;
+    expect(shift, lessThan(35));
+  }
+  final end = pos + length;
+  expect(end, lessThan(bytes.length));
+  return [...bytes.sublist(end), ...bytes.sublist(0, end)];
+}
+
+const _sortMalformedKinds = [
+  'unknown',
+  'duplicate',
+  'default',
+  'order',
+  'enum',
+  'field-unknown',
+  'template-unknown',
+  'tags',
+  'utf8',
+  'storage',
+  'control',
+  'decomposed',
+  'count',
+  'config',
+];
+
+Future<void> _sortMalformedCharacterization(String kind) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // Each registered test has its own disposable fixture; failures cannot
+  // suppress the other thirteen independent physical preimages.
+  {
+    final f = _SortNativeFixture(
+      await Directory.systemTemp.createTemp('anki-core-sort-raw-$kind-'),
+    );
+    Object? primary;
+    StackTrace? primaryStack;
+    try {
+      await f.open();
+      final mid = await f.type('Basic');
+      final nid = await f.add(mid, ['known front', 'known back']);
+      final type = await f.services.getNotetype(mid);
+      final mediaBefore = _templateMedia(f.mediaPath);
+      await f.close();
+      final canonical = await _templateClosedRaw(f.path);
+      final db = sqlite.sqlite3.open(f.path);
+      try {
+        registerUnicaseCollation(db);
+        switch (kind) {
+          case 'unknown':
+          case 'duplicate':
+          case 'default':
+          case 'order':
+          case 'enum':
+            final bytes = type.config.writeToBuffer();
+            final suffix = switch (kind) {
+              'unknown' => [0xa0, 0x06, 1],
+              // Explicit sort-field scalar twice; default kind explicitly set.
+              'duplicate' => [0x10, 0, 0x10, 0],
+              'default' => [0x08, 0],
+              _ => [0x08, 127],
+            };
+            final replacement = kind == 'order'
+                ? _sortMoveFirstWireField(bytes)
+                : [...bytes, ...suffix];
+            db.execute('UPDATE notetypes SET config=? WHERE id=?', [
+              Uint8List.fromList(replacement),
+              mid.toInt(),
+            ]);
+          case 'field-unknown':
+            db.execute('UPDATE fields SET config=? WHERE ntid=? AND ord=0', [
+              Uint8List.fromList([
+                ...type.fields.first.config.writeToBuffer(),
+                0xa0,
+                0x06,
+                1,
+              ]),
+              mid.toInt(),
+            ]);
+          case 'template-unknown':
+            db.execute('UPDATE templates SET config=? WHERE ntid=? AND ord=0', [
+              Uint8List.fromList([
+                ...type.templates.first.config.writeToBuffer(),
+                0xa0,
+                0x06,
+                1,
+              ]),
+              mid.toInt(),
+            ]);
+          case 'tags':
+            db.execute('UPDATE notes SET tags=? WHERE id=?', [
+              '  canonical\u3000sort::fixture  ',
+              nid.toInt(),
+            ]);
+          case 'utf8':
+            db.execute(
+              "UPDATE notes SET flds=CAST(X'FF1F6261636B' AS TEXT) WHERE id=?",
+              [nid.toInt()],
+            );
+          case 'storage':
+            db.execute('UPDATE notes SET flds=? WHERE id=?', [
+              Uint8List.fromList(utf8.encode('known front\x1fknown back')),
+              nid.toInt(),
+            ]);
+          case 'control':
+            db.execute('UPDATE notes SET flds=? WHERE id=?', [
+              'known\u0001front\x1fknown back',
+              nid.toInt(),
+            ]);
+          case 'decomposed':
+            db.execute('UPDATE notes SET flds=? WHERE id=?', [
+              'e\u0301\x1fknown back',
+              nid.toInt(),
+            ]);
+          case 'count':
+            db.execute('UPDATE notes SET flds=? WHERE id=?', [
+              'one field only',
+              nid.toInt(),
+            ]);
+          case 'config':
+            db.execute(
+              'INSERT OR REPLACE INTO config(KEY,usn,mtime_secs,val) VALUES(?,?,?,?)',
+              [
+                'normalize_note_text',
+                -1,
+                1,
+                Uint8List.fromList(utf8.encode('"not-a-bool"')),
+              ],
+            );
+        }
+      } finally {
+        db.close();
+      }
+      final raw = await _templateClosedRaw(f.path);
+      expect(raw, isNot(canonical), reason: kind);
+      Object? openError;
+      try {
+        await f.open();
+      } on CoreBackendException catch (error) {
+        openError = error;
+      }
+      if (openError != null) {
+        _sortLog('A13 malformed $kind actual Core open refusal: $openError');
+        expect(f.observed.notetypeUpdateCalls, 0);
+        await f.close();
+        expect(
+          await _templateClosedRaw(f.path),
+          raw,
+          reason: 'open refusal must not repair $kind silently',
+        );
+        expect(_templateMedia(f.mediaPath), mediaBefore);
+        return;
+      }
+      final live = await f.raw();
+      expect(
+        live,
+        raw,
+        reason: 'actual Core open changed physical preimage $kind',
+      );
+      Object? readError;
+      notetypes.Notetype? actualType;
+      notes.Note? actualNote;
+      try {
+        actualType = await f.services.getNotetype(mid);
+        actualNote = await f.services.getNote(nid);
+      } on CoreBackendException catch (error) {
+        readError = error;
+      }
+      if (readError != null) {
+        _sortLog('A13 malformed $kind actual typed refusal: $readError');
+      } else {
+        final typed = actualNote!;
+        final row = _templateRawRow(live, 'notes', 'id', _templateInteger(nid));
+        if ([
+          'unknown',
+          'duplicate',
+          'default',
+          'order',
+          'enum',
+        ].contains(kind)) {
+          final physical = _templateRawRow(
+            live,
+            'notetypes',
+            'id',
+            _templateInteger(mid),
+          )['config'];
+          // Unknown enum may survive prost but Dart cannot treat its unknown
+          // value as the default known type; exact raw byte/known projection
+          // distinction is the characterization, not an unsafe update.
+          expect(physical, isNot(_templateBlob(type.config.writeToBuffer())));
+          if (kind != 'enum') {
+            expect(
+              physical,
+              isNot(_templateBlob(actualType!.config.writeToBuffer())),
+            );
+          } else {
+            expect(
+              actualType!.config.writeToBuffer(),
+              isNot(type.config.writeToBuffer()),
+            );
+          }
+        } else if (kind == 'field-unknown' || kind == 'template-unknown') {
+          final table = kind == 'field-unknown' ? 'fields' : 'templates';
+          final rawConfig = live[table]!.singleWhere(
+            (r) =>
+                r['ntid'] == _templateInteger(mid) &&
+                r['ord'] == _templateInteger(0),
+          )['config'];
+          final typedConfig = kind == 'field-unknown'
+              ? actualType!.fields.first.config.writeToBuffer()
+              : actualType!.templates.first.config.writeToBuffer();
+          expect(rawConfig, isNot(_templateBlob(typedConfig)));
+        } else if (kind == 'tags') {
+          expect(
+            row['tags'],
+            isNot(_templateText(' ${typed.tags.join(' ')} ')),
+          );
+          expect(typed.tags, ['canonical', 'sort::fixture']);
+        } else if (kind == 'utf8' || kind == 'storage') {
+          expect(row['flds'], isNot(_templateText(typed.fields.join('\x1f'))));
+        } else if (kind == 'control') {
+          expect(typed.fields.first, contains('\u0001'));
+        } else if (kind == 'decomposed') {
+          expect(typed.fields.first, 'e\u0301');
+        } else if (kind == 'count') {
+          expect(typed.fields.length, isNot(type.fields.length));
+        } else {
+          final cfg = live['config']!.singleWhere(
+            (r) =>
+                _templateRawColumn(r, 'key') ==
+                _templateText('normalize_note_text'),
+          );
+          expect(cfg['val'], _templateBlob(utf8.encode('"not-a-bool"')));
+          final all = jsonDecode(
+            utf8.decode((await f.services.getAllConfig()).json),
+          ) as Map;
+          expect(all['normalize_note_text'], isNot(isA<bool>()));
+        }
+        _sortLog(
+          'A13 malformed $kind decoded with distinct physical preimage',
+        );
+      }
+      expect(f.observed.notetypeUpdateCalls, 0);
+      expect(await f.raw(), raw);
+      expect(_templateMedia(f.mediaPath), mediaBefore);
+      await f.close();
+      expect(await _templateClosedRaw(f.path), raw);
+      expect(_templateMedia(f.mediaPath), mediaBefore);
+    } on Object catch (error, stack) {
+      primary = error;
+      primaryStack = stack;
+    } finally {
+      final cleanup = await _sortCleanupFixture(f);
+      if (cleanup != null) {
+        primary ??= cleanup.error;
+        primaryStack ??= cleanup.stack;
+      }
+      if (primary != null) {
+        Error.throwWithStackTrace(primary, primaryStack!);
+      }
+    }
+  }
+}

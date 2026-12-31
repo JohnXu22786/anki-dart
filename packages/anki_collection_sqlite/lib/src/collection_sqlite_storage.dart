@@ -9397,26 +9397,54 @@ GROUP BY did
     await _withExternalCollectionMutation(() {
       final deck = _deckStorage.getDeck(deckId);
       if (deck == null) throw StateError('deck not found: $deckId');
-      final common = deck.common.deepCopy();
-      if (browser) {
-        common.browserCollapsed = collapsed;
-      } else {
-        common.studyCollapsed = collapsed;
-      }
-      _deckStorage.updateDeck(
-        Deck(
-          id: deck.id,
-          name: deck.name,
-          mtimeSecs: Int64(DateTime.now().millisecondsSinceEpoch ~/ 1000),
-          // Anki Core's client-side Collection.usn() returns -1. The update
-          // path marks modified decks with that value before writing them.
-          usn: -1,
-          common: common,
-          kind: deck.kind,
-        ),
-      );
+      _writeDeckCollapsed(deck, collapsed: collapsed, browser: browser);
     });
     await _flushIfAutocommit();
+  }
+
+  /// Inverts the actual reviewer state only after obtaining the existing
+  /// external mutation lock. Each admitted click owns one synchronous
+  /// read/modify/write; an obsolete collection/route must not touch the row.
+  Future<void> toggleDeckStudyCollapsed(
+    Int64 deckId, {
+    required void Function() requireCurrent,
+  }) async {
+    await _withExternalCollectionMutation(() {
+      requireCurrent();
+      final deck = _deckStorage.getDeck(deckId);
+      if (deck == null || deck.id != deckId) {
+        throw StateError('deck not found: $deckId');
+      }
+      final collapsed = !deck.common.studyCollapsed;
+      requireCurrent();
+      _writeDeckCollapsed(deck, collapsed: collapsed, browser: false);
+    });
+    await _flushIfAutocommit();
+  }
+
+  void _writeDeckCollapsed(
+    Deck deck, {
+    required bool collapsed,
+    required bool browser,
+  }) {
+    final common = deck.common.deepCopy();
+    if (browser) {
+      common.browserCollapsed = collapsed;
+    } else {
+      common.studyCollapsed = collapsed;
+    }
+    _deckStorage.updateDeck(
+      Deck(
+        id: deck.id,
+        name: deck.name,
+        mtimeSecs: Int64(DateTime.now().millisecondsSinceEpoch ~/ 1000),
+        // Anki Core's client-side Collection.usn() returns -1. The update
+        // path marks modified decks with that value before writing them.
+        usn: -1,
+        common: common,
+        kind: deck.kind,
+      ),
+    );
   }
 
   /// Returns today's custom-study extension defaults and uncapped queue counts.

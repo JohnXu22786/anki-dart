@@ -151,6 +151,7 @@ async function flutterContext(browser) {
     assertCollectionDatabase(databases);
     await page.getByRole('button', { name: 'Open decks' }).click();
     await exerciseDeckSearchJourney(browser);
+    await exerciseRapidCollapseJourney(browser);
     await exerciseSavedSearchJourney(browser);
     await exerciseDraftImageJourney(browser);
     // The isolated feature context may have taken browser focus, especially on WebKit.
@@ -593,6 +594,368 @@ async function exerciseStudyJourney(page) {
   await button(/^Journey New: 1 Learning: 1 Due: 0/).waitFor();
 }
 // Real chooser → editor → persisted profile-local IndexedDB media.
+// A01-03: isolated real Deck Picker, trusted rapid pointer inputs,
+// observed IndexedDB transaction receipts, and independent portable copies.
+async function exerciseRapidCollapseJourney(browser) {
+  const context = await flutterContext(browser);
+  const assert = require('node:assert/strict');
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { execFileSync } = require('node:child_process');
+  const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-a01-03-'));
+  const parent = 'A01 Rapid Parent';
+  const middle = 'Rapid Middle';
+  const leaf = 'Rapid Leaf';
+  const control = 'A01 Rapid Control';
+  const child = 'Rapid Control Leaf';
+  const names = [parent, control];
+  const errors = [];
+  let page;
+  await context.addInitScript(() => {
+    // Observe genuine VFS readwrite transactions without altering operation,
+    // response, lease, database rows, storage pointer, or commit.
+    const transaction = IDBDatabase.prototype.transaction;
+    const stats = { started: 0, complete: 0, aborted: 0, active: 0 };
+    window.a0103Vfs = stats;
+    IDBDatabase.prototype.transaction = function(...args) {
+      const result = transaction.apply(this, args);
+      if (this.name === 'anki.collection.sqlite.v1' &&
+          result.mode === 'readwrite' &&
+          Array.from(result.objectStoreNames)
+            .some(name => name === 'files' || name === 'blocks')) {
+        stats.started++;
+        stats.active++;
+        result.addEventListener('complete', () => {
+          stats.complete++; stats.active--;
+        }, { once: true });
+        result.addEventListener('abort', () => {
+          stats.aborted++; stats.active--;
+        }, { once: true });
+      }
+      return result;
+    };
+  });
+  const action = name => page.getByRole('button', {
+    name: new RegExp('^' + name + '(?:\\s+' + name + ')?$'), disabled: false,
+  });
+  const study = name => action('Study ' + name);
+  const toggle = (name, collapsed) =>
+    action((collapsed ? 'Expand ' : 'Collapse ') + name);
+  const sample = locator => locator.evaluateAll(nodes => ({
+    count: nodes.length,
+    visible: nodes.filter(node => {
+      const r = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return node.isConnected && r.width > 0 && r.height > 0 &&
+        style.display !== 'none' && style.visibility !== 'hidden' &&
+        style.visibility !== 'collapse';
+    }).length,
+  }));
+  const one = s => s.count === 1 && s.visible === 1;
+  async function stable(observe, accept, label) {
+    const deadline = Date.now() + 30000;
+    let previous = null, last = null, timer;
+    try {
+      return await Promise.race([
+        (async () => {
+          while (Date.now() < deadline) {
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+            last = await observe();
+            const signature = JSON.stringify(last);
+            if (accept(last)) {
+              if (signature === previous) return last;
+              previous = signature;
+            } else previous = null;
+          }
+          throw new Error(label + ': no stable actual semantics: ' + JSON.stringify(last));
+        })(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(
+            label + ': no stable actual semantics: ' + JSON.stringify(last),
+          )), 30000);
+        }),
+      ]);
+    } finally { clearTimeout(timer); }
+  }
+  async function unique(locator, label) {
+    await stable(() => sample(locator), one, label);
+    return locator;
+  }
+  async function openPage(first) {
+    page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.stack || error.message));
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    await page.bringToFront();
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    if (first) await (await unique(action('Set up Anki'), 'set up')).click();
+    await unique(page.getByText('Active profile: Default', { exact: true }), 'isolated actual profile');
+    assertCollectionDatabase(await page.evaluate(() => indexedDB.databases()));
+    await (await unique(action('Open decks'), 'Open decks')).click();
+    await unique(page.getByText('Decks', { exact: true }), 'actual Deck Picker');
+  }
+  async function ensureExpanded(name) {
+    const state = await stable(async () => ({
+      expand: await sample(toggle(name, true)),
+      collapse: await sample(toggle(name, false)),
+    }), s => (one(s.expand) && s.collapse.count === 0) ||
+        (one(s.collapse) && s.expand.count === 0), 'exclusive action ' + name);
+    if (one(state.expand)) await toggle(name, true).click();
+    await unique(toggle(name, false), 'expanded ' + name);
+  }
+  async function add(full, leafName, ancestor = null) {
+    await (await unique(action('Add'), 'add deck')).click();
+    await (await unique(action('Create deck'), 'create deck')).press('Enter');
+    await page.getByLabel('Deck name', { exact: true }).fill(full);
+    const submit = await unique(action('Create'), 'confirm creation');
+    await submit.press('Enter');
+    await submit.waitFor({ state: 'hidden', timeout: 30000 });
+    if (ancestor !== null) await ensureExpanded(ancestor);
+    await unique(study(leafName), 'actual created deck ' + leafName);
+  }
+  async function verifyView(expected) {
+    await stable(async () => ({
+      parent: await sample(toggle(parent, expected[parent])),
+      oppositeParent: await sample(toggle(parent, !expected[parent])),
+      control: await sample(toggle(control, expected[control])),
+      oppositeControl: await sample(toggle(control, !expected[control])),
+      middle: await sample(study(middle)), leaf: await sample(study(leaf)),
+      child: await sample(study(child)),
+    }), s => one(s.parent) && s.oppositeParent.count === 0 &&
+        one(s.control) && s.oppositeControl.count === 0 &&
+        (expected[parent] ? s.middle.count === 0 && s.leaf.count === 0 :
+          one(s.middle) && one(s.leaf)) &&
+        (expected[control] ? s.child.count === 0 : one(s.child)),
+    'actual exclusive collapse controls and children');
+    if (!expected[parent]) {
+      const boxes = await Promise.all([parent, middle, leaf].map(name => study(name).boundingBox()));
+      assert(boxes.every(Boolean) && boxes[0].y < boxes[1].y && boxes[1].y < boxes[2].y);
+    }
+    if (!expected[control]) {
+      const boxes = await Promise.all([control, child].map(name => study(name).boundingBox()));
+      assert(boxes.every(Boolean) && boxes[0].y < boxes[1].y);
+    }
+  }
+  async function rapidBurst(burst, expected) {
+    await verifyView(expected);
+    const controls = [];
+    for (const name of names) {
+      const locator = await unique(toggle(name, expected[name]), 'actual enabled ' + name);
+      const handle = await locator.elementHandle();
+      const box = await handle.boundingBox();
+      assert(box && box.width > 0 && box.height > 0);
+      controls.push({ name, handle, box });
+    }
+    const before = await stable(() => page.evaluate(() => ({ ...window.a0103Vfs })),
+      s => s.active === 0, 'previous actual VFS writes settled');
+    const observer = await page.evaluateHandle(({ controls, burst }) => {
+      const events = [];
+      const initial = controls.map(({ handle }) => ({
+        element: handle, label: handle.getAttribute('aria-label') ?? handle.textContent,
+      }));
+      function onPointer(event) {
+        const expected = burst[Math.floor(events.length / 2)];
+        const target = controls.find(c => c.name === expected);
+        const current = initial.every(({ element, label }) =>
+          element.isConnected && (element.getAttribute('aria-label') ?? element.textContent) === label &&
+          element.getAttribute('aria-disabled') !== 'true');
+        const rect = target?.handle.getBoundingClientRect();
+        events.push({
+          expected, phase: event.type, trusted: event.isTrusted, current,
+          exactTarget: !!target && event.composedPath().includes(target.handle),
+          hit: !!rect && event.clientX >= rect.left && event.clientX <= rect.right &&
+            event.clientY >= rect.top && event.clientY <= rect.bottom,
+        });
+      }
+      document.addEventListener('pointerdown', onPointer, true);
+      document.addEventListener('pointerup', onPointer, true);
+      return { events, stop: () => {
+        document.removeEventListener('pointerdown', onPointer, true);
+        document.removeEventListener('pointerup', onPointer, true);
+      } };
+    }, { controls, burst });
+    try {
+      // Each real input targets the same original enabled controls. Do not
+      // wait for a prior click's reload or resolve a replacement locator.
+      for (const name of burst) {
+        const target = controls.find(c => c.name === name);
+        await page.mouse.click(target.box.x + target.box.width / 2,
+          target.box.y + target.box.height / 2);
+        expected[name] = !expected[name];
+      }
+      const events = await observer.evaluate(o => o.events);
+      assert.deepEqual(events, burst.flatMap(expected =>
+        ['pointerdown', 'pointerup'].map(phase => ({
+          expected, phase, trusted: true, current: true, exactTarget: true, hit: true,
+        }))), 'real pointer pairs on exact original enabled controls');
+    } finally {
+      await observer.evaluate(o => o.stop());
+      await observer.dispose();
+      for (const c of controls) await c.handle.dispose();
+    }
+    // sqlite3 3.9.1 batches pending VFS work items into files/blocks transactions.
+    // The app disables implicit writes and awaits flush for each admitted
+    // toggle. An idle flush drains one batch, but this database-wide observer
+    // cannot attribute each transaction to one specific SQL UPDATE.
+    // A completed, quiescent transaction proves actual storage
+    // activity here, not one SQL mutation per pointer. Exact mutation counts
+    // are covered by the real App/Native probes. The independent portable
+    // copy and cold reopen below assert each burst's actual persisted bitmap.
+    const after = await stable(() => page.evaluate(() => ({ ...window.a0103Vfs })),
+      s => s.complete > before.complete &&
+        s.active === 0 && s.aborted === before.aborted,
+      'actual IndexedDB storage activity settled');
+    await verifyView(expected);
+    console.log('A01-03 actual Web burst', JSON.stringify({
+      burst, expected, vfsTransactions: after.complete - before.complete,
+    }));
+  }
+
+  async function inspect(label) {
+    await (await unique(action('Preferences'), 'Preferences')).click();
+    await (await unique(page.getByRole('button', {
+      name: /Browser-local collection snapshots/, disabled: false,
+    }), 'snapshot screen')).press('Enter');
+    const exported = await unique(action('Download with media'), 'portable copy');
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000 }), exported.press('Enter'),
+    ]);
+    const bytes = await fs.readFile(await download.path());
+    assert(bytes.length >= 48 && bytes.length < 4 * 1024 * 1024);
+    const start = 48 + bytes.readUInt32BE(8);
+    assert(start <= bytes.length);
+    const manifest = JSON.parse(bytes.subarray(48, start));
+    const end = start + manifest.database.length;
+    assert(Number.isSafeInteger(end) && end > start && end <= bytes.length);
+    const file = path.join(dir, label + '.anki2');
+    await fs.writeFile(file, bytes.subarray(start, end), { flag: 'wx' });
+    const script = [
+      'import sqlite3,json,sys,base64,pathlib',
+      'db=sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri()+"?mode=ro&immutable=1",uri=True)',
+      'def reject(a,b): raise RuntimeError("unexpected collation comparison")',
+      'db.create_collation("unicase",reject)',
+      'db.execute("PRAGMA query_only=ON")',
+      'def enc(v):',
+      '    if isinstance(v,bytes): return {"bytes":base64.b64encode(v).decode()}',
+      '    if isinstance(v,int): return {"int64":str(v)}',
+      '    return v',
+      'def varint(b,i):',
+      '    value=0',
+      '    for shift in range(0,70,7):',
+      '        assert i<len(b)',
+      '        x=b[i]; i+=1; value|=(x&127)<<shift',
+      '        if x<128: return value,i',
+      '    raise AssertionError("bad protobuf varint")',
+      'def common(b):',
+      '    i=0; rest=bytearray(); collapsed=False; seen=False',
+      '    while i<len(b):',
+      '        begin=i; key,i=varint(b,i); field=key>>3; kind=key&7',
+      '        assert field>0',
+      '        if kind==0: value,i=varint(b,i)',
+      '        elif kind==1: i+=8',
+      '        elif kind==2: length,i=varint(b,i); i+=length',
+      '        elif kind==5: i+=4',
+      '        else: raise AssertionError("invalid protobuf wire type")',
+      '        assert i<=len(b)',
+      '        if field==1:',
+      '            assert kind==0 and value in (0,1) and not seen',
+      '            collapsed=bool(value); seen=True',
+      '        else: rest.extend(b[begin:i])',
+      '    return collapsed,base64.b64encode(rest).decode()',
+      'rows={}; selected={}; colmod=None; names=set(sys.argv[2:])',
+      'for table in ("notes","cards","revlog","graves","notetypes","fields","templates","decks","deck_config","tags","config","col"):',
+      '    cursor=db.execute("SELECT * FROM "+table+" NOT INDEXED")',
+      '    columns=[str(d[0]).lower() for d in cursor.description]',
+      '    assert len(set(columns))==len(columns)',
+      '    result=[]',
+      '    for values in cursor:',
+      '        row=dict(zip(columns,values))',
+      '        if table=="decks" and row["name"] in names:',
+      '            name=row["name"]; assert name not in selected',
+      '            assert isinstance(row["id"],int) and isinstance(row["common"],bytes)',
+      '            collapsed,rest=common(row.pop("common"))',
+      '            mtime=row.pop("mtime_secs"); usn=row.pop("usn")',
+      '            assert isinstance(mtime,int) and isinstance(usn,int)',
+      '            selected[name]={"collapsed":collapsed,"rest":rest,"mtime":str(mtime),"usn":str(usn),"row":{k:enc(v) for k,v in row.items()}}',
+      '        else:',
+      '            if table=="col":',
+      '                assert colmod is None and isinstance(row["mod"],int)',
+      '                colmod=str(row.pop("mod"))',
+      '            result.append({k:enc(v) for k,v in row.items()})',
+      '    rows[table]=sorted(result,key=lambda r:json.dumps(r,sort_keys=True))',
+      'assert set(selected)==names and colmod is not None',
+      'print(json.dumps({"rows":rows,"decks":selected,"mod":colmod},sort_keys=True))',
+      'db.close()',
+    ].join('\n');
+    const snapshot = JSON.parse(execFileSync('python3', ['-c', script, file, parent, control], {
+      encoding: 'utf8', timeout: 10000, maxBuffer: 16 * 1024 * 1024,
+    }));
+    snapshot.media = require('node:crypto').createHash('sha256')
+      .update(bytes.subarray(end)).digest('hex');
+    return snapshot;
+  }
+  function comparePhysical(baseline, actual, expected) {
+    assert.deepEqual(actual.rows, baseline.rows, 'exact unrelated twelve-table rows');
+    assert.equal(actual.media, baseline.media, 'exact media bytes');
+    assert(BigInt(actual.mod) >= BigInt(baseline.mod), 'collection mod monotonic');
+    for (const name of names) {
+      const old = baseline.decks[name], now = actual.decks[name];
+      assert.deepEqual(now.row, old.row, 'exact deck identity/other columns');
+      assert.equal(now.rest, old.rest, 'exact common bytes except studyCollapsed');
+      assert.equal(now.collapsed, expected[name], 'actual persisted collapse');
+      assert(BigInt(now.mtime) >= BigInt(old.mtime), 'deck mtime monotonic');
+      assert.equal(now.usn, '-1', 'client mutation USN');
+    }
+  }
+  try {
+    await openPage(true);
+    await add(parent, parent);
+    await add(parent + '::' + middle, middle, parent);
+    await add(parent + '::' + middle + '::' + leaf, leaf, middle);
+    await add(control, control);
+    await add(control + '::' + child, child, control);
+    await ensureExpanded(parent);
+    await ensureExpanded(middle);
+    await ensureExpanded(control);
+    const expected = { [parent]: false, [control]: false };
+    await verifyView(expected);
+    const baseline = await inspect('before');
+    for (const name of names) assert.equal(baseline.decks[name].collapsed, false);
+    await page.close();
+    await openPage(false);
+    let index = 0;
+    for (const burst of [
+      [parent], [parent,parent], [parent,parent,parent], [control,parent,control],
+    ]) {
+      await rapidBurst(burst, expected);
+      // Independent actual portable copy after each rapid group, and cold
+      // reopen from the same browser profile after each physical observation.
+      comparePhysical(baseline, await inspect('burst-' + (++index)), expected);
+      await page.close();
+      await openPage(false);
+      await verifyView(expected);
+    }
+    comparePhysical(baseline, await inspect('cold'), expected);
+    assert.deepEqual(errors, [], 'isolated pageErrors[]');
+    console.log('A01-03 actual Web rapid collapse and IndexedDB cold state passed');
+  } catch (error) {
+    if (page && !page.isClosed()) {
+      console.error('A01-03 Web diagnostic', JSON.stringify({
+        vfs: await page.evaluate(() => ({ ...window.a0103Vfs })).catch(() => null),
+        semantics: await page.locator('flt-semantics-host flt-semantics[aria-label]')
+          .evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label')).slice(0,80))
+          .catch(() => []),
+        pageErrors: errors,
+      }));
+    }
+    throw error;
+  } finally {
+    await context.close();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
 // A01-09: actual browser profile/SQLite only; all fixture decks are created
 // through the visible Deck Picker, and reload reopens the same IndexedDB.
 async function exerciseDeckSearchJourney(browser) {

@@ -77,6 +77,7 @@ Iterable<DeckPickerDeck> _flatten(Iterable<DeckPickerDeck> decks) sync* {
 
 void main() {
   _collapseRegressionTests();
+  _collapseAdditionalTests();
   for (final nativeCore in [false, true]) {
     testWidgets(
       'actual ${nativeCore ? 'native Core' : 'SQLite'} Deck Picker search restores persisted collapsed paths on Clear, Close and reopen',
@@ -922,6 +923,8 @@ final class _CollapseTrace implements CoreBackendTransport {
   final writes = <(Int64, bool)>[];
   Completer<void>? gate;
   bool held = false;
+  bool loseNextSetResponse = false;
+  int lostResponses = 0;
 
   @override
   Future<Uint8List> runServiceMethod(
@@ -955,6 +958,11 @@ final class _CollapseTrace implements CoreBackendTransport {
       final event = (value.deckId, value.collapsed);
       writes.add(event);
       if (activeOwner != null) observe(activeOwner, activeHandle, event, true);
+      if (loseNextSetResponse) {
+        loseNextSetResponse = false;
+        lostResponses++;
+        throw StateError('Actual Core collapse response lost');
+      }
       return response;
     }
     if (!isDeck || targets.isEmpty) return response;
@@ -1045,6 +1053,13 @@ final class _CollapseFixture {
               },
               mediaStorage: DirectoryCollectionMediaStorage(media(id)),
               flush: () async {
+                if (loseFlushOwner == id &&
+                    observeWrites &&
+                    events(id).length > loseFlushAfter) {
+                  loseFlushOwner = null;
+                  lostFlushes++;
+                  throw StateError('Actual SQLite collapse flush response lost');
+                }
                 if (captureFlush && observedTargets.isNotEmpty &&
                     observedProfile == id &&
                     runtime.openProfileId == id && runtime.storage != null) {
@@ -1071,6 +1086,9 @@ final class _CollapseFixture {
   Set<Int64> observedTargets = {};
   bool observeWrites = false;
   bool captureFlush = false;
+  ProfileId? loseFlushOwner;
+  int loseFlushAfter = 0;
+  int lostFlushes = 0;
   final byProfile = <ProfileId, List<(Int64, bool)>>{};
   final dispatchedByProfile = <ProfileId, List<(Int64, bool)>>{};
   final handleEvents = <(ProfileId, Object, (Int64, bool), bool)>[];
@@ -1820,4 +1838,295 @@ bool _collapseEqual(Object? actual, Object? expected) {
             .every((value) => value);
   }
   return actual == expected;
+}
+
+void _collapseAdditionalTests() {
+  for (final core in [false, true]) {
+    for (final routeAba in [false, true]) {
+      testWidgets(
+        'A01-03 actual ${core ? 'native Core' : 'SQLite'} '
+        '${routeAba ? 'held tap and old callback after route push/pop' : 'lost mutation receipt is not replayed'}',
+        (tester) async {
+          final f = _CollapseFixture(core);
+          final previous = SharedPreferencesAsyncPlatform.instance;
+          SharedPreferencesAsyncPlatform.instance =
+              InMemorySharedPreferencesAsync.empty();
+          final pending = <Object>{};
+          final failures = <(Object, StackTrace)>[];
+          (Object, StackTrace)? primary;
+          Completer<void>? gate;
+          late Int64 parent;
+          late Int64 child;
+
+          Future<void> until(String stage, bool Function() ready) async {
+            final clock = Stopwatch()..start();
+            while (!ready() && clock.elapsed < const Duration(seconds: 30)) {
+              await tester.pump(const Duration(milliseconds: 16));
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              );
+            }
+            if (!ready()) throw TimeoutException('A01-03 $stage');
+            if (failures.isNotEmpty) {
+              Error.throwWithStackTrace(failures.first.$1, failures.first.$2);
+            }
+          }
+
+          Future<bool Function()> start(String stage, Future<void> Function() work) async {
+            var done = false;
+            final token = Object();
+            pending.add(token);
+            final admitted = await tester.runAsync(() async {
+              unawaited(Future<void>.sync(work).then<void>(
+                (_) {
+                  done = true;
+                  pending.remove(token);
+                },
+                onError: (Object error, StackTrace stack) {
+                  failures.add((error, stack));
+                  done = true;
+                  pending.remove(token);
+                },
+              ));
+              return true;
+            });
+            if (admitted != true) throw StateError('A01-03 admission: $stage');
+            return () => done;
+          }
+
+          Future<T> real<T>(String stage, Future<T> Function() work) async {
+            late T result;
+            final done = await start(stage, () async {
+              result = await work();
+            });
+            await until(stage, done);
+            return result;
+          }
+
+          Future<void> drain() async {
+            await real('actual same-owner queue drained', () async {
+              if (core) {
+                await f.runtime.withCoreCollection((_, _) async {}, exclusive: true);
+              } else {
+                final storage = f.runtime.storage!;
+                await f.runtime.withCapturedSqliteCollection(
+                  f.a, storage, (owner) => owner.withStableMediaReferences(() async {}),
+                );
+              }
+            });
+          }
+
+          final strings = AppLocalizationsEn();
+          Finder action(bool collapsed) => find.byWidgetPredicate(
+            (w) => w is IconButton && w.tooltip ==
+                (collapsed ? strings.expandDeck('Parent') : strings.collapseDeck('Parent')),
+          ).hitTestable();
+          bool ready(bool collapsed) =>
+              action(collapsed).evaluate().length == 1 &&
+              tester.widget<IconButton>(action(collapsed)).onPressed != null &&
+              ModalRoute.of(tester.element(action(collapsed)))?.isCurrent == true;
+          final refreshes = <int>[];
+          final undoAtRefresh = <(int, bool)>[];
+          Future<void> mount(bool collapsed) async {
+            await tester.pumpWidget(MaterialApp(
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: DeckPickerScreen(
+                repository: f.repository,
+                profileId: f.a.value,
+                onClose: () {},
+                onDeckDataChanged: () async {
+                  refreshes.add(f.totalWrites(f.a));
+                  undoAtRefresh.add((f.totalWrites(f.a), f.repository.canUndoCollectionOperation));
+                },
+              ),
+            ));
+            await until('current enabled original button', () => ready(collapsed));
+          }
+
+          try {
+            final ids = await real('seed genuine parent and child', () async {
+              await f.open(f.a);
+              await f.repository.createDeck('Parent');
+              await f.repository.createDeck('Parent::Child');
+              final before = await f.actual();
+              if (before['Parent']!.collapsed) {
+                await f.repository.toggleDeckExpand(before['Parent']!.id);
+              }
+              await f.actual();
+              await f.runtime.flushPendingWrites();
+              await f.runtime.close();
+              return (before['Parent']!.exactId!, before['Parent::Child']!.exactId!);
+            });
+            parent = ids.$1;
+            child = ids.$2;
+            final before = _coldRows(f.path(f.a));
+            final mediaBefore = _media(f.media(f.a));
+            f.observeWrites = true;
+            await real('actual owner open', () => f.open(f.a));
+            await mount(false);
+            expect(find.byKey(ValueKey('deck-row-${child.toInt()}')), findsOneWidget);
+            final ownerCurrent = f.repository.captureCompactToolbarOwner(f.a.value)!;
+            final oldCallback = tester.widget<IconButton>(action(false)).onPressed!;
+            final route = ModalRoute.of(tester.element(action(false)))!;
+
+            if (routeAba) {
+              f.arm({parent});
+              f.captureFlush = false;
+              gate = Completer<void>();
+              final held = gate!;
+              bool Function() holder = () => true;
+              if (core) {
+                f.trace.gate = held;
+              } else {
+                var locked = false;
+                final storage = f.runtime.storage!;
+                holder = await start('actual SQLite lock acquired', () =>
+                    storage.withStableMediaReferences(() async {
+                      locked = true;
+                      await held.future;
+                    }));
+                await until('actual external mutation lock', () => locked);
+              }
+              await tester.tap(action(false));
+              await tester.pump();
+              if (core) await until('actual GetDeck held', () => f.trace.held);
+              expect(ready(false), isTrue);
+              await tester.tap(action(false));
+              await tester.pump();
+              expect(f.dispatches(f.a), isEmpty);
+
+              final navigator = Navigator.of(tester.element(action(false)));
+              var returned = false;
+              final navigation = navigator.push<void>(MaterialPageRoute<void>(
+                builder: (context) => Scaffold(
+                  body: Center(
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Return to picker'),
+                    ),
+                  ),
+                ),
+              ));
+              unawaited(navigation.then<void>(
+                (_) { returned = true; },
+                onError: (Object error, StackTrace stack) {
+                  failures.add((error, stack));
+                  returned = true;
+                },
+              ));
+              final returnButton = find.text('Return to picker').hitTestable();
+              await until('actual covered route', () =>
+                  !route.isCurrent && returnButton.evaluate().length == 1);
+              expect(ownerCurrent(), isTrue);
+              expect(f.dispatches(f.a), isEmpty);
+              await tester.tap(returnButton);
+              await until('actual same route returned', () =>
+                  returned && route.isCurrent && ready(false));
+              await until('actual route animation dismissed', () =>
+                  route.secondaryAnimation?.status == AnimationStatus.dismissed);
+              await tester.pump(const Duration(milliseconds: 16));
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              );
+              await until('fresh actual callback rebound after route return', () =>
+                  ready(false) &&
+                  !identical(tester.widget<IconButton>(action(false)).onPressed,
+                      oldCallback));
+              // The owner is unchanged but its old route admission expired
+              // while the physical operation was actually held.
+              expect(ownerCurrent(), isTrue);
+              held.complete();
+              await until('real held operation released', holder);
+              await drain();
+              expect(f.dispatches(f.a), isEmpty, reason: 'held old route writes');
+              expect(f.events(f.a), isEmpty);
+              oldCallback();
+              await tester.pump();
+              await drain();
+              expect(f.dispatches(f.a), isEmpty, reason: 'captured pre-push callback');
+              expect(f.events(f.a), isEmpty);
+              expect(await real('old route left actual state unchanged', () => f.state(parent)), isFalse);
+              expect(ready(false), isTrue);
+              // Fresh actual action on the returned route still works.
+              f.disarm();
+              expect(ready(false), isTrue);
+              expect(
+                identical(tester.widget<IconButton>(action(false)).onPressed,
+                    oldCallback),
+                isFalse,
+              );
+              await tester.tap(action(false));
+            } else {
+              if (core) {
+                f.trace.loseNextSetResponse = true;
+              } else {
+                f.loseFlushOwner = f.a;
+                f.loseFlushAfter = f.events(f.a).length;
+              }
+              await tester.tap(action(false));
+            }
+            await until('one actual mutation and genuine refresh', () =>
+                f.events(f.a).length >= 1 &&
+                refreshes.any((count) => count >= 1) && ready(true));
+            await drain();
+            expect(f.dispatches(f.a), [(parent, true)]);
+            expect(f.events(f.a), [(parent, true)]);
+            expect(ready(true), isTrue);
+            expect(find.byKey(ValueKey('deck-row-${child.toInt()}')), findsNothing);
+            if (!routeAba) {
+              expect(core ? f.trace.lostResponses : f.lostFlushes, 1);
+              if (core) {
+                expect(undoAtRefresh.firstWhere((entry) => entry.$1 == 1).$2, isFalse,
+                    reason: 'unknown Core write must invalidate old undo head before refresh');
+              }
+              expect(find.text(strings.deckActionFailed), findsOneWidget);
+            }
+            expect(await real('actual persisted collapse after one mutation', () => f.state(parent)), isTrue);
+            await tester.pumpWidget(const SizedBox());
+            await tester.pump();
+            await real('actual cold close', f.runtime.close);
+            final after = _coldRows(f.path(f.a));
+            _expectCollapseCold(before, after, {parent: true});
+            expect(_media(f.media(f.a)), mediaBefore);
+            expect(f.dispatches(f.a), [(parent, true)]);
+            expect(f.events(f.a), [(parent, true)]);
+            expect(tester.takeException(), isNull);
+            debugPrint('A01-03 actual ${routeAba ? 'route ABA' : 'lost receipt'} '
+                'one genuine mutation / no replay ${core ? 'Core' : 'SQLite'}');
+          } catch (error, stack) {
+            primary = (error, stack);
+            rethrow;
+          } finally {
+            if (gate != null && !gate!.isCompleted) gate!.complete();
+            f.captureFlush = false;
+            try {
+              await tester.pumpWidget(const SizedBox());
+              await tester.pump();
+              if (pending.isEmpty) {
+                await real('bounded fixture close', f.runtime.close);
+                expect(f.runtime.openProfileId, isNull);
+                if (primary == null) f.root.deleteSync(recursive: true);
+              }
+            } catch (error, stack) {
+              if (primary == null) {
+                primary = (error, stack);
+                rethrow;
+              }
+              debugPrint('Secondary A01-03 cleanup: ${error.runtimeType}');
+            } finally {
+              try {
+                SharedPreferencesAsyncPlatform.instance = previous;
+              } catch (error) {
+                if (primary == null) rethrow;
+                debugPrint('Secondary A01-03 preferences reset: ${error.runtimeType}');
+              }
+            }
+          }
+        },
+        timeout: const Timeout(Duration(minutes: 3)),
+      );
+    }
+  }
 }

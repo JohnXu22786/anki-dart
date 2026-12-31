@@ -212,6 +212,7 @@ final class CollectionDeckPickerRepository
     implements
         DeckPickerRepository,
         DeckPickerCompactToolbarOwnerProvider,
+        DeckPickerCapturedCollapseProvider,
         DeckPickerNewNotePortProvider,
         DeckPickerExactBrowseDeckProvider,
         DeckPickerExactStudyProvider,
@@ -2569,37 +2570,124 @@ final class CollectionDeckPickerRepository
 
   @override
   Future<void> toggleDeckExpand(int deckId) async {
-    if (collections.coreOwnsCollection) {
-      final tree = await _coreFlows.deckTree();
-      final node = _findCoreDeck(tree.children, Int64(deckId));
-      if (node == null) throw StateError('deck not found: $deckId');
-      await collections.withCoreCollection((backend, _) async {
-        await _coreServices(backend).setDeckCollapsed(
-          deck_proto.SetDeckCollapsedRequest(
-            deckId: node.deckId,
-            collapsed: !node.collapsed,
-            scope: deck_proto.SetDeckCollapsedRequest_Scope.REVIEWER,
-          ),
-        );
-      });
-      await _refreshCoreUndoStatus(mutation: true);
-      return;
-    }
-    final deck = _storage.decks.getDeck(Int64(deckId));
-    if (deck == null) throw StateError('deck not found: $deckId');
-    await _storage.setDeckCollapsed(
-      deck.id,
-      collapsed: !deck.common.studyCollapsed,
+    final captured = captureDeckCollapse(
+      Int64(deckId),
+      visibleProfileId: collections.openProfileId?.value,
     );
+    if (captured == null) {
+      throw StateError('Deck collapse collection changed');
+    }
+    await captured.toggle(() => true);
   }
 
-  DeckTreeNode? _findCoreDeck(Iterable<DeckTreeNode> nodes, Int64 id) {
-    for (final node in nodes) {
-      if (node.deckId == id) return node;
-      final child = _findCoreDeck(node.children, id);
-      if (child != null) return child;
+  @override
+  CapturedDeckCollapse? captureDeckCollapse(
+    Int64 deckId, {
+    required String? visibleProfileId,
+  }) {
+    final current = captureCompactToolbarOwner(visibleProfileId);
+    final profile = collections.openProfileId;
+    final coreOwned = collections.coreOwnsCollection;
+    final backendOwner = collections.coreBackend;
+    final storageOwner = collections.storage;
+    if (deckId <= Int64.ZERO ||
+        current == null ||
+        profile == null ||
+        (coreOwned ? backendOwner == null : storageOwner == null)) {
+      return null;
     }
-    return null;
+
+    return CapturedDeckCollapse(
+      ownerCurrent: current,
+      toggle: (routeCurrent) async {
+        void requireCurrent() {
+          if (!current() || !routeCurrent()) {
+            throw StateError('Deck collapse collection or route changed');
+          }
+        }
+
+        requireCurrent();
+        if (coreOwned) {
+          final undoEpoch = _coreUndoStatusEpoch;
+          await collections.withCoreCollection((backend, _) async {
+            requireCurrent();
+            if (!identical(backend, backendOwner)) {
+              throw StateError('Deck collapse Core owner changed');
+            }
+            final services = _coreServices(backend);
+            var attempted = false;
+            try {
+              final deck = await services.getDeck(deckId);
+              requireCurrent();
+              if (deck.id != deckId || !deck.hasCommon()) {
+                throw StateError('Deck collapse target changed: $deckId');
+              }
+              final collapsed = !deck.common.studyCollapsed;
+              // One serialized read/modify/write turn. No scheduler tree read,
+              // no separate mutation lease, and no retry on a lost response.
+              attempted = true;
+              await services.setDeckCollapsed(
+                deck_proto.SetDeckCollapsedRequest(
+                  deckId: deckId,
+                  collapsed: collapsed,
+                  scope: deck_proto.SetDeckCollapsedRequest_Scope.REVIEWER,
+                ),
+              );
+              requireCurrent();
+              final confirmed = await services.getDeck(deckId);
+              requireCurrent();
+              if (confirmed.id != deckId ||
+                  !confirmed.hasCommon() ||
+                  confirmed.common.studyCollapsed != collapsed) {
+                throw StateError('Deck collapse write not confirmed: $deckId');
+              }
+              // Only an actual status response can populate the cache.
+              // This status read is still within the original exclusive lease.
+              collection_proto.UndoStatus? status;
+              try {
+                status = await services.getUndoStatus();
+              } on Object {
+                status = null;
+              }
+              requireCurrent();
+              if (undoEpoch == _coreUndoStatusEpoch) {
+                _coreUndoStatus = status;
+                _coreUndoGeneration++;
+              }
+            } on Object {
+              // A dispatched write whose acknowledgement/readback is lost is
+              // not a pre-write rejection. Never replay it or offer a stale
+              // undo head. Invalidate only the original actual owner cache.
+              if (attempted &&
+                  current() &&
+                  identical(collections.coreBackend, backendOwner) &&
+                  undoEpoch == _coreUndoStatusEpoch) {
+                _coreUndoStatus = null;
+                _coreUndoGeneration++;
+              }
+              rethrow;
+            }
+          }, exclusive: true);
+          requireCurrent();
+          return;
+        }
+
+        await collections.withCapturedSqliteCollection(profile, storageOwner!, (
+          storage,
+        ) async {
+          requireCurrent();
+          if (!identical(storage, storageOwner)) {
+            throw StateError('Deck collapse SQLite owner changed');
+          }
+          await storage.toggleDeckStudyCollapsed(
+            deckId,
+            requireCurrent: requireCurrent,
+          );
+          requireCurrent();
+        });
+        requireCurrent();
+      },
+    );
   }
 
   @override

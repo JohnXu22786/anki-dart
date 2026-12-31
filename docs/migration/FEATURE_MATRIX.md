@@ -286,7 +286,7 @@ VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A13-20](areas/A13.md) | 模板新增、删除并行时调整临时序号偏移 | IMPLEMENTED |
 | [A13-21](areas/A13.md) | 新增字段 | MISSING |
 | [A13-22](areas/A13.md) | 删除字段 | MISSING |
-| [A13-23](areas/A13.md) | 改字段名 | MISSING |
+| [A13-23](areas/A13.md) | 改字段名（[#713](https://github.com/JohnXu22786/anki-dart/pull/713) 普通 SQLite 模板保存防误写前置能力；实际字段重命名未接入） | MISSING |
 | [A13-24](areas/A13.md) | 重排字段 | MISSING |
 | [A13-25](areas/A13.md) | 修改排序字段（[#703](https://github.com/JohnXu22786/anki-dart/pull/703) 普通 Core 模板保存回执保护，[#706](https://github.com/JohnXu22786/anki-dart/pull/706) 固定 Core 排序前置测试，[#711](https://github.com/JohnXu22786/anki-dart/pull/711) 生产 Core 英文 canonical Basic/Cloze TEXT 与精确 INTEGER 安全子集；目标 REAL 双向零写拒绝，全域无损 Undo/Redo 未完成） | PARTIAL |
 | [A13-26](areas/A13.md) | 字段语言提示 | PARTIAL |
@@ -306,7 +306,7 @@ VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A14-14](areas/A14.md) | 音频链接偏好及答案面评分控件显示 | IMPLEMENTED |
 | [A14-15](areas/A14.md) | 安全处理脚本、data URL 和未知协议链接 | PARTIAL |
 | [A14-16](areas/A14.md) | 编辑器未提交卡片的模板即时预览 | IMPLEMENTED |
-| [A14-17](areas/A14.md) | 卡片脚本 API · 握手及计数 | MISSING |
+| [A14-17](areas/A14.md) | 卡片脚本 API · 握手及计数（暂缓，缺无网络/无宿主权限的实际隔离执行与 ETA/nextTime 真实来源） | MISSING |
 | [A14-18](areas/A14.md) | 卡片脚本 API · 评分前操作 | MISSING |
 | [A14-19](areas/A14.md) | 卡片脚本 API · 卡片和牌组数据 | MISSING |
 | [A14-20](areas/A14.md) | 卡片脚本 API · 语音合成 | MISSING |

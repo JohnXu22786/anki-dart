@@ -4913,6 +4913,7 @@ final class CollectionCardBrowserController
         collections.openProfileId == profile &&
         !collections.coreOwnsCollection &&
         identical(collections.storage, storage) &&
+        storage.templateEditorSourceUsable &&
         identical(collections.pendingCollectionLifecycle, lifecycle) &&
         identical(collections.sqliteViewEpoch, epoch) &&
         collections.sqliteViewReady &&
@@ -4921,7 +4922,20 @@ final class CollectionCardBrowserController
       if (!currentOwner()) throw StateError('Template collection changed');
     }
 
-    CardTemplateEditorDocument documentFor(models.Notetype notetype) {
+    CardTemplateEditorDocument documentFor(SqliteTemplateEditorSource source) {
+      final notetype = source.notetype;
+      final generations = _sqliteTemplateGenerationsFor(storage);
+      final generation = generations.putIfAbsent(source.id, Object.new);
+      final saveReceipt = _SqliteTemplateSaveReceipt(
+        issuer: this,
+        source: source,
+        owner: storage,
+        profile: profile!,
+        currentOwner: currentOwner,
+        current: () =>
+            currentOwner() && identical(generations[source.id], generation),
+        documentFor: documentFor,
+      );
       final expectedBytes = List<int>.unmodifiable(
         notetype.toProto().writeToBuffer(),
       );
@@ -4946,28 +4960,39 @@ final class CollectionCardBrowserController
                 }
 
                 verify();
-                final saved = await collections.withCapturedSqliteCollection(
-                  profile!,
+                final captured = await collections.withCapturedSqliteCollection(
+                  profile,
                   storage,
                   (owner) async {
                     verify();
-                    return owner.updateNotetypeSortField(
+                    final saved = await owner.updateNotetypeSortField(
                       expected: models.Notetype.fromProto(
                         notetypes_proto.Notetype.fromBuffer(expectedBytes),
                       ),
                       newOrdinal: newOrdinal,
                       verifyOwner: verify,
                     );
+                    verify();
+                    final actual = await owner.captureTemplateEditorSource(
+                      notetypeId, verifyOwner: verify,
+                    );
+                    verify();
+                    if (!listEquals(actual.notetype.toProto().writeToBuffer(),
+                        saved.toProto().writeToBuffer())) {
+                      throw StateError('Saved sort field source changed.');
+                    }
+                    return actual;
                   },
                 );
                 verify();
+                final saved = captured.notetype;
                 _sqliteTemplateNotetypeSnapshots[notetypeId] =
                     models.Notetype.fromProto(saved.toProto().deepCopy());
                 if (newOrdinal != ordinal) {
                   ++_searchGeneration;
                   _cachedRequest = null;
                 }
-                return documentFor(saved);
+                return documentFor(captured);
               },
             )
           : null;
@@ -5071,7 +5096,7 @@ final class CollectionCardBrowserController
 
                 verify();
                 return collections.withCapturedSqliteCollection(
-                  profile!,
+                  profile,
                   storage,
                   (owner) async {
                     final original = await readExpected(owner, verify);
@@ -5121,9 +5146,17 @@ final class CollectionCardBrowserController
                         );
                       }
                       verify();
+                      final captured = await owner.captureTemplateEditorSource(
+                        notetypeId, verifyOwner: verify,
+                      );
+                      verify();
+                      if (!listEquals(captured.notetype.toProto().writeToBuffer(),
+                          actual.toProto().writeToBuffer())) {
+                        throw StateError('Saved Cloze type source changed.');
+                      }
                       _sqliteTemplateNotetypeSnapshots[notetypeId] = models
                           .Notetype.fromProto(actual.toProto().deepCopy());
-                      return documentFor(actual);
+                      return documentFor(captured);
                     } catch (error) {
                       throw CardTemplateClozeSaveUnconfirmed(error);
                     }
@@ -5138,7 +5171,7 @@ final class CollectionCardBrowserController
 
                 verify();
                 return collections.withCapturedSqliteCollection(
-                  profile!,
+                  profile,
                   storage,
                   (owner) async {
                     final original = await readExpected(owner, verify);
@@ -5164,6 +5197,7 @@ final class CollectionCardBrowserController
         styling: notetype.config.css,
         fieldNames: notetype.fields.map((field) => field.name).toList(),
         sortField: sortField,
+        sqliteSave: saveReceipt,
         canInsertClozeFields: validCloze,
         clozeFormat: clozeFormat,
         canManageTemplates: !notetype.isCloze,
@@ -5184,18 +5218,21 @@ final class CollectionCardBrowserController
     }
 
     requireOwner();
-    final notetypes = await storage.getNotetypesByIds([
-      models.NotetypeId(notetypeId),
-    ]);
-    requireOwner();
-    if (notetypes.isEmpty) {
-      throw StateError('Note type $notetypeId does not exist.');
-    }
-    final notetype = notetypes.single;
-    _sqliteTemplateNotetypeSnapshots[notetypeId] = models.Notetype.fromProto(
-      notetype.toProto().deepCopy(),
+    return collections.withCapturedSqliteCollection(
+      profile!,
+      storage,
+      (owner) async {
+        requireOwner();
+        final source = await owner.captureTemplateEditorSource(
+          notetypeId, verifyOwner: requireOwner,
+        );
+        requireOwner();
+        _sqliteTemplateNotetypeSnapshots[notetypeId] = models.Notetype.fromProto(
+          source.notetype.toProto().deepCopy(),
+        );
+        return documentFor(source);
+      },
     );
-    return documentFor(notetype);
   }
 
   @override
@@ -5211,60 +5248,16 @@ final class CollectionCardBrowserController
 
   @override
   Future<void> saveNotetypeTemplates(CardTemplateEditorDocument edited) async {
-    if (!collections.coreOwnsCollection) {
-      final original = _sqliteTemplateNotetypeSnapshots[edited.notetypeId];
-      if (original == null) {
-        throw StateError(
-          'The note type must be loaded before it can be saved.',
-        );
+    // A direct caller must present the document actually loaded from this
+    // issuer. Never select a new owner or authorize a stale draft from a
+    // mutable latest-loaded preview snapshot.
+    final sqlite = edited.sqliteSave;
+    if (sqlite != null) {
+      if (sqlite is! _SqliteTemplateSaveReceipt ||
+          !identical(sqlite.issuer, this)) {
+        throw StateError('The note type must be loaded before it can be saved.');
       }
-      final currentTypes = await _storage.getNotetypesByIds([
-        models.NotetypeId(edited.notetypeId),
-      ]);
-      if (currentTypes.isEmpty) {
-        throw StateError('Note type ${edited.notetypeId} does not exist.');
-      }
-      final current = currentTypes.single;
-      if (!_sameSqliteNotetypeSnapshot(original, current)) {
-        throw StateError('The note type changed while it was being edited.');
-      }
-      final updated = _editedSqliteType(original, edited);
-      final mapping = edited.templates
-          .map((t) => t.sourceOrdinal ?? -1)
-          .toList();
-      if (mapping.length != original.templates.length ||
-          mapping.indexed.any(
-            (e) =>
-                e.$1 != e.$2 ||
-                original.templates[e.$1].name != edited.templates[e.$1].name,
-          )) {
-        await _storage.restructureEditorTemplates(original, updated, mapping);
-      } else {
-        await _storage.updateNotetypeTemplateFormats(
-          expected: original,
-          edited: updated,
-        );
-      }
-      final savedTypes = await _storage.getNotetypesByIds([
-        models.NotetypeId(edited.notetypeId),
-      ]);
-      if (savedTypes.isEmpty) {
-        throw StateError('Saved note type ${edited.notetypeId} was not found.');
-      }
-      final saved = savedTypes.single;
-      if (saved.config.css != edited.styling ||
-          List.generate(
-            saved.templates.length,
-            (index) =>
-                saved.templates[index].config.qFormat !=
-                    edited.templates[index].question ||
-                saved.templates[index].config.aFormat !=
-                    edited.templates[index].answer,
-          ).any((changed) => changed)) {
-        throw StateError('Saved template formats did not match the editor.');
-      }
-      _sqliteTemplateNotetypeSnapshots[edited.notetypeId] =
-          models.Notetype.fromProto(saved.toProto().deepCopy());
+      await sqlite.save(edited, () {});
       return;
     }
     final receipt = edited.coreSave;
@@ -5273,6 +5266,136 @@ final class CollectionCardBrowserController
       throw StateError('The note type must be loaded before it can be saved.');
     }
     await receipt.save(edited, () {});
+  }
+
+  bool _sameSqliteTemplateEditorValues(
+    models.Notetype original,
+    CardTemplateEditorDocument edited,
+  ) => original.config.css == edited.styling &&
+      original.templates.length == edited.templates.length &&
+      original.templates.indexed.every((entry) {
+        final (index, template) = entry;
+        final draft = edited.templates[index];
+        return draft.sourceOrdinal == index &&
+            draft.name == template.name &&
+            draft.question == template.config.qFormat &&
+            draft.answer == template.config.aFormat &&
+            (draft.browserQ == null || draft.browserQ == template.config.qFormatBrowser) &&
+            (draft.browserA == null || draft.browserA == template.config.aFormatBrowser) &&
+            (draft.deck == null || draft.deck == template.config.targetDeckId);
+      });
+
+  Future<CardTemplateEditorDocument> _saveCapturedSqliteTemplate(
+    _SqliteTemplateSaveReceipt receipt,
+    CardTemplateEditorDocument edited,
+    VoidCallback verifyRoute,
+  ) async {
+    void verify() {
+      if (!receipt.owner.templateEditorSourceUsable) {
+        throw const CardTemplateSqliteSaveUnconfirmed(
+          'Close and reopen the collection before editing templates.',
+        );
+      }
+      if (!identical(receipt.issuer, this) ||
+          !identical(edited.sqliteSave, receipt) ||
+          edited.notetypeId != receipt.source.id ||
+          !receipt.isCurrent) {
+        throw StateError('The note type changed; reload before saving.');
+      }
+      verifyRoute();
+    }
+
+    var attempted = false;
+    void invalidateAfterWrite() {
+      _sqliteTemplateGenerationsFor(receipt.owner)[receipt.source.id] = Object();
+      if (receipt.currentOwner()) {
+        _sqliteTemplateNotetypeSnapshots.remove(receipt.source.id);
+        ++_searchGeneration;
+        _cachedRequest = null;
+      }
+    }
+
+    verify();
+    try {
+      return await collections.withCapturedSqliteCollection(
+        receipt.profile,
+        receipt.owner,
+        (owner) async {
+          verify();
+          final original = receipt.source.notetype;
+          final observed = await owner.captureTemplateEditorSource(
+            receipt.source.id, verifyOwner: verify,
+          );
+          verify();
+          if (!receipt.source.sameSourceAs(observed)) {
+            receipt.invalidated = true;
+            throw StateError('The note type changed; reload before saving.');
+          }
+          if (edited.notetypeName != original.name ||
+              edited.isCloze != original.isCloze ||
+              !listEquals(edited.fieldNames,
+                  original.fields.map((field) => field.name).toList())) {
+            throw StateError('The template editor field schema changed.');
+          }
+          if (_sameSqliteTemplateEditorValues(original, edited)) {
+            // The exact source was checked under a real read lock. Do not
+            // enter a generic no-op undo operation which would clear redo.
+            return receipt.documentFor(observed);
+          }
+          final updated = _editedSqliteType(original, edited);
+          final mapping = edited.templates
+              .map((t) => t.sourceOrdinal ?? -1)
+              .toList();
+          final admission = SqliteTemplateSaveAdmission(
+            source: receipt.source,
+            verifyOwner: verify,
+            onMutationAttempted: () => attempted = true,
+          );
+          if (mapping.length != original.templates.length ||
+              mapping.indexed.any(
+                (e) =>
+                    e.$1 != e.$2 ||
+                    original.templates[e.$1].name != edited.templates[e.$1].name,
+              )) {
+            await owner.restructureEditorTemplates(
+              original, updated, mapping, admission: admission,
+            );
+          } else {
+            await owner.updateNotetypeTemplateFormats(
+              expected: original,
+              edited: updated,
+              admission: admission,
+            );
+          }
+          verify();
+          final saved = await owner.captureTemplateEditorSource(
+            receipt.source.id, verifyOwner: verify,
+          );
+          verify();
+          if (attempted) {
+            if (!admission.matchesCommittedReadback(saved)) {
+              throw StateError('Saved template source changed before confirmation.');
+            }
+          } else if (!receipt.source.sameSourceAs(saved)) {
+            // A returned no-op cannot be used as proof of a different source.
+            throw StateError('The note type changed; reload before saving.');
+          }
+          _verifyCoreTemplateReadback(
+            original.toProto(), updated.toProto(), saved.notetype.toProto(),
+          );
+          if (attempted) invalidateAfterWrite();
+          _sqliteTemplateNotetypeSnapshots[receipt.source.id] =
+              models.Notetype.fromProto(saved.notetype.toProto().deepCopy());
+          return receipt.documentFor(saved);
+        },
+      );
+    } on Object catch (error) {
+      if (attempted || error is SqliteTemplateSourceUnconfirmed) {
+        invalidateAfterWrite();
+        throw CardTemplateSqliteSaveUnconfirmed(error);
+      }
+      rethrow;
+    }
   }
 
   CardTemplateEditorDocument _coreTemplateDocument(
@@ -5840,52 +5963,6 @@ final class CollectionCardBrowserController
     );
   }
 
-  bool _sameSqliteNotetypeSnapshot(
-    models.Notetype before,
-    models.Notetype after,
-  ) {
-    if (before.id.value != after.id.value ||
-        before.name != after.name ||
-        before.config.css != after.config.css ||
-        before.fields.length != after.fields.length ||
-        before.templates.length != after.templates.length) {
-      return false;
-    }
-    bool sameBytes(List<int> left, List<int> right) {
-      if (left.length != right.length) return false;
-      for (var index = 0; index < left.length; index++) {
-        if (left[index] != right[index]) return false;
-      }
-      return true;
-    }
-
-    for (var index = 0; index < before.fields.length; index++) {
-      final left = before.fields[index];
-      final right = after.fields[index];
-      if (left.ord != right.ord ||
-          left.name != right.name ||
-          !sameBytes(
-            left.config.writeToBuffer(),
-            right.config.writeToBuffer(),
-          )) {
-        return false;
-      }
-    }
-    for (var index = 0; index < before.templates.length; index++) {
-      final left = before.templates[index];
-      final right = after.templates[index];
-      if (left.ord != right.ord ||
-          left.name != right.name ||
-          !sameBytes(
-            left.config.writeToBuffer(),
-            right.config.writeToBuffer(),
-          )) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   models.Notetype _editedSqliteType(
     models.Notetype source,
     CardTemplateEditorDocument edited,
@@ -5933,50 +6010,93 @@ final class CollectionCardBrowserController
     return null;
   }
 
+  Future<CardTemplateEditorDocument> _restoreCapturedSqliteStock(
+    _SqliteTemplateSaveReceipt receipt,
+    VoidCallback verifyRoute,
+  ) async {
+    void verify() {
+      if (!receipt.owner.templateEditorSourceUsable) {
+        throw const CardTemplateSqliteSaveUnconfirmed(
+          'Close and reopen the collection before restoring templates.',
+        );
+      }
+      if (!identical(receipt.issuer, this) || !receipt.isCurrent) {
+        throw StateError('The note type changed; reload before restoring.');
+      }
+      verifyRoute();
+    }
+
+    verify();
+    late final CardTemplateEditorDocument fresh;
+    try {
+      fresh = await collections.withCapturedSqliteCollection(
+      receipt.profile,
+      receipt.owner,
+      (owner) async {
+        verify();
+        final actual = await owner.captureTemplateEditorSource(
+          receipt.source.id, verifyOwner: verify,
+        );
+        verify();
+        if (!receipt.source.sameSourceAs(actual)) {
+          receipt.invalidated = true;
+          throw StateError('The note type changed; reload before restoring.');
+        }
+        return receipt.documentFor(actual);
+      },
+      );
+    } on SqliteTemplateSourceUnconfirmed catch (error) {
+      receipt.invalidated = true;
+      throw CardTemplateSqliteSaveUnconfirmed(error);
+    }
+    verify();
+    final freshReceipt = fresh.sqliteSave as _SqliteTemplateSaveReceipt;
+    final snapshot = freshReceipt.source.notetype;
+    final stock = _stockFor(snapshot);
+    if (stock == null) throw UnsupportedError('No compatible stock template');
+    final used = <int>{};
+    final ordinals = [
+      for (final t in stock.templates)
+        snapshot.templates.indexWhere((e) => e.name == t.name),
+    ];
+    used.addAll(ordinals.where((i) => i >= 0));
+    final spare = [
+      for (var i = 0; i < snapshot.templates.length; i++)
+        if (!used.contains(i)) i,
+    ];
+    final edited = fresh.copyWith(
+      styling: stock.config.css,
+      templates: [
+        for (final (i, t) in stock.templates.indexed)
+          CardTemplateEditorTemplate(
+            name: snapshot.isCloze ? snapshot.templates.single.name : t.name,
+            question: t.config.qFormat,
+            deck: t.config.targetDeckId,
+            browserQ: t.config.qFormatBrowser,
+            browserA: t.config.aFormatBrowser,
+            answer: t.config.aFormat,
+            sourceOrdinal: ordinals[i] >= 0
+                ? ordinals[i]
+                : spare.isEmpty ? null : spare.removeAt(0),
+          ),
+      ],
+    );
+    verify();
+    // The first runtime/storage lease is released; the normal bound Save
+    // independently admits this exact fresh source under its own lease.
+    return freshReceipt.save(edited, verifyRoute);
+  }
+
   @override
   Future<void> restoreNotetypeToStock(Int64 notetypeId) async {
     if (!collections.coreOwnsCollection) {
-      final snapshot = _sqliteTemplateNotetypeSnapshots[notetypeId];
-      if (snapshot == null) throw StateError('Missing template snapshot');
-      final stock = _stockFor(snapshot);
-      if (stock == null) throw UnsupportedError('No compatible stock template');
-      final used = <int>{};
-      final ordinals = [
-        for (final t in stock.templates)
-          snapshot.templates.indexWhere((e) => e.name == t.name),
-      ];
-      used.addAll(ordinals.where((i) => i >= 0));
-      final spare = [
-        for (var i = 0; i < snapshot.templates.length; i++)
-          if (!used.contains(i)) i,
-      ];
-      await saveNotetypeTemplates(
-        CardTemplateEditorDocument(
-          notetypeId: notetypeId,
-          notetypeName: snapshot.name,
-          isCloze: snapshot.isCloze,
-          fieldNames: snapshot.fields.map((f) => f.name).toList(),
-          styling: stock.config.css,
-          templates: [
-            for (final (i, t) in stock.templates.indexed)
-              CardTemplateEditorTemplate(
-                name: snapshot.isCloze
-                    ? snapshot.templates.single.name
-                    : t.name,
-                question: t.config.qFormat,
-                deck: t.config.targetDeckId,
-                browserQ: t.config.qFormatBrowser,
-                browserA: t.config.aFormatBrowser,
-                answer: t.config.aFormat,
-                sourceOrdinal: ordinals[i] >= 0
-                    ? ordinals[i]
-                    : spare.isEmpty
-                    ? null
-                    : spare.removeAt(0),
-              ),
-          ],
-        ),
-      );
+      final fresh = await loadNotetypeTemplates(notetypeId);
+      final receipt = fresh.sqliteSave;
+      if (receipt is! _SqliteTemplateSaveReceipt ||
+          !identical(receipt.issuer, this)) {
+        throw StateError('Missing authenticated template source.');
+      }
+      await receipt.restoreStock(() {});
       return;
     }
     final source = _templateNotetypeSnapshots[notetypeId];
@@ -8562,6 +8682,46 @@ final class _CoreTemplateSortFieldPort implements CardTemplateCoreSortFieldPort 
   ) => receipt.issuer._changeCapturedCoreSortField(
       receipt, ordinal, verifyRoute, progress, dispatching,
   );
+}
+
+// Ordinary SQLite writes invalidate only this storage/type's Save receipts.
+// This is not a global undo generation or a claim about historical type ABA.
+final _sqliteTemplateSaveGenerations = Expando<Map<Int64, Object>>();
+Map<Int64, Object> _sqliteTemplateGenerationsFor(CollectionSqliteStorage owner) =>
+    _sqliteTemplateSaveGenerations[owner] ??= {};
+
+final class _SqliteTemplateSaveReceipt implements CardTemplateSqliteSavePort {
+  _SqliteTemplateSaveReceipt({
+    required this.issuer,
+    required this.source,
+    required this.owner,
+    required this.profile,
+    required this.currentOwner,
+    required this.current,
+    required this.documentFor,
+  });
+
+  final CollectionCardBrowserController issuer;
+  final SqliteTemplateEditorSource source;
+  final CollectionSqliteStorage owner;
+  final ProfileId profile;
+  final bool Function() currentOwner;
+  final bool Function() current;
+  final CardTemplateEditorDocument Function(SqliteTemplateEditorSource) documentFor;
+  bool invalidated = false;
+
+  @override
+  bool get isCurrent => !invalidated && current();
+
+  @override
+  Future<CardTemplateEditorDocument> save(
+    CardTemplateEditorDocument edited,
+    VoidCallback verifyRoute,
+  ) => issuer._saveCapturedSqliteTemplate(this, edited, verifyRoute);
+
+  @override
+  Future<CardTemplateEditorDocument> restoreStock(VoidCallback verifyRoute) =>
+      issuer._restoreCapturedSqliteStock(this, verifyRoute);
 }
 
 final class _SqliteTemplateSortFieldPort implements CardTemplateSortFieldPort {

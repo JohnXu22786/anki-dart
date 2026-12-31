@@ -443,6 +443,114 @@ abstract interface class DeckPickerRebuildFilteredDeckProvider {
   Future<void> rebuildFilteredDeck(DeckPickerDeck deck);
 }
 
+/// One user-selected operation, shared by the menu and finished reviewer.
+enum CustomStudyMode {
+  tags,
+  reviewAhead,
+  forgotten,
+  previewNewCards,
+  extendNew,
+  extendReview,
+}
+
+final class CustomStudyCommand {
+  const CustomStudyCommand.tags(CustomStudyTagsRequest request)
+    : mode = CustomStudyMode.tags,
+      tags = request,
+      value = 0;
+  const CustomStudyCommand.days(this.mode, this.value)
+    : assert(
+        mode == CustomStudyMode.reviewAhead ||
+            mode == CustomStudyMode.forgotten ||
+            mode == CustomStudyMode.previewNewCards,
+      ),
+      tags = null;
+  CustomStudyCommand.limits(CustomStudyLimitRequest request)
+    : mode = request.kind == CustomStudyLimitKind.newCards
+          ? CustomStudyMode.extendNew
+          : CustomStudyMode.extendReview,
+      value = request.delta,
+      tags = null;
+
+  final CustomStudyMode mode;
+  final CustomStudyTagsRequest? tags;
+  final int value;
+  bool get createsFiltered =>
+      mode != CustomStudyMode.extendNew && mode != CustomStudyMode.extendReview;
+}
+
+final class CustomStudyExecution {
+  const CustomStudyExecution({
+    required this.changed,
+    this.filteredDeckId,
+    this.selectedDeckId,
+  });
+  final bool changed;
+  final Int64? filteredDeckId;
+  final Int64? selectedDeckId;
+}
+
+/// A choice is prepared against a real collection before asking about an
+/// existing session. Its execute callback is single-use and revalidates
+/// the exact confirmation in the actual write lease.
+final class PreparedCustomStudy {
+  const PreparedCustomStudy({this.replacementName, required this.execute});
+  final String? replacementName;
+  final Future<CustomStudyExecution> Function({
+    required bool replacementConfirmed,
+    required bool Function() routeCurrent,
+  })
+  execute;
+}
+
+final class CapturedCustomStudyTarget {
+  const CapturedCustomStudyTarget({
+    required this.deckId,
+    required this.isCurrent,
+    required this.ownerChanges,
+    required this.hasCards,
+    required this.readSelectedDeckId,
+    required this.tagOptions,
+    required this.hasReviewAheadCards,
+    required this.hasForgottenCards,
+    required this.limitDefaults,
+    required this.prepare,
+    required this.hasUnconfirmed,
+    required this.reviewUnconfirmed,
+  });
+
+  final Int64 deckId;
+  final bool Function() isCurrent;
+  final Stream<Object> ownerChanges;
+  final Future<bool> Function(bool Function() routeCurrent) hasCards;
+  final Future<Int64> Function(bool Function() routeCurrent) readSelectedDeckId;
+  final Future<CustomStudyTagOptions> Function(bool Function() routeCurrent)
+  tagOptions;
+  final Future<bool> Function(int days, bool Function() routeCurrent)
+  hasReviewAheadCards;
+  final Future<bool> Function(int days, bool Function() routeCurrent)
+  hasForgottenCards;
+  final Future<CustomStudyLimitDefaults> Function(bool Function() routeCurrent)
+  limitDefaults;
+  final Future<PreparedCustomStudy> Function(
+    CustomStudyCommand command,
+    bool Function() routeCurrent,
+  )
+  prepare;
+  final bool Function() hasUnconfirmed;
+
+  /// Explicitly read actual collection state after an attempted but
+  /// unconfirmed mutation. This is never another mutating request.
+  final Future<String> Function(bool Function() routeCurrent) reviewUnconfirmed;
+}
+
+abstract interface class DeckPickerCustomStudyTargetProvider {
+  CapturedCustomStudyTarget? captureCustomStudyTarget(
+    DeckPickerDeck deck, {
+    required String? visibleProfileId,
+  });
+}
+
 abstract interface class DeckPickerCustomStudyProvider {
   Future<List<String>> customStudyTags(DeckPickerDeck deck);
   Future<void> createCustomStudy(
@@ -1107,6 +1215,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   final _searchFocusNode = FocusNode();
   Int64? _selectedExactId;
   final RestorableStringN _customStudyDeckId = RestorableStringN(null);
+  final RestorableStringN _customStudyProfileId = RestorableStringN(null);
+  final RestorableStringN _customStudyDeckName = RestorableStringN(null);
   final RestorableStringN _customStudyStage = RestorableStringN(null);
   final RestorableInt _customStudyCardStateIndex = RestorableInt(-1);
   final RestorableStringN _pendingTextExportId = RestorableStringN(null);
@@ -1118,6 +1228,9 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   String? _reviewerRestoreError;
   bool _selectDeckForReview = false;
   bool _resumingCustomStudy = false;
+  Object? _customStudyFlow;
+  DialogRoute<dynamic>? _activeCustomStudyDialog;
+  ReviewerFinishedCustomStudy? _reviewerFinishedCustomStudy;
   String _filter = '';
   bool _showFilter = false, _showAddActions = false;
   bool _hasSearchableDeckList = false;
@@ -1175,6 +1288,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   @override
   void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
     registerForRestoration(_customStudyDeckId, 'custom-study-deck-id');
+    registerForRestoration(_customStudyProfileId, 'custom-study-profile-id');
+    registerForRestoration(_customStudyDeckName, 'custom-study-deck-name');
     registerForRestoration(_customStudyStage, 'custom-study-stage');
     registerForRestoration(
       _customStudyCardStateIndex,
@@ -1238,6 +1353,13 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   void didUpdateWidget(covariant DeckPickerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.profileId != widget.profileId ||
+        !identical(oldWidget.repository, widget.repository) ||
+        oldWidget.initialReviewDeckId != widget.initialReviewDeckId ||
+        oldWidget.reviewLaunchGeneration != widget.reviewLaunchGeneration) {
+      _invalidateCustomStudyFlow();
+      _reviewerFinishedCustomStudy = null;
+    }
+    if (oldWidget.profileId != widget.profileId ||
         !identical(oldWidget.repository, widget.repository)) {
       _committedReopenViewGeneration++;
       _deferredCommittedRefresh = null;
@@ -1288,12 +1410,15 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   @override
   void dispose() {
+    _invalidateCustomStudyFlow();
     unawaited(_committedRecoverySubscription?.cancel());
     unawaited(_undoHistoryOwnerSubscription?.cancel());
     _stopFileDrops();
     _filterController.dispose();
     _searchFocusNode.dispose();
     _customStudyDeckId.dispose();
+    _customStudyProfileId.dispose();
+    _customStudyDeckName.dispose();
     _customStudyStage.dispose();
     _customStudyCardStateIndex.dispose();
     _pendingTextExportId.dispose();
@@ -1673,6 +1798,107 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     _createReviewerSession(provider, deck, savedId);
   }
 
+  ReviewerFinishedCustomStudy? _captureReviewerFinishedCustomStudy(
+    ReviewerSessionController session,
+    DeckPickerDeck deck,
+  ) {
+    final repository = widget.repository;
+    if (repository is! DeckPickerCustomStudyTargetProvider ||
+        deck.filtered ||
+        deck.exactId == null) {
+      return null;
+    }
+    final profile = widget.profileId;
+    final generation = widget.reviewLaunchGeneration;
+    final target = (repository as DeckPickerCustomStudyTargetProvider)
+        .captureCustomStudyTarget(deck, visibleProfileId: profile);
+    if (target == null) return null;
+    bool ownerCurrent() =>
+        mounted &&
+        identical(repository, widget.repository) &&
+        profile == widget.profileId &&
+        widget.reviewLaunchGeneration == generation &&
+        target.isCurrent();
+    bool sessionCurrent() =>
+        ownerCurrent() &&
+        identical(session, _reviewerSession) &&
+        _reviewerDeckId.value == target.deckId.toString() &&
+        session.phase == ReviewSessionPhase.finished &&
+        !session.isBusy &&
+        session.error == null &&
+        (session is! ReviewSessionControllerAdapter || !session.ratingPending);
+    return ReviewerFinishedCustomStudy(
+      isCurrent: sessionCurrent,
+      changes: target.ownerChanges,
+      hasCards: (routeCurrent) =>
+          target.hasCards(() => sessionCurrent() && routeCurrent()),
+      open: (routeCurrent) async {
+        bool current() => sessionCurrent() && routeCurrent();
+        if (!current()) return;
+        final route = ModalRoute.of(context);
+        if (route == null || !route.isCurrent) return;
+        final result = await _customStudy(
+          deck,
+          reviewerTarget: target,
+          reviewerCurrent: current,
+        );
+        if (!current() || !route.isCurrent || result == null || !result.changed) {
+          return;
+        }
+        if (result.filteredDeckId != null) {
+          // The actual write receipt has selected the filtered session.
+          // Return through the existing Deck Picker close/refresh route.
+          _closeReviewer();
+          return;
+        }
+        // Limit extension changes the real scheduler queue. Never call
+        // start() on the finished session or replay its previous answer.
+        // First unmount/dispose the old reviewer, then open a new session
+        // only if the captured owner and actual selected deck still match.
+        if (result.selectedDeckId != target.deckId) {
+          _closeReviewer();
+          return;
+        }
+        _closeReviewer();
+        final actionGeneration = _deckActionGeneration;
+        final selectionGeneration = _selectionGeneration;
+        bool canReopen() =>
+            ownerCurrent() &&
+            _deckActionGeneration == actionGeneration &&
+            _selectionGeneration == selectionGeneration &&
+            _reviewerDeckId.value == null &&
+            _reviewerSession == null &&
+            identical(ModalRoute.of(context), route) &&
+            route.isCurrent;
+        await WidgetsBinding.instance.endOfFrame;
+        if (!canReopen()) return;
+        final actualSelected = await target.readSelectedDeckId(canReopen);
+        if (!canReopen() || actualSelected != target.deckId) return;
+        if (repository is! DeckPickerExactStudyProvider) return;
+        final replacement = (repository as DeckPickerExactStudyProvider)
+            .createReviewSession(deck);
+        if (!canReopen()) {
+          replacement.dispose();
+          return;
+        }
+        setState(() {
+          _reviewerDeckId.value = target.deckId.toString();
+          _reviewerProfileId.value = profile;
+          _reviewerCardId.value = null;
+          _reviewerShowingAnswer.value = false;
+          _reviewerSession = replacement;
+          _reviewerRestoreError = null;
+          _reviewerFinishedCustomStudy = _captureReviewerFinishedCustomStudy(
+            replacement,
+            deck,
+          );
+        });
+        widget.onReviewerRouteChanged?.call(true);
+        if (mounted) _reload();
+      },
+    );
+  }
+
   void _createReviewerSession(
     DeckPickerExactStudyProvider provider,
     DeckPickerDeck deck,
@@ -1683,6 +1909,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       setState(() {
         _reviewerSession = session;
         _reviewerRestoreError = null;
+        _reviewerFinishedCustomStudy = _captureReviewerFinishedCustomStudy(
+          session,
+          deck,
+        );
       });
     } on Object {
       if (mounted && _reviewerDeckId.value == savedId) {
@@ -1692,6 +1922,8 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   }
 
   void _closeReviewer() {
+    _invalidateCustomStudyFlow();
+    _reviewerFinishedCustomStudy = null;
     _deckActionGeneration++;
     setState(() {
       _reviewerDeckId.value = null;
@@ -1708,6 +1940,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   }
 
   void _reload() {
+    if (_customStudyFlow != null) _invalidateCustomStudyFlow();
     setState(() {
       _deckActionGeneration++;
       _load = _requestDecks();
@@ -2199,6 +2432,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
               profileId: widget.profileId,
               selectedStudyDeckId: Int64.parseInt(_reviewerDeckId.value!),
               onClose: _closeReviewer,
+              finishedCustomStudy: _reviewerFinishedCustomStudy,
               onOpenStatistics: _openStatistics,
               onOpenDeckOptions: !hasOptions
                   ? null
@@ -4054,6 +4288,49 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
+  void _invalidateCustomStudyFlow() {
+    if (_customStudyFlow != null) {
+      _customStudyFlow = null;
+      _customStudyStage.value = null;
+    }
+    final dialog = _activeCustomStudyDialog;
+    if (dialog == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!identical(_activeCustomStudyDialog, dialog)) return;
+      final navigator = dialog.navigator;
+      if (navigator != null && dialog.isActive) navigator.removeRoute(dialog);
+    });
+  }
+
+  Future<T?> _ownedCustomStudyDialog<T>(
+    bool Function() current,
+    Widget Function(BuildContext, bool Function()) builder,
+  ) async {
+    if (!current() || ModalRoute.of(context)?.isCurrent != true) return null;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    late final DialogRoute<T> dialog;
+    bool dialogCurrent() =>
+        current() &&
+        identical(_activeCustomStudyDialog, dialog) &&
+        identical(dialog.navigator, navigator) &&
+        dialog.isCurrent;
+    dialog = DialogRoute<T>(
+      context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      builder: (context) => builder(context, dialogCurrent),
+    );
+    _activeCustomStudyDialog = dialog;
+    try {
+      final selected = await navigator.push<T>(dialog);
+      await dialog.completed;
+      return current() ? selected : null;
+    } finally {
+      if (identical(_activeCustomStudyDialog, dialog)) {
+        _activeCustomStudyDialog = null;
+      }
+    }
+  }
+
   Future<void> _resumeCustomStudyTags() async {
     if (!mounted || _resumingCustomStudy || _customStudyStage.value != 'tags') {
       return;
@@ -4068,7 +4345,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
       );
       final decks = await _load;
       final deck = _findDeck(decks, savedDeckId);
-      if (deck == null || !mounted) {
+      if (deck == null ||
+          !mounted ||
+          (widget.repository is DeckPickerCustomStudyTargetProvider &&
+              (_customStudyProfileId.value != widget.profileId ||
+                  _customStudyDeckName.value != deck.name))) {
         _customStudyStage.value = null;
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -4094,279 +4375,412 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     }
   }
 
-  Future<void> _customStudy(
+  Future<CustomStudyExecution?> _customStudy(
     DeckPickerDeck deck, {
     bool resumeTags = false,
+    CapturedCustomStudyTarget? reviewerTarget,
+    bool Function()? reviewerCurrent,
   }) async {
-    final provider = widget.repository as DeckPickerCustomStudyProvider;
-    if (!resumeTags) {
-      _customStudyDeckId.value = (deck.exactId ?? Int64(deck.id)).toString();
-      _customStudyStage.value = 'choice';
-    }
-    final choice = resumeTags
-        ? _CustomStudyChoice.tags
-        : await showDialog<_CustomStudyChoice>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: Text(AppLocalizations.of(context)!.customStudy),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    title: Text(
-                      AppLocalizations.of(context)!.customStudyCardStateOrTag,
-                    ),
-                    onTap: () =>
-                        Navigator.pop(context, _CustomStudyChoice.tags),
-                  ),
-                  if (widget.repository is DeckPickerReviewAheadProvider)
-                    ListTile(
-                      title: Text(AppLocalizations.of(context)!.reviewAhead),
-                      onTap: () => Navigator.pop(
-                        context,
-                        _CustomStudyChoice.reviewAhead,
-                      ),
-                    ),
-                  if (widget.repository is DeckPickerForgottenCardsProvider)
-                    ListTile(
-                      title: Text(AppLocalizations.of(context)!.forgottenCards),
-                      onTap: () =>
-                          Navigator.pop(context, _CustomStudyChoice.forgotten),
-                    ),
-                  if (widget.repository is DeckPickerPreviewNewCardsProvider)
-                    ListTile(
-                      title: Text(
-                        AppLocalizations.of(context)!.previewNewCards,
-                      ),
-                      onTap: () => Navigator.pop(
-                        context,
-                        _CustomStudyChoice.previewNewCards,
-                      ),
-                    ),
-                  if (widget.repository is DeckPickerExtendLimitsProvider) ...[
-                    ListTile(
-                      title: Text(
-                        AppLocalizations.of(context)!.increaseTodaysNewLimit,
-                      ),
-                      onTap: () =>
-                          Navigator.pop(context, _CustomStudyChoice.extendNew),
-                    ),
-                    ListTile(
-                      title: Text(
-                        AppLocalizations.of(context)!.increaseTodaysReviewLimit,
-                      ),
-                      onTap: () => Navigator.pop(
-                        context,
-                        _CustomStudyChoice.extendReview,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(AppLocalizations.of(context)!.deckPickerCancel),
-                ),
-              ],
-            ),
-          );
-    if (choice == null) {
-      _customStudyStage.value = null;
-      return;
-    }
-    if (choice == _CustomStudyChoice.reviewAhead) {
-      _customStudyStage.value = null;
-      await _reviewAhead(deck);
-      return;
-    }
-    if (choice == _CustomStudyChoice.forgotten) {
-      _customStudyStage.value = null;
-      await _forgottenCards(deck);
-      return;
-    }
-    if (choice == _CustomStudyChoice.previewNewCards) {
-      _customStudyStage.value = null;
-      await _previewNewCards(deck);
-      return;
-    }
-    if (choice == _CustomStudyChoice.extendNew ||
-        choice == _CustomStudyChoice.extendReview) {
-      _customStudyStage.value = null;
-      await _extendTodayLimits(deck, choice);
-      return;
-    }
-    _customStudyStage.value = 'tags';
-    late final CustomStudyTagOptions tagOptions;
-    try {
-      tagOptions = widget.repository is DeckPickerCustomStudyTagDefaultsProvider
-          ? await (widget.repository
-                    as DeckPickerCustomStudyTagDefaultsProvider)
-                .customStudyTagOptions(deck)
-          : CustomStudyTagOptions(tags: await provider.customStudyTags(deck));
-    } on Object {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.deckActionFailed),
-          ),
-        );
-      }
-      _customStudyStage.value = null;
-      return;
-    }
-    if (!mounted) return;
-    final savedState = CustomStudySavedState(
-      selectedDeckId: _customStudyDeckId.value,
-      selectedCardStateIndex: _customStudyCardStateIndex.value,
-    );
-    final selectedDeckId = Int64.parseInt(savedState.requiredDeckId);
-    if (selectedDeckId != (deck.exactId ?? Int64(deck.id))) {
-      throw StateError('Restored Custom Study deck does not match its request');
-    }
-    final request = await showDialog<CustomStudyTagsRequest>(
-      context: context,
-      builder: (_) => _CustomStudyTagsDialog(
-        tags: tagOptions.tags,
-        initialIncludedTags: tagOptions.includedTags,
-        initialExcludedTags: tagOptions.excludedTags,
-        initialSelectedIndex: _customStudyCardStateIndex.value,
-        onSelectedIndexChanged: (index) {
-          _customStudyCardStateIndex.value = index;
-        },
-      ),
-    );
-    _customStudyStage.value = null;
-    if (request != null) {
-      await _invoke(() async {
-        await provider.createCustomStudy(deck, request);
-        try {
-          await SharedPreferencesAsync().setInt(
-            'amountOfCards',
-            request.cardLimit,
-          );
-        } on Object {
-          // A saved default is optional; the created session already succeeded.
-        }
-      });
-    }
-  }
-
-  Future<void> _reviewAhead(DeckPickerDeck deck) async {
-    final provider = widget.repository as DeckPickerReviewAheadProvider;
-    final saved = await SharedPreferencesAsync().getInt('aheadDays');
-    if (!mounted) return;
-    final days = await showDialog<int>(
-      context: context,
-      builder: (_) => _ReviewAheadDialog(
-        initialDays: saved ?? 1,
-        hasCards: (value) => provider.hasReviewAheadCards(deck, value),
-      ),
-    );
-    if (days == null) return;
-    await _invoke(() async {
-      await provider.createReviewAhead(deck, days);
-      try {
-        await SharedPreferencesAsync().setInt('aheadDays', days);
-      } on Object {
-        // Saving a default is optional after the collection operation succeeds.
-      }
-    });
-  }
-
-  Future<void> _forgottenCards(DeckPickerDeck deck) async {
-    final provider = widget.repository as DeckPickerForgottenCardsProvider;
-    final saved = await SharedPreferencesAsync().getInt('forgottenDays');
-    if (!mounted) return;
-    final days = await showDialog<int>(
-      context: context,
-      builder: (_) => _ReviewAheadDialog(
-        initialDays: saved ?? 1,
-        hasCards: (value) => provider.hasForgottenCards(deck, value),
-        maxDays: 0x7fffffff,
-        title: AppLocalizations.of(context)!.forgottenCards,
-        daysLabel: AppLocalizations.of(context)!.forgottenCardsDays,
-      ),
-    );
-    if (days == null) return;
-    await _invoke(() async {
-      await provider.createForgottenCards(deck, days);
-      try {
-        await SharedPreferencesAsync().setInt('forgottenDays', days);
-      } on Object {
-        // Saving a default is optional after the collection operation succeeds.
-      }
-    });
-  }
-
-  Future<void> _previewNewCards(DeckPickerDeck deck) async {
-    final provider = widget.repository as DeckPickerPreviewNewCardsProvider;
-    final saved = await SharedPreferencesAsync().getInt('previewDays');
-    if (!mounted) return;
-    final days = await showDialog<int>(
-      context: context,
-      builder: (_) => _PreviewNewCardsDialog(
-        initialDays: saved ?? 1,
-        title: AppLocalizations.of(context)!.previewNewCards,
-        daysLabel: AppLocalizations.of(context)!.previewNewCardsDays,
-      ),
-    );
-    if (days == null) return;
-    await _invoke(() async {
-      await provider.createPreviewNewCards(deck, days);
-      try {
-        await SharedPreferencesAsync().setInt('previewDays', days);
-      } on Object {
-        // Saving a default is optional after the collection operation succeeds.
-      }
-    });
-  }
-
-  Future<void> _extendTodayLimits(
-    DeckPickerDeck deck,
-    _CustomStudyChoice choice,
-  ) async {
-    final provider = widget.repository as DeckPickerExtendLimitsProvider;
-    final isNew = choice == _CustomStudyChoice.extendNew;
-    try {
-      final defaults = await provider.customStudyLimitDefaults(deck);
-      if (!mounted) return;
-      final value = await showDialog<int>(
-        context: context,
-        builder: (_) => _ExtendTodayLimitDialog(
-          title: isNew
-              ? AppLocalizations.of(context)!.increaseTodaysNewLimit
-              : AppLocalizations.of(context)!.increaseTodaysReviewLimit,
-          initialValue: isNew ? defaults.extendNew : defaults.extendReview,
-          available: isNew ? defaults.availableNew : defaults.availableReview,
-          availableInChildren: isNew
-              ? defaults.availableNewInChildren
-              : defaults.availableReviewInChildren,
-          availableText: isNew
-              ? AppLocalizations.of(context)!
-                    .availableNewCards(defaults.availableNew.toString())
-              : AppLocalizations.of(context)!
-                    .availableReviewCards(defaults.availableReview.toString()),
-        ),
-      );
-      if (value == null) return;
-      await _invoke(
-        () => provider.extendTodayLimits(
-          deck,
-          CustomStudyLimitRequest(
-            kind: isNew
-                ? CustomStudyLimitKind.newCards
-                : CustomStudyLimitKind.reviewCards,
-            delta: value,
-          ),
-        ),
-        reloadOnError: true,
-      );
-    } on Object {
-      if (!mounted) return;
+    if (!mounted || _customStudyFlow != null) return null;
+    final repository = widget.repository;
+    final profile = widget.profileId;
+    final generation = _deckActionGeneration;
+    final launchGeneration = widget.reviewLaunchGeneration;
+    final session = _reviewerSession;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent || deck.filtered) return null;
+    final provider = repository as DeckPickerCustomStudyProvider;
+    final target =
+        reviewerTarget ??
+        (repository is DeckPickerCustomStudyTargetProvider
+            ? (repository as DeckPickerCustomStudyTargetProvider)
+                  .captureCustomStudyTarget(deck, visibleProfileId: profile)
+            : null);
+    if (repository is DeckPickerCustomStudyTargetProvider && target == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.deckActionFailed)),
       );
+      return null;
+    }
+    final token = Object();
+    _customStudyFlow = token;
+    bool current() =>
+        mounted &&
+        identical(_customStudyFlow, token) &&
+        identical(repository, widget.repository) &&
+        widget.profileId == profile &&
+        generation == _deckActionGeneration &&
+        launchGeneration == widget.reviewLaunchGeneration &&
+        identical(session, _reviewerSession) &&
+        route.isActive &&
+        identical(ModalRoute.of(context), route) &&
+        (target?.isCurrent() ?? true) &&
+        (reviewerCurrent?.call() ?? true);
+    final isReviewer = reviewerTarget != null;
+    final subscription = target?.ownerChanges.listen((_) {
+      if (!current() && identical(_customStudyFlow, token)) {
+        _invalidateCustomStudyFlow();
+      }
+    });
+    try {
+      if (!current()) return null;
+      if (target?.hasUnconfirmed() == true) {
+        final report = await target!.reviewUnconfirmed(current);
+        if (!current()) return null;
+        await _ownedCustomStudyDialog<void>(
+          current,
+          (context, _) => AlertDialog(
+            title: Text(AppLocalizations.of(context)!.customStudy),
+            content: Text(report),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(AppLocalizations.of(context)!.close),
+              ),
+            ],
+          ),
+        );
+        return null;
+      }
+      if (!isReviewer && !resumeTags) {
+        _customStudyDeckId.value = (deck.exactId ?? Int64(deck.id)).toString();
+        _customStudyProfileId.value = profile;
+        _customStudyDeckName.value = deck.name;
+        _customStudyStage.value = 'choice';
+      }
+      final choice = resumeTags
+          ? _CustomStudyChoice.tags
+          : await _ownedCustomStudyDialog<_CustomStudyChoice>(current, (
+              context,
+              dialogCurrent,
+            ) {
+              final strings = AppLocalizations.of(context)!;
+              ListTile option(String title, _CustomStudyChoice value) =>
+                  ListTile(
+                    title: Text(title),
+                    onTap: () {
+                      if (dialogCurrent()) Navigator.pop(context, value);
+                    },
+                  );
+              return AlertDialog(
+                title: Text(strings.customStudy),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      option(
+                        strings.customStudyCardStateOrTag,
+                        _CustomStudyChoice.tags,
+                      ),
+                      if (repository is DeckPickerReviewAheadProvider)
+                        option(
+                          strings.reviewAhead,
+                          _CustomStudyChoice.reviewAhead,
+                        ),
+                      if (repository is DeckPickerForgottenCardsProvider)
+                        option(
+                          strings.forgottenCards,
+                          _CustomStudyChoice.forgotten,
+                        ),
+                      if (repository is DeckPickerPreviewNewCardsProvider)
+                        option(
+                          strings.previewNewCards,
+                          _CustomStudyChoice.previewNewCards,
+                        ),
+                      if (repository is DeckPickerExtendLimitsProvider) ...[
+                        option(
+                          strings.increaseTodaysNewLimit,
+                          _CustomStudyChoice.extendNew,
+                        ),
+                        option(
+                          strings.increaseTodaysReviewLimit,
+                          _CustomStudyChoice.extendReview,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(strings.deckPickerCancel),
+                  ),
+                ],
+              );
+            });
+      if (!mounted || choice == null || !current()) return null;
+      final strings = AppLocalizations.of(context)!;
+      late final CustomStudyCommand command;
+      String? defaultKey;
+      int? defaultValue;
+      switch (choice) {
+        case _CustomStudyChoice.tags:
+          if (!isReviewer) _customStudyStage.value = 'tags';
+          final tagOptions = target != null
+              ? await target.tagOptions(current)
+              : repository is DeckPickerCustomStudyTagDefaultsProvider
+              ? await (repository as DeckPickerCustomStudyTagDefaultsProvider)
+                    .customStudyTagOptions(deck)
+              : CustomStudyTagOptions(
+                  tags: await provider.customStudyTags(deck),
+                );
+          if (!current()) return null;
+          if (!isReviewer) {
+            final savedState = CustomStudySavedState(
+              selectedDeckId: _customStudyDeckId.value,
+              selectedCardStateIndex: _customStudyCardStateIndex.value,
+            );
+            if (Int64.parseInt(savedState.requiredDeckId) !=
+                (deck.exactId ?? Int64(deck.id))) {
+              throw StateError(
+                'Restored Custom Study deck does not match its request',
+              );
+            }
+          }
+          final request = await _ownedCustomStudyDialog<CustomStudyTagsRequest>(
+            current,
+            (_, dialogCurrent) => _CustomStudyTagsDialog(
+              tags: tagOptions.tags,
+              initialIncludedTags: tagOptions.includedTags,
+              initialExcludedTags: tagOptions.excludedTags,
+              initialSelectedIndex: isReviewer
+                  ? -1
+                  : _customStudyCardStateIndex.value,
+              onSelectedIndexChanged: (index) {
+                if (!isReviewer && dialogCurrent()) {
+                  _customStudyCardStateIndex.value = index;
+                }
+              },
+              canConfirm: dialogCurrent,
+            ),
+          );
+          if (request == null || !current()) return null;
+          command = CustomStudyCommand.tags(request);
+          defaultKey = 'amountOfCards';
+          defaultValue = request.cardLimit;
+        case _CustomStudyChoice.reviewAhead:
+        case _CustomStudyChoice.forgotten:
+          if (!isReviewer) _customStudyStage.value = null;
+          final ahead = choice == _CustomStudyChoice.reviewAhead;
+          final key = ahead ? 'aheadDays' : 'forgottenDays';
+          final saved = await SharedPreferencesAsync().getInt(key);
+          if (!current()) return null;
+          final days = await _ownedCustomStudyDialog<int>(
+            current,
+            (_, dialogCurrent) => _ReviewAheadDialog(
+              initialDays: saved ?? 1,
+              hasCards: (value) {
+                if (!dialogCurrent()) return Future.value(false);
+                if (target != null) {
+                  return ahead
+                      ? target.hasReviewAheadCards(value, dialogCurrent)
+                      : target.hasForgottenCards(value, dialogCurrent);
+                }
+                return ahead
+                    ? (repository as DeckPickerReviewAheadProvider)
+                          .hasReviewAheadCards(deck, value)
+                    : (repository as DeckPickerForgottenCardsProvider)
+                          .hasForgottenCards(deck, value);
+              },
+              maxDays: ahead ? 99999 : 0x7fffffff,
+              title: ahead ? null : strings.forgottenCards,
+              daysLabel: ahead ? null : strings.forgottenCardsDays,
+              canConfirm: dialogCurrent,
+            ),
+          );
+          if (days == null || !current()) return null;
+          command = CustomStudyCommand.days(
+            ahead ? CustomStudyMode.reviewAhead : CustomStudyMode.forgotten,
+            days,
+          );
+          defaultKey = key;
+          defaultValue = days;
+        case _CustomStudyChoice.previewNewCards:
+          if (!isReviewer) _customStudyStage.value = null;
+          final saved = await SharedPreferencesAsync().getInt('previewDays');
+          if (!current()) return null;
+          final days = await _ownedCustomStudyDialog<int>(
+            current,
+            (_, dialogCurrent) => _PreviewNewCardsDialog(
+              initialDays: saved ?? 1,
+              title: strings.previewNewCards,
+              daysLabel: strings.previewNewCardsDays,
+              canConfirm: dialogCurrent,
+            ),
+          );
+          if (days == null || !current()) return null;
+          command = CustomStudyCommand.days(
+            CustomStudyMode.previewNewCards,
+            days,
+          );
+          defaultKey = 'previewDays';
+          defaultValue = days;
+        case _CustomStudyChoice.extendNew:
+        case _CustomStudyChoice.extendReview:
+          if (!isReviewer) _customStudyStage.value = null;
+          final isNew = choice == _CustomStudyChoice.extendNew;
+          final defaults = target != null
+              ? await target.limitDefaults(current)
+              : await (repository as DeckPickerExtendLimitsProvider)
+                    .customStudyLimitDefaults(deck);
+          if (!current()) return null;
+          final value = await _ownedCustomStudyDialog<int>(
+            current,
+            (_, dialogCurrent) => _ExtendTodayLimitDialog(
+              title: isNew
+                  ? strings.increaseTodaysNewLimit
+                  : strings.increaseTodaysReviewLimit,
+              initialValue: isNew ? defaults.extendNew : defaults.extendReview,
+              available: isNew
+                  ? defaults.availableNew
+                  : defaults.availableReview,
+              availableInChildren: isNew
+                  ? defaults.availableNewInChildren
+                  : defaults.availableReviewInChildren,
+              availableText: isNew
+                  ? strings.availableNewCards(defaults.availableNew.toString())
+                  : strings.availableReviewCards(
+                      defaults.availableReview.toString(),
+                    ),
+              canConfirm: dialogCurrent,
+            ),
+          );
+          if (value == null || !current()) return null;
+          command = CustomStudyCommand.limits(
+            CustomStudyLimitRequest(
+              kind: isNew
+                  ? CustomStudyLimitKind.newCards
+                  : CustomStudyLimitKind.reviewCards,
+              delta: value,
+            ),
+          );
+      }
+      if (!current() || !route.isCurrent) return null;
+      if (!isReviewer) _customStudyStage.value = null;
+      Future<void> saveDefault() async {
+        if (defaultKey == null || defaultValue == null || !current()) return;
+        try {
+          await SharedPreferencesAsync().setInt(defaultKey, defaultValue);
+        } on Object {
+          // The acknowledged result is independent of a saved default.
+        }
+      }
+
+      if (target == null) {
+        // Existing lightweight/non-collection host providers share the same
+        // chooser. Production CollectionDeckPickerRepository never falls
+        // through this path when it cannot capture its collection.
+        await _invoke(() async {
+          if (!current()) return;
+          switch (command.mode) {
+            case CustomStudyMode.tags:
+              await provider.createCustomStudy(deck, command.tags!);
+            case CustomStudyMode.reviewAhead:
+              await (repository as DeckPickerReviewAheadProvider)
+                  .createReviewAhead(deck, command.value);
+            case CustomStudyMode.forgotten:
+              await (repository as DeckPickerForgottenCardsProvider)
+                  .createForgottenCards(deck, command.value);
+            case CustomStudyMode.previewNewCards:
+              await (repository as DeckPickerPreviewNewCardsProvider)
+                  .createPreviewNewCards(deck, command.value);
+            case CustomStudyMode.extendNew:
+            case CustomStudyMode.extendReview:
+              await (repository as DeckPickerExtendLimitsProvider)
+                  .extendTodayLimits(
+                    deck,
+                    CustomStudyLimitRequest(
+                      kind: command.mode == CustomStudyMode.extendNew
+                          ? CustomStudyLimitKind.newCards
+                          : CustomStudyLimitKind.reviewCards,
+                      delta: command.value,
+                    ),
+                  );
+          }
+          await saveDefault();
+        }, reloadOnError: !command.createsFiltered);
+        return null;
+      }
+      final prepared = await target.prepare(command, current);
+      if (!current() || !route.isCurrent) return null;
+      final replacement = prepared.replacementName;
+      bool confirmed = false;
+      if (replacement != null) {
+        confirmed =
+            await _ownedCustomStudyDialog<bool>(
+              current,
+              (context, dialogCurrent) => AlertDialog(
+                title: Text(strings.controlsReplace),
+                content: Text(
+                  'Replace the existing filtered study session "$replacement"? Its cards will be returned and the session rebuilt.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(strings.deckPickerCancel),
+                  ),
+                  FilledButton(
+                    key: const ValueKey('custom-study-replace-confirm'),
+                    onPressed: () {
+                      if (dialogCurrent()) Navigator.pop(context, true);
+                    },
+                    child: Text(strings.controlsReplace),
+                  ),
+                ],
+              ),
+            ) ==
+            true;
+        if (!confirmed || !current() || !route.isCurrent) return null;
+      }
+      final history = repository is DeckPickerCollectionUndoProvider
+          ? repository as DeckPickerCollectionUndoProvider
+          : null;
+      final undoGeneration = history?.collectionUndoGeneration;
+      final result = await prepared.execute(
+        replacementConfirmed: confirmed,
+        routeCurrent: () => current() && route.isCurrent,
+      );
+      if (!current() || !route.isCurrent) return null;
+      if (result.changed) await saveDefault();
+      if (!current() || !route.isCurrent) return null;
+      if (!isReviewer && result.changed) {
+        _reload();
+        if (history != null &&
+            target.isCurrent() &&
+            identical(repository, widget.repository) &&
+            widget.profileId == profile &&
+            identical(session, _reviewerSession) &&
+            route.isCurrent &&
+            undoGeneration != history.collectionUndoGeneration &&
+            history.collectionUndoHasEntryAtCurrentGeneration &&
+            history.canUndoCollectionOperation) {
+          _showCollectionUndoSnackbar(
+            history,
+            generation: history.collectionUndoGeneration,
+          );
+        }
+      }
+      return result;
+    } on Object catch (error) {
+      if (mounted && current() && route.isCurrent) {
+        final unconfirmed = target?.hasUnconfirmed() ?? false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              unconfirmed
+                  ? 'Custom Study result unconfirmed: $error. Open Custom Study to review it without repeating the request.'
+                  : '${AppLocalizations.of(context)!.deckActionFailed}: $error',
+            ),
+          ),
+        );
+      }
+      return null;
+    } finally {
+      await subscription?.cancel();
+      if (identical(_customStudyFlow, token)) {
+        _customStudyFlow = null;
+        if (!isReviewer) _customStudyStage.value = null;
+      }
     }
   }
 
@@ -6590,6 +7004,10 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         _reviewerShowingAnswer.value = false;
         _reviewerSession = session;
         _reviewerRestoreError = null;
+        _reviewerFinishedCustomStudy = _captureReviewerFinishedCustomStudy(
+          session!,
+          deck,
+        );
       });
       widget.onReviewerRouteChanged?.call(true);
       if (mounted) _reload();
@@ -7411,7 +7829,9 @@ final class _ExtendTodayLimitDialog extends StatefulWidget {
     required this.available,
     required this.availableInChildren,
     required this.availableText,
+    this.canConfirm,
   });
+  final bool Function()? canConfirm;
   final String title, availableText;
   final int initialValue, available, availableInChildren;
   @override
@@ -7468,7 +7888,11 @@ class _ExtendTodayLimitDialogState extends State<_ExtendTodayLimitDialog> {
           return TextButton(
             onPressed: value == null || value == 0
                 ? null
-                : () => Navigator.pop(context, value),
+                : () {
+                    if (mounted && (widget.canConfirm?.call() ?? true)) {
+                      Navigator.pop(context, value);
+                    }
+                  },
             child: child!,
           );
         },
@@ -7485,7 +7909,9 @@ final class _ReviewAheadDialog extends StatefulWidget {
     this.maxDays = 99999,
     this.title,
     this.daysLabel,
+    this.canConfirm,
   });
+  final bool Function()? canConfirm;
 
   final int initialDays;
   final Future<bool> Function(int days) hasCards;
@@ -7502,7 +7928,9 @@ final class _PreviewNewCardsDialog extends StatefulWidget {
     required this.initialDays,
     required this.title,
     required this.daysLabel,
+    this.canConfirm,
   });
+  final bool Function()? canConfirm;
 
   final int initialDays;
   final String title;
@@ -7564,7 +7992,11 @@ final class _PreviewNewCardsDialogState extends State<_PreviewNewCardsDialog> {
         ),
         FilledButton(
           onPressed: _validInput
-              ? () => Navigator.pop(context, int.parse(days.text))
+              ? () {
+                  if (mounted && (widget.canConfirm?.call() ?? true)) {
+                    Navigator.pop(context, int.parse(days.text));
+                  }
+                }
               : null,
           child: Text(s.create),
         ),
@@ -7657,7 +8089,11 @@ final class _ReviewAheadDialogState extends State<_ReviewAheadDialog> {
         FilledButton(
           onPressed: !_validInput || !_hasCards || _checking
               ? null
-              : () => Navigator.pop(context, int.parse(days.text)),
+              : () {
+                  if (mounted && (widget.canConfirm?.call() ?? true)) {
+                    Navigator.pop(context, int.parse(days.text));
+                  }
+                },
           child: Text(s.create),
         ),
       ],
@@ -7672,7 +8108,9 @@ final class _CustomStudyTagsDialog extends StatefulWidget {
     required this.initialExcludedTags,
     required this.initialSelectedIndex,
     required this.onSelectedIndexChanged,
+    this.canConfirm,
   });
+  final bool Function()? canConfirm;
   final List<String> tags;
   final List<String> initialIncludedTags;
   final List<String> initialExcludedTags;
@@ -7824,6 +8262,7 @@ final class _CustomStudyTagsDialogState extends State<_CustomStudyTagsDialog> {
         ),
         FilledButton(
           onPressed: () {
+            if (!mounted || !(widget.canConfirm?.call() ?? true)) return;
             final limit = int.tryParse(count.text);
             if (limit == null ||
                 limit < 1 ||

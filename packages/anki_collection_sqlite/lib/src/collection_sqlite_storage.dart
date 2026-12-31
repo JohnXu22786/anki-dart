@@ -94,12 +94,8 @@ final class SqliteTemplateSourceUnconfirmed implements Exception {
 /// The immutable physical and typed source captured by this SQLite owner.
 /// Its constructor and raw bytes are private to the collection adapter.
 final class SqliteTemplateEditorSource {
-  SqliteTemplateEditorSource._(
-    this._owner,
-    this.id,
-    List<int> wire,
-    this._raw,
-  ) : _wire = List<int>.unmodifiable(wire);
+  SqliteTemplateEditorSource._(this._owner, this.id, List<int> wire, this._raw)
+    : _wire = List<int>.unmodifiable(wire);
 
   final CollectionSqliteStorage _owner;
   final Int64 id;
@@ -159,7 +155,11 @@ final class SqliteTemplateSaveAdmission {
 
   void _beginWrite(CollectionSqliteStorage owner, Notetype expected) {
     _verifyBeforeWrite(owner, expected);
-    owner._verifyTemplateRawTyped(source._raw, expected, canonicalRewrite: true);
+    owner._verifyTemplateRawTyped(
+      source._raw,
+      expected,
+      canonicalRewrite: true,
+    );
     if (_mutationAttempted) {
       throw StateError('Template mutation admission was already used.');
     }
@@ -191,7 +191,11 @@ final class SqliteTemplateSaveAdmission {
         )) {
       throw StateError('Template mutation did not match its expected type.');
     }
-    owner._verifyTemplateRawTyped(actualRaw, types.single, canonicalRewrite: true);
+    owner._verifyTemplateRawTyped(
+      actualRaw,
+      types.single,
+      canonicalRewrite: true,
+    );
     // Retain only the proved expected after-image, not whatever a trigger or
     // a stale writer happened to leave in the database.
     _afterRaw = expectedRaw;
@@ -3732,34 +3736,50 @@ INSERT OR REPLACE INTO cards (
     const tables = {
       'notetypes': (['id', 'name', 'mtime_secs', 'usn', 'config'], 'id', 'id'),
       'fields': (['ntid', 'ord', 'name', 'config'], 'ntid', 'ord'),
-      'templates': (['ntid', 'ord', 'name', 'mtime_secs', 'usn', 'config'], 'ntid', 'ord'),
+      'templates': (
+        ['ntid', 'ord', 'name', 'mtime_secs', 'usn', 'config'],
+        'ntid',
+        'ord',
+      ),
     };
     final raw = <String, List<List<String>>>{};
     // Ordinary edit SQL is unqualified in the existing implementation. Never
     // authorize it from main while a temporary table shadows those rows.
     const affectedTables = [
-      'notetypes', 'fields', 'templates', 'notes', 'cards', 'revlog',
-      'graves', 'col', 'config', 'decks', 'deck_config', 'tags',
+      'notetypes',
+      'fields',
+      'templates',
+      'notes',
+      'cards',
+      'revlog',
+      'graves',
+      'col',
+      'config',
+      'decks',
+      'deck_config',
+      'tags',
     ];
     final shadows = _database.select(
       'SELECT name FROM temp.sqlite_schema WHERE type IN (\'table\',\'view\')',
     );
-    if (shadows.any((row) => affectedTables.contains(
-          (row['name'] as String).toLowerCase(),
-        ))) {
+    if (shadows.any(
+      (row) => affectedTables.contains((row['name'] as String).toLowerCase()),
+    )) {
       throw StateError('Temporary collection table shadows template storage.');
     }
     for (final MapEntry(:key, :value) in tables.entries) {
       final (columns, idColumn, order) = value;
-      final actualColumns = _database.select('PRAGMA main.table_info($key)')
-          .map((row) => row['name'] as String).toList();
+      final actualColumns = _database
+          .select('PRAGMA main.table_info($key)')
+          .map((row) => row['name'] as String)
+          .toList();
       if (actualColumns.length != columns.length ||
           !actualColumns.toSet().containsAll(columns)) {
         throw StateError('Unexpected template source schema.');
       }
-      final projection = columns.expand((column) => [
-        'typeof($column)', 'hex(CAST($column AS BLOB))',
-      ]).join(',');
+      final projection = columns
+          .expand((column) => ['typeof($column)', 'hex(CAST($column AS BLOB))'])
+          .join(',');
       final rows = _database.select(
         'SELECT $projection FROM main.$key WHERE $idColumn=? ORDER BY $order',
         [_toSqlInt64(id)],
@@ -3774,7 +3794,8 @@ INSERT OR REPLACE INTO cards (
         for (var index = 0; index < columns.length; index++) {
           final type = row.columnAt(index * 2);
           final hex = row.columnAt(index * 2 + 1);
-          if (type is! String || hex is! String ||
+          if (type is! String ||
+              hex is! String ||
               !const ['null', 'integer', 'text', 'blob'].contains(type)) {
             // REAL would need a fixed64 representation, not a string cast.
             throw StateError('Unsupported template source storage class.');
@@ -3790,7 +3811,8 @@ INSERT OR REPLACE INTO cards (
 
   String _templateHex(List<int> bytes) => bytes
       .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-      .join().toUpperCase();
+      .join()
+      .toUpperCase();
 
   List<int> _templateUnhex(String hex) {
     if (hex.length.isOdd) throw StateError('Invalid template source bytes.');
@@ -3800,12 +3822,15 @@ INSERT OR REPLACE INTO cards (
     ];
   }
 
-  List<String> _templateInteger(Object value) =>
-      ['integer', _templateHex(utf8.encode(value.toString()))];
-  List<String> _templateText(String value) =>
-      ['text', _templateHex(utf8.encode(value))];
-  List<String> _templateBlob(List<int> value) =>
-      ['blob', _templateHex(value)];
+  List<String> _templateInteger(Object value) => [
+    'integer',
+    _templateHex(utf8.encode(value.toString())),
+  ];
+  List<String> _templateText(String value) => [
+    'text',
+    _templateHex(utf8.encode(value)),
+  ];
+  List<String> _templateBlob(List<int> value) => ['blob', _templateHex(value)];
 
   List<String> _templateTypeRow(Notetype type) => [
     ..._templateInteger(type.id.value),
@@ -3843,7 +3868,8 @@ INSERT OR REPLACE INTO cards (
     required bool canonicalRewrite,
   }) {
     void match(
-      List<String> actual, List<String> expected,
+      List<String> actual,
+      List<String> expected,
       GeneratedMessage Function(List<int>) decode, {
       required bool canonical,
     }) {
@@ -3868,28 +3894,39 @@ INSERT OR REPLACE INTO cards (
         templates.length != type.templates.length) {
       throw StateError('Template source row count changed.');
     }
-    match(typeRows.single, _templateTypeRow(type),
-        protoNotetype.Notetype_Config.fromBuffer,
-        canonical: canonicalRewrite);
+    match(
+      typeRows.single,
+      _templateTypeRow(type),
+      protoNotetype.Notetype_Config.fromBuffer,
+      canonical: canonicalRewrite,
+    );
     for (final (index, field) in type.fields.indexed) {
-      match(fields[index], _templateFieldRow(type, field),
-          protoNotetype.Notetype_Field_Config.fromBuffer,
-          canonical: false);
+      match(
+        fields[index],
+        _templateFieldRow(type, field),
+        protoNotetype.Notetype_Field_Config.fromBuffer,
+        canonical: false,
+      );
     }
     for (final (index, template) in type.templates.indexed) {
-      match(templates[index], _templateCardRow(type, template),
-          protoNotetype.Notetype_Template_Config.fromBuffer,
-          canonical: canonicalRewrite);
+      match(
+        templates[index],
+        _templateCardRow(type, template),
+        protoNotetype.Notetype_Template_Config.fromBuffer,
+        canonical: canonicalRewrite,
+      );
     }
   }
 
   _SqliteTemplateRawSnapshot _templateExpectedAfter(
-    _SqliteTemplateRawSnapshot source, Notetype planned,
+    _SqliteTemplateRawSnapshot source,
+    Notetype planned,
   ) => _SqliteTemplateRawSnapshot({
     'notetypes': [_templateTypeRow(planned)],
     'fields': source.rows['fields']!,
     'templates': [
-      for (final template in planned.templates) _templateCardRow(planned, template),
+      for (final template in planned.templates)
+        _templateCardRow(planned, template),
     ],
   });
 
@@ -3902,7 +3939,9 @@ INSERT OR REPLACE INTO cards (
   }) => _withExternalCollectionMutation(() async {
     verifyOwner();
     if (!templateEditorSourceUsable || !_database.autocommit) {
-      throw StateError('Close and reopen the collection before editing templates.');
+      throw StateError(
+        'Close and reopen the collection before editing templates.',
+      );
     }
     var entered = false;
     (Object, StackTrace)? primary;
@@ -3911,7 +3950,8 @@ INSERT OR REPLACE INTO cards (
       // a lock acquired by this read; never enter a foreign transaction.
       await beginExclusive();
       entered = !_database.autocommit;
-      if (!entered) throw StateError('Template source read did not acquire a lock.');
+      if (!entered)
+        throw StateError('Template source read did not acquire a lock.');
       verifyOwner();
       final raw = _templateEditorRaw(id);
       final types = await getNotetypesByIds([NotetypeId(id)]);
@@ -3922,7 +3962,10 @@ INSERT OR REPLACE INTO cards (
         throw StateError('The note type changed while being read.');
       }
       return SqliteTemplateEditorSource._(
-        this, id, types.single.toProto().writeToBuffer(), raw,
+        this,
+        id,
+        types.single.toProto().writeToBuffer(),
+        raw,
       );
     } on Object catch (error, stack) {
       primary = (error, stack);
@@ -3972,83 +4015,89 @@ INSERT OR REPLACE INTO cards (
       throw StateError('Invalid template structure');
     try {
       await runUndoableCollectionOperation(
-      label: 'Change card templates',
-      operation: CollectionUndoOperation.custom,
-      advanceCounterOnCommitOnly: admission != null,
-      verifyBeforeCommit: admission == null
-          ? null
-          : () => admission._verifyBeforeCommit(this),
-      apply: () async {
-        admission?._verifyBeforeWrite(this, expected);
-        for (final (index, template) in edited.templates.indexed) {
-          final target = template.config.targetDeckId;
-          final old = mapping[index];
-          if (old >= 0 && expected.templates[old].config.targetDeckId == target)
-            continue;
-          if (target != Int64.ZERO &&
-              _deckStorage.getDeck(target)?.configId == null)
-            throw StateError("Invalid template deck");
-        }
-        final current = (await getNotetypesByIds([expected.id])).single;
-        if (!_sameBytes(
-          current.toProto().writeToBuffer(),
-          expected.toProto().writeToBuffer(),
-        ))
-          throw StateError('Stale template snapshot');
-        admission?._beginWrite(this, expected);
-        final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
-        final id = _toSqlInt64(current.id.value);
-        final config = current.config.deepCopy()..css = edited.config.css;
-        config.reqs
-          ..clear()
-          ..addAll(_stockTemplateRequirements(edited));
-        _database.execute(
-          'UPDATE notetypes SET mtime_secs=?,usn=-1,config=? WHERE id=?',
-          [now ~/ 1000, Uint8List.fromList(config.writeToBuffer()), id],
-        );
-        _database.execute('DELETE FROM templates WHERE ntid=?', [id]);
-        for (final (i, t) in edited.templates.indexed) {
+        label: 'Change card templates',
+        operation: CollectionUndoOperation.custom,
+        advanceCounterOnCommitOnly: admission != null,
+        verifyBeforeCommit: admission == null
+            ? null
+            : () => admission._verifyBeforeCommit(this),
+        apply: () async {
+          admission?._verifyBeforeWrite(this, expected);
+          for (final (index, template) in edited.templates.indexed) {
+            final target = template.config.targetDeckId;
+            final old = mapping[index];
+            if (old >= 0 &&
+                expected.templates[old].config.targetDeckId == target)
+              continue;
+            if (target != Int64.ZERO &&
+                _deckStorage.getDeck(target)?.configId == null)
+              throw StateError("Invalid template deck");
+          }
+          final current = (await getNotetypesByIds([expected.id])).single;
+          if (!_sameBytes(
+            current.toProto().writeToBuffer(),
+            expected.toProto().writeToBuffer(),
+          ))
+            throw StateError('Stale template snapshot');
+          admission?._beginWrite(this, expected);
+          final now =
+              _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+          final id = _toSqlInt64(current.id.value);
+          final config = current.config.deepCopy()..css = edited.config.css;
+          config.reqs
+            ..clear()
+            ..addAll(_stockTemplateRequirements(edited));
           _database.execute(
-            'INSERT INTO templates (ntid,ord,name,mtime_secs,usn,config) VALUES (?,?,?,?,-1,?)',
-            [
-              id,
-              i,
-              t.name,
-              now ~/ 1000,
-              Uint8List.fromList(t.config.writeToBuffer()),
-            ],
+            'UPDATE notetypes SET mtime_secs=?,usn=-1,config=? WHERE id=?',
+            [now ~/ 1000, Uint8List.fromList(config.writeToBuffer()), id],
           );
-        }
-        for (final row in _database.select('SELECT id FROM notes WHERE mid=?', [
-          id,
-        ])) {
-          final note = (await getNote(_readInt64(row['id'])))!;
-          admission?.verifyOwner();
-          await _mapEditorCards(note, edited, mapping, now);
-          admission?.verifyOwner();
-        }
-        _advanceEditorSchema(now);
-        if (admission != null) {
-          await admission._captureAfterWrite(this, Notetype(
-            id: current.id,
-            name: current.name,
-            mtimeSecs: Int64(now ~/ 1000),
-            usn: -1,
-            config: config,
-            fields: current.fields,
-            templates: [
-              for (final (i, t) in edited.templates.indexed)
-                CardTemplate(
-                  ord: i,
-                  name: t.name,
-                  mtimeSecs: Int64(now ~/ 1000),
-                  usn: -1,
-                  config: t.config,
-                ),
-            ],
-          ));
-        }
-      },
+          _database.execute('DELETE FROM templates WHERE ntid=?', [id]);
+          for (final (i, t) in edited.templates.indexed) {
+            _database.execute(
+              'INSERT INTO templates (ntid,ord,name,mtime_secs,usn,config) VALUES (?,?,?,?,-1,?)',
+              [
+                id,
+                i,
+                t.name,
+                now ~/ 1000,
+                Uint8List.fromList(t.config.writeToBuffer()),
+              ],
+            );
+          }
+          for (final row in _database.select(
+            'SELECT id FROM notes WHERE mid=?',
+            [id],
+          )) {
+            final note = (await getNote(_readInt64(row['id'])))!;
+            admission?.verifyOwner();
+            await _mapEditorCards(note, edited, mapping, now);
+            admission?.verifyOwner();
+          }
+          _advanceEditorSchema(now);
+          if (admission != null) {
+            await admission._captureAfterWrite(
+              this,
+              Notetype(
+                id: current.id,
+                name: current.name,
+                mtimeSecs: Int64(now ~/ 1000),
+                usn: -1,
+                config: config,
+                fields: current.fields,
+                templates: [
+                  for (final (i, t) in edited.templates.indexed)
+                    CardTemplate(
+                      ord: i,
+                      name: t.name,
+                      mtimeSecs: Int64(now ~/ 1000),
+                      usn: -1,
+                      config: t.config,
+                    ),
+                ],
+              ),
+            );
+          }
+        },
       );
     } on Object {
       if (admission != null && !_database.autocommit) {
@@ -15442,7 +15491,8 @@ WHERE queue IN (-2, -3)
       current = await loadCurrent();
     } else {
       final observed = await captureTemplateEditorSource(
-        expected.id.value, verifyOwner: admission.verifyOwner,
+        expected.id.value,
+        verifyOwner: admission.verifyOwner,
       );
       admission._checkSource(this, expected);
       if (!observed._raw.sameAs(admission.source._raw) ||
@@ -15477,106 +15527,109 @@ WHERE queue IN (-2, -3)
     late final bool committed;
     try {
       committed = await runUndoableCollectionOperation(
-      label: 'Update card templates',
-      operation: CollectionUndoOperation.custom,
-      advanceCounterOnCommitOnly: admission != null,
-      verifyBeforeCommit: admission == null
-          ? null
-          : () => admission._verifyBeforeCommit(this),
-      prepare: () async {
-        admission?._verifyBeforeWrite(this, expected);
-        current = await loadCurrent();
-        admission?._verifyBeforeWrite(this, expected);
-        if (!_sameBytes(
-          current.toProto().writeToBuffer(),
-          expected.toProto().writeToBuffer(),
-        )) {
-          throw StateError(
-            'The note type changed before template formats were saved.',
-          );
-        }
-        validateAgainstCurrent(current);
-        return true;
-      },
-      apply: () async {
-        admission?._beginWrite(this, expected);
-        final config = current.config.deepCopy()..css = css;
-        config.reqs
-          ..clear()
-          ..addAll(_stockTemplateRequirements(edited));
-        _database.execute(
-          'UPDATE notetypes SET mtime_secs = ?, usn = -1, config = ? WHERE id = ?',
-          [
-            nowSecs,
-            Uint8List.fromList(config.writeToBuffer()),
-            _toSqlInt64(edited.id.value),
-          ],
-        );
-        if (_database.select('SELECT changes()').single.columnAt(0) != 1) {
-          throw StateError('Note type ${edited.id} could not be updated.');
-        }
-        _database.execute('UPDATE col SET mod = ?', [nowMillis]);
-        for (var index = 0; index < current.templates.length; index++) {
-          final template = current.templates[index];
-          final templateConfig = templateFormats[index];
+        label: 'Update card templates',
+        operation: CollectionUndoOperation.custom,
+        advanceCounterOnCommitOnly: admission != null,
+        verifyBeforeCommit: admission == null
+            ? null
+            : () => admission._verifyBeforeCommit(this),
+        prepare: () async {
+          admission?._verifyBeforeWrite(this, expected);
+          current = await loadCurrent();
+          admission?._verifyBeforeWrite(this, expected);
+          if (!_sameBytes(
+            current.toProto().writeToBuffer(),
+            expected.toProto().writeToBuffer(),
+          )) {
+            throw StateError(
+              'The note type changed before template formats were saved.',
+            );
+          }
+          validateAgainstCurrent(current);
+          return true;
+        },
+        apply: () async {
+          admission?._beginWrite(this, expected);
+          final config = current.config.deepCopy()..css = css;
+          config.reqs
+            ..clear()
+            ..addAll(_stockTemplateRequirements(edited));
           _database.execute(
-            'UPDATE templates SET mtime_secs = ?, usn = -1, config = ? '
-            'WHERE ntid = ? AND ord = ? AND name = ?',
+            'UPDATE notetypes SET mtime_secs = ?, usn = -1, config = ? WHERE id = ?',
             [
               nowSecs,
-              Uint8List.fromList(templateConfig.writeToBuffer()),
+              Uint8List.fromList(config.writeToBuffer()),
               _toSqlInt64(edited.id.value),
-              template.ord ?? index,
-              template.name,
             ],
           );
           if (_database.select('SELECT changes()').single.columnAt(0) != 1) {
-            throw StateError(
-              'Template ${template.ord ?? index} could not be updated.',
-            );
+            throw StateError('Note type ${edited.id} could not be updated.');
           }
-        }
-        if (!current.isCloze &&
-            current.templates.indexed.any(
-              (e) => e.$2.config.qFormat != templateFormats[e.$1].qFormat,
+          _database.execute('UPDATE col SET mod = ?', [nowMillis]);
+          for (var index = 0; index < current.templates.length; index++) {
+            final template = current.templates[index];
+            final templateConfig = templateFormats[index];
+            _database.execute(
+              'UPDATE templates SET mtime_secs = ?, usn = -1, config = ? '
+              'WHERE ntid = ? AND ord = ? AND name = ?',
+              [
+                nowSecs,
+                Uint8List.fromList(templateConfig.writeToBuffer()),
+                _toSqlInt64(edited.id.value),
+                template.ord ?? index,
+                template.name,
+              ],
+            );
+            if (_database.select('SELECT changes()').single.columnAt(0) != 1) {
+              throw StateError(
+                'Template ${template.ord ?? index} could not be updated.',
+              );
+            }
+          }
+          if (!current.isCloze &&
+              current.templates.indexed.any(
+                (e) => e.$2.config.qFormat != templateFormats[e.$1].qFormat,
+              )) {
+            for (final row in _database.select(
+              'SELECT id FROM notes WHERE mid=?',
+              [_toSqlInt64(current.id.value)],
             )) {
-          for (final row in _database.select(
-            'SELECT id FROM notes WHERE mid=?',
-            [_toSqlInt64(current.id.value)],
-          )) {
-            final note = (await getNote(_readInt64(row['id'])))!;
-            admission?.verifyOwner();
-            await _mapEditorCards(
-              note,
-              edited,
-              null,
-              nowMillis,
-              generateOnly: true,
-            );
-            admission?.verifyOwner();
+              final note = (await getNote(_readInt64(row['id'])))!;
+              admission?.verifyOwner();
+              await _mapEditorCards(
+                note,
+                edited,
+                null,
+                nowMillis,
+                generateOnly: true,
+              );
+              admission?.verifyOwner();
+            }
           }
-        }
-        if (admission != null) {
-          await admission._captureAfterWrite(this, Notetype(
-            id: current.id,
-            name: current.name,
-            mtimeSecs: Int64(nowSecs),
-            usn: -1,
-            config: config,
-            fields: current.fields,
-            templates: [
-              for (final (index, t) in current.templates.indexed)
-                CardTemplate(
-                  ord: t.ord ?? index,
-                  name: t.name,
-                  mtimeSecs: Int64(nowSecs),
-                  usn: -1,
-                  config: templateFormats[index],
-                ),
-            ],
-          ));
-        }
-      },
+          if (admission != null) {
+            await admission._captureAfterWrite(
+              this,
+              Notetype(
+                id: current.id,
+                name: current.name,
+                mtimeSecs: Int64(nowSecs),
+                usn: -1,
+                config: config,
+                fields: current.fields,
+                templates: [
+                  for (final (index, t) in current.templates.indexed)
+                    CardTemplate(
+                      ord: t.ord ?? index,
+                      name: t.name,
+                      mtimeSecs: Int64(nowSecs),
+                      usn: -1,
+                      config: templateFormats[index],
+                    ),
+                ],
+              ),
+            );
+          }
+        },
       );
     } on Object {
       if (admission != null && !_database.autocommit) {

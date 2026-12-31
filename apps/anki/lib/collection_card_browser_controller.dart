@@ -4961,7 +4961,7 @@ final class CollectionCardBrowserController
 
                 verify();
                 final captured = await collections.withCapturedSqliteCollection(
-                  profile!,
+                  profile,
                   storage,
                   (owner) async {
                     verify();
@@ -5096,7 +5096,7 @@ final class CollectionCardBrowserController
 
                 verify();
                 return collections.withCapturedSqliteCollection(
-                  profile!,
+                  profile,
                   storage,
                   (owner) async {
                     final original = await readExpected(owner, verify);
@@ -5171,7 +5171,7 @@ final class CollectionCardBrowserController
 
                 verify();
                 return collections.withCapturedSqliteCollection(
-                  profile!,
+                  profile,
                   storage,
                   (owner) async {
                     final original = await readExpected(owner, verify);

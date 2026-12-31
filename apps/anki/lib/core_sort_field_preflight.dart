@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:anki_backend_models/anki_backend_models.dart' as models;
 import 'package:anki_backend_protocol/anki/ankidroid.pb.dart' as db;
@@ -47,13 +46,13 @@ bool isCoreSortFieldTypeSupported(nt.Notetype type) {
       RegExp(r'^[A-Za-z0-9][A-Za-z0-9 _-]{0,127}$').hasMatch(s) &&
       s.trim() == s;
   if (type.id <= Int64.ZERO ||
-      !type.unknownFields.isEmpty ||
+      type.unknownFields.isNotEmpty ||
       !type.hasConfig() ||
       !name(type.name) ||
       type.fields.length != 2 ||
       type.templates.length != 1 ||
       type.config.sortFieldIdx >= type.fields.length ||
-      !type.config.unknownFields.isEmpty ||
+      type.config.unknownFields.isNotEmpty ||
       type.config.other.isNotEmpty ||
       type.config.reqs.length != 1) {
     return false;
@@ -70,13 +69,13 @@ bool isCoreSortFieldTypeSupported(nt.Notetype type) {
   final labels = cloze ? const ['Text', 'Back Extra'] : const ['Front', 'Back'];
   final fieldIds = <Int64>{};
   for (final (index, field) in type.fields.indexed) {
-    if (!field.unknownFields.isEmpty ||
+    if (field.unknownFields.isNotEmpty ||
         !field.hasOrd() ||
-        !field.ord.unknownFields.isEmpty ||
+        field.ord.unknownFields.isNotEmpty ||
         field.ord.val != index ||
         field.name != labels[index] ||
         !field.hasConfig() ||
-        !field.config.unknownFields.isEmpty ||
+        field.config.unknownFields.isNotEmpty ||
         !field.config.hasId() ||
         field.config.id == Int64.ZERO ||
         !fieldIds.add(field.config.id) ||
@@ -98,13 +97,13 @@ bool isCoreSortFieldTypeSupported(nt.Notetype type) {
   final answer = cloze
       ? '{{cloze:Text}}<br>\n{{Back Extra}}'
       : '{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}';
-  if (!template.unknownFields.isEmpty ||
+  if (template.unknownFields.isNotEmpty ||
       !template.hasOrd() ||
-      !template.ord.unknownFields.isEmpty ||
+      template.ord.unknownFields.isNotEmpty ||
       template.ord.val != 0 ||
       !name(template.name) ||
       !template.hasConfig() ||
-      !template.config.unknownFields.isEmpty ||
+      template.config.unknownFields.isNotEmpty ||
       !template.config.hasId() ||
       template.config.id == Int64.ZERO ||
       template.config.other.isNotEmpty ||

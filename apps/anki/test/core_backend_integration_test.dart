@@ -5814,8 +5814,15 @@ Future<void> _sortProductRejection(String kind) async {
       expect(_templateMedia(f.mediaPath),mediaBefore);
     } else {
       expect(f.observed.notetypeUpdateCalls,0);
-      expect(kind,anyOf('unknown','duplicate','default','order','enum','field-unknown','template-unknown','utf8','storage','usn-overflow','mtime-overflow'),
-          reason:'unexpected collection-open refusal before testing the product');
+      expect(
+        const <String>[
+          'unknown', 'duplicate', 'default', 'order', 'enum',
+          'field-unknown', 'template-unknown', 'utf8', 'storage',
+          'usn-overflow', 'mtime-overflow',
+        ],
+        contains(kind),
+        reason: 'unexpected collection-open refusal before testing the product',
+      );
     }
     await f.close();
     expect(await _templateClosedRaw(f.path),raw);

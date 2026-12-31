@@ -1644,6 +1644,9 @@ final class _CardTemplateEditorScreenState
         return;
       }
       verifyRoute();
+      if (!mounted) {
+        return;
+      }
       final confirmedRoute=ModalRoute.of(context);
       if(confirmedRoute==null||!identical(confirmedRoute,route)||
           ModalRoute.isCurrentOf(context)!=true){

@@ -612,24 +612,234 @@ async function exerciseRapidCollapseJourney(browser) {
   const errors = [];
   let page;
   await context.addInitScript(() => {
-    // Observe genuine VFS readwrite transactions without altering operation,
-    // response, lease, database rows, storage pointer, or commit.
+    // Transparent observation only. The original native write transaction is
+    // returned unchanged, with no additional request or mutation in its scope.
     const transaction = IDBDatabase.prototype.transaction;
     const stats = { started: 0, complete: 0, aborted: 0, active: 0 };
     window.a0103Vfs = stats;
+    let receipt = null;
+    const tick = () => ++receipt.serial;
+    const requestResult = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const openExisting = name => new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      let failed = false;
+      const timer = setTimeout(() => {
+        failed = true;
+        reject(new Error('A01-03 existing database timed out: ' + name));
+      }, 10000);
+      const fail = error => {
+        clearTimeout(timer);
+        failed = true;
+        reject(error);
+      };
+      request.onupgradeneeded = () => request.transaction.abort();
+      request.onblocked = () => fail(new Error('A01-03 existing database blocked: ' + name));
+      request.onsuccess = () => {
+        clearTimeout(timer);
+        if (failed) request.result.close();
+        else resolve(request.result);
+      };
+      request.onerror = () => fail(request.error);
+    });
+    const toBase64 = async value => {
+      const raw = value instanceof Blob ? await value.arrayBuffer() : value;
+      if (!(raw instanceof ArrayBuffer)) throw new Error('Non-binary actual VFS block');
+      const bytes = new Uint8Array(raw);
+      if (bytes.length !== 4096) throw new Error('Unexpected actual VFS block length');
+      return btoa(String.fromCharCode(...bytes));
+    };
+    // All four requests are queued synchronously in ONE native readonly
+    // transaction over both stores. The complete callback starts this before
+    // returning to the app's later oncomplete listener (pinned sqlite3 VFS).
+    function snapshot(database, record) {
+      if (database.version !== 1 || database.objectStoreNames.length !== 2 ||
+          !database.objectStoreNames.contains('files') ||
+          !database.objectStoreNames.contains('blocks')) {
+        throw new Error('Unexpected actual pinned VFS store schema');
+      }
+      const read = transaction.call(database, ['files', 'blocks'], 'readonly');
+      record.snapshotCreated = tick();
+      const files = read.objectStore('files'), blocks = read.objectStore('blocks');
+      if (!files.autoIncrement || !files.indexNames.contains('fileName') ||
+          files.index('fileName').keyPath !== 'name' || !files.index('fileName').unique ||
+          blocks.keyPath !== null) {
+        throw new Error('Unexpected actual pinned VFS file index/block key schema');
+      }
+      const requestFiles = files.getAll(), requestFileKeys = files.getAllKeys();
+      const requestBlocks = blocks.getAll(), requestBlockKeys = blocks.getAllKeys();
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          // Only the observer's own readonly transaction, never the app's.
+          try { read.abort(); } catch (_) {}
+          reject(new Error('Actual readonly snapshot timed out'));
+        }, 10000);
+        const fail = error => {
+          clearTimeout(timer);
+          reject(error);
+        };
+        read.addEventListener('abort', () => fail(read.error), { once: true });
+        read.addEventListener('error', () => fail(read.error), { once: true });
+        read.addEventListener('complete', () => {
+          try {
+            record.snapshotComplete = tick();
+            const entries = requestFiles.result, fileKeys = requestFileKeys.result;
+            const values = requestBlocks.result, blockKeys = requestBlockKeys.result;
+            if (entries.length !== fileKeys.length || values.length !== blockKeys.length ||
+                entries.length > 4 || values.length > 4 * 2048) {
+              throw new Error('Actual VFS key/value cardinality or synthetic size mismatch');
+            }
+            // Conversion is after native snapshot completion, never before
+            // creation; the results belong to that exact readonly tx.
+            Promise.all(values.map(toBase64)).then(encoded => {
+              clearTimeout(timer);
+              resolve({
+                files: entries.map((entry, i) => ({
+                  id: fileKeys[i], name: entry.name, length: entry.length,
+                })),
+                blocks: encoded.map((value, i) => ({ key: blockKeys[i], value })),
+              });
+            }, fail);
+          } catch (error) {
+            fail(error);
+          }
+        }, { once: true });
+      });
+    }
+    const defaultKey = 'ZGVmYXVsdA';
+    const defaultDatabase = 'anki.collection.sqlite.v1';
+    const backupName = 'anki.collection.backups.' + defaultKey;
+    const legacyKey = 'anki.collection.active.' + defaultKey;
+    async function selection() {
+      const roster = (await indexedDB.databases()).map(entry => entry.name);
+      let selected = null, selectedPresent = false, media = null;
+      if (roster.includes(backupName)) {
+        const database = await openExisting(backupName);
+        try {
+          const read = transaction.call(database, 'metadata', 'readonly');
+          const done = new Promise((resolve, reject) => {
+            read.addEventListener('complete', resolve, { once: true });
+            read.addEventListener('abort', () => reject(read.error), { once: true });
+            read.addEventListener('error', () => reject(read.error), { once: true });
+          });
+          const store = read.objectStore('metadata');
+          const result = await Promise.all([
+            requestResult(store.count('active-generation')),
+            requestResult(store.get('active-generation')),
+            requestResult(store.get('active-media')),
+            done,
+          ]);
+          selectedPresent = result[0] === 1;
+          if (result[0] > 1) throw new Error('Non-unique default generation');
+          selected = result[1] ?? null;
+          media = result[2] ?? null;
+        } finally {
+          database.close();
+        }
+      }
+      const legacy = localStorage.getItem(legacyKey);
+      // This is a freshly onboarded default profile, not a restore test.
+      // Require its real selector and legacy mirror to point to the known
+      // default database or be absent; never guess a restored generation.
+      const active = selected ?? legacy ?? defaultDatabase;
+      if (active !== defaultDatabase ||
+          (legacy !== null && legacy !== defaultDatabase) ||
+          !roster.includes(defaultDatabase)) {
+        throw new Error('Unexpected active generation: ' + JSON.stringify({ selected, legacy, roster }));
+      }
+      const mediaName = media ?? 'anki.collection.media.v1.' + defaultKey;
+      const mediaBase = 'anki.collection.media.v1.' + defaultKey;
+      if (typeof mediaName !== 'string' ||
+          (mediaName !== mediaBase && !mediaName.startsWith(mediaBase + '.'))) {
+        throw new Error('Unexpected active media generation');
+      }
+      return { selectedPresent, selected, legacy, database: defaultDatabase, mediaName };
+    }
+    window.a0103Receipt = {
+      async arm() {
+        if (receipt?.armed || stats.active !== 0) throw new Error('Actual VFS not idle before receipt');
+        const selected = await selection();
+        receipt = { selected, armed: false, serial: 0, records: [], errors: [], pending: 0 };
+        const before = { ...stats };
+        const database = await openExisting(selected.database);
+        try {
+          const record = {};
+          const baseline = await snapshot(database, record);
+          if (stats.active !== 0 || stats.started !== before.started ||
+              stats.complete !== before.complete || stats.aborted !== before.aborted) {
+            throw new Error('Actual VFS changed while reading pre-burst baseline');
+          }
+          receipt.armed = true;
+          return { selected, baseline, order: record };
+        } finally {
+          database.close();
+        }
+      },
+      status() {
+        return { pending: receipt?.pending ?? 0, errors: receipt?.errors ?? [] };
+      },
+      async finish() {
+        if (!receipt?.armed || receipt.pending !== 0 || stats.active !== 0) {
+          throw new Error('Incomplete actual receipt queue');
+        }
+        receipt.armed = false;
+        const stopped = { ...stats };
+        const afterSelection = await selection();
+        if (stats.active !== 0 || stats.started !== stopped.started ||
+            stats.complete !== stopped.complete || stats.aborted !== stopped.aborted) {
+          throw new Error('Actual VFS changed during final readonly owner observation');
+        }
+        return { selected: receipt.selected, afterSelection,
+          records: receipt.records, errors: receipt.errors };
+      },
+    };
     IDBDatabase.prototype.transaction = function(...args) {
       const result = transaction.apply(this, args);
-      if (this.name === 'anki.collection.sqlite.v1' &&
-          result.mode === 'readwrite' &&
-          Array.from(result.objectStoreNames)
-            .some(name => name === 'files' || name === 'blocks')) {
+      if (result.mode !== 'readwrite') return result;
+      const names = Array.from(result.objectStoreNames);
+      if (receipt?.armed &&
+          (this.name === receipt.selected.mediaName || this.name === backupName)) {
+        receipt.errors.push('Unexpected actual media/selector write during collapse burst: ' + this.name);
+      }
+      if (this.name === defaultDatabase && names.some(name => name === 'files' || name === 'blocks')) {
         stats.started++;
         stats.active++;
+        const group = receipt?.armed ? receipt : null;
+        let record = null;
+        if (group) {
+          const previous = group.records[group.records.length - 1];
+          record = { registered: tick(), writeComplete: null, snapshotCreated: null,
+            snapshotComplete: null, state: null, stores: names };
+          if (names.length !== 2 || !names.includes('files') || !names.includes('blocks') ||
+              (previous && previous.snapshotCreated === null)) {
+            group.errors.push('Actual write registered before preceding atomic snapshot or wrong stores');
+          }
+          group.records.push(record);
+        }
+        const database = this;
         result.addEventListener('complete', () => {
           stats.complete++; stats.active--;
+          if (!group) return;
+          record.writeComplete = tick();
+          group.pending++;
+          try {
+            // CRITICAL: create readonly transaction synchronously here,
+            // before the app receives this actual write completion.
+            snapshot(database, record).then(state => {
+              record.state = state;
+            }, error => {
+              group.errors.push('Actual atomic snapshot failed: ' + String(error));
+            }).finally(() => { group.pending--; });
+          } catch (error) {
+            group.errors.push('Actual atomic snapshot admission failed: ' + String(error));
+            group.pending--;
+          }
         }, { once: true });
         result.addEventListener('abort', () => {
           stats.aborted++; stats.active--;
+          if (group) group.errors.push('Actual VFS write aborted');
         }, { once: true });
       }
       return result;
@@ -737,8 +947,9 @@ async function exerciseRapidCollapseJourney(browser) {
       assert(boxes.every(Boolean) && boxes[0].y < boxes[1].y);
     }
   }
-  async function rapidBurst(burst, expected) {
+  async function rapidBurst(burst, expected, portableBaseline, burstIndex) {
     await verifyView(expected);
+    const starting = { ...expected };
     const controls = [];
     for (const name of names) {
       const locator = await unique(toggle(name, expected[name]), 'actual enabled ' + name);
@@ -749,6 +960,7 @@ async function exerciseRapidCollapseJourney(browser) {
     }
     const before = await stable(() => page.evaluate(() => ({ ...window.a0103Vfs })),
       s => s.active === 0, 'previous actual VFS writes settled');
+    const armed = await page.evaluate(() => window.a0103Receipt.arm());
     const observer = await page.evaluateHandle(({ controls, burst }) => {
       const events = [];
       const bounds = element => {
@@ -833,8 +1045,11 @@ async function exerciseRapidCollapseJourney(browser) {
         // Neither an arbitrary node in the view nor geometry alone suffices.
         const rawViewTarget = !!target && !exactTarget && route.includes(view) &&
           actualSurface && surfaceVisible && topMatches && !competing;
-        // Diagnostic-only path for the precise ambiguous leaf observed in CI.
-        // This is NOT a supported route and can never pass the final gate.
+        // Pinned semantics.dart gives a noninteractive defer leaf pointer
+        // events:auto. PointerBinding forwards such a non-flt-tappable
+        // native pointer to the same Flutter view's framework coordinate
+        // route. Only the exact observed full-view, empty leaf shape is
+        // eligible, and only with independent per-commit SQLite receipts.
         const noninteractiveOverlay = node => node instanceof Element &&
           !node.matches('button,a,input,select,textarea,[contenteditable],[role],[flt-tappable],[aria-modal="true"]') &&
           !node.querySelector('flt-semantics,button,a,input,select,textarea,[contenteditable],[role],[flt-tappable]') &&
@@ -842,18 +1057,31 @@ async function exerciseRapidCollapseJourney(browser) {
           !['auto', 'scroll'].includes(getComputedStyle(node).overflowY);
         const semanticsHost = target?.element.closest('flt-semantics-host');
         const overlayPath = route.slice(0, route.indexOf(semanticsHost));
-        const ambiguousDiagnostic = !!target && !!semanticsHost &&
-          current && hit && !exactTarget && !rawViewTarget && !competing &&
+        const fullViewRawTarget = !!target && !!semanticsHost &&
+          current && hit && surfaceVisible && !exactTarget && !rawViewTarget && !competing &&
           route.includes(view) && route.includes(semanticsHost) &&
           top === hitStack[0] && route[0] === top &&
           top instanceof Element && top.localName === 'flt-semantics' &&
           top.closest('flutter-view') === view &&
           top.closest('flt-semantics-host') === semanticsHost &&
+          semanticsHost.parentElement === view &&
+          /^flt-semantic-node-\d+$/.test(top.id) &&
           top.getAttribute('aria-label') === null &&
+          top.textContent === '' && top.childElementCount === 0 &&
+          Array.from(top.attributes).every(attr => attr.name === 'id' || attr.name === 'style') &&
+          sameBounds(bounds(top), bounds(view)) &&
           getComputedStyle(top).pointerEvents === 'auto' &&
+          getComputedStyle(top).position === 'absolute' &&
+          getComputedStyle(top).zIndex === '2' &&
+          getComputedStyle(top).overflowX === 'visible' &&
+          getComputedStyle(top).overflowY === 'visible' &&
           noninteractiveOverlay(top) &&
           hitStack[1] === target.element &&
+          overlayPath.length === 3 &&
           overlayPath.slice(1).every(node => node instanceof Element &&
+            node.localName === 'flt-semantics' &&
+            sameBounds(bounds(node), bounds(view)) &&
+            getComputedStyle(node).pointerEvents === 'none' &&
             !node.matches('button,a,input,select,textarea,[contenteditable],[role],[flt-tappable],[aria-modal="true"]') &&
             !['auto', 'scroll'].includes(getComputedStyle(node).overflowX) &&
             !['auto', 'scroll'].includes(getComputedStyle(node).overflowY));
@@ -862,7 +1090,7 @@ async function exerciseRapidCollapseJourney(browser) {
           pointerId: event.pointerId, pointerType: event.pointerType,
           button: event.button, buttons: event.buttons, time: event.timeStamp,
           current, exactTarget, rawViewTarget, hit, topMatches, competing,
-          ambiguousDiagnostic,
+          fullViewRawTarget,
           point, rect: target?.rect,
           target: describe(route[0]), top: describe(top),
           path: route.slice(0, 16).map(describe),
@@ -881,7 +1109,7 @@ async function exerciseRapidCollapseJourney(browser) {
         document.removeEventListener('pointerup', onPointer, true);
       } };
     }, { controls, burst });
-    let diagnosticRoutes = [];
+    const rawLeafRoutes = [];
     try {
       // Each real input targets the same original enabled controls. Do not
       // wait for a prior click's reload or resolve a replacement locator.
@@ -905,10 +1133,10 @@ async function exerciseRapidCollapseJourney(browser) {
           'actual trusted rapid pointer identity and control geometry: ' + JSON.stringify(event));
           const strictRoute = event.topMatches && (event.exactTarget || event.rawViewTarget);
           if (!strictRoute) {
-            assert(event.ambiguousDiagnostic,
-              'real rapid pointer route must be exact semantic or exact Flutter render surface: ' +
+            assert(event.fullViewRawTarget,
+              'real pointer route must be exact semantic, exact render surface or exact full-view empty raw leaf: ' +
                 JSON.stringify(event));
-            diagnosticRoutes.push(event);
+            rawLeafRoutes.push(event);
           }
         }
         assert(down.pointerId === up.pointerId && up.time >= down.time,
@@ -916,43 +1144,33 @@ async function exerciseRapidCollapseJourney(browser) {
         assert.deepEqual(down.point, up.point, 'fixed actual control coordinate');
         if (i > 0) assert(down.time >= events[2 * i - 1].time, 'actual pointer order');
       }
-      if (diagnosticRoutes.length > 0) {
-        // The exact event-time DOM is above. A post-event screenshot is only
-        // supplemental evidence; it may show a later frame, not the leaf.
-        const screenshot = await page.screenshot({ timeout: 5000 }).catch(() => null);
-        if (screenshot) {
-          console.log('A01-03 synthetic post-event screenshot', JSON.stringify({
-            bytes: screenshot.length,
-            sha256: require('node:crypto').createHash('sha256').update(screenshot).digest('hex'),
-            pngBase64: screenshot.length <= 65536 ? screenshot.toString('base64') : null,
-          }));
-        }
-        console.error('A01-03 strict route remains unresolved; observing actual current burst only',
-          JSON.stringify(diagnosticRoutes));
-      }
     } finally {
       await observer.evaluate(o => o.stop());
       await observer.dispose();
       for (const c of controls) await c.handle.dispose();
     }
-    // sqlite3 3.9.1 batches pending VFS work items into files/blocks transactions.
-    // The app disables implicit writes and awaits flush for each admitted
-    // toggle. An idle flush drains one batch, but this database-wide observer
-    // cannot attribute each transaction to one specific SQL UPDATE.
-    // A completed, quiescent transaction proves actual storage
-    // activity here, not one SQL mutation per pointer. Exact mutation counts
-    // are covered by the real App/Native probes. The independent portable
-    // copy and cold reopen below assert each burst's actual persisted bitmap.
-    const after = await stable(() => page.evaluate(() => ({ ...window.a0103Vfs })),
-      s => s.complete > before.complete &&
-        s.active === 0 && s.aborted === before.aborted,
-      'actual IndexedDB storage activity settled');
+    // A completed VFS transaction alone does not identify a SQL mutation.
+    // Require every actual committed snapshot's independent SQLite row state
+    // in order, with each named reversal proven exactly once.
+    const after = await stable(() => page.evaluate(() => ({
+      ...window.a0103Vfs, ...window.a0103Receipt.status(),
+    })), s => s.complete > before.complete &&
+        s.active === 0 && s.pending === 0 && s.aborted === before.aborted,
+      'actual IndexedDB storage and atomic receipt snapshots settled');
+    assert.deepEqual(after.errors, [], 'actual receipt observer errors');
     await verifyView(expected);
+    const receipt = await page.evaluate(() => window.a0103Receipt.finish());
+    assert.deepEqual(receipt.errors, [], 'no failed actual atomic receipt');
+    assert.deepEqual(receipt.selected, armed.selected, 'exact actual owner at admission');
+    assert.deepEqual(receipt.afterSelection, armed.selected, 'exact active generation unchanged');
+    assert.equal(receipt.records.length, after.complete - before.complete,
+      'every actual write completion has an independent snapshot');
+    await verifyCommittedTransitions(armed, receipt, portableBaseline, starting, burst, burstIndex);
     console.log('A01-03 actual Web burst', JSON.stringify({
       burst, expected, vfsTransactions: after.complete - before.complete,
-      unresolvedRouteCount: diagnosticRoutes.length,
+      exactPhysicalTransitions: burst.length,
+      fullViewRawPointerEvents: rawLeafRoutes.length,
     }));
-    return diagnosticRoutes;
   }
 
   async function inspect(label) {
@@ -973,12 +1191,20 @@ async function exerciseRapidCollapseJourney(browser) {
     assert(Number.isSafeInteger(end) && end > start && end <= bytes.length);
     const file = path.join(dir, label + '.anki2');
     await fs.writeFile(file, bytes.subarray(start, end), { flag: 'wx' });
+    const snapshot = readPhysicalDatabase(file, false);
+    snapshot.media = require('node:crypto').createHash('sha256')
+      .update(bytes.subarray(end)).digest('hex');
+    return snapshot;
+  }
+  function readPhysicalDatabase(file, raw) {
     const script = [
       'import sqlite3,json,sys,base64,pathlib',
-      'db=sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri()+"?mode=ro&immutable=1",uri=True)',
+      'raw=sys.argv[4]=="raw"',
+      'db=sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri()+("?mode=ro" if raw else "?mode=ro&immutable=1"),uri=True)',
       'def reject(a,b): raise RuntimeError("unexpected collation comparison")',
       'db.create_collation("unicase",reject)',
       'db.execute("PRAGMA query_only=ON")',
+      'if raw: assert db.execute("PRAGMA quick_check").fetchall()==[("ok",)]',
       'def enc(v):',
       '    if isinstance(v,bytes): return {"bytes":base64.b64encode(v).decode()}',
       '    if isinstance(v,int): return {"int64":str(v)}',
@@ -1006,7 +1232,7 @@ async function exerciseRapidCollapseJourney(browser) {
       '            collapsed=bool(value); seen=True',
       '        else: rest.extend(b[begin:i])',
       '    return collapsed,base64.b64encode(rest).decode()',
-      'rows={}; selected={}; colmod=None; names=set(sys.argv[2:])',
+      'rows={}; selected={}; colmod=None; names=set(sys.argv[2:4])',
       'for table in ("notes","cards","revlog","graves","notetypes","fields","templates","decks","deck_config","tags","config","col"):',
       '    cursor=db.execute("SELECT * FROM "+table+" NOT INDEXED")',
       '    columns=[str(d[0]).lower() for d in cursor.description]',
@@ -1031,16 +1257,12 @@ async function exerciseRapidCollapseJourney(browser) {
       'print(json.dumps({"rows":rows,"decks":selected,"mod":colmod},sort_keys=True))',
       'db.close()',
     ].join('\n');
-    const snapshot = JSON.parse(execFileSync('python3', ['-c', script, file, parent, control], {
+    return JSON.parse(execFileSync('python3', ['-c', script, file, parent, control, raw ? 'raw' : 'portable'], {
       encoding: 'utf8', timeout: 10000, maxBuffer: 16 * 1024 * 1024,
     }));
-    snapshot.media = require('node:crypto').createHash('sha256')
-      .update(bytes.subarray(end)).digest('hex');
-    return snapshot;
   }
-  function comparePhysical(baseline, actual, expected) {
+  function comparePhysicalRows(baseline, actual, expected) {
     assert.deepEqual(actual.rows, baseline.rows, 'exact unrelated twelve-table rows');
-    assert.equal(actual.media, baseline.media, 'exact media bytes');
     assert(BigInt(actual.mod) >= BigInt(baseline.mod), 'collection mod monotonic');
     for (const name of names) {
       const old = baseline.decks[name], now = actual.decks[name];
@@ -1050,6 +1272,145 @@ async function exerciseRapidCollapseJourney(browser) {
       assert(BigInt(now.mtime) >= BigInt(old.mtime), 'deck mtime monotonic');
       assert.equal(now.usn, '-1', 'client mutation USN');
     }
+  }
+  function comparePhysical(baseline, actual, expected) {
+    comparePhysicalRows(baseline, actual, expected);
+    assert.equal(actual.media, baseline.media, 'exact media bytes');
+  }
+
+  async function reconstructActualSnapshot(snapshot, burstIndex, ordinal) {
+    const mainPath = 'profiles/ZGVmYXVsdA/collection.anki2';
+    const allowed = new Set(['', '-wal', '-shm', '-journal']);
+    const output = path.join(dir, 'physical-' + burstIndex + '-' + ordinal);
+    await fs.mkdir(output);
+    const physical = new Map();
+    const ids = new Set();
+    const fileRecords = new Map();
+    for (const item of snapshot.files) {
+      assert(Number.isSafeInteger(item.id) && item.id > 0 && !ids.has(item.id),
+        'actual unique VFS file ID');
+      assert(typeof item.name === 'string', 'actual VFS file name');
+      const name = item.name.startsWith('/') ? item.name.slice(1) : item.name;
+      assert(name.startsWith(mainPath) && allowed.has(name.slice(mainPath.length)),
+        'unexpected active-generation VFS file: ' + item.name);
+      const suffix = name.slice(mainPath.length);
+      assert(!physical.has(suffix), 'unique exact main file or sidecar');
+      assert(Number.isSafeInteger(item.length) && item.length >= 0 &&
+        item.length <= 8 * 1024 * 1024, 'bounded actual VFS file length');
+      const bytes = Buffer.alloc(item.length);
+      const entry = { id: item.id, name: item.name, bytes, offsets: new Set() };
+      ids.add(item.id);
+      fileRecords.set(item.id, entry);
+      physical.set(suffix, entry);
+    }
+    assert(physical.has(''), 'actual selected profile collection file exists');
+    for (const block of snapshot.blocks) {
+      assert(Array.isArray(block.key) && block.key.length === 2,
+        'actual pinned VFS compound block key');
+      const [id, offset] = block.key;
+      const file = fileRecords.get(id);
+      assert(file && Number.isSafeInteger(offset) && offset >= 0 && offset % 4096 === 0 &&
+        !file.offsets.has(offset), 'actual unique aligned VFS block');
+      file.offsets.add(offset);
+      const bytes = Buffer.from(block.value, 'base64');
+      assert(bytes.length === 4096 && bytes.toString('base64') === block.value,
+        'exact pinned VFS 4096-byte block payload');
+      // The pinned VFS treats missing blocks as zero bytes and ignores old
+      // trailing blocks past file length. Reconstruct its actual semantics.
+      if (offset < file.bytes.length) {
+        bytes.copy(file.bytes, offset, 0, Math.min(4096, file.bytes.length - offset));
+      }
+    }
+    const file = path.join(output, 'collection.anki2');
+    const main = physical.get('');
+    assert(main.bytes.length >= 4096 &&
+      main.bytes.subarray(0, 16).equals(Buffer.from('SQLite format 3\0')),
+      'actual SQLite database header');
+    assert([1,2].includes(main.bytes[18]) && [1,2].includes(main.bytes[19]),
+      'actual SQLite write/read file-format versions');
+    const wal = physical.get('-wal');
+    if (wal?.bytes.length) {
+      assert(wal.bytes.length >= 32 &&
+        [0x377f0682, 0x377f0683].includes(wal.bytes.readUInt32BE(0)) &&
+        main.bytes[18] === 2 && main.bytes[19] === 2,
+      'actual persisted WAL header and WAL-mode collection');
+    }
+    // Copy every actual main/sidecar file into a private disposable
+    // directory. Read with SQLite mode=ro, NOT immutable: the actual WAL (if
+    // present) must participate. A hot journal or unsupported state fails.
+    for (const [suffix, entry] of physical) {
+      await fs.writeFile(file + suffix, entry.bytes, { flag: 'wx' });
+    }
+    const state = readPhysicalDatabase(file, true);
+    for (const [suffix, entry] of physical) {
+      if (suffix === '-shm') continue; // SQLite may rebuild its local read index.
+      assert((await fs.readFile(file + suffix)).equals(entry.bytes),
+        'read-only SQLite must not alter actual reconstructed main/WAL/journal');
+    }
+    const sha256 = bytes => require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+    const files = Array.from(physical, ([suffix, entry]) => ({
+      suffix, id: entry.id, name: entry.name, bytes: entry.bytes.length,
+      sha256: sha256(entry.bytes), blocks: entry.offsets.size,
+    }));
+    console.log('A01-03 actual atomic physical snapshot', JSON.stringify({
+      burstIndex, ordinal, files, readVersion: main.bytes[19], writeVersion: main.bytes[18],
+      ids: Object.fromEntries(names.map(name => [name, state.decks[name].row.id])),
+      bitmap: Object.fromEntries(names.map(name => [name, state.decks[name].collapsed])),
+    }));
+    return { mainId: main.id, mainName: main.name, state };
+  }
+
+  async function verifyCommittedTransitions(armed, receipt, baseline, starting, burst, burstIndex) {
+    const original = await reconstructActualSnapshot(armed.baseline, burstIndex, 0);
+    comparePhysicalRows(baseline, original.state, starting);
+    let previous = original.state;
+    let previousOrder = armed.order;
+    let nextTap = 0;
+    const expected = { ...starting };
+    const exactTransitions = [];
+    for (const [index, record] of receipt.records.entries()) {
+      assert(record.state &&
+        ['registered','writeComplete','snapshotCreated','snapshotComplete']
+          .every(key => Number.isSafeInteger(record[key])),
+      'every actual write has an exact completed atomic snapshot');
+      assert(previousOrder.snapshotCreated < record.registered &&
+        previousOrder.snapshotComplete < record.writeComplete &&
+        record.registered < record.writeComplete &&
+        record.writeComplete < record.snapshotCreated &&
+        record.snapshotCreated < record.snapshotComplete,
+      'actual prior readonly snapshot admitted before next write and read before next commit');
+      const current = await reconstructActualSnapshot(record.state, burstIndex, index + 1);
+      assert.equal(current.mainId, original.mainId, 'exact active VFS file ID unchanged');
+      assert.equal(current.mainName, original.mainName, 'exact active VFS file name unchanged');
+      const changed = names.filter(name =>
+        current.state.decks[name].collapsed !== previous.decks[name].collapsed);
+      if (changed.length === 0) {
+        // A nonbusiness VFS commit is not counted as a tap. Its independently
+        // reconstructed SQLite state must be byte-value identical to the
+        // previous committed state, including all retained metadata.
+        assert.deepEqual(current.state, previous, 'unexplained non-collapse VFS commit');
+      } else {
+        assert(nextTap < burst.length, 'unexpected extra physical collapse mutation');
+        assert.deepEqual(changed, [burst[nextTap]], 'actual one exact target per physical transition');
+        const target = burst[nextTap++];
+        expected[target] = !expected[target];
+        comparePhysicalRows(previous, current.state, expected);
+        comparePhysicalRows(baseline, current.state, expected);
+        for (const name of names.filter(name => name !== target)) {
+          assert.deepEqual(current.state.decks[name], previous.decks[name],
+            'other actual deck and metadata unchanged at this commit');
+        }
+        exactTransitions.push({
+          target, collapsed: expected[target], writeComplete: record.writeComplete,
+          snapshotCreated: record.snapshotCreated, snapshotComplete: record.snapshotComplete,
+        });
+      }
+      previous = current.state;
+      previousOrder = record;
+    }
+    assert.equal(nextTap, burst.length, 'one independent committed physical reversal per actual tap');
+    assert.deepEqual(exactTransitions.map(step => step.target), burst);
+    console.log('A01-03 actual ordered physical transition receipts', JSON.stringify(exactTransitions));
   }
   try {
     await openPage(true);
@@ -1071,19 +1432,13 @@ async function exerciseRapidCollapseJourney(browser) {
     for (const burst of [
       [parent], [parent,parent], [parent,parent,parent], [control,parent,control],
     ]) {
-      const diagnosticRoutes = await rapidBurst(burst, expected);
+      await rapidBurst(burst, expected, baseline, index + 1);
       // Independent actual portable copy after each rapid group, and cold
       // reopen from the same browser profile after each physical observation.
       comparePhysical(baseline, await inspect('burst-' + (++index)), expected);
       await page.close();
       await openPage(false);
       await verifyView(expected);
-      if (diagnosticRoutes.length > 0) {
-        assert.deepEqual(errors, [], 'isolated diagnostic pageErrors[]');
-        console.error('A01-03 unresolved route: actual current burst bitmap, portable raw and cold view observed',
-          JSON.stringify({ burst, expected, diagnosticRoutes }));
-        throw new Error('A01-03 strict pointer route unresolved; diagnostic observations do not accept the leaf');
-      }
     }
     comparePhysical(baseline, await inspect('cold'), expected);
     assert.deepEqual(errors, [], 'isolated pageErrors[]');

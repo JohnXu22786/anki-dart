@@ -140,24 +140,116 @@ final class _Fixture {
   bool loseNextFlush = false;
   String path(ProfileId id) => '${root.path}/${id.value}/collection.anki2';
   void cloneClosed(ProfileId source, ProfileId target) {
+    expect(runtime.openProfileId, isNull);
     expect(runtime.isOpenFor(source), isFalse);
     expect(runtime.isOpenFor(target), isFalse);
-    for (final id in [source, target]) {
-      for (final suffix in ['-wal', '-shm']) {
-        expect(
-          io.File('${path(id)}$suffix').existsSync(),
-          isFalse,
-          reason: 'true closed fixture, no stale WAL/SHM',
-        );
-      }
+    final sourcePath = path(source);
+    final targetPath = path(target);
+    for (final suffix in ['', '-wal', '-shm']) {
+      expect(
+        io.File('$targetPath$suffix').existsSync(),
+        isFalse,
+        reason: 'new disposable clone has no prior database or sidecars',
+      );
     }
-    final bytes = io.File(path(source)).readAsBytesSync();
-    io.File(path(source)).copySync(path(target));
+
+    final before = _physical(this, source);
+    final media = io.File(
+      '${root.path}/${source.value}/media/control.bin',
+    ).readAsBytesSync();
+
+    // A genuinely closed SQLite connection can leave persistent sidecar
+    // files. Do not discard a WAL or copy a main file with uncheckpointed
+    // frames. This connection belongs only to the disposable fixture.
+    final checkpointDb = sqlite3.open(sourcePath);
+    try {
+      registerUnicaseCollation(checkpointDb);
+      checkpointDb.execute('PRAGMA busy_timeout = 0');
+      expect(
+        checkpointDb
+            .select('PRAGMA locking_mode = EXCLUSIVE')
+            .single
+            .columnAt(0),
+        'exclusive',
+      );
+      final journalMode = checkpointDb
+          .select('PRAGMA journal_mode')
+          .single
+          .columnAt(0);
+      final checkpoint = checkpointDb
+          .select('PRAGMA wal_checkpoint(TRUNCATE)')
+          .single;
+      final busy = checkpoint.columnAt(0);
+      final logFrames = checkpoint.columnAt(1);
+      final copiedFrames = checkpoint.columnAt(2);
+      expect(busy, 0, reason: 'actual checkpoint must not be busy');
+      if (journalMode == 'wal') {
+        expect(logFrames, isA<int>());
+        expect(logFrames, greaterThanOrEqualTo(0));
+        expect(copiedFrames, logFrames, reason: 'all WAL frames checkpointed');
+      } else {
+        expect(logFrames, -1, reason: 'non-WAL source has no WAL frames');
+        expect(copiedFrames, -1);
+      }
+      debugPrint(
+        'Custom Study cold clone: journal=$journalMode '
+        'checkpoint=[$busy,$logFrames,$copiedFrames]',
+      );
+      // Independently obtain and release the real exclusive transaction on
+      // the same connection; no data write is performed.
+      checkpointDb.execute('BEGIN EXCLUSIVE');
+      try {
+        expect(checkpointDb.autocommit, isFalse);
+      } finally {
+        checkpointDb.execute('ROLLBACK');
+      }
+      expect(checkpointDb.autocommit, isTrue);
+    } finally {
+      checkpointDb.close();
+    }
+
+    void expectNoWalFrames() {
+      final wal = io.File('$sourcePath-wal');
+      final length = wal.existsSync() ? wal.lengthSync() : 0;
+      expect(length, 0, reason: 'no actual WAL header/frames remain');
+      debugPrint(
+        'Custom Study closed source sidecars: WAL bytes=$length, '
+        'SHM exists=${io.File('$sourcePath-shm').existsSync()}',
+      );
+    }
+    expectNoWalFrames();
+    _sameRaw(before, _physical(this, source));
+    expectNoWalFrames();
     expect(
-      io.File(path(target)).readAsBytesSync(),
+      io.File(
+        '${root.path}/${source.value}/media/control.bin',
+      ).readAsBytesSync(),
+      media,
+    );
+
+    // The fixture alone owns both paths. Source main bytes are now complete;
+    // neither source sidecar is deleted or copied to the new target.
+    expectNoWalFrames();
+    final bytes = io.File(sourcePath).readAsBytesSync();
+    expectNoWalFrames();
+    io.File(sourcePath).copySync(targetPath);
+    for (final suffix in ['-wal', '-shm']) {
+      expect(io.File('$targetPath$suffix').existsSync(), isFalse);
+    }
+    expect(
+      io.File(targetPath).readAsBytesSync(),
       bytes,
       reason: 'byte-identical physical fixture clones',
     );
+    _sameRaw(before, _physical(this, target));
+    expect(
+      io.File(
+        '${root.path}/${target.value}/media/control.bin',
+      ).readAsBytesSync(),
+      media,
+    );
+    _sameRaw(before, _physical(this, source));
+    expectNoWalFrames();
   }
 
   CoreCollectionServices get services =>
@@ -980,6 +1072,39 @@ void main() {
           const ValueKey('reviewer-finished-custom-study'),
         );
         final noCards = find.text(strings.reviewerNoCards);
+        bool finishedEntryEnabled() {
+          final matches = entry.hitTestable().evaluate();
+          if (matches.length != 1) return false;
+          final element = matches.single;
+          final widget = element.widget;
+          return widget is FilledButton &&
+              widget.onPressed != null &&
+              ModalRoute.of(element)?.isCurrent == true;
+        }
+
+        Future<void> openFinishedChooser(String stage, String choice) async {
+          await _until(
+            tester,
+            '$stage: enabled current entry',
+            finishedEntryEnabled,
+          );
+          // One real tap only after the actual current route and button
+          // admission are ready; a closing dialog may still block admission.
+          await tester.tap(entry);
+          await tester.pump();
+          final option = find.widgetWithText(ListTile, choice);
+          await _until(tester, '$stage: actual chooser and enabled choice', () {
+            final dialogs = find.byType(AlertDialog).evaluate();
+            final choices = option.hitTestable().evaluate();
+            return dialogs.length == 1 &&
+                ModalRoute.of(dialogs.single)?.isCurrent == true &&
+                choices.length == 1 &&
+                (choices.single.widget as ListTile).onTap != null &&
+                ModalRoute.of(choices.single)?.isCurrent == true;
+          });
+          debugPrint('Custom Study actual chooser ready: $stage');
+        }
+
         Future<void> tap(Finder finder, String stage) async {
           await _until(
             tester,
@@ -1052,7 +1177,10 @@ void main() {
           expect(find.text(strings.controlsUndo), findsOneWidget);
           expect(find.text(strings.backToDecks), findsOneWidget);
           final writes = f.writes;
-          await tap(entry, 'finished primary action');
+          await openFinishedChooser(
+            'finished primary action',
+            strings.increaseTodaysNewLimit,
+          );
           await _until(
             tester,
             'real shared choice dialog',
@@ -1077,7 +1205,7 @@ void main() {
             'same finished route restored',
             () =>
                 find.byType(AlertDialog).evaluate().isEmpty &&
-                entry.hitTestable().evaluate().length == 1,
+                finishedEntryEnabled(),
           );
           expect(f.writes, writes);
           expect(noCards, findsOneWidget);
@@ -1085,7 +1213,10 @@ void main() {
           // Keep a genuine enabled confirmation from the actual old dialog,
           // switch to a physically copied same-ID collection, then invoke only
           // the captured old callback as a stale control. No second mutation.
-          await tap(entry, 'open old finished chooser before owner switch');
+          await openFinishedChooser(
+            'open old finished chooser before owner switch',
+            strings.increaseTodaysNewLimit,
+          );
           await tap(
             find.text(strings.increaseTodaysNewLimit),
             'select held old limit',
@@ -1156,7 +1287,7 @@ void main() {
           await _until(
             tester,
             'real finished after owner ABA',
-            () => entry.hitTestable().evaluate().length == 1,
+            finishedEntryEnabled,
           );
           final oldNew = await _real(
             tester,
@@ -1167,7 +1298,10 @@ void main() {
           final oldReviewer = tester
               .widget<ReviewerScreen>(find.byType(ReviewerScreen))
               .controller;
-          await tap(entry, 'open finished chooser for actual limit');
+          await openFinishedChooser(
+            'open finished chooser for actual limit',
+            strings.increaseTodaysNewLimit,
+          );
           await tap(
             find.text(strings.increaseTodaysNewLimit),
             'select actual limit',
@@ -1192,7 +1326,7 @@ void main() {
             return !identical(oldReviewer, controller) &&
                 controller.phase == ReviewSessionPhase.finished &&
                 !controller.isBusy &&
-                entry.hitTestable().evaluate().length == 1 &&
+                finishedEntryEnabled() &&
                 find.byType(AlertDialog).evaluate().isEmpty;
           });
           expect(
@@ -1203,7 +1337,10 @@ void main() {
             ),
             oldNew! - 1,
           );
-          await tap(entry, 'open finished chooser for actual tag/card state');
+          await openFinishedChooser(
+            'open finished chooser for actual tag/card state',
+            strings.customStudyCardStateOrTag,
+          );
           await tap(
             find.text(strings.customStudyCardStateOrTag),
             'select actual card-state option',

@@ -8672,7 +8672,7 @@ GROUP BY deck_id
     CustomStudyTransactionReceipt receipt,
   ) {
     if (_openedLocation == null ||
-        _openedLocation!.isEmpty ||
+        _openedLocation.isEmpty ||
         _openedLocation == ':memory:' ||
         receipt._location != _openedLocation ||
         !receipt._complete ||

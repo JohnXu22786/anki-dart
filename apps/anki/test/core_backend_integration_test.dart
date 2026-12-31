@@ -5668,7 +5668,12 @@ Future<void> _sortProductSuccess() async {
       expect(await _sortProductLiveReal(f,outside),liveRealBefore);
       expect(_templateMedia(f.mediaPath),mediaBefore);
       await expectLater(access.changeSortField(0,(){}),throwsA(isA<CardTemplateCoreSortRejected>()));
-      await expectLater(loaded.coreSave!.save(loaded,(){}),throwsStateError);
+      await expectLater(
+        Future<CardTemplateEditorDocument>.sync(
+          () => loaded.coreSave!.save(loaded, () {}),
+        ),
+        throwsStateError,
+      );
       expect(f.observed.notetypeUpdateCalls,count+1);
       expect(await _sortProductExactLiveRaw(f),after);
       await f.services.undoCollection();

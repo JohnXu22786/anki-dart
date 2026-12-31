@@ -626,8 +626,8 @@ void main() {
         try {
           await Future.wait<void>([
             blocker,
-            if (switching != null) switching,
-            if (saveResult != null) saveResult,
+            ?switching,
+            ?saveResult,
           ]).timeout(const Duration(seconds: 5));
           if (blockerFailure case final failure?) {
             Error.throwWithStackTrace(failure.$1, failure.$2);

@@ -1169,9 +1169,9 @@ void main() {
       // transaction. It refuses exactly once only after observing the actual
       // new template BLOB and SQLite autocommit, not a simulated result.
       f.onFlush = () {
+        if (actualLostResponses != 0) return;
         final actual = templateBytes();
-        if (actual == baselineBytes || !f.db.autocommit ||
-            actualLostResponses != 0) {
+        if (actual == baselineBytes || !f.db.autocommit) {
           return;
         }
         actualCommittedBytes = actual;

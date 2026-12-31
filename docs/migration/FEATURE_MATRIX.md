@@ -306,7 +306,7 @@ VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A14-14](areas/A14.md) | 音频链接偏好及答案面评分控件显示 | IMPLEMENTED |
 | [A14-15](areas/A14.md) | 安全处理脚本、data URL 和未知协议链接 | PARTIAL |
 | [A14-16](areas/A14.md) | 编辑器未提交卡片的模板即时预览 | IMPLEMENTED |
-| [A14-17](areas/A14.md) | 卡片脚本 API · 握手及计数 | MISSING |
+| [A14-17](areas/A14.md) | 卡片脚本 API · 握手及计数（暂缓，缺无网络/无宿主权限的实际隔离执行与 ETA/nextTime 真实来源） | MISSING |
 | [A14-18](areas/A14.md) | 卡片脚本 API · 评分前操作 | MISSING |
 | [A14-19](areas/A14.md) | 卡片脚本 API · 卡片和牌组数据 | MISSING |
 | [A14-20](areas/A14.md) | 卡片脚本 API · 语音合成 | MISSING |

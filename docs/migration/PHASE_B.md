@@ -439,7 +439,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A14-14](areas/A14.md) 音频链接偏好及答案面评分控件显示 · IMPLEMENTED · 对照真实音频链接与答案模板，检查按钮隐藏后快捷键/触控仍可用
 - [ ] [A14-15](areas/A14.md) 安全处理脚本、data URL 和未知协议链接 · PARTIAL · 安全审查协议白名单、外链/iframe/data URL及脚本注入，再对各平台做导航测试
 - [ ] [A14-16](areas/A14.md) 编辑器未提交卡片的模板即时预览 · IMPLEMENTED · 修改字段/模板后核验预览更新、错误和保存后结果一致
-- [ ] [A14-17](areas/A14.md) 卡片脚本 API · 握手及计数 · MISSING · 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能
+- [ ] [A14-17](areas/A14.md) 卡片脚本 API · 握手及计数 · MISSING · 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能。 暂缓：固定上游 9 项 Promise API 中仅 3 个计数已具真实当前数据来源；init 仅有静态协议模型、未接入实际握手；现 Reviewer 无可证真实只读 ETA/4 个 nextTime 来源，固定 Core DescribeNextStates 可能更新 rollover/UTC offset 配置，不能当作无写入读取。现有脚本协议模型没有实际 Reviewer 方法入口；预览 Web iframe 的 allow-scripts opaque sandbox/CSP 不能证明任意脚本无法自导航及外传；Native WebView 的现有 JS/navigation/channel 也不足以证明无外部请求、设备权限和导航，暂不启用任意脚本。 恢复条件：先证明无宿主 RPC、无集合/设备访问、无外部请求及安全导航的逐文档/面用户授权隔离 renderer，且真实 owner/路由/卡片/面切换与 ABA 不复用；验证真实版本与失败 envelope、3 项真实计数及真实 ETA/nextTime 来源，Native/Core、SQLite 与 Web 三浏览器的实际用例须证明未授权及已失效 owner/卡片/面/路由/ABA 不执行或返回数据、不发生任何集合写入或设备调用，原 raw12/媒体/历史不变。不得以静态占位符、假握手、估算值或预览导航代替原 API。
 - [ ] [A14-18](areas/A14.md) 卡片脚本 API · 评分前操作 · MISSING · 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能
 - [ ] [A14-19](areas/A14.md) 卡片脚本 API · 卡片和牌组数据 · MISSING · 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能
 - [ ] [A14-20](areas/A14.md) 卡片脚本 API · 语音合成 · MISSING · 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能

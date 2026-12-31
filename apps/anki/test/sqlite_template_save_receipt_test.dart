@@ -4,7 +4,9 @@
  */
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' as io;
+import 'dart:typed_data';
 
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/card_template_editor_screen.dart';
@@ -190,13 +192,14 @@ const _mediaBytes = [11, 32, 97, 255, 0];
 const _profileB = ProfileId('sqlite-receipt-other');
 
 final class _Fixture {
-  _Fixture() : directory = io.Directory.systemTemp.createTempSync(
+  _Fixture({bool injectFlush = false}) : directory = io.Directory.systemTemp.createTempSync(
     'anki-sqlite-template-receipt-',
   ) {
     runtime = CollectionRuntime(
       locationForProfile: (profile) async => path(profile),
       createDriver: () async => CollectionSqliteDriver(
         openDatabase: (filename) => db = sqlite3.open(filename),
+        flush: injectFlush ? () { onFlush?.call(); } : null,
       ),
     );
     controller = CollectionCardBrowserController(runtime);
@@ -209,6 +212,7 @@ final class _Fixture {
   late Int64 typeId, noteId;
   late int cardId;
   late DateTime mediaMtime;
+  void Function()? onFlush;
   bool retainFixture = false;
   bool _closedConfirmed = false;
   bool _closeFailed = false;
@@ -234,14 +238,16 @@ final class _Fixture {
     );
   }
 
-  Future<void> seed() async {
+  Future<void> seed({String typeName = 'Basic'}) async {
     await open(a);
     final type = (await storage.getNotetypesByIds(
       await storage.getAllNotetypeIds(),
-    )).firstWhere((type) => type.name == 'Basic');
+    )).firstWhere((type) => type.name == typeName);
     typeId = type.id.value;
     final note = models.Note.newNote(type, randomU64: () => BigInt.one)
-      ..setField(0, 'Original front<img src="fixture.png">')
+      ..setField(0, type.isCloze
+          ? '{{c1::Original front}}<img src="fixture.png">'
+          : 'Original front<img src="fixture.png">')
       ..setField(1, 'Original back')
       ..prepareForUpdate(type, normalizeText: false);
     await storage.addNote(note);
@@ -931,10 +937,16 @@ void main() {
           blockerFailure = (error, stack);
           blockerDone = true;
         });
-        await entered.future.timeout(const Duration(seconds: 5));
         return true;
       });
       expect(admitted, isTrue);
+      await fixture.until('real held owner lease admitted', () =>
+          entered.isCompleted || blockerDone);
+      if (blockerFailure case final failure?) {
+        Error.throwWithStackTrace(failure.$1, failure.$2);
+      }
+      expect(entered.isCompleted, isTrue);
+      expect(blockerDone, isFalse);
       await fixture.tap('single actual Save before cover', save);
       await fixture.until('actual original Save response or queued spinner', () =>
           spinner.evaluate().length == 1 ||
@@ -1026,6 +1038,481 @@ void main() {
         if (primary == null) Error.throwWithStackTrace(error, stack);
         debugPrint('Route cleanup retained primary: ${error.runtimeType}');
       }
+    }
+  });
+
+  test('ordinary SQLite no-op keeps exact raw rows and a real redo entry', () async {
+    final f = _Fixture();
+    (Object, StackTrace)? primary;
+    try {
+      await f.seed();
+      final baseline = f.raw();
+      final initialHistory = f.history();
+      final initial = await f.load();
+      await f.save(initial);
+      expect(f.raw(), baseline);
+      expect(f.history(), initialHistory);
+      final wanted = _format(initial, 'real edit before no-op redo');
+      await f.save(wanted);
+      final changed = f.raw();
+      expect(changed, isNot(baseline));
+      await f.storage.undoLastCollectionOperation();
+      expect(f.raw(), baseline);
+      expect(f.storage.canRedoCollectionOperation, isTrue);
+      final undoneHistory = f.history();
+      final actual = await f.load();
+      await f.save(actual);
+      expect(f.raw(), baseline);
+      expect(f.history(), undoneHistory);
+      expect(f.storage.canRedoCollectionOperation, isTrue);
+      await f.storage.redoLastCollectionOperation();
+      expect(f.raw(), changed);
+      f.expectMedia(f.a);
+      await f.runtime.flushPendingWrites();
+      await f.closeConfirmed();
+      expect(_cold(f.path(f.a)), changed);
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      await f.dispose(primary: primary);
+    }
+  });
+
+  test('ordinary direct API refuses unbound and foreign issuer drafts before writing', () async {
+    final f = _Fixture();
+    (Object, StackTrace)? primary;
+    try {
+      await f.seed();
+      final current = await f.load();
+      final unbound = CardTemplateEditorDocument(
+        notetypeId: current.notetypeId,
+        notetypeName: current.notetypeName,
+        styling: 'unbound replacement',
+        templates: current.templates,
+        fieldNames: current.fieldNames,
+        isCloze: current.isCloze,
+      );
+      final other = CollectionCardBrowserController(f.runtime);
+      final foreign = await other.loadNotetypeTemplates(f.typeId);
+      final before = f.raw();
+      final history = f.history();
+      await expectLater(Future<void>.sync(() => f.save(unbound)), throwsStateError);
+      await expectLater(
+        Future<void>.sync(() => f.save(_format(foreign, 'foreign issuer'))),
+        throwsStateError,
+      );
+      expect(f.raw(), before);
+      expect(f.history(), history);
+      f.expectMedia(f.a);
+      final own = _format(current, 'own authenticated document');
+      await f.save(own);
+      expect((await f.load()).templates.single.question, own.templates.single.question);
+      final committed = f.raw();
+      expect(committed, isNot(before));
+      expect(f.history().$1, history.$1 + 1);
+      await f.runtime.flushPendingWrites();
+      await f.closeConfirmed();
+      expect(_cold(f.path(f.a)), committed);
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      await f.dispose(primary: primary);
+    }
+  });
+
+  testWidgets('actual committed SQLite Save with lost flush response never replays and reload is explicit', (tester) async {
+    final f = _Fixture(injectFlush: true);
+    final fixture = _TemplateFixtureAsync(tester);
+    (Object, StackTrace)? primary;
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(600, 820));
+    const firstDraft = '{{Front}}<p>physical commit with lost response</p>';
+    const freshDraft = '{{Front}}<p>fresh after explicit reload</p>';
+    final edit = find.byKey(const Key('card-template-editor-text'));
+    final save = find.byKey(const Key('card-template-save'));
+    final error = find.byKey(const Key('card-template-save-error'));
+    final saved = find.byKey(const Key('card-template-saved-message'));
+    final reload = find.byKey(const Key('card-template-editor-reload'));
+    String templateBytes() => f.db.select(
+      'SELECT hex(config) FROM main.templates WHERE ntid=? AND ord=0',
+      [f.typeId.toInt()],
+    ).single.columnAt(0) as String;
+    var actualLostResponses = 0;
+    String? actualCommittedBytes;
+    Future<void> typeAndSave(String text) async {
+      await fixture.until('actual ordinary text field ready', () =>
+          edit.evaluate().length == 1);
+      await tester.ensureVisible(edit);
+      await tester.enterText(edit, text);
+      await tester.pump();
+      await fixture.until('actual ordinary Save enabled', () =>
+          save.evaluate().length == 1 &&
+          tester.widget<TextButton>(save).onPressed != null);
+      await fixture.tap('single actual ordinary Save', save);
+    }
+    try {
+      await fixture.action('seed physical fixture with flush observer', f.seed);
+      final old = await fixture.real('load a genuine independent old receipt', f.load);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: CardTemplateEditorScreen(port: f.controller, notetypeId: f.typeId),
+      ));
+      await fixture.until('actual ordinary editor loaded', () => edit.evaluate().length == 1);
+      final before = f.raw();
+      final history = f.history();
+      final baselineBytes = templateBytes();
+      // This is the real driver flush callback, invoked after the storage
+      // transaction. It refuses exactly once only after observing the actual
+      // new template BLOB and SQLite autocommit, not a simulated result.
+      f.onFlush = () {
+        final actual = templateBytes();
+        if (actual == baselineBytes || !f.db.autocommit ||
+            actualLostResponses != 0) {
+          return;
+        }
+        actualCommittedBytes = actual;
+        actualLostResponses++;
+        throw StateError('Injected loss of the committed driver flush response.');
+      };
+      await typeAndSave(firstDraft);
+      await fixture.until('actual uncertain save needs explicit reload', () =>
+          error.evaluate().length == 1 && reload.evaluate().length == 1);
+      expect(actualLostResponses, 1);
+      expect(actualCommittedBytes, templateBytes());
+      expect(actualCommittedBytes, isNot(baselineBytes));
+      expect(f.db.autocommit, isTrue);
+      expect(saved, findsNothing);
+      expect(tester.widget<Text>(error).data, contains('could not be confirmed'));
+      final types = await fixture.real('read actual committed type without refreshing editor',
+        () => f.storage.getNotetypesByIds([models.NotetypeId(f.typeId)]));
+      expect(types.single.templates.single.config.qFormat, firstDraft);
+      final committed = f.raw();
+      expect(committed, isNot(before));
+      for (final table in ['notes', 'cards', 'revlog', 'decks', 'fields', 'graves']) {
+        expect(committed[table], before[table], reason: table);
+      }
+      expect(f.history().$1, history.$1 + 1);
+      final committedHistory = f.history();
+      final replay = await fixture.real('actual obsolete receipt retry',
+          () => _observeOldSave(f, _format(old, 'must never replay')));
+      _expectOldSaveRejected(replay);
+      expect(f.raw(), committed);
+      expect(f.history(), committedHistory);
+      expect(actualLostResponses, 1);
+      f.expectMedia(f.a);
+
+      await fixture.tap('explicit read-only reload', reload);
+      await fixture.until('actual committed draft read back on reload', () =>
+          edit.evaluate().length == 1 &&
+          tester.widget<TextField>(edit).controller!.text == firstDraft);
+      expect(saved, findsNothing);
+      expect(f.raw(), committed);
+      expect(f.history(), committedHistory);
+      expect(actualLostResponses, 1);
+      await typeAndSave(freshDraft);
+      await fixture.until('actual new ordinary Save confirmed', () =>
+          saved.evaluate().length == 1);
+      expect(error, findsNothing);
+      final fresh = await fixture.real('read actual fresh saved document', f.load);
+      expect(fresh.templates.single.question, freshDraft);
+      final finalRaw = f.raw();
+      expect(finalRaw, isNot(committed));
+      expect(f.history().$1, committedHistory.$1 + 1);
+      expect(actualLostResponses, 1);
+      f.expectMedia(f.a);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await fixture.action('close actual committed source', f.closeConfirmed);
+      expect(_cold(f.path(f.a)), finalRaw);
+      f.expectMedia(f.a);
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      f.onFlush = null;
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+        if (!fixture.uncertain) {
+          await fixture.action('close disposable committed-response fixture',
+              () => f.dispose(primary: primary));
+        } else {
+          debugPrint('SQLite template receipt fixture retained: unresolved operation');
+        }
+      } on Object catch (error, stack) {
+        if (primary == null) Error.throwWithStackTrace(error, stack);
+        debugPrint('Commit response cleanup retained primary: ${error.runtimeType}');
+      }
+    }
+  });
+
+  for (final table in ['notetypes', 'templates']) {
+    test('noncanonical $table config is readable but cannot be silently rewritten', () async {
+      final f = _Fixture();
+      (Object, StackTrace)? primary;
+      try {
+        await f.seed();
+        final original = await f.load();
+        final isType = table == 'notetypes';
+        final where = isType ? 'id=?' : 'ntid=? AND ord=0';
+        final args = [f.typeId.toInt()];
+        final originalBytes = f.db.select(
+          'SELECT config FROM main.$table WHERE $where', args,
+        ).single.columnAt(0) as List<int>;
+        final value = utf8.encode(isType
+            ? original.styling : original.templates.single.question);
+        // Pinned generated protobuf fields: Notetype.Config.css is field 3;
+        // Template.Config.qFormat is field 1. Append an identical scalar to
+        // the actual BLOB, not a fabricated typed response. Its protobuf value
+        // remains the same but serializing it would discard the duplicate.
+        final key = isType ? 0x1a : 0x0a;
+        final length = <int>[];
+        var remaining = value.length;
+        while (remaining >= 0x80) {
+          length.add((remaining & 0x7f) | 0x80);
+          remaining >>= 7;
+        }
+        length.add(remaining);
+        final noncanonical = Uint8List.fromList([
+          ...originalBytes, key, ...length, ...value,
+        ]);
+        f.db.execute('UPDATE main.$table SET config=? WHERE $where',
+            [noncanonical, ...args]);
+        final loaded = await f.load();
+        expect(loaded.hasSameValues(original), isTrue);
+        expect(f.db.select('SELECT config FROM main.$table WHERE $where', args)
+            .single.columnAt(0), noncanonical);
+        final before = f.raw();
+        final history = f.history();
+        await f.save(loaded);
+        expect(f.raw(), before);
+        expect(f.history(), history);
+        await expectLater(
+          Future<void>.sync(() => f.save(_format(loaded, 'must not canonicalize'))),
+          throwsStateError,
+        );
+        expect(f.raw(), before);
+        expect(f.history(), history);
+        expect(f.db.select('SELECT config FROM main.$table WHERE $where', args)
+            .single.columnAt(0), noncanonical);
+        f.expectMedia(f.a);
+        await f.runtime.flushPendingWrites();
+        await f.closeConfirmed();
+        expect(_cold(f.path(f.a)), before);
+      } on Object catch (error, stack) {
+        primary = (error, stack);
+        rethrow;
+      } finally {
+        await f.dispose(primary: primary);
+      }
+    });
+  }
+
+  test('real SQLite trigger collateral field change rolls back before commit', () async {
+    final f = _Fixture();
+    (Object, StackTrace)? primary;
+    try {
+      await f.seed();
+      var triggerCalls = 0;
+      f.db.createFunction(
+        functionName: 'receipt_test_probe',
+        argumentCount: const AllowedArgumentCount(0),
+        deterministic: false,
+        directOnly: false,
+        function: (_) {
+          triggerCalls++;
+          return 0;
+        },
+      );
+      f.db.execute(
+        "CREATE TRIGGER receipt_collateral AFTER UPDATE OF config ON templates "
+        "WHEN NEW.ntid=${f.typeId} "
+        "BEGIN UPDATE fields SET name='Collateral field' "
+        "WHERE ntid=NEW.ntid AND ord=0; SELECT receipt_test_probe(); END",
+      );
+      final original = await f.load();
+      final triggerSql = f.db.select(
+        "SELECT sql FROM main.sqlite_schema WHERE name='receipt_collateral'",
+      ).single.columnAt(0);
+      final before = f.raw();
+      final history = f.history();
+      await expectLater(
+        Future<void>.sync(() => f.save(_format(original, 'trigger collateral'))),
+        throwsA(isA<CardTemplateSqliteSaveUnconfirmed>()),
+      );
+      // This is an actual executed SQLite trigger (one callback), not a fake
+      // change of the returned model. The expected raw after-image detects the
+      // actual changed field row inside the original write transaction.
+      expect(triggerCalls, 1);
+      expect(f.db.autocommit, isTrue);
+      expect(f.raw(), before);
+      expect(f.history(), history);
+      expect(f.db.select(
+        "SELECT sql FROM main.sqlite_schema WHERE name='receipt_collateral'",
+      ).single.columnAt(0), triggerSql);
+      final current = await f.load();
+      expect(current.fieldNames, original.fieldNames);
+      expect(current.templates, original.templates);
+      expect(current.styling, original.styling);
+      expect(f.raw(), before);
+      f.expectMedia(f.a);
+      await f.runtime.flushPendingWrites();
+      await f.closeConfirmed();
+      expect(_cold(f.path(f.a)), before);
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      await f.dispose(primary: primary);
+    }
+  });
+
+  test('failed actual read-lock release preserves primary and expires owner capability', () async {
+    final f = _Fixture();
+    (Object, StackTrace)? primary;
+    try {
+      await f.seed();
+      final old = await f.load();
+      final owner = f.storage;
+      final before = f.raw();
+      final history = f.history();
+      final rejected = StateError('Actual source owner refused after lock admission.');
+      Object? actualFailure;
+      StackTrace? failureStack;
+      var entered = 0;
+      try {
+        await owner.captureTemplateEditorSource(f.typeId, verifyOwner: () {
+          if (!f.db.autocommit) {
+            entered++;
+            // A real rollback of our disposable connection consumes the
+            // actual read transaction. The source reader's finally rollback
+            // must then fail and must not mask the primary owner rejection.
+            f.db.execute('ROLLBACK');
+            throw rejected;
+          }
+        });
+      } on Object catch (error, stack) {
+        actualFailure = error;
+        failureStack = stack;
+      }
+      expect(entered, 1);
+      expect(actualFailure, isA<SqliteTemplateSourceUnconfirmed>());
+      final unconfirmed = actualFailure as SqliteTemplateSourceUnconfirmed;
+      expect(unconfirmed.primary, same(rejected));
+      expect(unconfirmed.release, isA<SqliteException>());
+      expect(failureStack, isNotNull);
+      expect(unconfirmed.releaseStack, isNotNull);
+      expect(owner.templateEditorSourceUsable, isFalse);
+      expect(f.db.autocommit, isTrue);
+      expect(old.sqliteSave!.isCurrent, isFalse);
+      await expectLater(
+        Future<void>.sync(() => f.save(_format(old, 'unconfirmed old source'))),
+        throwsA(isA<CardTemplateSqliteSaveUnconfirmed>()),
+      );
+      expect(f.raw(), before);
+      expect(f.history(), history);
+      f.expectMedia(f.a);
+      await f.runtime.flushPendingWrites();
+      await f.closeConfirmed();
+      expect(_cold(f.path(f.a)), before);
+      await f.open(f.a);
+      expect(f.storage, isNot(same(owner)));
+      expect(f.storage.templateEditorSourceUsable, isTrue);
+      final current = await f.load();
+      final wanted = _format(current, 'new physical owner after close');
+      await f.save(wanted);
+      expect((await f.load()).templates.single.question, wanted.templates.single.question);
+      final committed = f.raw();
+      expect(committed, isNot(before));
+      await f.runtime.flushPendingWrites();
+      await f.closeConfirmed();
+      expect(_cold(f.path(f.a)), committed);
+      f.expectMedia(f.a);
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      await f.dispose(primary: primary);
+    }
+  });
+
+  test('real local Cloze format route and stock restore keep original note and card history', () async {
+    final f = _Fixture();
+    (Object, StackTrace)? primary;
+    try {
+      await f.seed(typeName: 'Cloze');
+      final original = await f.load();
+      final baseline = f.raw();
+      expect(original.isCloze, isTrue);
+      expect(original.clozeFormat, isNotNull);
+      expect(original.sqliteSave?.isCurrent, isTrue);
+      const custom = '{{cloze:Text}}<p>local Cloze custom format</p>';
+      final edited = original.copyWith(
+        styling: '${original.styling}\n.cloze { color: blue; }',
+        templates: [original.templates.single.copyWith(question: custom)],
+      );
+      final saved = await original.clozeFormat!.saveFormats(edited, () {});
+      expect(saved.clozeFormat?.isCurrent, isTrue);
+      expect(saved.sqliteSave?.isCurrent, isTrue);
+      expect(saved.templates.single.question, custom);
+      final afterFormat = f.raw();
+      for (final table in ['notes', 'cards', 'revlog', 'fields', 'graves']) {
+        expect(afterFormat[table], baseline[table], reason: table);
+      }
+      await f.controller.restoreNotetypeToStock(f.typeId);
+      final restored = await f.load();
+      expect(restored.isCloze, isTrue);
+      expect(restored.clozeFormat?.isCurrent, isTrue);
+      expect(restored.sqliteSave?.isCurrent, isTrue);
+      expect(restored.styling, original.styling);
+      expect(restored.templates, original.templates);
+      for (final table in ['notes', 'cards', 'revlog', 'fields', 'graves']) {
+        expect(f.raw()[table], baseline[table], reason: table);
+      }
+      f.expectMedia(f.a);
+      final committed = f.raw();
+      await f.runtime.flushPendingWrites();
+      await f.closeConfirmed();
+      expect(_cold(f.path(f.a)), committed);
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      await f.dispose(primary: primary);
+    }
+  });
+
+  test('real local Sort readback carries a fresh ordinary template receipt', () async {
+    final f = _Fixture();
+    (Object, StackTrace)? primary;
+    try {
+      await f.seed();
+      final original = await f.load();
+      expect(original.sortField?.currentOrdinal, 0);
+      final sorted = await original.sortField!.changeSortField(1, () {});
+      expect(sorted.sortField?.currentOrdinal, 1);
+      expect(sorted.sqliteSave?.isCurrent, isTrue);
+      final afterSort = f.raw();
+      final wanted = _format(sorted, 'actual ordinary format after Sort');
+      await f.save(wanted);
+      final current = await f.load();
+      expect(current.sortField?.currentOrdinal, 1);
+      expect(current.templates.single.question, wanted.templates.single.question);
+      final saved = f.raw();
+      for (final table in ['notes', 'cards', 'revlog', 'fields', 'graves']) {
+        expect(saved[table], afterSort[table], reason: table);
+      }
+      f.expectMedia(f.a);
+      await f.runtime.flushPendingWrites();
+      await f.closeConfirmed();
+      expect(_cold(f.path(f.a)), saved);
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      await f.dispose(primary: primary);
     }
   });
 }

@@ -143,6 +143,26 @@ final class CardTemplateCoreSaveUnconfirmed implements Exception {
       'confirmed. Reload the card templates before retrying. $cause';
 }
 
+/// Immutable source receipt for ordinary SQLite template editor saves.
+/// The returned document belongs to the exact same collection owner.
+abstract interface class CardTemplateSqliteSavePort {
+  bool get isCurrent;
+  Future<CardTemplateEditorDocument> save(
+    CardTemplateEditorDocument edited,
+    VoidCallback verifyRoute,
+  );
+  Future<CardTemplateEditorDocument> restoreStock(VoidCallback verifyRoute);
+}
+
+final class CardTemplateSqliteSaveUnconfirmed implements Exception {
+  const CardTemplateSqliteSaveUnconfirmed(this.cause);
+  final Object cause;
+  @override
+  String toString() =>
+      'The template operation could not be confirmed. '
+      'Reload the card templates before retrying. $cause';
+}
+
 /// Owner-bound, format-only capability for local non-IO Cloze types.
 /// A save returns the exact same-owner readback, never a fresh route lookup.
 abstract interface class CardTemplateClozeFormatPort {
@@ -176,6 +196,7 @@ final class CardTemplateEditorDocument {
     List<String> fieldNames = const [],
     this.sortField,
     this.coreSave,
+    this.sqliteSave,
     this.canInsertClozeFields = false,
     this.clozeFormat,
     this.canManageTemplates = true,
@@ -191,6 +212,7 @@ final class CardTemplateEditorDocument {
   final List<String> fieldNames;
   final CardTemplateSortFieldPort? sortField;
   final CardTemplateCoreSavePort? coreSave;
+  final CardTemplateSqliteSavePort? sqliteSave;
   final bool canInsertClozeFields;
   final CardTemplateClozeFormatPort? clozeFormat;
   final bool canManageTemplates;
@@ -214,6 +236,7 @@ final class CardTemplateEditorDocument {
     fieldNames: fieldNames ?? this.fieldNames,
     sortField: sortField,
     coreSave: coreSave,
+    sqliteSave: sqliteSave,
     canInsertClozeFields: canInsertClozeFields,
     clozeFormat: clozeFormat,
   );
@@ -393,6 +416,8 @@ final class _CardTemplateEditorScreenState
   bool _loading = true;
   bool _saving = false;
   Object? _coreSaveOperation;
+  Object? _sqliteSaveOperation;
+  _CoreSortRouteWitness? _sqliteSaveWitness;
   Object? _coreSortOperation;
   _CoreSortRouteWitness? _coreSortWitness;
   bool _coreSortCancelled = false;
@@ -443,6 +468,12 @@ final class _CardTemplateEditorScreenState
   @override
   void didChangeDependencies(){
     super.didChangeDependencies();
+    final sqliteWitness = _sqliteSaveWitness;
+    if (sqliteWitness != null) {
+      sqliteWitness.dependencyChanged(
+        ModalRoute.of(context), ModalRoute.isCurrentOf(context),
+      );
+    }
     final witness=_coreSortWitness;
     if(witness!=null){
       witness.dependencyChanged(ModalRoute.of(context),ModalRoute.isCurrentOf(context));
@@ -451,6 +482,8 @@ final class _CardTemplateEditorScreenState
 
   @override
   void dispose() {
+    _sqliteSaveWitness?.dispose();
+    _sqliteSaveWitness = null;
     _coreSortWitness?.dispose();
     _coreSortWitness=null;
     _focus.dispose();
@@ -459,6 +492,9 @@ final class _CardTemplateEditorScreenState
   }
 
   Future<void> _load() async {
+    _sqliteSaveOperation = null;
+    _sqliteSaveWitness?.dispose();
+    _sqliteSaveWitness = null;
     _coreSaveOperation = null;
     _coreSortOperation = null;
     _coreSortWitness?.dispose();
@@ -787,6 +823,10 @@ final class _CardTemplateEditorScreenState
       await _saveCore(draft, core);
       return;
     }
+    if (draft.clozeFormat == null && draft.sqliteSave != null) {
+      await _saveSqlite(draft, draft.sqliteSave!);
+      return;
+    }
     if (!_clozeOwnerCurrent(draft)) {
       setState(
         () => _error = 'The collection changed. Reopen the template editor.',
@@ -909,6 +949,163 @@ final class _CardTemplateEditorScreenState
                   'Reload the card templates before making more changes.\n$error'
             : error.toString();
       });
+    }
+  }
+
+  Future<void> _saveSqlite(
+    CardTemplateEditorDocument edited,
+    CardTemplateSqliteSavePort access,
+  ) async {
+    final original = _original!;
+    final port = _activePort;
+    final id = _activeNotetypeId;
+    final generation = _loadGeneration;
+    final route = ModalRoute.of(context);
+    final operation = Object();
+    _CoreSortRouteWitness? witness;
+    bool sameOperation() =>
+        mounted &&
+        identical(_sqliteSaveOperation, operation) &&
+        generation == _loadGeneration &&
+        identical(port, _activePort) &&
+        _activeNotetypeId == id &&
+        identical(original, _original) &&
+        identical(edited, _edited);
+    bool sameVisibleTarget() =>
+        sameOperation() &&
+        identical(port, widget.port) &&
+        widget.notetypeId == id &&
+        edited.notetypeId == id &&
+        !_targetChangePending &&
+        identical(route, ModalRoute.of(context)) &&
+        route?.isCurrent == true;
+    bool routeCurrent() =>
+        sameVisibleTarget() && (witness?.current ?? true);
+    void verifyRoute() {
+      if (!routeCurrent() || !_saving || !access.isCurrent) {
+        throw StateError('The template editor collection changed.');
+      }
+    }
+
+    _sqliteSaveOperation = operation;
+    setState(() {
+      _saving = true;
+      _error = null;
+      _savedMessage = null;
+    });
+    try {
+      verifyRoute();
+      final retained = edited.templates.map((t) => t.sourceOrdinal).toSet();
+      final removed = original.templates
+          .where((t) =>
+              t.sourceOrdinal != null && !retained.contains(t.sourceOrdinal))
+          .map((t) => t.name)
+          .toList();
+      if (removed.isNotEmpty) {
+        final strings = AppLocalizations.of(context)!;
+        final dialog = DialogRoute<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            scrollable: true,
+            title: Text(strings.mappingCards),
+            content: Text([...removed, '', strings.mappingLoss].join('\n')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(strings.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(strings.save),
+              ),
+            ],
+          ),
+        );
+        final confirmed = await Navigator.of(context).push(dialog);
+        await dialog.completed;
+        if (confirmed != true || !sameOperation()) return;
+      }
+      if (!mounted) return;
+      verifyRoute();
+      final confirmedRoute = ModalRoute.of(context);
+      if (confirmedRoute == null ||
+          !identical(confirmedRoute, route) ||
+          ModalRoute.isCurrentOf(context) != true) {
+        throw StateError('The template editor route changed.');
+      }
+      // A real cover after confirmation consumes this operation permanently.
+      // The confirmation dialog's own completed exit is not such a cover.
+      final routeWitness = _CoreSortRouteWitness(confirmedRoute);
+      witness = routeWitness;
+      _sqliteSaveWitness = routeWitness;
+      verifyRoute();
+      final refreshed = await access.save(edited, verifyRoute);
+      if (!routeCurrent()) {
+        if (sameOperation()) {
+          setState(() {
+            _saveReadbackFailed = true;
+            _error = 'The template editor changed. Reload before saving again.';
+          });
+        }
+        return;
+      }
+      if (refreshed.notetypeId != id ||
+          refreshed.sqliteSave?.isCurrent != true ||
+          refreshed.templates.length != edited.templates.length ||
+          refreshed.templates.indexed.any((entry) =>
+              entry.$2.sourceOrdinal != entry.$1 ||
+              entry.$2.name.trim() != edited.templates[entry.$1].name.trim())) {
+        throw const CardTemplateSqliteSaveUnconfirmed(
+          'The saved card template list did not match the draft.',
+        );
+      }
+      setState(() {
+        _original = refreshed;
+        _edited = refreshed;
+        _syncText(preserveUnchanged: true);
+        _saving = false;
+        _savedMessage = AppLocalizations.of(context)!.cardTemplateSaved;
+      });
+    } on Object catch (error) {
+      if (!sameOperation()) return;
+      final uncertain = error is CardTemplateSqliteSaveUnconfirmed;
+      // A known pre-write refusal keeps the actual dirty draft visible. A
+      // covered route cannot reauthorize its old operation on return.
+      if (sameVisibleTarget()) {
+        setState(() {
+          _saveReadbackFailed = uncertain;
+          _error = error.toString();
+        });
+      } else if (uncertain) {
+        setState(() {
+          _saveReadbackFailed = true;
+          if (identical(port, widget.port) && widget.notetypeId == id) {
+            _error = error.toString();
+          }
+        });
+      } else {
+        // If the same route is still mounted but covered, only record the
+        // refusal for that draft. Never replace a newly requested target.
+        if (identical(port, widget.port) && widget.notetypeId == id) {
+          setState(() => _error = error.toString());
+        }
+      }
+    } finally {
+      witness?.dispose();
+      if (identical(_sqliteSaveWitness, witness)) {
+        _sqliteSaveWitness = null;
+      }
+      if (mounted && identical(_sqliteSaveOperation, operation)) {
+        _sqliteSaveOperation = null;
+        if (_saving) setState(() => _saving = false);
+        if (_targetChangePending && _saveReadbackFailed &&
+            (!identical(port, widget.port) || widget.notetypeId != id)) {
+          _activePort = widget.port;
+          _activeNotetypeId = widget.notetypeId;
+          _targetChangePending = false;
+          await _load();
+        }
+      }
     }
   }
 
@@ -1232,7 +1429,8 @@ final class _CardTemplateEditorScreenState
   VoidCallback? _retryLoadForVisibleTarget() {
     final document = _edited;
     final core = document?.coreSave;
-    if (core != null) {
+    if (core != null ||
+        (document?.sqliteSave != null && document?.clozeFormat == null)) {
       final port = widget.port;
       final id = widget.notetypeId;
       final generation = _loadGeneration;
@@ -1745,8 +1943,138 @@ final class _CardTemplateEditorScreenState
     }
   }
 
+  Future<void> _restoreSqliteStock(
+    AppLocalizations strings,
+    CardTemplateSqliteSavePort access,
+  ) async {
+    final original = _original!;
+    final edited = _edited!;
+    final port = _activePort;
+    final id = _activeNotetypeId;
+    final generation = _loadGeneration;
+    final route = ModalRoute.of(context);
+    final operation = Object();
+    _CoreSortRouteWitness? witness;
+    bool sameOperation() =>
+        mounted &&
+        identical(_sqliteSaveOperation, operation) &&
+        generation == _loadGeneration &&
+        identical(port, _activePort) &&
+        _activeNotetypeId == id &&
+        identical(original, _original) &&
+        identical(edited, _edited);
+    bool sameVisibleTarget() =>
+        sameOperation() &&
+        identical(port, widget.port) &&
+        widget.notetypeId == id &&
+        !_targetChangePending &&
+        identical(route, ModalRoute.of(context)) &&
+        route?.isCurrent == true;
+    bool routeCurrent() =>
+        sameVisibleTarget() && (witness?.current ?? true);
+    void verifyRoute() {
+      if (!routeCurrent() || !_saving || !access.isCurrent) {
+        throw StateError('The template editor collection changed.');
+      }
+    }
+
+    _sqliteSaveOperation = operation;
+    setState(() {
+      _saving = true;
+      _error = null;
+      _savedMessage = null;
+    });
+    try {
+      verifyRoute();
+      if (_dirty) {
+        final dialog = DialogRoute<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(strings.cardTemplateDiscardTitle),
+            content: Text(strings.cardTemplateRestoreStockConfirm),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(
+                  MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+                ),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(strings.discardChanges),
+              ),
+            ],
+          ),
+        );
+        final confirmed = await Navigator.of(context).push(dialog);
+        await dialog.completed;
+        if (confirmed != true || !sameOperation()) return;
+      }
+      if (!mounted) return;
+      verifyRoute();
+      final confirmedRoute = ModalRoute.of(context);
+      if (confirmedRoute == null ||
+          !identical(confirmedRoute, route) ||
+          ModalRoute.isCurrentOf(context) != true) {
+        throw StateError('The template editor route changed.');
+      }
+      final routeWitness = _CoreSortRouteWitness(confirmedRoute);
+      witness = routeWitness;
+      _sqliteSaveWitness = routeWitness;
+      verifyRoute();
+      widget.onRestoreAttempted?.call(id);
+      verifyRoute();
+      final refreshed = await access.restoreStock(verifyRoute);
+      if (!routeCurrent() ||
+          refreshed.notetypeId != id ||
+          refreshed.sqliteSave?.isCurrent != true) {
+        throw const CardTemplateSqliteSaveUnconfirmed('Stock restore readback changed.');
+      }
+      setState(() {
+        _original = refreshed;
+        _edited = refreshed;
+        _templateIndex = 0;
+        _view = CardTemplateEditorEditTab.FRONT;
+        _syncText();
+        _saving = false;
+      });
+    } on Object catch (error) {
+      if (!sameOperation()) return;
+      final uncertain = error is CardTemplateSqliteSaveUnconfirmed;
+      if (identical(port, widget.port) && widget.notetypeId == id) {
+        setState(() {
+          _saveReadbackFailed = uncertain;
+          _error = error.toString();
+        });
+      } else if (uncertain) {
+        setState(() => _saveReadbackFailed = true);
+      }
+    } finally {
+      witness?.dispose();
+      if (identical(_sqliteSaveWitness, witness)) {
+        _sqliteSaveWitness = null;
+      }
+      if (mounted && identical(_sqliteSaveOperation, operation)) {
+        _sqliteSaveOperation = null;
+        if (_saving) setState(() => _saving = false);
+        if (_targetChangePending && _saveReadbackFailed &&
+            (!identical(port, widget.port) || widget.notetypeId != id)) {
+          _activePort = widget.port;
+          _activeNotetypeId = widget.notetypeId;
+          _targetChangePending = false;
+          await _load();
+        }
+      }
+    }
+  }
+
   Future<void> _restoreStock(AppLocalizations strings) async {
     if (_saving) return;
+    final sqlite = _edited?.sqliteSave;
+    if (sqlite != null) {
+      await _restoreSqliteStock(strings, sqlite);
+      return;
+    }
     if (_dirty) {
       final discard = await showDialog<bool>(
         context: context,

@@ -87,7 +87,7 @@ final class CardTemplateEditorTemplate {
 }
 
 /// Optional collection-bound capability for a read-only sort-field snapshot
-/// and a separate checked mutation. Core-owned editors do not expose it.
+/// and a separate checked mutation. Only admitted Core types expose it.
 abstract interface class CardTemplateSortFieldPort {
   int get currentOrdinal;
   List<({int ordinal, String name})> get fields;
@@ -96,6 +96,32 @@ abstract interface class CardTemplateSortFieldPort {
     int ordinal,
     VoidCallback verifyRoute,
   );
+}
+
+abstract interface class CardTemplateCoreSortFieldPort
+    implements CardTemplateSortFieldPort {
+  Future<CardTemplateEditorDocument> changeSortFieldWithProgress(
+    int ordinal,
+    VoidCallback verifyRoute,
+    void Function(String stage, int done, int total) progress,
+    VoidCallback dispatching,
+  );
+}
+
+/// A known refusal before the single Core mutation was attempted.
+final class CardTemplateCoreSortRejected implements Exception {
+  const CardTemplateCoreSortRejected(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// The command may have committed. An explicit read-only reload is required.
+final class CardTemplateCoreSortUnconfirmed implements Exception {
+  const CardTemplateCoreSortUnconfirmed();
+  @override
+  String toString() =>
+      'The sort field update could not be confirmed. Reload before retrying.';
 }
 
 /// Immutable Core source receipt carried by the editor and its draft copies.
@@ -299,6 +325,65 @@ typedef _FieldInsertReceipt = ({
   _FieldInsertMenuRoute popup,
 });
 
+/// Evidence for just one already-confirmed Core sort. A route that stops
+/// being current cannot make the old confirmation current again on return.
+/// Listen to transition notifications as well as the inherited ModalRoute
+/// status (including routes that do not drive a secondary animation).
+final class _CoreSortRouteWitness {
+  _CoreSortRouteWitness(this.route)
+      : _animation=route.animation,
+        _secondary=route.secondaryAnimation {
+    _animation?.addStatusListener(_status);
+    _secondary?.addStatusListener(_status);
+    _secondary?.addListener(_observe);
+    _observe();
+  }
+  final ModalRoute<dynamic> route;
+  final Animation<double>? _animation;
+  final Animation<double>? _secondary;
+  bool _valid=true;
+  bool _disposed=false;
+
+  void _status(AnimationStatus _) => _observe();
+
+  void _observe() {
+    if(_disposed||!_valid){
+      return;
+    }
+    final animation=_animation;
+    final secondary=_secondary;
+    if(!route.isCurrent||
+        (animation!=null&&animation.status!=AnimationStatus.completed)||
+        (secondary!=null&&(secondary.status!=AnimationStatus.dismissed||
+            secondary.value!=0))){
+      _valid=false;
+    }
+  }
+
+  void dependencyChanged(ModalRoute<dynamic>? actual,bool? current) {
+    if(!identical(actual,route)||current!=true){
+      _valid=false;
+    }
+    _observe();
+  }
+
+  bool get current {
+    _observe();
+    return _valid&&!_disposed;
+  }
+
+  void dispose(){
+    if(_disposed){
+      return;
+    }
+    _disposed=true;
+    _valid=false;
+    _animation?.removeStatusListener(_status);
+    _secondary?.removeStatusListener(_status);
+    _secondary?.removeListener(_observe);
+  }
+}
+
 final class _CardTemplateEditorScreenState
     extends State<CardTemplateEditorScreen> {
   CardTemplateEditorDocument? _original;
@@ -308,6 +393,11 @@ final class _CardTemplateEditorScreenState
   bool _loading = true;
   bool _saving = false;
   Object? _coreSaveOperation;
+  Object? _coreSortOperation;
+  _CoreSortRouteWitness? _coreSortWitness;
+  bool _coreSortCancelled = false;
+  bool _coreSortDispatching = false;
+  ({String stage, int done, int total})? _coreSortProgress;
   bool _saveReadbackFailed = false;
   String? _error;
   String? _savedMessage;
@@ -351,7 +441,18 @@ final class _CardTemplateEditorScreenState
   }
 
   @override
+  void didChangeDependencies(){
+    super.didChangeDependencies();
+    final witness=_coreSortWitness;
+    if(witness!=null){
+      witness.dependencyChanged(ModalRoute.of(context),ModalRoute.isCurrentOf(context));
+    }
+  }
+
+  @override
   void dispose() {
+    _coreSortWitness?.dispose();
+    _coreSortWitness=null;
     _focus.dispose();
     _text.dispose();
     super.dispose();
@@ -359,6 +460,12 @@ final class _CardTemplateEditorScreenState
 
   Future<void> _load() async {
     _coreSaveOperation = null;
+    _coreSortOperation = null;
+    _coreSortWitness?.dispose();
+    _coreSortWitness=null;
+    _coreSortCancelled = false;
+    _coreSortDispatching = false;
+    _coreSortProgress = null;
     final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
@@ -1332,6 +1439,10 @@ final class _CardTemplateEditorScreenState
         !access.isCurrent) {
       return;
     }
+    if (access is CardTemplateCoreSortFieldPort) {
+      await _changeCoreSortField(strings, document, access);
+      return;
+    }
     bool routeCurrent() =>
         mounted &&
         generation == _loadGeneration &&
@@ -1428,6 +1539,209 @@ final class _CardTemplateEditorScreenState
         _error =
             'Sort field update could not be confirmed. Reload before retrying.\n$error';
       });
+    }
+  }
+
+  Future<void> _changeCoreSortField(
+    AppLocalizations strings,
+    CardTemplateEditorDocument document,
+    CardTemplateCoreSortFieldPort access,
+  ) async {
+    final edited = _edited;
+    final port = _activePort;
+    final id = _activeNotetypeId;
+    final generation = _loadGeneration;
+    final route = ModalRoute.of(context);
+    final operation = Object();
+    _CoreSortRouteWitness? witness;
+    bool sameOperation() =>
+        mounted &&
+        identical(_coreSortOperation, operation) &&
+        generation == _loadGeneration &&
+        identical(_activePort, port) &&
+        identical(_original, document) &&
+        identical(_edited, edited);
+    bool routeCurrent() =>
+        sameOperation() &&
+        identical(widget.port, port) &&
+        _activeNotetypeId == id &&
+        widget.notetypeId == id &&
+        !_targetChangePending &&
+        !_dirty &&
+        identical(route, ModalRoute.of(context)) &&
+        route?.isCurrent == true &&
+        (witness?.current ?? true);
+    void verifyRoute() {
+      if (!routeCurrent() || !access.isCurrent ||
+          (_coreSortCancelled && !_coreSortDispatching)) {
+        throw const CardTemplateCoreSortRejected(
+          'The sort field check was cancelled or the editor changed.',
+        );
+      }
+    }
+
+    _coreSortOperation = operation;
+    setState(() {
+      _saving = true;
+      _coreSortCancelled = false;
+      _coreSortDispatching = false;
+      _coreSortProgress = null;
+      _error = null;
+      _savedMessage = null;
+    });
+    try {
+      verifyRoute();
+      var selected = access.currentOrdinal;
+      final dialog = DialogRoute<int>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, update) => AlertDialog(
+            scrollable: true,
+            title: const Text('Sort field'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'All notes of this type will have their Browser sort values '
+                  'recalculated. This may require a full sync. Note contents '
+                  'will not be changed. No sync will be started here.',
+                ),
+                DropdownButtonFormField<int>(
+                  key: const Key('card-template-sort-field-ordinal'),
+                  isExpanded: true,
+                  initialValue: selected,
+                  items: [
+                    for (final field in access.fields)
+                      DropdownMenuItem(
+                        value: field.ordinal,
+                        child: Text('${field.ordinal + 1}. ${field.name}'),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) update(() => selected = value);
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(strings.cancel),
+              ),
+              FilledButton(
+                key: const Key('card-template-sort-field-apply'),
+                onPressed: () => Navigator.pop(dialogContext, selected),
+                child: const Text('Apply'),
+              ),
+            ],
+          ),
+        ),
+      );
+      final ordinal = await Navigator.of(context).push(dialog);
+      // Wait until the actual confirmation route has finished its exit.
+      await dialog.completed;
+      if (ordinal == null || !sameOperation()) {
+        return;
+      }
+      verifyRoute();
+      if (!mounted) {
+        return;
+      }
+      final confirmedRoute=ModalRoute.of(context);
+      if(confirmedRoute==null||!identical(confirmedRoute,route)||
+          ModalRoute.isCurrentOf(context)!=true){
+        return;
+      }
+      // Only now: the confirmation route's completed exit was not itself
+      // an invalidation. Every subsequent cover is permanent for this op.
+      final routeWitness=_CoreSortRouteWitness(confirmedRoute);
+      witness=routeWitness;
+      _coreSortWitness=routeWitness;
+      verifyRoute();
+      setState(() {
+        _coreSortProgress = (stage: 'Checking collection', done: 0, total: 0);
+      });
+      final refreshed = await access.changeSortFieldWithProgress(
+        ordinal,
+        verifyRoute,
+        (stage, done, total) {
+          verifyRoute();
+          if (_coreSortProgress?.stage != stage || done == total || done % 32 == 0) {
+            setState(() {
+              _coreSortProgress = (stage: stage, done: done, total: total);
+            });
+          }
+        },
+        () {
+          verifyRoute();
+          setState(() {
+            _coreSortDispatching = true;
+            _coreSortProgress = (stage: 'Applying sort field', done: 0, total: 0);
+          });
+        },
+      );
+      // The previous receipt has been consumed after a confirmed mutation.
+      if (!routeCurrent()) {
+        if (sameOperation()) {
+          setState(() {
+            _saveReadbackFailed = true;
+            _error = const CardTemplateCoreSortUnconfirmed().toString();
+          });
+        }
+        return;
+      }
+      final returned = refreshed.sortField;
+      if (refreshed.notetypeId != id ||
+          returned is! CardTemplateCoreSortFieldPort ||
+          !returned.isCurrent ||
+          returned.currentOrdinal != ordinal ||
+          refreshed.coreSave?.isCurrent != true) {
+        throw const CardTemplateCoreSortUnconfirmed();
+      }
+      setState(() {
+        _original = refreshed;
+        _edited = refreshed;
+        _syncText(preserveUnchanged: true);
+        if (ordinal != access.currentOrdinal) {
+          _savedMessage = 'Sort field saved';
+        }
+      });
+    } on Object catch (error) {
+      if (!sameOperation()) {
+        return;
+      }
+      final uncertain = error is CardTemplateCoreSortUnconfirmed;
+      if (routeCurrent()) {
+        setState(() {
+          _saveReadbackFailed = uncertain || !access.isCurrent;
+          if (_coreSortCancelled && !uncertain) {
+            _error = null;
+          } else {
+            _error = error.toString();
+          }
+        });
+      } else if (uncertain) {
+        // The same editor may become visible again. It needs a reload, but
+        // never receive a success or replace a newly requested target.
+        setState(() {
+          _saveReadbackFailed = true;
+          _error = const CardTemplateCoreSortUnconfirmed().toString();
+        });
+      }
+    } finally {
+      witness?.dispose();
+      if(identical(_coreSortWitness,witness)){
+        _coreSortWitness=null;
+      }
+      if (mounted && identical(_coreSortOperation, operation)) {
+        _coreSortOperation = null;
+        setState(() {
+          _saving = false;
+          _coreSortCancelled = false;
+          _coreSortDispatching = false;
+          _coreSortProgress = null;
+        });
+      }
     }
   }
 
@@ -1606,6 +1920,39 @@ final class _CardTemplateEditorScreenState
                     ),
                   ),
                   const SizedBox(height: 16),
+                ],
+                if (_coreSortProgress case final progress?) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            progress.total > 0
+                                ? '${progress.stage}: ${progress.done}/${progress.total}'
+                                : progress.stage,
+                            key: const Key('card-template-core-sort-progress'),
+                          ),
+                          LinearProgressIndicator(
+                            value: progress.total > 0
+                                ? progress.done / progress.total
+                                : null,
+                          ),
+                          if (!_coreSortDispatching)
+                            TextButton(
+                              key: const Key('card-template-core-sort-cancel'),
+                              onPressed: _coreSortCancelled
+                                  ? null
+                                  : () => setState(() => _coreSortCancelled = true),
+                              child: Text(strings.cancel),
+                            )
+                          else
+                            const Text('Applying and checking the result; cannot cancel.'),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
                 if (document.canRestoreStock)
                   Align(

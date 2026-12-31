@@ -82,6 +82,22 @@ void main() {
   testWidgets('Production Core sort UI warns, cancels, guards ABA and reloads lost result', _sortProductWidget);
   test('Production Core sort port changes Basic/Cloze and preserves exact unrelated REAL values', _sortProductSuccess);
   test('Production Core sort cancels, excludes runtime/external writer and never replays a lost response', _sortProductLease);
+  test('Pinned stock Core REAL redo precision limitation (not product acceptance)',
+      _sortStockRealRedoCharacterization);
+  for (final value in _sortUnsafeRealValues) {
+    for (final old in [true, false]) {
+      test('Production Core sort refuses ${old ? 'old' : 'new'} REAL: ${value.label}',
+          () => _sortProductRealRejected(value.value, old: old));
+    }
+  }
+  for (final fault in ['version', 'source-id', 'builtin']) {
+    test('Production Core sort refuses unknown undo engine: $fault',
+        () => _sortProductUnknownEngine(fault));
+  }
+  for (final old in [true, false]) {
+    testWidgets('Production Core sort explains ${old ? 'old' : 'new'} REAL refusal before dispatch',
+        (tester) => _sortProductRealRejectedWidget(tester, old: old));
+  }
   for (final kind in [
     ..._sortMalformedKinds, 'orphan', 'mtime-overflow', 'usn-overflow',
     'unicode-maybe', 'del', 'size-over', 'future-col-mod', 'future-col-scm',
@@ -2935,6 +2951,8 @@ final class _FailAfterCoreOperationTransport implements CoreBackendTransport {
   int answerCalls = 0;
   int notetypeUpdateCalls = 0;
   bool loseNextNotetypeUpdateResponse = false;
+  String? sortUndoEngineFault;
+  int sortUndoEngineFaultHits = 0;
   Completer<void>? notetypeGetEntered;
   Completer<void>? notetypeGetRelease;
   Completer<void>? sortPostUpdateGetEntered;
@@ -2960,6 +2978,40 @@ final class _FailAfterCoreOperationTransport implements CoreBackendTransport {
       protobufRequest,
       allowConcurrent: allowConcurrent,
     );
+    final engineFault = sortUndoEngineFault;
+    if (engineFault != null && serviceId == 15 && methodId == 5) {
+      final request = sort_generic.Json.fromBuffer(protobufRequest);
+      final sql = (jsonDecode(utf8.decode(request.json)) as Map)['sql'];
+      if ((engineFault == 'version' || engineFault == 'source-id') &&
+          sql == 'SELECT sqlite_version(),sqlite_source_id()') {
+        final actual = sort_db.DbResponse.fromBuffer(response);
+        expect(actual.hasResult(), isTrue);
+        expect(actual.rowCount, 1);
+        expect(actual.result.rows.single.fields.length, 2);
+        expect(actual.result.rows.single.fields[0].stringValue, '3.49.2');
+        expect(actual.result.rows.single.fields[1].stringValue,
+            _sortPinnedSqliteSource);
+        actual.result.rows.single.fields[engineFault == 'version' ? 0 : 1]
+            .stringValue = 'unknown test engine identity';
+        sortUndoEngineFault = null;
+        sortUndoEngineFaultHits++;
+        return Uint8List.fromList(actual.writeToBuffer());
+      }
+      if (engineFault == 'builtin' && sql is String &&
+          sql.startsWith('SELECT name,builtin,narg FROM pragma_function_list')) {
+        final actual = sort_db.DbResponse.fromBuffer(response);
+        expect(actual.hasResult(), isTrue);
+        expect(actual.rowCount, 5);
+        final sign = actual.result.rows.singleWhere(
+          (row) => row.fields.first.stringValue == 'sign',
+        );
+        expect(sign.fields[1].longValue, Int64.ONE);
+        sign.fields[1].longValue = Int64.ZERO;
+        sortUndoEngineFault = null;
+        sortUndoEngineFaultHits++;
+        return Uint8List.fromList(actual.writeToBuffer());
+      }
+    }
     if (serviceId == 23 && methodId == 6) {
       final gate = notetypeGetRelease;
       if (gate != null) {
@@ -5519,6 +5571,222 @@ Map<String, ({String bits, String dataHex})> _sortProductRealComparable(
     entry.key: (bits: entry.value.bits, dataHex: entry.value.dataHex),
 };
 
+const _sortPinnedSqliteSource =
+    '2025-05-07 10:39:52 17144570b0d96ae63cd6f3edca39e27ebd74925252bbaf6723bcb2f6b4861fb1';
+
+const _sortUnsafeRealValues = [
+  (label: 'fractional adjacent', value: '1.0000000000000002'),
+  (label: 'negative pi', value: '-3.141592653589793'),
+  (label: 'subnormal', value: '5e-324'),
+  (label: 'large finite', value: '1e300'),
+  (label: 'positive signed64 overflow', value: '9223372036854775808'),
+  (label: 'rounded positive real boundary', value: '9223372036854775807.0'),
+  (label: 'negative real boundary', value: '-9223372036854775808.0'),
+  (label: 'negative signed64 overflow', value: '-9223372036854775809'),
+];
+
+Future<void> _sortProductRealRejected(String value, {required bool old}) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final f = await _sortProductFixture(old ? 'old-real-reject' : 'new-real-reject');
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    await f.open();
+    final mid = await f.type('Basic');
+    final mediaFile = (await f.services.addMediaFile(
+      media.AddMediaFileRequest(desiredName: 'safe-real-refusal.png', data: [7,8,9]),
+    )).val;
+    final nid = await f.add(mid, old
+        ? [value, 'Safe <img src="$mediaFile">']
+        : ['Safe <img src="$mediaFile">', value]);
+    final baseline = await _sortProductExactLiveRaw(f);
+    final note = _templateRawRow(baseline, 'notes', 'id', _templateInteger(nid));
+    expect(note['sfld']!.startsWith(old ? 'real:' : 'text:'), isTrue);
+    final original = await f.services.getNotetype(mid);
+    final undo = await f.services.getUndoStatus();
+    final mediaBefore = _templateMedia(f.mediaPath);
+    final attempts = f.observed.notetypeUpdateCalls;
+    final controller = CollectionCardBrowserController(f.runtime);
+    final document = await controller.loadNotetypeTemplates(mid);
+    final access = _sortProductAccess(document);
+    var dispatches = 0;
+    await expectLater(
+      access.changeSortFieldWithProgress(
+        1, () {}, (_, _, _) {}, () { dispatches++; },
+      ),
+      throwsA(isA<CardTemplateCoreSortRejected>().having(
+        (error) => error.toString(), 'explicit Core numeric undo refusal',
+        contains('cannot safely undo or redo'),
+      )),
+    );
+    expect(dispatches, 0);
+    expect(f.observed.notetypeUpdateCalls, attempts);
+    expect(access.isCurrent, isTrue);
+    expect(document.coreSave!.isCurrent, isTrue);
+    expect(await f.services.getNotetype(mid), original);
+    expect(await f.services.getUndoStatus(), undo);
+    expect(await _sortProductExactLiveRaw(f), baseline);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    await f.close();
+    expect(await _sortProductExactClosedRaw(f.path), baseline);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+  } finally {
+    final cleanup = await _sortCleanupFixture(f);
+    if (cleanup != null) {
+      primary ??= cleanup.error;
+      primaryStack ??= cleanup.stack;
+    }
+    if (primary != null) Error.throwWithStackTrace(primary, primaryStack!);
+  }
+}
+
+Future<void> _sortProductUnknownEngine(String fault) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final f = await _sortProductFixture('unknown-engine');
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    await f.open();
+    final mid = await f.type('Basic');
+    final mediaFile = (await f.services.addMediaFile(
+      media.AddMediaFileRequest(desiredName: 'unknown-engine.png', data: [1,2,3]),
+    )).val;
+    await f.add(mid, ['Known <img src="$mediaFile">', 'Safe']);
+    final baseline = await _sortProductExactLiveRaw(f);
+    final original = await f.services.getNotetype(mid);
+    final undo = await f.services.getUndoStatus();
+    final mediaBefore = _templateMedia(f.mediaPath);
+    final attempts = f.observed.notetypeUpdateCalls;
+    final document = await CollectionCardBrowserController(f.runtime)
+        .loadNotetypeTemplates(mid);
+    final access = _sortProductAccess(document);
+    // Fault injection after the genuine native SELECT response: this tests
+    // rejection of an unverified response, not an alternate installed engine.
+    f.observed.sortUndoEngineFault = fault;
+    var dispatches = 0;
+    await expectLater(
+      access.changeSortFieldWithProgress(
+        1, () {}, (_, _, _) {}, () { dispatches++; },
+      ),
+      throwsA(isA<CardTemplateCoreSortRejected>().having(
+        (error) => error.toString(), 'explicit engine refusal',
+        contains('could not be verified for safe sorting'),
+      )),
+    );
+    expect(f.observed.sortUndoEngineFaultHits, 1);
+    expect(f.observed.sortUndoEngineFault, isNull);
+    expect(dispatches, 0);
+    expect(f.observed.notetypeUpdateCalls, attempts);
+    expect(document.coreSave!.isCurrent, isTrue);
+    expect(await f.services.getNotetype(mid), original);
+    expect(await f.services.getUndoStatus(), undo);
+    expect(await _sortProductExactLiveRaw(f), baseline);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    await f.close();
+    expect(await _sortProductExactClosedRaw(f.path), baseline);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+  } finally {
+    final cleanup = await _sortCleanupFixture(f);
+    if (cleanup != null) {
+      primary ??= cleanup.error;
+      primaryStack ??= cleanup.stack;
+    }
+    if (primary != null) Error.throwWithStackTrace(primary, primaryStack!);
+  }
+}
+
+Future<void> _sortStockRealRedoCharacterization() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final f = await _sortProductFixture('stock-real-redo-characterization');
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    await f.open();
+    final mid = await f.type('Basic');
+    final fractional = await f.add(mid, ['Fractional','1.0000000000000002']);
+    await f.add(mid, ['Exact integer boundary','9007199254740992.0']);
+    await f.add(mid, ['Subnormal','5e-324']);
+    final negative = await f.add(mid, ['Negative finite','-3.141592653589793']);
+    await f.add(mid, ['Large finite','1e300']);
+    final outside = await f.type('Basic (and reversed card)');
+    await f.add(outside, ['1.0000000000000004', 'Unrelated']);
+    final baseline = await _sortProductExactLiveRaw(f);
+    final mediaBefore = _templateMedia(f.mediaPath);
+    final prior = await f.services.getNotetype(mid);
+    final expected = await f.runtime.withCoreCollection(
+      (backend, _) => _sortPreimage(backend, baseline, prior, 1),
+      exclusive: true,
+    );
+    final updated = notetypes.Notetype.fromBuffer(prior.writeToBuffer())
+      ..config.sortFieldIdx = 1;
+    final attempts = f.observed.notetypeUpdateCalls;
+    final start = DateTime.now().millisecondsSinceEpoch;
+    // Direct pinned stock RPC, deliberately not the guarded product path.
+    await f.services.updateNotetype(updated);
+    final end = DateTime.now().millisecondsSinceEpoch;
+    expect(f.observed.notetypeUpdateCalls, attempts + 1);
+    final actual = await f.services.getNotetype(mid);
+    final exact = notetypes.Notetype.fromBuffer(updated.writeToBuffer())
+      ..mtimeSecs = actual.mtimeSecs
+      ..usn = actual.usn;
+    expect(actual, exact);
+    final after = await _sortProductExactLiveRaw(f);
+    _sortExpectScope(baseline, after, prior, actual, expected.typed, start, end);
+    await f.runtime.withCoreCollection((backend, _) async {
+      await _sortCheckDerived(backend, after, expected.selected, expected.checksum);
+      await _sortCheckTypeRaw(after, actual);
+    }, exclusive: true);
+    await _sortProductDerivedAffinity(f, expected.selected);
+    expect(_templateRawRow(after, 'notes', 'id', _templateInteger(fractional))['sfld'],
+        'real:3FF0000000000001');
+    expect(_templateRawRow(after, 'notes', 'id', _templateInteger(negative))['sfld'],
+        'real:C00921FB54442D18');
+    await f.services.undoCollection();
+    expect(await _sortProductExactLiveRaw(f), baseline);
+    expect(await f.services.getNotetype(mid), prior);
+    await f.services.redoCollection();
+    final redone = await _sortProductExactLiveRaw(f);
+    // This MUST NOT be counted as feature success. The original acceptance is
+    // exact equality to after; the known pinned stock implementation fails it.
+    // Detect that precise remaining defect without changing the product gate.
+    expect(redone, isNot(after),
+        reason: 'Pinned stock Core still violates exact REAL redo acceptance');
+    final knownLoss = <String, List<Map<String, String>>>{
+      for (final entry in after.entries)
+        entry.key: [for (final row in entry.value) Map<String,String>.of(row)],
+    };
+    _templateRawRow(knownLoss, 'notes', 'id', _templateInteger(fractional))['sfld'] =
+        'integer:31';
+    _templateRawRow(knownLoss, 'notes', 'id', _templateInteger(negative))['sfld'] =
+        'real:C00921FB54442D11';
+    expect(redone, knownLoss,
+        reason: 'Characterization only: exactly two derived sfld values lose precision');
+    expect(await f.services.getNotetype(mid), actual);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    await f.close();
+    expect(await _sortProductExactClosedRaw(f.path), redone);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    _sortLog('A13 pinned stock REAL redo precision defect reproduced; '
+        'full REAL product acceptance remains blocked');
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+  } finally {
+    final cleanup = await _sortCleanupFixture(f);
+    if (cleanup != null) {
+      primary ??= cleanup.error;
+      primaryStack ??= cleanup.stack;
+    }
+    if (primary != null) Error.throwWithStackTrace(primary, primaryStack!);
+  }
+}
+
 Future<void> _sortProductSuccess() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final previous=SharedPreferencesAsyncPlatform.instance;
@@ -5546,14 +5814,26 @@ Future<void> _sortProductSuccess() async {
     await f.add(basic,['Front C','1e2']);
     await f.add(basic,['Front D','']);
     await f.add(basic,['Front E','Aardvark']);
-    await f.add(basic,['Fractional','1.0000000000000002']);
+    // The original fractional/subnormal/negative/large REAL rows are
+    // exercised by the separate stock characterization and zero-write
+    // product rejection matrix; full REAL undo parity remains unfulfilled.
     await f.add(basic,['Exact integer boundary','9007199254740992.0']);
-    await f.add(basic,['Subnormal','5e-324']);
-    await f.add(basic,['Negative finite','-3.141592653589793']);
-    await f.add(basic,['Large finite','1e300']);
+    await f.add(basic,['Exact next representable integer','9007199254740994.0']);
+    await f.add(basic,['Maximum integer','9223372036854775807']);
+    await f.add(basic,['Minimum integer','-9223372036854775808']);
+    await f.add(basic,['Near maximum exact integer','9223372036854774784.0']);
+    await f.add(basic,['Near minimum exact integer','-9223372036854774784.0']);
+    await f.add(basic,['Numeric looking text','1.25 trailing']);
+    await f.add(basic,['Whitespace integer','  42  ']);
+    await f.add(basic,['9223372036854775807','Old max to text']);
+    await f.add(basic,['-9223372036854775808','Old min to text']);
+    await f.add(basic,['12 prefix','Old numeric looking text']);
     await f.add(cloze,['{{c1::Cloze B}}','Xylophone']);
     await f.add(cloze,['{{c1::Cloze A}}','中文']);
     await f.add(cloze,['{{c1::Cloze C}}','']);
+    await f.add(cloze,['{{c1::Cloze D}}','9223372036854775807']);
+    await f.add(cloze,['{{c1::Cloze E}}','-9223372036854775808']);
+    await f.add(cloze,['{{c1::Cloze F}}','1.25 trailing']);
     final outsideIds=<Int64>[];
     for(var i=0;i<5;i++){
       outsideIds.add(await f.add(outside,['Other $i','Unrelated']));
@@ -6331,6 +6611,150 @@ Future<T> _sortProductWidgetOperation<T>(
   await _sortProductWidgetUntil(tester, stage, () => complete);
   await observed;
   return await actual;
+}
+
+Future<void> _sortProductRealRejectedWidget(
+  WidgetTester tester, {required bool old}
+) async {
+  final dir = await tester.runAsync(() async {
+    final temporary = await Directory.systemTemp.createTemp('anki-sort-undo-ui-');
+    return Directory(await temporary.resolveSymbolicLinks());
+  });
+  final f = _SortNativeFixture(dir!);
+  Object? primary;
+  StackTrace? primaryStack;
+  final sort = find.byKey(const Key('card-template-sort-field'));
+  final apply = find.byKey(const Key('card-template-sort-field-apply'));
+  final picker = find.byKey(const Key('card-template-sort-field-ordinal'));
+  bool enabled() => sort.evaluate().length == 1 &&
+      tester.widget<TextButton>(sort).onPressed != null;
+  Future<_TemplateRaw> readRaw() => _templateLiveRaw(
+    f.runtime, f.profile, f.path, validate: expectSync,
+  );
+  Future<List<String>> readRealBits() async {
+    final answer = await _sortProductWidgetOperation(
+      tester, 'actual raw REAL typed query',
+      () => f.runtime.withCoreCollection(
+        (backend, _) => backend.runServiceMethod(
+          15, 5, sort_generic.Json(json: utf8.encode(jsonEncode({
+            'kind': 'query', 'sql': _sortProductAllRealSql,
+            'args': <Object?>[], 'first_row_only': false,
+          }))).writeToBuffer(),
+        ), exclusive: true,
+      ),
+    );
+    final result = sort_db.DbResponse.fromBuffer(answer);
+    expect(result.hasResult(), isTrue);
+    expect(result.startIndex, Int64.ZERO);
+    expect(result.rowCount, result.result.rows.length);
+    expect(result.rowCount, old ? 1 : 0);
+    return result.result.rows.map((row) {
+      expect(row.fields[0].whichData(), sort_db.SqlValue_Data.longValue);
+      expect(row.fields[1].stringValue, 'real');
+      expect(row.fields[2].whichData(), sort_db.SqlValue_Data.doubleValue);
+      return '${row.fields[0].longValue}:${_sortProductBits(row.fields[2].doubleValue)}';
+    }).toList();
+  }
+  try {
+    await tester.binding.setSurfaceSize(const Size(420, 640));
+    await _sortProductWidgetOperation(tester, 'open actual Core', f.open);
+    final mid = await _sortProductWidgetOperation(
+      tester, 'load Basic', () => f.type('Basic'),
+    );
+    final file = await _sortProductWidgetOperation(
+      tester, 'seed actual media', () => f.services.addMediaFile(
+        media.AddMediaFileRequest(desiredName: 'real-refusal-ui.png', data: [1,2,3]),
+      ),
+    );
+    final note = await _sortProductWidgetOperation(
+      tester, 'actual new note', () => f.services.newNote(mid),
+    );
+    expect(note.fields.length, 2);
+    final safe = 'Safe <img src="${file.val}">';
+    final fields = old
+        ? ['1.0000000000000002', safe] : [safe, '1.0000000000000002'];
+    note.fields.setAll(0, fields);
+    note.tags.addAll(['canonical', 'sort::fixture']);
+    final defaults = await _sortProductWidgetOperation(
+      tester, 'actual defaults', f.services.defaultsForAdding,
+    );
+    final added = await _sortProductWidgetOperation(
+      tester, 'actual add note',
+      () => f.services.addNote(notes.AddNoteRequest(note: note, deckId: defaults.deckId)),
+    );
+    expect(added.noteId > Int64.ZERO, isTrue);
+    final baseline = await _sortProductWidgetOperation(tester, 'raw baseline', readRaw);
+    final bits = await readRealBits();
+    if (old) {
+      expect(bits.single, '${added.noteId}:3FF0000000000001');
+    }
+    final undo = await _sortProductWidgetOperation(
+      tester, 'undo baseline', f.services.getUndoStatus,
+    );
+    final mediaBefore = _templateMedia(f.mediaPath);
+    final attempts = f.observed.notetypeUpdateCalls;
+    final controller = CollectionCardBrowserController(f.runtime);
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: CardTemplateEditorScreen(port: controller, notetypeId: mid),
+    ));
+    await _sortProductWidgetUntil(tester, 'editor loaded', enabled);
+    expect(find.text('Sort field: Front'), findsOneWidget);
+    await tester.ensureVisible(sort);
+    await tester.pump();
+    expect(sort.hitTestable(), findsOneWidget);
+    await tester.tap(sort);
+    await _sortProductWidgetUntil(tester, 'confirmation visible', () =>
+      apply.hitTestable().evaluate().length == 1 &&
+      ModalRoute.of(tester.element(apply))?.animation?.status == AnimationStatus.completed);
+    expect(find.textContaining('full sync'), findsOneWidget);
+    await tester.ensureVisible(picker);
+    await tester.tap(picker);
+    await _sortProductWidgetUntil(tester, 'dropdown visible', () =>
+        find.text('2. Back').hitTestable().evaluate().isNotEmpty);
+    await tester.tap(find.text('2. Back').hitTestable().last);
+    await _sortProductWidgetUntil(tester, 'dropdown closed', () =>
+        apply.hitTestable().evaluate().length == 1 &&
+        ModalRoute.of(tester.element(apply))?.isCurrent == true);
+    expect(tester.widget<FilledButton>(apply).onPressed, isNotNull);
+    await tester.tap(apply);
+    final refusal = find.textContaining('cannot safely undo or redo');
+    await _sortProductWidgetUntil(tester, 'actual refusal', () =>
+        enabled() && refusal.evaluate().length == 1);
+    expect(refusal, findsOneWidget);
+    expect(find.text('Sort field: Front'), findsOneWidget);
+    expect(find.text('Sort field saved'), findsNothing);
+    expect(find.byKey(const Key('card-template-editor-reload')), findsNothing);
+    expect(f.observed.notetypeUpdateCalls, attempts);
+    expect(await _sortProductWidgetOperation(tester, 'raw after refusal', readRaw), baseline);
+    expect(await readRealBits(), bits);
+    expect(await _sortProductWidgetOperation(
+      tester, 'undo after refusal', f.services.getUndoStatus,
+    ), undo);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+  } finally {
+    try {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await _sortProductWidgetOperation(tester, 'close actual Core', f.close);
+      await tester.runAsync(() => f.root.delete(recursive: true));
+    } on Object catch (error, stack) {
+      primary ??= error;
+      primaryStack ??= stack;
+    }
+    try {
+      await tester.binding.setSurfaceSize(null);
+    } on Object catch (error, stack) {
+      primary ??= error;
+      primaryStack ??= stack;
+    }
+    if (primary != null) Error.throwWithStackTrace(primary, primaryStack!);
+  }
 }
 
 Future<void> _sortProductWidget(WidgetTester tester) async {

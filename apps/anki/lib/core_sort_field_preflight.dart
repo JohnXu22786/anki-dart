@@ -461,6 +461,93 @@ final class CoreSortFieldPreflight {
     return n.toInt();
   }
 
+  // Pinned Core stores sfld as String in its undo journal. SQLite3.49.2
+  // CAST(sfld AS TEXT) cannot round-trip arbitrary REAL values. Admission is
+  // limited to values that the exact engine can bind back as TEXT or INTEGER.
+  static const _undoNumericLimit =
+      'This Core version cannot safely undo or redo this numeric sort value. '
+      'No changes were attempted.';
+  static const _undoEngineLimit =
+      'This Core database engine could not be verified for safe sorting. '
+      'No changes were attempted.';
+
+  Future<void> _verifyUndoEngine() async {
+    final identity = await _one('SELECT sqlite_version(),sqlite_source_id()');
+    _require(identity.length == 2 &&
+        _str(identity[0]) == '3.49.2' &&
+        _str(identity[1]) ==
+            '2025-05-07 10:39:52 17144570b0d96ae63cd6f3edca39e27ebd74925252bbaf6723bcb2f6b4861fb1',
+        _undoEngineLimit);
+    const builtins = {
+      'sign': 1, 'typeof': 1, 'hex': 1,
+      'sqlite_version': 0, 'sqlite_source_id': 0,
+    };
+    final found = <String>{};
+    for (final row in await _query(
+      "SELECT name,builtin,narg FROM pragma_function_list "
+      "WHERE name IN ('sign','typeof','hex','sqlite_version','sqlite_source_id') "
+      'ORDER BY name,builtin,narg', [],
+    )) {
+      _require(row.fields.length == 3, _undoEngineLimit);
+      final name = _str(row.fields[0]);
+      final count = builtins[name];
+      _require(count != null && found.add(name) &&
+          _int(row.fields[1]) == Int64.ONE &&
+          _int(row.fields[2]) == Int64(count), _undoEngineLimit);
+    }
+    _require(setEquals(found, builtins.keys.toSet()), _undoEngineLimit);
+  }
+
+  Future<_Cell> _undoSafeSortValue(String text) async {
+    // Each placeholder is independently bound to the original TEXT. In
+    // SQLite 3.49.2 sign() uses sqlite3_value_numeric_type (vdbe.c 437-445),
+    // whose sqlite3AtoF complete-string predicate is the same as INTEGER
+    // affinity. CAST alone is not an oracle: it may accept numeric prefixes.
+    final cells = await _one(
+      'SELECT typeof(?),hex(CAST(? AS BLOB)),sign(?),'
+      'typeof(CAST(? AS NUMERIC)),CAST(? AS NUMERIC),'
+      'CAST(CAST(? AS NUMERIC) AS INTEGER),'
+      'CAST(? AS NUMERIC)=CAST(CAST(? AS NUMERIC) AS INTEGER)',
+      [text,text,text,text,text,text,text,text],
+    );
+    _require(cells.length == 7 && _str(cells[0]) == 'text' &&
+        listEquals(_hex(_str(cells[1])), utf8.encode(text)), _invalid);
+    final numericKind = _str(cells[3]);
+    final number = cells[4];
+    // Preserve the existing conservative nonfinite-prefix refusal even
+    // when the actual complete string will remain TEXT.
+    if (numericKind == 'real') {
+      _require(number.whichData() == db.SqlValue_Data.doubleValue &&
+          number.doubleValue.isFinite, _undoNumericLimit);
+    } else {
+      _require(numericKind == 'integer' &&
+          number.whichData() == db.SqlValue_Data.longValue, _invalid);
+    }
+    final sign = cells[2];
+    if (sign.whichData() == db.SqlValue_Data.notSet) {
+      return _Cell('text', utf8.encode(text));
+    }
+    _require(sign.whichData() == db.SqlValue_Data.longValue &&
+        sign.longValue >= Int64(-1) && sign.longValue <= Int64.ONE,
+        _undoNumericLimit);
+    Int64 integer;
+    if (numericKind == 'integer') {
+      // With sign non-NULL, CAST INT's Atoi64 or RealSameAsInt branches
+      // are also exact INTEGER-affinity branches (vdbemem.c 781-804,
+      // vdbe.c 325-373).
+      integer = _int(number);
+    } else {
+      // CAST(MEM_REAL AS INTEGER) and SQLite INTEGER affinity both call
+      // sqlite3RealToI64. Only exact SQL numeric equality in the open
+      // signed64 interval is admissible (vdbemem.c 628-639, 690-716).
+      // No Dart floating-to-integer conversion or approximate comparison.
+      integer = _int(cells[5]);
+      _require(integer > Int64.MIN_VALUE && integer < Int64.MAX_VALUE &&
+          _int(cells[6]) == Int64.ONE, _undoNumericLimit);
+    }
+    return _Cell('integer', utf8.encode(integer.toString()), integer);
+  }
+
   Future<void> verifyPhysicalOwner() async {
     final rows = await _query('SELECT seq,name,file FROM pragma_database_list ORDER BY seq', []);
     var mainCount = 0;
@@ -853,40 +940,42 @@ final class CoreSortFieldPreflight {
       final expected=models.fieldChecksum(first);
       _equalInt(r['csum']!,Int64(expected));
       final oldField=await _strip(note.fields[type.config.sortFieldIdx]);
-      final current=await _one('SELECT typeof(sfld),sfld COLLATE BINARY = ? FROM main.notes WHERE id=CAST(? AS INTEGER)',[oldField,id.toString()]);
-      // The actual INTEGER-affinity column comparison proves the numeric
-      // semantic value or TEXT bytes. It does not equate integer and REAL
-      // storage classes: separately match the raw observed class and keep
-      // numeric representation claims limited to independent fixture tests.
-      _require(current.length==2&&['integer','real','text'].contains(_str(current[0]))&&
-          _str(current[0])==r['sfld']!.kind&&_int(current[1])==Int64.ONE,_invalid);
-      if (r['sfld']!.kind=='text') {
-        _equalText(r['sfld']!,oldField);
-      }
+      final oldCell = r['sfld']!;
+      // Both directions matter: Update reads the old value for Undo,
+      // and Undo reads the new value for Redo through Core's lossy CAST.
+      _require(oldCell.kind != 'real', _undoNumericLimit);
+      final oldExpected = await _undoSafeSortValue(oldField);
+      _require(oldCell.equalsBytes(oldExpected.kind, oldExpected.bytes), _invalid);
+      final current = await _one(
+        'SELECT typeof(sfld),sfld COLLATE BINARY = ?,'
+        'hex(CAST(sfld AS TEXT)) FROM main.notes WHERE id=CAST(? AS INTEGER)',
+        [oldField,id.toString()],
+      );
+      _require(current.length == 3 &&
+          _str(current[0]) == oldCell.kind && _int(current[1]) == Int64.ONE &&
+          listEquals(_hex(_str(current[2])), oldCell.bytes), _invalid);
+      // Core's actual CAST text must re-bind to precisely the same class and
+      // value, including old signed64 decimal values and nonnumeric TEXT.
+      final castText = oldCell.kind == 'integer'
+          ? oldCell.requireInteger().toString() : oldCell.requireText();
+      final rebound = await _undoSafeSortValue(castText);
+      _require(oldCell.equalsBytes(rebound.kind, rebound.bytes), _undoNumericLimit);
       final target=selected==type.config.sortFieldIdx?oldField:await _strip(note.fields[selected]);
+      final targetCell = target == oldField ? oldExpected : await _undoSafeSortValue(target);
       if (!post) {
         // A changed sfld may be larger than the old value. Reject before the
         // write if even its conservative TEXT representation cannot fit.
         final textBudget = utf8.encode(target).length * 2 + 40;
-        final projected = _rowBudget(r) - _encodedCellBudget(r['sfld']!) +
+        final projected = _rowBudget(r) - _encodedCellBudget(oldCell) +
             (textBudget > 48 ? textBudget : 48);
         _require(projected <= _pageLimit, _tooLarge);
-        // CAST is used ONLY as a conservative finite-range refusal, never as
-        // an affinity oracle or to calculate the expected storage class/value.
-        // Any prefix that overflows the SQLite numeric parser is not admitted.
-        final possibleNumeric = await _one(
-            'SELECT typeof(CAST(? AS NUMERIC)),CAST(? AS NUMERIC)',[target,target]);
-        _require(possibleNumeric.length==2,_invalid);
-        if(_str(possibleNumeric[0])=='real'){
-          _require(possibleNumeric[1].whichData()==db.SqlValue_Data.doubleValue&&
-              possibleNumeric[1].doubleValue.isFinite,_invalid);
-        } else {
-          _require(_str(possibleNumeric[0])=='integer'&&
-              possibleNumeric[1].whichData()==db.SqlValue_Data.longValue,_invalid);
-        }
       }
+      // Hash the proven exact derived storage class/value in both phases,
+      // not just the field text and a numeric SQL equality.
       digest.row(r,{'mod','usn','sfld','csum'});
       digest.value(utf8.encode(target));
+      digest.value(utf8.encode(targetCell.kind));
+      digest.value(targetCell.bytes);
       digest.value(utf8.encode(expected.toString()));
       if(post) {
         _require(note.usn==-1&&mod>=Int64(start~/1000)&&mod<=Int64(end~/1000),_invalid);
@@ -901,6 +990,7 @@ final class CoreSortFieldPreflight {
     required bool post,required int start,required int end,
   }) async {
     await verifyPhysicalOwner();
+    await _verifyUndoEngine();
     await _verifySchema();
     await verifyType(type);
     if (!post) {

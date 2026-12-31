@@ -777,6 +777,138 @@ async function exerciseRapidCollapseJourney(browser) {
           database.close();
         }
       },
+      // Firefox's real native input transport can span a full reload between
+      // pairs. Hold genuine overlapping IndexedDB readonly scope, not an app
+      // callback, result, response or DOM timer. This is a storage-contention
+      // control for the same real mouse gesture regression tested natively.
+      async beginHold(mainFile) {
+        if (!receipt?.armed || receipt.hold || stats.active !== 0 ||
+            receipt.records.length !== 0) {
+          throw new Error('Actual readonly contention admission not idle');
+        }
+        const group = receipt;
+        const database = await openExisting(group.selected.database);
+        let read;
+        try {
+          read = transaction.call(database, ['files', 'blocks'], 'readonly');
+        } catch (error) {
+          database.close();
+          throw error;
+        }
+        const scopes = Array.from(read.objectStoreNames);
+        const record = {
+          opened: tick(), firstRead: null, lastRead: null, count: 0,
+          released: null, completed: null, releaseReason: null,
+          pointerSerials: [], scopes, mode: read.mode, file: mainFile,
+          initialComplete: stats.complete,
+        };
+        let readyResolve, readyReject, doneResolve;
+        const ready = new Promise((resolve, reject) => {
+          readyResolve = resolve; readyReject = reject;
+        });
+        const done = new Promise(resolve => { doneResolve = resolve; });
+        let stopped = false;
+        let failed = false;
+        const deadline = performance.now() + 8000;
+        function fail(error) {
+          if (failed) return;
+          failed = true;
+          stopped = true;
+          group.errors.push('Actual readonly contention failed: ' + String(error));
+          readyReject(error);
+          // Abort only our own actual readonly transaction, never the app.
+          try { read.abort(); } catch (_) {}
+        }
+        const timer = setTimeout(() => fail(new Error('Readonly hold deadline exceeded')), 8000);
+        function complete(aborted) {
+          clearTimeout(timer);
+          record.completed = tick();
+          record.aborted = aborted;
+          database.close();
+          if (record.released === null || aborted) {
+            group.errors.push('Actual readonly contention ended before valid release or aborted');
+            readyReject(new Error('Actual readonly hold did not settle normally'));
+          }
+          doneResolve(record);
+        }
+        group.hold = {
+          record, done,
+          release(reason, valid) {
+            if (record.released !== null) return;
+            record.released = tick();
+            record.releaseReason = reason;
+            stopped = true;
+            if (!valid || record.completed !== null ||
+                stats.complete !== record.initialComplete ||
+                !group.records.some(write => write.registered > record.opened &&
+                  write.registered < record.released && write.writeComplete === null)) {
+              group.errors.push('No proven actual overlapping app write held through all pointer pairs');
+            }
+          },
+        };
+        read.addEventListener('complete', () => complete(false), { once: true });
+        read.addEventListener('abort', () => complete(true), { once: true });
+        read.addEventListener('error', () => fail(read.error), { once: true });
+        if (read.mode !== 'readonly' || scopes.length !== 2 ||
+            !scopes.includes('files') || !scopes.includes('blocks') ||
+            !Number.isSafeInteger(mainFile.id) || mainFile.id <= 0 ||
+            !['profiles/ZGVmYXVsdA/collection.anki2',
+              '/profiles/ZGVmYXVsdA/collection.anki2'].includes(mainFile.name)) {
+          fail(new Error('Actual exact file/readonly scope mismatch'));
+        } else {
+          const store = read.objectStore('files');
+          function readAgain() {
+            // The transaction stays active only through actual native read
+            // requests queued in its own success handlers. No write request,
+            // artificial app acknowledgement or deliberate sleep is used.
+            if (stopped) return;
+            if (performance.now() >= deadline || record.count >= 8192) {
+              fail(new Error('Actual readonly request bound exceeded'));
+              return;
+            }
+            try {
+              const request = store.get(mainFile.id);
+              request.onerror = () => fail(request.error);
+              request.onsuccess = () => {
+                const value = request.result;
+                if (!value || value.name !== mainFile.name || value.length !== mainFile.length) {
+                  fail(new Error('Actual readonly file identity changed'));
+                  return;
+                }
+                record.count++;
+                record.lastRead = tick();
+                if (record.firstRead === null) {
+                  record.firstRead = record.lastRead;
+                  // The first real successful request proves this actual
+                  // readonly transaction is active before input admission.
+                  if (stats.active !== 0 || group.records.length !== 0) {
+                    fail(new Error('Actual app write preceded held readonly admission'));
+                    return;
+                  }
+                  readyResolve({ opened: record.opened, firstRead: record.firstRead });
+                }
+                readAgain();
+              };
+            } catch (error) {
+              fail(error);
+            }
+          }
+          readAgain();
+        }
+        return ready;
+      },
+      markHeldPointer(event) {
+        const hold = receipt?.hold;
+        if (!hold) throw new Error('No actual readonly hold for pointer');
+        const serial = tick();
+        hold.record.pointerSerials.push({
+          serial, phase: event.phase, expected: event.expected, time: event.time,
+          trusted: event.trusted, writeCompletions: stats.complete,
+        });
+        return serial;
+      },
+      releaseHold(reason, valid) { receipt?.hold?.release(reason, valid); },
+      async finishHold() { return receipt?.hold ? receipt.hold.done : null; },
       status() {
         return { pending: receipt?.pending ?? 0, errors: receipt?.errors ?? [] };
       },
@@ -792,7 +924,8 @@ async function exerciseRapidCollapseJourney(browser) {
           throw new Error('Actual VFS changed during final readonly owner observation');
         }
         return { selected: receipt.selected, afterSelection,
-          records: receipt.records, errors: receipt.errors };
+          records: receipt.records, errors: receipt.errors,
+          hold: receipt.hold?.record ?? null };
       },
     };
     IDBDatabase.prototype.transaction = function(...args) {
@@ -961,7 +1094,8 @@ async function exerciseRapidCollapseJourney(browser) {
     const before = await stable(() => page.evaluate(() => ({ ...window.a0103Vfs })),
       s => s.active === 0, 'previous actual VFS writes settled');
     const armed = await page.evaluate(() => window.a0103Receipt.arm());
-    const observer = await page.evaluateHandle(({ controls, burst }) => {
+    const holding = browserType === firefox && burst.length > 1;
+    const observer = await page.evaluateHandle(({ controls, burst, holding }) => {
       const events = [];
       const bounds = element => {
         const r = element.getBoundingClientRect();
@@ -1168,6 +1302,29 @@ async function exerciseRapidCollapseJourney(browser) {
           })),
           vfs: { ...window.a0103Vfs },
         });
+        if (holding) {
+          const observed = events[events.length - 1];
+          observed.holdSerial = window.a0103Receipt.markHeldPointer(observed);
+          if (events.length === burst.length * 2) {
+            // Last genuine pointer-up has reached the actual owning document.
+            // Stop extending our real readonly transaction now, without
+            // delaying or intercepting this event's normal downstream route.
+            const valid = burst.every((name, i) => {
+              const down = events[2 * i], up = events[2 * i + 1];
+              const validEvent = (event, phase, buttons) =>
+                event.expected === name && event.phase === phase &&
+                event.trusted && event.pointerType === 'mouse' && event.button === 0 &&
+                event.buttons === buttons && event.current && event.hit &&
+                ((event.topMatches && (event.exactTarget || event.rawViewTarget)) ||
+                  event.fullViewRawTarget);
+              return validEvent(down, 'pointerdown', 1) && validEvent(up, 'pointerup', 0) &&
+                down.pointerId === up.pointerId && up.time >= down.time &&
+                down.point.every((value, axis) => value === up.point[axis]) &&
+                (i === 0 || down.time >= events[2 * i - 1].time);
+            });
+            window.a0103Receipt.releaseHold('actual complete trusted pointer pairs', valid);
+          }
+        }
       }
       document.addEventListener('pointerdown', onPointer, true);
       document.addEventListener('pointerup', onPointer, true);
@@ -1175,9 +1332,19 @@ async function exerciseRapidCollapseJourney(browser) {
         document.removeEventListener('pointerdown', onPointer, true);
         document.removeEventListener('pointerup', onPointer, true);
       } };
-    }, { controls, burst });
+    }, { controls, burst, holding });
     const rawLeafRoutes = [];
+    let heldReceipt = null;
     try {
+      if (holding) {
+        const actualFiles = armed.baseline.files.filter(file =>
+          file.name === 'profiles/ZGVmYXVsdA/collection.anki2' ||
+          file.name === '/profiles/ZGVmYXVsdA/collection.anki2');
+        assert.equal(actualFiles.length, 1, 'exact actual selected main file before readonly hold');
+        const admitted = await page.evaluate(file => window.a0103Receipt.beginHold(file),
+          actualFiles[0]);
+        console.log('A01-03 actual readonly contention admission', JSON.stringify(admitted));
+      }
       // Each real input targets the same original enabled controls. Do not
       // wait for a prior click's reload or resolve a replacement locator.
       for (const name of burst) {
@@ -1212,10 +1379,22 @@ async function exerciseRapidCollapseJourney(browser) {
         if (i > 0) assert(down.time >= events[2 * i - 1].time, 'actual pointer order');
       }
     } finally {
+      if (holding) {
+        // Idempotent on a normal last pair; releases the genuine readonly
+        // transaction on any early failure and observes its real completion.
+        try {
+          await page.evaluate(() => window.a0103Receipt.releaseHold('cleanup before all pairs', false));
+          heldReceipt = await page.evaluate(() => window.a0103Receipt.finishHold());
+          console.log('A01-03 actual readonly contention settled', JSON.stringify(heldReceipt));
+        } catch (cleanup) {
+          console.error('A01-03 readonly contention cleanup failed', String(cleanup));
+        }
+      }
       await observer.evaluate(o => o.stop());
       await observer.dispose();
       for (const c of controls) await c.handle.dispose();
     }
+    if (holding) assert(heldReceipt, 'actual readonly hold completion missing');
     // A completed VFS transaction alone does not identify a SQL mutation.
     // Require every actual committed snapshot's independent SQLite row state
     // in order, with each named reversal proven exactly once.
@@ -1232,6 +1411,33 @@ async function exerciseRapidCollapseJourney(browser) {
     assert.deepEqual(receipt.afterSelection, armed.selected, 'exact active generation unchanged');
     assert.equal(receipt.records.length, after.complete - before.complete,
       'every actual write completion has an independent snapshot');
+    if (holding) {
+      assert.deepEqual(receipt.hold, heldReceipt, 'exact actual held transaction receipt');
+      const hold = receipt.hold;
+      assert.equal(hold.mode, 'readonly');
+      assert.deepEqual([...hold.scopes].sort(), ['blocks', 'files']);
+      assert.equal(hold.aborted, false);
+      assert.equal(hold.releaseReason, 'actual complete trusted pointer pairs');
+      assert(hold.count > 0 && hold.count <= 8192 &&
+        hold.opened < hold.firstRead && hold.firstRead <= hold.lastRead &&
+        hold.lastRead < hold.completed && hold.released < hold.completed,
+      'actual readonly request and completion order');
+      assert.equal(hold.pointerSerials.length, burst.length * 2);
+      assert(hold.pointerSerials.every((event, index) =>
+        event.trusted && event.expected === burst[Math.floor(index / 2)] &&
+        event.phase === (index % 2 === 0 ? 'pointerdown' : 'pointerup') &&
+        event.writeCompletions === hold.initialComplete &&
+        hold.firstRead < event.serial && event.serial < hold.released &&
+        (index === 0 || event.serial > hold.pointerSerials[index - 1].serial)),
+      'all actual matched trusted pairs delivered during genuine readonly contention');
+      assert(receipt.records.some(write =>
+        hold.opened < write.registered && write.registered < hold.released),
+      'at least one actual overlapping app write was registered before release');
+      assert(receipt.records.every(write => hold.completed < write.writeComplete),
+        'actual app commits happen only after readonly release completion');
+    } else {
+      assert.equal(receipt.hold, null, 'no readonly contention in previously fast path');
+    }
     await verifyCommittedTransitions(armed, receipt, portableBaseline, starting, burst, burstIndex);
     console.log('A01-03 actual Web burst', JSON.stringify({
       burst, expected, vfsTransactions: after.complete - before.complete,

@@ -58,6 +58,7 @@ import 'browser_row_values.dart';
 import 'collection_runtime.dart';
 import 'core_collection_services.dart';
 import 'core_backend_transport.dart';
+import 'core_sort_field_preflight.dart';
 import 'l10n/app_localizations_en.dart';
 import 'note_editor_screen.dart';
 import 'note_editor_media.dart';
@@ -5303,6 +5304,9 @@ final class CollectionCardBrowserController
       styling: source.config.css,
       fieldNames: source.fields.map((field) => field.name).toList(),
       coreSave: receipt,
+      sortField: isCoreSortFieldTypeSupported(source)
+          ? _CoreTemplateSortFieldPort(receipt, source)
+          : null,
       canManageTemplates:
           source.config.kind ==
           notetypes_proto.Notetype_Config_Kind.KIND_NORMAL,
@@ -5402,6 +5406,165 @@ final class CollectionCardBrowserController
         throw CardTemplateCoreSaveUnconfirmed(error);
       }
     }, exclusive: true);
+  }
+
+  Future<CardTemplateEditorDocument> _changeCapturedCoreSortField(
+    _CoreTemplateSaveReceipt receipt,
+    int ordinal,
+    VoidCallback verifyRoute,
+    CoreSortProgress progress,
+    VoidCallback dispatching,
+  ) async {
+    void verifyOwner() {
+      if (!identical(receipt.issuer, this) || !receipt.isCurrent) {
+        throw const CardTemplateCoreSortRejected(
+          'The note type changed. Reload before sorting.',
+        );
+      }
+    }
+
+    void verify() {
+      verifyOwner();
+      verifyRoute();
+    }
+
+    var attempted = false;
+    void invalidate() {
+      _coreTemplateGenerationsFor(receipt.owner)[receipt.id] = Object();
+      if (receipt.currentOwner()) {
+        _templateNotetypeSnapshots.remove(receipt.id);
+        ++_searchGeneration;
+        _cachedRequest = null;
+      }
+    }
+    verify();
+    try {
+      return await collections.withCoreCollection((backend, actualPath) async {
+        verify();
+        if (!identical(backend, receipt.owner) || actualPath != receipt.path) {
+          throw const CardTemplateCoreSortRejected('The collection changed.');
+        }
+        final services = _coreServicesFor(backend);
+        final original = notetypes_proto.Notetype.fromBuffer(receipt.source);
+        if (!isCoreSortFieldTypeSupported(original) ||
+            ordinal < 0 ||
+            ordinal >= original.fields.length) {
+          throw const CardTemplateCoreSortRejected(
+            'This sort field is not supported for safe Core sorting.',
+          );
+        }
+        final preflight = CoreSortFieldPreflight(
+          backend: backend,
+          pathName: actualPath,
+          verifyOwner: verifyOwner,
+          verify: verify,
+          progress: progress,
+        );
+        Future<notetypes_proto.Notetype> fresh() async {
+          verify();
+          final type = await services.getNotetype(receipt.id);
+          verify();
+          if (!listEquals(type.writeToBuffer(), receipt.source)) {
+            receipt.invalidated = true;
+            throw const CardTemplateCoreSortRejected(
+              'The note type changed. Reload before sorting.',
+            );
+          }
+          return type;
+        }
+
+        final current = await fresh();
+        await preflight.verifyPhysicalOwner();
+        verify();
+        // Same ordinal is only a fresh read. Preserve the existing generation
+        // so other unchanged documents remain valid.
+        if (ordinal == current.config.sortFieldIdx) {
+          await preflight.verifySchemaForDispatch();
+          verify();
+          await preflight.verifyType(current);
+          verify();
+          return _coreTemplateDocument(
+            current, receipt.owner, receipt.path, receipt.currentOwner,
+          );
+        }
+        await preflight.capture(current, ordinal);
+        verify();
+        await preflight.verifyPhysicalOwner();
+        verify();
+        final finalSource = await fresh();
+        await preflight.verifySchemaForDispatch();
+        verify();
+        await preflight.verifyType(finalSource);
+        verify();
+        final updated = finalSource.deepCopy();
+        if (ordinal == 0) {
+          updated.config.clearSortFieldIdx();
+        } else {
+          updated.config.sortFieldIdx = ordinal;
+        }
+        // Check the actual old modification/schema/note stamps before
+        // switching the UI to the dispatch state.
+        preflight.verifyDispatchClock(DateTime.now().millisecondsSinceEpoch);
+        // Cancellation is allowed until this point. The callback switches
+        // the inline UI to its non-cancellable dispatch/readback state.
+        dispatching();
+        verify();
+        final start = DateTime.now().millisecondsSinceEpoch;
+        preflight.verifyDispatchClock(start);
+        _coreCanUndoNoteUpdate = false;
+        try {
+          attempted = true;
+          await services.updateNotetype(updated);
+          verify();
+          final end = DateTime.now().millisecondsSinceEpoch;
+          final saved = await services.getNotetype(receipt.id);
+          verify();
+          final exact = updated.deepCopy()
+            ..mtimeSecs = saved.mtimeSecs
+            ..usn = saved.usn;
+          if (!listEquals(saved.writeToBuffer(), exact.writeToBuffer())) {
+            throw StateError('The Core sort type readback differs.');
+          }
+          await preflight.confirm(saved, ordinal, start, end);
+          verify();
+          _coreTemplateGenerationsFor(receipt.owner)[receipt.id] = Object();
+          if (receipt.currentOwner()) {
+            ++_searchGeneration;
+            _cachedRequest = null;
+          }
+          return _coreTemplateDocument(
+            saved, receipt.owner, receipt.path, receipt.currentOwner,
+          );
+        } on Object catch (_) {
+          // A dispatched operation may already have committed; never replay
+          // an old Save or Sort receipt, even if the response was lost.
+          invalidate();
+          throw const CardTemplateCoreSortUnconfirmed();
+        }
+      }, exclusive: true);
+    } on CardTemplateCoreSortUnconfirmed {
+      rethrow;
+    } on CardTemplateCoreSortRejected {
+      if (attempted) {
+        invalidate();
+        throw const CardTemplateCoreSortUnconfirmed();
+      }
+      rethrow;
+    } on CoreSortFieldRejected catch (error) {
+      if (attempted) {
+        invalidate();
+        throw const CardTemplateCoreSortUnconfirmed();
+      }
+      throw CardTemplateCoreSortRejected(error.message);
+    } on Object {
+      if (attempted) {
+        invalidate();
+        throw const CardTemplateCoreSortUnconfirmed();
+      }
+      throw const CardTemplateCoreSortRejected(
+        'The collection could not be checked safely. No changes were attempted.',
+      );
+    }
   }
 
   void _verifyCoreTemplateReadback(
@@ -8366,6 +8529,39 @@ final class _CoreTemplateSaveReceipt implements CardTemplateCoreSavePort {
     CardTemplateEditorDocument edited,
     VoidCallback verifyRoute,
   ) => issuer._saveCapturedCoreTemplate(this, edited, verifyRoute);
+}
+
+final class _CoreTemplateSortFieldPort implements CardTemplateCoreSortFieldPort {
+  _CoreTemplateSortFieldPort(this.receipt, notetypes_proto.Notetype source)
+      : currentOrdinal = source.config.sortFieldIdx,
+        fields = List.unmodifiable([
+          for (final (ordinal, field) in source.fields.indexed)
+            (ordinal: ordinal, name: field.name),
+        ]);
+
+  final _CoreTemplateSaveReceipt receipt;
+  @override
+  final int currentOrdinal;
+  @override
+  final List<({int ordinal, String name})> fields;
+  @override
+  bool get isCurrent => receipt.isCurrent;
+
+  @override
+  Future<CardTemplateEditorDocument> changeSortField(
+    int ordinal,
+    VoidCallback verifyRoute,
+  ) => changeSortFieldWithProgress(ordinal, verifyRoute, (_, _, _) {}, () {});
+
+  @override
+  Future<CardTemplateEditorDocument> changeSortFieldWithProgress(
+    int ordinal,
+    VoidCallback verifyRoute,
+    void Function(String stage, int done, int total) progress,
+    VoidCallback dispatching,
+  ) => receipt.issuer._changeCapturedCoreSortField(
+      receipt, ordinal, verifyRoute, progress, dispatching,
+  );
 }
 
 final class _SqliteTemplateSortFieldPort implements CardTemplateSortFieldPort {

@@ -24,7 +24,10 @@ import 'package:anki_app/core_collection_services.dart';
 import 'package:anki_app/core_collection_flows.dart';
 import 'package:anki_app/core_backend_transport_native.dart';
 import 'package:anki_app/card_template_editor_screen.dart'
-    show CardTemplateEditorDocument, CardTemplateEditorTemplate, CardTemplateCoreSaveUnconfirmed, SampleTemplateIssue;
+    show CardTemplateEditorDocument, CardTemplateEditorTemplate,
+        CardTemplateCoreSaveUnconfirmed, CardTemplateCoreSortFieldPort,
+        CardTemplateCoreSortRejected, CardTemplateCoreSortUnconfirmed,
+        CardTemplateEditorScreen, CardTemplateEditorPort, SampleTemplateIssue;
 import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/note_editor_media.dart';
 import 'package:anki_app/import_file.dart' show ImportFile;
@@ -71,10 +74,38 @@ import 'package:flutter/foundation.dart' as sort_foundation
     show debugPrintSynchronously;
 import 'package:anki_backend_protocol/anki/generic.pb.dart' as sort_generic;
 import 'package:anki_backend_protocol/anki/search.pb.dart' as sort_search;
+import 'package:anki_backend_protocol/anki/ankidroid.pb.dart' as sort_db;
 import 'package:anki_backend_models/anki_backend_models.dart' as sort_models;
 import 'package:anki_dart/anki_dart.dart' show BrowserColumnMode, BrowserSortCollectionOrdering;
 
 void main() {
+  testWidgets('Production Core sort UI warns, cancels, guards ABA and reloads lost result', _sortProductWidget);
+  test('Production Core sort port changes Basic/Cloze and preserves exact unrelated REAL values', _sortProductSuccess);
+  test('Production Core sort cancels, excludes runtime/external writer and never replays a lost response', _sortProductLease);
+  test('Pinned stock Core REAL redo precision limitation (not product acceptance)',
+      _sortStockRealRedoCharacterization);
+  for (final value in _sortUnsafeRealValues) {
+    for (final old in [true, false]) {
+      test('Production Core sort refuses ${old ? 'old' : 'new'} REAL: ${value.label}',
+          () => _sortProductRealRejected(value.value, old: old));
+    }
+  }
+  for (final fault in ['version', 'source-id', 'builtin']) {
+    test('Production Core sort refuses unknown undo engine: $fault',
+        () => _sortProductUnknownEngine(fault));
+  }
+  for (final old in [true, false]) {
+    testWidgets('Production Core sort explains ${old ? 'old' : 'new'} REAL refusal before dispatch',
+        (tester) => _sortProductRealRejectedWidget(tester, old: old));
+  }
+  for (final kind in [
+    ..._sortMalformedKinds, 'orphan', 'mtime-overflow', 'usn-overflow',
+    'unicode-maybe', 'del', 'size-over', 'future-col-mod', 'future-col-scm',
+    'future-note-mtime', 'future-type-mtime', 'nonfinite-derived',
+  ]) {
+    test('Production Core sort rejects original unsafe data without mutation: $kind',
+        () => _sortProductRejection(kind));
+  }
   test('Native Core sort lease excludes actual outside writer and runtime competitor', _sortLeaseCharacterization);
   test('Native Core sort RPC preserves raw notes, derives sort values, undo and cold reopen', _sortNativeMutationCharacterization);
   for (final kind in _sortMalformedKinds) {
@@ -82,6 +113,10 @@ void main() {
       'Native Core raw preimages expose lossy typed projection without mutation: $kind',
       () => _sortMalformedCharacterization(kind),
     );
+  }
+  for (final kind in ['main-fk','main-trigger','main-unique','temp-shadow','temp-trigger','benign-temp']) {
+    test('Production Core sort checks schema side effects before dispatch: $kind',
+        () => _sortProductSchemaFixture(kind));
   }
   test('native Core roundtrips APKG media and CSV and recovers invalid replacement', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -2916,8 +2951,12 @@ final class _FailAfterCoreOperationTransport implements CoreBackendTransport {
   int answerCalls = 0;
   int notetypeUpdateCalls = 0;
   bool loseNextNotetypeUpdateResponse = false;
+  String? sortUndoEngineFault;
+  int sortUndoEngineFaultHits = 0;
   Completer<void>? notetypeGetEntered;
   Completer<void>? notetypeGetRelease;
+  Completer<void>? sortPostUpdateGetEntered;
+  Completer<void>? sortPostUpdateGetRelease;
 
   @override
   Future<Uint8List> runServiceMethod(
@@ -2939,6 +2978,40 @@ final class _FailAfterCoreOperationTransport implements CoreBackendTransport {
       protobufRequest,
       allowConcurrent: allowConcurrent,
     );
+    final engineFault = sortUndoEngineFault;
+    if (engineFault != null && serviceId == 15 && methodId == 5) {
+      final request = sort_generic.Json.fromBuffer(protobufRequest);
+      final sql = (jsonDecode(utf8.decode(request.json)) as Map)['sql'];
+      if ((engineFault == 'version' || engineFault == 'source-id') &&
+          sql == 'SELECT sqlite_version(),sqlite_source_id()') {
+        final actual = sort_db.DbResponse.fromBuffer(response);
+        expect(actual.hasResult(), isTrue);
+        expect(actual.rowCount, 1);
+        expect(actual.result.rows.single.fields.length, 2);
+        expect(actual.result.rows.single.fields[0].stringValue, '3.49.2');
+        expect(actual.result.rows.single.fields[1].stringValue,
+            _sortPinnedSqliteSource);
+        actual.result.rows.single.fields[engineFault == 'version' ? 0 : 1]
+            .stringValue = 'unknown test engine identity';
+        sortUndoEngineFault = null;
+        sortUndoEngineFaultHits++;
+        return Uint8List.fromList(actual.writeToBuffer());
+      }
+      if (engineFault == 'builtin' && sql is String &&
+          sql.startsWith('SELECT name,builtin,narg FROM pragma_function_list')) {
+        final actual = sort_db.DbResponse.fromBuffer(response);
+        expect(actual.hasResult(), isTrue);
+        expect(actual.rowCount, 5);
+        final sign = actual.result.rows.singleWhere(
+          (row) => row.fields.first.stringValue == 'sign',
+        );
+        expect(sign.fields[1].longValue, Int64.ONE);
+        sign.fields[1].longValue = Int64.ZERO;
+        sortUndoEngineFault = null;
+        sortUndoEngineFaultHits++;
+        return Uint8List.fromList(actual.writeToBuffer());
+      }
+    }
     if (serviceId == 23 && methodId == 6) {
       final gate = notetypeGetRelease;
       if (gate != null) {
@@ -2948,6 +3021,11 @@ final class _FailAfterCoreOperationTransport implements CoreBackendTransport {
       }
     }
     if (serviceId == 23 && methodId == 1) {
+      if (sortPostUpdateGetRelease != null) {
+        notetypeGetEntered = sortPostUpdateGetEntered;
+        notetypeGetRelease = sortPostUpdateGetRelease;
+        sortPostUpdateGetRelease = null;
+      }
       if (loseNextNotetypeUpdateResponse) {
         loseNextNotetypeUpdateResponse = false;
         throw StateError('injected notetype update response loss after commit');
@@ -3054,7 +3132,14 @@ String _templateRawText(String cell, String type) {
   ], allowMalformed: false);
 }
 
-Future<_TemplateRaw> _templateRawSnapshot(_TemplateQuery query) async {
+typedef _TemplateRawValidator = void Function(
+  Object? actual, Object? matcher, {String? reason}
+);
+
+Future<_TemplateRaw> _templateRawSnapshot(
+  _TemplateQuery query, {
+  _TemplateRawValidator validate = expect,
+}) async {
   final raw = <String, List<Map<String, String>>>{};
   for (final (table, order) in _templateRawTables) {
     // Use the table-valued pragma as a SELECT: Core's dbproxy interprets a
@@ -3066,7 +3151,7 @@ Future<_TemplateRaw> _templateRawSnapshot(_TemplateQuery query) async {
       ))
         row.single as String,
     ];
-    expect(columns, isNotEmpty, reason: table);
+    validate(columns, isNotEmpty, reason: table);
     final projection = columns
         .map((name) {
           final quoted = '"${name.replaceAll('"', '""')}"';
@@ -3085,33 +3170,34 @@ Future<_TemplateRaw> _templateRawSnapshot(_TemplateQuery query) async {
         },
     ];
   }
-  expect(raw.length, 12);
+  validate(raw.length, 12);
   return raw;
 }
 
 Future<_TemplateRaw> _templateLiveRaw(
   CollectionRuntime runtime,
   ProfileId profile,
-  String path,
-) {
+  String path, {
+  _TemplateRawValidator validate = expect,
+}) {
   final owner = runtime.coreBackend;
   final lifecycle = runtime.pendingCollectionLifecycle;
   final epoch = runtime.coreAdvisoryEpoch;
   void checkOwner(CoreBackendTransport backend, String actualPath) {
-    expect(identical(owner, backend), isTrue);
-    expect(identical(owner, runtime.coreBackend), isTrue);
-    expect(runtime.openProfileId, profile);
-    expect(actualPath, path);
-    expect(identical(runtime.pendingCollectionLifecycle, lifecycle), isTrue);
-    expect(identical(runtime.coreAdvisoryEpoch, epoch), isTrue);
-    expect(runtime.coreAdvisoryReady, isTrue);
+    validate(identical(owner, backend), isTrue);
+    validate(identical(owner, runtime.coreBackend), isTrue);
+    validate(runtime.openProfileId, profile);
+    validate(actualPath, path);
+    validate(identical(runtime.pendingCollectionLifecycle, lifecycle), isTrue);
+    validate(identical(runtime.coreAdvisoryEpoch, epoch), isTrue);
+    validate(runtime.coreAdvisoryReady, isTrue);
   }
 
   return runtime.withCoreCollection((backend, actualPath) async {
     checkOwner(backend, actualPath);
     return _templateRawSnapshot((sql, args) async {
       checkOwner(backend, actualPath);
-      expect(sql.startsWith('SELECT '), isTrue);
+      validate(sql.startsWith('SELECT '), isTrue);
       final bytes = await backend.runDbCommand(
         Uint8List.fromList(
           utf8.encode(
@@ -3128,7 +3214,7 @@ Future<_TemplateRaw> _templateLiveRaw(
       return (jsonDecode(utf8.decode(bytes)) as List)
           .map((row) => (row as List).cast<Object?>())
           .toList();
-    });
+    }, validate: validate);
   }, exclusive: true);
 }
 
@@ -5153,6 +5239,1759 @@ Future<void> _sortMalformedCharacterization(String kind) async {
       if (primary != null) {
         Error.throwWithStackTrace(primary, primaryStack!);
       }
+    }
+  }
+}
+
+// All production paths below use the receipt returned by the real editor
+// controller. SQL writes are limited to closed disposable fixture setup.
+Future<_SortNativeFixture> _sortProductFixture(String label) async {
+  final dir = await Directory.systemTemp.createTemp('anki-product-sort-$label-');
+  // Core reports the actual SQLite absolute pathname.
+  return _SortNativeFixture(Directory(await dir.resolveSymbolicLinks()));
+}
+
+CardTemplateCoreSortFieldPort _sortProductAccess(CardTemplateEditorDocument doc) {
+  expect(doc.sortField, isA<CardTemplateCoreSortFieldPort>());
+  expect(doc.coreSave, isNotNull);
+  return doc.sortField! as CardTemplateCoreSortFieldPort;
+}
+
+String _sortProductBits(double value) {
+  final data=ByteData(8)..setFloat64(0,value,Endian.big);
+  return _templateHex(data.buffer.asUint8List());
+}
+
+Map<String,({String bits,String castText,String dataHex})> _sortProductPhysicalReal(
+  String file,Int64 mid,
+) {
+  final db=sqlite.sqlite3.open(file,mode:sqlite.OpenMode.readOnly);
+  try {
+    registerUnicaseCollation(db);
+    return {
+      for(final row in db.select(
+          "SELECT id,typeof(sfld) AS kind,sfld,hex(CAST(sfld AS BLOB)) AS projected,CASE WHEN length(CAST(data AS BLOB))<16 THEN hex(CAST(data AS BLOB)) ELSE 'large-preserved-by-raw12' END AS datahex FROM notes WHERE mid=? ORDER BY id",
+          [mid.toInt()]))
+        (row['id'] as int).toString():(
+          bits:_sortProductBits(row['sfld'] as double),
+          castText:row['projected'] as String,
+          dataHex:row['datahex'] as String,
+        ),
+    };
+  } finally {
+    db.close();
+  }
+}
+
+Future<Map<String,({String bits,String castText,String dataHex})>> _sortProductLiveReal(
+  _SortNativeFixture f,Int64 mid,
+) => f.runtime.withCoreCollection((backend,actualPath) async {
+  expect(actualPath,f.path);
+  final answer=await backend.runServiceMethod(15,5,sort_generic.Json(json:utf8.encode(jsonEncode({
+    'kind':'query',
+    'sql':"SELECT id,typeof(sfld),sfld,hex(CAST(sfld AS BLOB)),CASE WHEN length(CAST(data AS BLOB))<16 THEN hex(CAST(data AS BLOB)) ELSE 'large-preserved-by-raw12' END FROM notes WHERE mid=CAST(? AS INTEGER) ORDER BY id",
+    'args':[mid.toString()], 'first_row_only':false,
+  }))).writeToBuffer());
+  final response=sort_db.DbResponse.fromBuffer(answer);
+  expect(response.hasResult(),isTrue);
+  expect(response.startIndex,Int64.ZERO);
+  expect(response.rowCount,response.result.rows.length);
+  expect(response.rowCount,5);
+  final result=<String,({String bits,String castText,String dataHex})>{};
+  for(final row in response.result.rows){
+    expect(row.fields.length,5);
+    expect(row.fields[0].whichData(),sort_db.SqlValue_Data.longValue);
+    expect(row.fields[1].stringValue,'real');
+    expect(row.fields[2].whichData(),sort_db.SqlValue_Data.doubleValue);
+    result[row.fields[0].longValue.toString()]=(
+      bits:_sortProductBits(row.fields[2].doubleValue),
+      castText:row.fields[3].stringValue,
+      dataHex:row.fields[4].stringValue,
+    );
+  }
+  return result;
+},exclusive:true);
+
+
+// The production check promises actual SQLite numeric semantics, not that
+// INTEGER and REAL equality identifies a storage class. A separate genuine
+// SQLite INTEGER-affinity table gives an independent stored-class oracle for
+// each synthetic value, including the floating-point boundary cases.
+Future<void> _sortProductDerivedAffinity(
+  _SortNativeFixture f,Map<Int64,String> selected,
+) async {
+  final reference=sqlite.sqlite3.openInMemory();
+  try {
+    reference.execute('CREATE TABLE expected(v INTEGER NOT NULL)');
+    await f.runtime.withCoreCollection((backend,_) async {
+      for(final entry in selected.entries){
+        reference.execute('DELETE FROM expected');
+        reference.execute('INSERT INTO expected(v) VALUES(?)',[entry.value]);
+        final expected=reference.select('SELECT typeof(v) AS kind,v,hex(CAST(v AS BLOB)) AS raw FROM expected').single;
+        final answer=await backend.runServiceMethod(15,5,sort_generic.Json(json:utf8.encode(jsonEncode({
+          'kind':'query',
+          'sql':"SELECT typeof(sfld),CASE WHEN typeof(sfld)='text' THEN hex(CAST(sfld AS BLOB)) ELSE sfld END FROM main.notes WHERE id=CAST(? AS INTEGER)",
+          'args':[entry.key.toString()], 'first_row_only':false,
+        }))).writeToBuffer());
+        final actual=sort_db.DbResponse.fromBuffer(answer);
+        expect(actual.hasResult(),isTrue);
+        expect(actual.rowCount,1);
+        expect(actual.startIndex,Int64.ZERO);
+        final row=actual.result.rows.single.fields;
+        expect(row.length,2);
+        expect(row[0].stringValue,expected['kind']);
+        switch(expected['kind']){
+          case 'integer':
+            expect(row[1].whichData(),sort_db.SqlValue_Data.longValue);
+            expect(row[1].longValue,Int64(expected['v'] as int));
+          case 'real':
+            expect(row[1].whichData(),sort_db.SqlValue_Data.doubleValue);
+            expect(_sortProductBits(row[1].doubleValue),_sortProductBits(expected['v'] as double));
+          case 'text':
+            expect(row[1].whichData(),sort_db.SqlValue_Data.stringValue);
+            expect(row[1].stringValue,expected['raw']);
+          default:
+            fail('Unexpected independent SQLite affinity class');
+        }
+      }
+    },exclusive:true);
+  } finally {
+    reference.close();
+  }
+}
+
+// This success fixture uses two actual SQLite builds, which can render the
+// same finite REAL differently in CAST AS TEXT/BLOB. Preserve every raw12
+// cell, replacing only proven REAL projections with actual IEEE-754 bits.
+typedef _SortProductRealCell = ({Int64 id, double value, String projected});
+
+const _sortProductAllRealSql =
+    "SELECT id,typeof(sfld),sfld,hex(CAST(sfld AS BLOB)) "
+    "FROM main.notes WHERE typeof(sfld)='real' ORDER BY id";
+
+Future<_TemplateRaw> _sortProductExactRaw(
+  _TemplateQuery query,
+  Future<List<_SortProductRealCell>> Function() queryReal,
+) async {
+  final raw = await _templateRawSnapshot(query);
+  final realCells = <String, Map<String, String>>{};
+  for (final (table, _) in _templateRawTables) {
+    final rows = raw[table]!;
+    final count = await query('SELECT CAST(count(*) AS TEXT) FROM main.$table', []);
+    final columns = await query(
+      "SELECT name FROM pragma_table_info(?, 'main') ORDER BY cid", [table],
+    );
+    expect(count.length, 1);
+    expect(count.single.length, 1);
+    expect(rows.length, int.parse(count.single.single as String));
+    final names = columns.map((row) => row.single as String).toList();
+    expect(names, isNotEmpty);
+    for (final row in rows) {
+      expect(row.keys.toList(), names);
+      for (final cell in row.entries) {
+        if (cell.value.startsWith('real:')) {
+          // The full actual fixture must prove this scope, never silently
+          // ignore a REAL in a different row or column.
+          expect(table, 'notes');
+          expect(cell.key, 'sfld');
+          final id = row['id']!;
+          expect(id.startsWith('integer:'), isTrue);
+          expect(realCells.containsKey(id), isFalse);
+          realCells[id] = row;
+        }
+      }
+    }
+  }
+  final typed = await queryReal();
+  expect(typed.length, realCells.length);
+  final seen = <String>{};
+  for (final cell in typed) {
+    final id = _templateInteger(cell.id);
+    expect(seen.add(id), isTrue);
+    final row = realCells[id];
+    expect(row, isNotNull);
+    expect(cell.value.isFinite, isTrue);
+    // Tie the independently typed row to the same engine's original exact
+    // projection, not the other SQLite build's rendering of that value.
+    expect(row!['sfld'], 'real:${cell.projected}');
+    row['sfld'] = 'real:${_sortProductBits(cell.value)}';
+  }
+  expect(seen, realCells.keys.toSet());
+  return raw;
+}
+
+Future<List<_SortProductRealCell>> _sortProductExactLiveReal(
+  CoreBackendTransport backend,
+  void Function() verifyOwner,
+) async {
+  verifyOwner();
+  final bytes = await backend.runServiceMethod(
+    15, 5,
+    sort_generic.Json(json: utf8.encode(jsonEncode({
+      'kind': 'query',
+      'sql': _sortProductAllRealSql,
+      'args': <Object?>[],
+      'first_row_only': false,
+    }))).writeToBuffer(),
+  );
+  final first = sort_db.DbResponse.fromBuffer(bytes);
+  final seq = first.sequenceNumber;
+  final cached = first.rowCount > first.result.rows.length;
+  final rows = <sort_db.Row>[];
+  Object? primary;
+  StackTrace? primaryStack;
+  const pageLimit = 2 * 1024 * 1024;
+  try {
+    verifyOwner();
+    expect(bytes.length, lessThanOrEqualTo(pageLimit));
+    expect(first.hasResult(), isTrue);
+    expect(first.startIndex, Int64.ZERO);
+    expect(first.rowCount, greaterThanOrEqualTo(0));
+    expect(first.result.rows.length, lessThanOrEqualTo(first.rowCount));
+    rows.addAll(first.result.rows);
+    while (rows.length < first.rowCount) {
+      verifyOwner();
+      final pageBytes = await backend.runServiceMethod(
+        15, 10,
+        sort_db.GetNextResultPageRequest(
+          sequence: seq, index: Int64(rows.length),
+        ).writeToBuffer(),
+      );
+      verifyOwner();
+      expect(pageBytes.length, lessThanOrEqualTo(pageLimit));
+      final page = sort_db.DbResponse.fromBuffer(pageBytes);
+      expect(page.hasResult(), isTrue);
+      expect(page.sequenceNumber, seq);
+      expect(page.rowCount, first.rowCount);
+      expect(page.startIndex, Int64(rows.length));
+      expect(page.result.rows, isNotEmpty);
+      expect(rows.length + page.result.rows.length,
+          lessThanOrEqualTo(first.rowCount));
+      rows.addAll(page.result.rows);
+    }
+    expect(rows.length, first.rowCount);
+    return rows.map((row) {
+      final fields = row.fields;
+      expect(fields.length, 4);
+      expect(fields[0].whichData(), sort_db.SqlValue_Data.longValue);
+      expect(fields[1].whichData(), sort_db.SqlValue_Data.stringValue);
+      expect(fields[1].stringValue, 'real');
+      expect(fields[2].whichData(), sort_db.SqlValue_Data.doubleValue);
+      expect(fields[3].whichData(), sort_db.SqlValue_Data.stringValue);
+      return (id: fields[0].longValue, value: fields[2].doubleValue,
+          projected: fields[3].stringValue);
+    }).toList();
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+    rethrow;
+  } finally {
+    if (cached) {
+      try {
+        verifyOwner();
+        await backend.runServiceMethod(
+          15, 9, sort_generic.Int32(val: seq).writeToBuffer(),
+        );
+        verifyOwner();
+      } on Object catch (error, stack) {
+        // Preserve the initial actual fixture error if cleanup also fails.
+        if (primary != null) {
+          Error.throwWithStackTrace(primary, primaryStack!);
+        }
+        Error.throwWithStackTrace(error, stack);
+      }
+    }
+  }
+}
+
+Future<_TemplateRaw> _sortProductExactLiveRaw(_SortNativeFixture f) {
+  final runtime = f.runtime;
+  final owner = runtime.coreBackend;
+  final lifecycle = runtime.pendingCollectionLifecycle;
+  final epoch = runtime.coreAdvisoryEpoch;
+  return runtime.withCoreCollection((backend, actualPath) async {
+    void verifyOwner() {
+      expect(identical(owner, backend), isTrue);
+      expect(identical(owner, runtime.coreBackend), isTrue);
+      expect(runtime.openProfileId, f.profile);
+      expect(actualPath, f.path);
+      expect(identical(runtime.pendingCollectionLifecycle, lifecycle), isTrue);
+      expect(identical(runtime.coreAdvisoryEpoch, epoch), isTrue);
+      expect(runtime.coreAdvisoryReady, isTrue);
+    }
+
+    verifyOwner();
+    final result = await _sortProductExactRaw((sql, args) async {
+      verifyOwner();
+      expect(sql.startsWith('SELECT '), isTrue);
+      final bytes = await backend.runDbCommand(Uint8List.fromList(
+        utf8.encode(jsonEncode({
+          'kind': 'query', 'sql': sql, 'args': args, 'first_row_only': false,
+        })),
+      ));
+      verifyOwner();
+      return (jsonDecode(utf8.decode(bytes)) as List)
+          .map((row) => (row as List).cast<Object?>()).toList();
+    }, () => _sortProductExactLiveReal(backend, verifyOwner));
+    verifyOwner();
+    return result;
+  }, exclusive: true);
+}
+
+Future<_TemplateRaw> _sortProductExactClosedRaw(String path) async {
+  final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
+  try {
+    registerUnicaseCollation(db);
+    expect(db.select('PRAGMA quick_check').single.values.single, 'ok');
+    // Both the entire byte snapshot and typed REAL rows use this exact
+    // independent read-only connection to the same closed physical file.
+    return await _sortProductExactRaw(
+      (sql, args) async => [
+        for (final row in db.select(sql, args)) row.values.toList(),
+      ],
+      () async => db.select(_sortProductAllRealSql).map((row) {
+        expect(row.values.length, 4);
+        expect(row.values[1], 'real');
+        return (
+          id: Int64(row.values[0] as int),
+          value: row.values[2] as double,
+          projected: row.values[3] as String,
+        );
+      }).toList(),
+    );
+  } finally {
+    db.close();
+  }
+}
+
+Map<String, ({String bits, String dataHex})> _sortProductRealComparable(
+  Map<String, ({String bits, String castText, String dataHex})> input,
+) => {
+  for (final entry in input.entries)
+    entry.key: (bits: entry.value.bits, dataHex: entry.value.dataHex),
+};
+
+const _sortPinnedSqliteSource =
+    '2025-05-07 10:39:52 17144570b0d96ae63cd6f3edca39e27ebd74925252bbaf6723bcb2f6b4861fb1';
+
+const _sortUnsafeRealValues = [
+  (label: 'fractional adjacent', value: '1.0000000000000002'),
+  (label: 'negative pi', value: '-3.141592653589793'),
+  (label: 'subnormal', value: '5e-324'),
+  (label: 'large finite', value: '1e300'),
+  (label: 'positive signed64 overflow', value: '9223372036854775808'),
+  (label: 'rounded positive real boundary', value: '9223372036854775807.0'),
+  (label: 'negative real boundary', value: '-9223372036854775808.0'),
+  (label: 'negative signed64 overflow', value: '-9223372036854775809'),
+];
+
+Future<void> _sortProductRealRejected(String value, {required bool old}) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final f = await _sortProductFixture(old ? 'old-real-reject' : 'new-real-reject');
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    await f.open();
+    final mid = await f.type('Basic');
+    final mediaFile = (await f.services.addMediaFile(
+      media.AddMediaFileRequest(desiredName: 'safe-real-refusal.png', data: [7,8,9]),
+    )).val;
+    final nid = await f.add(mid, old
+        ? [value, 'Safe <img src="$mediaFile">']
+        : ['Safe <img src="$mediaFile">', value]);
+    final baseline = await _sortProductExactLiveRaw(f);
+    final note = _templateRawRow(baseline, 'notes', 'id', _templateInteger(nid));
+    expect(note['sfld']!.startsWith(old ? 'real:' : 'text:'), isTrue);
+    final original = await f.services.getNotetype(mid);
+    final undo = await f.services.getUndoStatus();
+    final mediaBefore = _templateMedia(f.mediaPath);
+    final attempts = f.observed.notetypeUpdateCalls;
+    final controller = CollectionCardBrowserController(f.runtime);
+    final document = await controller.loadNotetypeTemplates(mid);
+    final access = _sortProductAccess(document);
+    var dispatches = 0;
+    await expectLater(
+      access.changeSortFieldWithProgress(
+        1, () {}, (_, _, _) {}, () { dispatches++; },
+      ),
+      throwsA(isA<CardTemplateCoreSortRejected>().having(
+        (error) => error.toString(), 'explicit Core numeric undo refusal',
+        contains('cannot safely undo or redo'),
+      )),
+    );
+    expect(dispatches, 0);
+    expect(f.observed.notetypeUpdateCalls, attempts);
+    expect(access.isCurrent, isTrue);
+    expect(document.coreSave!.isCurrent, isTrue);
+    expect(await f.services.getNotetype(mid), original);
+    expect(await f.services.getUndoStatus(), undo);
+    expect(await _sortProductExactLiveRaw(f), baseline);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    await f.close();
+    expect(await _sortProductExactClosedRaw(f.path), baseline);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+  } finally {
+    final cleanup = await _sortCleanupFixture(f);
+    if (cleanup != null) {
+      primary ??= cleanup.error;
+      primaryStack ??= cleanup.stack;
+    }
+    if (primary != null) Error.throwWithStackTrace(primary, primaryStack!);
+  }
+}
+
+Future<void> _sortProductUnknownEngine(String fault) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final f = await _sortProductFixture('unknown-engine');
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    await f.open();
+    final mid = await f.type('Basic');
+    final mediaFile = (await f.services.addMediaFile(
+      media.AddMediaFileRequest(desiredName: 'unknown-engine.png', data: [1,2,3]),
+    )).val;
+    await f.add(mid, ['Known <img src="$mediaFile">', 'Safe']);
+    final baseline = await _sortProductExactLiveRaw(f);
+    final original = await f.services.getNotetype(mid);
+    final undo = await f.services.getUndoStatus();
+    final mediaBefore = _templateMedia(f.mediaPath);
+    final attempts = f.observed.notetypeUpdateCalls;
+    final document = await CollectionCardBrowserController(f.runtime)
+        .loadNotetypeTemplates(mid);
+    final access = _sortProductAccess(document);
+    // Fault injection after the genuine native SELECT response: this tests
+    // rejection of an unverified response, not an alternate installed engine.
+    f.observed.sortUndoEngineFault = fault;
+    var dispatches = 0;
+    await expectLater(
+      access.changeSortFieldWithProgress(
+        1, () {}, (_, _, _) {}, () { dispatches++; },
+      ),
+      throwsA(isA<CardTemplateCoreSortRejected>().having(
+        (error) => error.toString(), 'explicit engine refusal',
+        contains('could not be verified for safe sorting'),
+      )),
+    );
+    expect(f.observed.sortUndoEngineFaultHits, 1);
+    expect(f.observed.sortUndoEngineFault, isNull);
+    expect(dispatches, 0);
+    expect(f.observed.notetypeUpdateCalls, attempts);
+    expect(document.coreSave!.isCurrent, isTrue);
+    expect(await f.services.getNotetype(mid), original);
+    expect(await f.services.getUndoStatus(), undo);
+    expect(await _sortProductExactLiveRaw(f), baseline);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    await f.close();
+    expect(await _sortProductExactClosedRaw(f.path), baseline);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+  } finally {
+    final cleanup = await _sortCleanupFixture(f);
+    if (cleanup != null) {
+      primary ??= cleanup.error;
+      primaryStack ??= cleanup.stack;
+    }
+    if (primary != null) Error.throwWithStackTrace(primary, primaryStack!);
+  }
+}
+
+Future<void> _sortStockRealRedoCharacterization() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final f = await _sortProductFixture('stock-real-redo-characterization');
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    await f.open();
+    final mid = await f.type('Basic');
+    final fractional = await f.add(mid, ['Fractional','1.0000000000000002']);
+    await f.add(mid, ['Exact integer boundary','9007199254740992.0']);
+    await f.add(mid, ['Subnormal','5e-324']);
+    final negative = await f.add(mid, ['Negative finite','-3.141592653589793']);
+    await f.add(mid, ['Large finite','1e300']);
+    final outside = await f.type('Basic (and reversed card)');
+    await f.add(outside, ['1.0000000000000004', 'Unrelated']);
+    final baseline = await _sortProductExactLiveRaw(f);
+    final mediaBefore = _templateMedia(f.mediaPath);
+    final prior = await f.services.getNotetype(mid);
+    final expected = await f.runtime.withCoreCollection(
+      (backend, _) => _sortPreimage(backend, baseline, prior, 1),
+      exclusive: true,
+    );
+    final updated = notetypes.Notetype.fromBuffer(prior.writeToBuffer())
+      ..config.sortFieldIdx = 1;
+    final attempts = f.observed.notetypeUpdateCalls;
+    final start = DateTime.now().millisecondsSinceEpoch;
+    // Direct pinned stock RPC, deliberately not the guarded product path.
+    await f.services.updateNotetype(updated);
+    final end = DateTime.now().millisecondsSinceEpoch;
+    expect(f.observed.notetypeUpdateCalls, attempts + 1);
+    final actual = await f.services.getNotetype(mid);
+    final exact = notetypes.Notetype.fromBuffer(updated.writeToBuffer())
+      ..mtimeSecs = actual.mtimeSecs
+      ..usn = actual.usn;
+    expect(actual, exact);
+    final after = await _sortProductExactLiveRaw(f);
+    _sortExpectScope(baseline, after, prior, actual, expected.typed, start, end);
+    await f.runtime.withCoreCollection((backend, _) async {
+      await _sortCheckDerived(backend, after, expected.selected, expected.checksum);
+      await _sortCheckTypeRaw(after, actual);
+    }, exclusive: true);
+    await _sortProductDerivedAffinity(f, expected.selected);
+    expect(_templateRawRow(after, 'notes', 'id', _templateInteger(fractional))['sfld'],
+        'real:3FF0000000000001');
+    expect(_templateRawRow(after, 'notes', 'id', _templateInteger(negative))['sfld'],
+        'real:C00921FB54442D18');
+    await f.services.undoCollection();
+    expect(await _sortProductExactLiveRaw(f), baseline);
+    expect(await f.services.getNotetype(mid), prior);
+    await f.services.redoCollection();
+    final redone = await _sortProductExactLiveRaw(f);
+    // This MUST NOT be counted as feature success. The original acceptance is
+    // exact equality to after; the known pinned stock implementation fails it.
+    // Detect that precise remaining defect without changing the product gate.
+    expect(redone, isNot(after),
+        reason: 'Pinned stock Core still violates exact REAL redo acceptance');
+    final knownLoss = <String, List<Map<String, String>>>{
+      for (final entry in after.entries)
+        entry.key: [for (final row in entry.value) Map<String,String>.of(row)],
+    };
+    _templateRawRow(knownLoss, 'notes', 'id', _templateInteger(fractional))['sfld'] =
+        'integer:31';
+    _templateRawRow(knownLoss, 'notes', 'id', _templateInteger(negative))['sfld'] =
+        'real:C00921FB54442D11';
+    expect(redone, knownLoss,
+        reason: 'Characterization only: exactly two derived sfld values lose precision');
+    expect(await f.services.getNotetype(mid), actual);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    await f.close();
+    expect(await _sortProductExactClosedRaw(f.path), redone);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+    _sortLog('A13 pinned stock REAL redo precision defect reproduced; '
+        'full REAL product acceptance remains blocked');
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+  } finally {
+    final cleanup = await _sortCleanupFixture(f);
+    if (cleanup != null) {
+      primary ??= cleanup.error;
+      primaryStack ??= cleanup.stack;
+    }
+    if (primary != null) Error.throwWithStackTrace(primary, primaryStack!);
+  }
+}
+
+Future<void> _sortProductSuccess() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final previous=SharedPreferencesAsyncPlatform.instance;
+  SharedPreferencesAsyncPlatform.instance=InMemorySharedPreferencesAsync.empty();
+  final f=await _sortProductFixture('success');
+  final other=await _sortProductFixture('other');
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    await other.open();
+    final otherMid=await other.type('Basic');
+    await other.add(otherMid,['Private','Other']);
+    final otherRaw=await _sortProductExactLiveRaw(other);
+    final otherMedia=_templateMedia(other.mediaPath);
+    await other.close();
+    await f.open();
+    final basic=await f.type('Basic'),cloze=await f.type('Cloze');
+    final outside=await f.type('Basic (and reversed card)');
+    final filename=(await f.services.addMediaFile(media.AddMediaFileRequest(
+      desiredName:'product-sort.png',data:[137,80,78,71,2,3],
+    ))).val;
+    final first=await f.add(basic,['Front Z 中文 <img src="$filename">','Aardvark']);
+    await f.add(basic,['Front A','Zulu <img src="$filename">']);
+    await f.add(basic,['Front B','00123']);
+    await f.add(basic,['Front C','1e2']);
+    await f.add(basic,['Front D','']);
+    await f.add(basic,['Front E','Aardvark']);
+    // The original fractional/subnormal/negative/large REAL rows are
+    // exercised by the separate stock characterization and zero-write
+    // product rejection matrix; full REAL undo parity remains unfulfilled.
+    await f.add(basic,['Exact integer boundary','9007199254740992.0']);
+    await f.add(basic,['Exact next representable integer','9007199254740994.0']);
+    await f.add(basic,['Maximum integer','9223372036854775807']);
+    await f.add(basic,['Minimum integer','-9223372036854775808']);
+    await f.add(basic,['Near maximum exact integer','9223372036854774784.0']);
+    await f.add(basic,['Near minimum exact integer','-9223372036854774784.0']);
+    await f.add(basic,['Numeric looking text','1.25 trailing']);
+    await f.add(basic,['Whitespace integer','  42  ']);
+    await f.add(basic,['9223372036854775807','Old max to text']);
+    await f.add(basic,['-9223372036854775808','Old min to text']);
+    await f.add(basic,['12 prefix','Old numeric looking text']);
+    await f.add(cloze,['{{c1::Cloze B}}','Xylophone']);
+    await f.add(cloze,['{{c1::Cloze A}}','中文']);
+    await f.add(cloze,['{{c1::Cloze C}}','']);
+    await f.add(cloze,['{{c1::Cloze D}}','9223372036854775807']);
+    await f.add(cloze,['{{c1::Cloze E}}','-9223372036854775808']);
+    await f.add(cloze,['{{c1::Cloze F}}','1.25 trailing']);
+    final outsideIds=<Int64>[];
+    for(var i=0;i<5;i++){
+      outsideIds.add(await f.add(outside,['Other $i','Unrelated']));
+    }
+    final cid=(await f.services.cardsOfNote(first)).cids.single;
+    await (await CollectionCardBrowserController(f.runtime).previewBatch(
+        [BrowserRowId.bigInt(BigInt.parse(cid.toString()))],
+        BrowserBatchKind.grade,'2','')).apply();
+    final mediaBefore=_templateMedia(f.mediaPath);
+    await f.close();
+    const wideNote=9007199254741991,wideCard=9007199254741993;
+    // Two adjacent representable values expose precision lost by a 15-digit
+    // projection. The actual SQLite CAST may preserve all distinguishable bits.
+    final realValues=[1.0000000000000002,1.0000000000000004,5e-324,-3.141592653589793,1e300];
+    final physical=sqlite.sqlite3.open(f.path);
+    try {
+      registerUnicaseCollation(physical);
+      physical.execute("DELETE FROM config WHERE KEY='normalize_note_text'");
+      physical.execute('UPDATE notes SET id=? WHERE id=?',[wideNote,first.toInt()]);
+      physical.execute('UPDATE cards SET id=?,nid=? WHERE id=?',[wideCard,wideNote,cid.toInt()]);
+      physical.execute('UPDATE revlog SET cid=? WHERE cid=?',[wideCard,cid.toInt()]);
+      for(final (i,id) in outsideIds.indexed){
+        physical.execute('UPDATE notes SET sfld=? WHERE id=?',[realValues[i],id.toInt()]);
+      }
+      final truncated = physical.select(
+        "SELECT printf('%.15g',sfld) AS projected FROM notes WHERE id IN (?,?) ORDER BY id",
+        [outsideIds[0].toInt(), outsideIds[1].toInt()],
+      );
+      expect(truncated.length, 2);
+      expect(truncated[0]['projected'], truncated[1]['projected']);
+      // This unrelated TEXT is intentionally malformed UTF-8, not a user
+      // field being rewritten. The production proof must preserve bytes.
+      physical.execute("UPDATE notes SET data=CAST(X'FF80' AS TEXT) WHERE id=?",[outsideIds.first.toInt()]);
+      // Realistic large unrelated TEXT still fits a bounded 2 MiB page.
+      physical.execute("UPDATE notes SET data='' WHERE id=?",[outsideIds.last.toInt()]);
+      final fit=_sortProductRowCapacity(physical,outsideIds.last);
+      expect(fit,greaterThan(262144));
+      physical.execute('UPDATE notes SET data=? WHERE id=?',['x'*fit,outsideIds.last.toInt()]);
+      expect(_sortProductRowCapacity(physical,outsideIds.last),0);
+    } finally {
+      physical.close();
+    }
+    final realBefore=_sortProductPhysicalReal(f.path,outside);
+    expect(realBefore.length,5);
+    final a=realBefore[outsideIds[0].toString()]!;
+    final b=realBefore[outsideIds[1].toString()]!;
+    expect(a.bits,isNot(b.bits));
+    _sortLog('A13 actual SQLite CAST equal=${a.castText == b.castText} '
+        'first=${a.castText} second=${b.castText}; 15-digit projection equal');
+    expect(realBefore[outsideIds.first.toString()]!.dataHex,'FF80');
+    for(final (i,id) in outsideIds.indexed){
+      expect(realBefore[id.toString()]!.bits,_sortProductBits(realValues[i]));
+    }
+    final seeded=await _sortProductExactClosedRaw(f.path);
+    await f.open();
+    expect(await _sortProductExactLiveRaw(f),seeded);
+    final beforeRealUndo=await f.services.getUndoStatus();
+    final liveRealBefore = await _sortProductLiveReal(f, outside);
+    expect(_sortProductRealComparable(liveRealBefore),
+        _sortProductRealComparable(realBefore));
+    _sortLog('A13 pinned Core actual CAST first=${liveRealBefore[outsideIds[0].toString()]!.castText} '
+        'second=${liveRealBefore[outsideIds[1].toString()]!.castText}');
+    expect(await f.services.getUndoStatus(),beforeRealUndo);
+    expect(await _sortProductExactLiveRaw(f),seeded);
+    for(final mid in [basic,cloze]){
+      if(mid==cloze){
+        await f.services.setConfigJsonNoUndo('normalize_note_text',utf8.encode('false'));
+      }
+      final controller=CollectionCardBrowserController(f.runtime);
+      final loaded=await controller.loadNotetypeTemplates(mid);
+      final access=_sortProductAccess(loaded);
+      expect(access.currentOrdinal,0);
+      expect(access.fields.length,2);
+      final baseline=await _sortProductExactLiveRaw(f);
+      final prior=await f.services.getNotetype(mid);
+      final undoBefore=await f.services.getUndoStatus();
+      final count=f.observed.notetypeUpdateCalls;
+      final noop=await access.changeSortField(0,(){});
+      expect(_sortProductAccess(noop).currentOrdinal,0);
+      expect(access.isCurrent,isTrue);
+      expect(await _sortProductExactLiveRaw(f),baseline);
+      expect(f.observed.notetypeUpdateCalls,count);
+      final expected=await f.runtime.withCoreCollection(
+          (backend,_)=>_sortPreimage(backend,baseline,prior,1),exclusive:true);
+      final start=DateTime.now().millisecondsSinceEpoch;
+      final stages=<String>{};
+      var dispatches=0;
+      final saved=await access.changeSortFieldWithProgress(1,(){},(stage,done,total){
+        expect(done,inInclusiveRange(0,total));
+        stages.add(stage);
+      },(){dispatches++;});
+      final end=DateTime.now().millisecondsSinceEpoch;
+      expect(dispatches,1);
+      expect(stages,containsAll(['Checking notes','Checking collection','Confirming notes','Confirming collection']));
+      expect(_sortProductAccess(saved).currentOrdinal,1);
+      expect(access.isCurrent,isFalse);
+      expect(loaded.coreSave!.isCurrent,isFalse);
+      expect(noop.coreSave!.isCurrent,isFalse);
+      expect(f.observed.notetypeUpdateCalls,count+1);
+      final actual=await f.services.getNotetype(mid);
+      final expectedType=notetypes.Notetype.fromBuffer(prior.writeToBuffer())..config.sortFieldIdx=1
+        ..mtimeSecs=actual.mtimeSecs..usn=actual.usn;
+      expect(actual,expectedType);
+      final after=await _sortProductExactLiveRaw(f);
+      _sortExpectScope(baseline,after,prior,actual,expected.typed,start,end);
+      await f.runtime.withCoreCollection((backend,_) async {
+        await _sortCheckDerived(backend,after,expected.selected,expected.checksum);
+        await _sortCheckTypeRaw(after,actual);
+      },exclusive:true);
+      await _sortProductDerivedAffinity(f,expected.selected);
+      expect(await f.services.getUndoStatus(),isNot(undoBefore));
+      expect(await _sortProductLiveReal(f,outside),liveRealBefore);
+      expect(_templateMedia(f.mediaPath),mediaBefore);
+      await expectLater(access.changeSortField(0,(){}),throwsA(isA<CardTemplateCoreSortRejected>()));
+      await expectLater(
+        Future<CardTemplateEditorDocument>.sync(
+          () => loaded.coreSave!.save(loaded, () {}),
+        ),
+        throwsStateError,
+      );
+      expect(f.observed.notetypeUpdateCalls,count+1);
+      expect(await _sortProductExactLiveRaw(f),after);
+      await f.services.undoCollection();
+      expect(await _sortProductExactLiveRaw(f),baseline);
+      expect(await f.services.getNotetype(mid),prior);
+      await f.services.redoCollection();
+      expect(await _sortProductExactLiveRaw(f),after);
+      expect(await f.services.getNotetype(mid),actual);
+      await f.close();
+      expect(await _sortProductExactClosedRaw(f.path),after);
+      expect(_sortProductPhysicalReal(f.path,outside),realBefore);
+      expect(_templateMedia(f.mediaPath),mediaBefore);
+      await f.open();
+      expect(await _sortProductExactLiveRaw(f),after);
+      expect(await f.services.getNotetype(mid),actual);
+      expect(await _sortProductLiveReal(f,outside),liveRealBefore);
+    }
+    final browser=CollectionCardBrowserController(f.runtime);
+    final beforeBrowser=await _sortProductExactLiveRaw(f);
+    final browserStart=DateTime.now().millisecondsSinceEpoch;
+    final browserUpdates=f.observed.notetypeUpdateCalls;
+    for(final mode in [BrowserColumnMode.notes,BrowserColumnMode.cards]){
+      await browser.updateMode(mode);
+      for(final mid in [basic,cloze]){
+        await browser.search('mid:$mid');
+        for(final reverse in [false,true]){
+          final view=await browser.updateSort(BrowserSortCollectionOrdering(key:'noteFld',reverse:reverse));
+          final ids=view.rows.map((r)=>Int64.parseInt(r.id.bigValue.toString())).toList();
+          await f.runtime.withCoreCollection((backend,_)=>_sortExactBrowserOrder(
+            backend,mid,cardsMode:mode==BrowserColumnMode.cards,reverse:reverse,actual:ids,
+          ),exclusive:true);
+          expect(view.mode,mode);
+          if(mid==basic){
+            final wide=mode==BrowserColumnMode.cards?wideCard:wideNote;
+            expect(ids,contains(Int64(wide)));
+            expect(view.rows.singleWhere((row)=>row.id.bigValue==BigInt.from(wide)).cells['noteFld'],contains('Aardvark'));
+          }else{
+            expect(view.rows.any((row)=>row.cells['noteFld']?.contains('Xylophone')??false),isTrue);
+          }
+        }
+      }
+    }
+    expect(f.observed.notetypeUpdateCalls,browserUpdates);
+    _sortExpectBrowserModeOnly(beforeBrowser,await _sortProductExactLiveRaw(f),notesMode:false,
+      startMillis:browserStart,endMillis:DateTime.now().millisecondsSinceEpoch);
+    final controller=CollectionCardBrowserController(f.runtime);
+    final fresh=await controller.loadNotetypeTemplates(basic);
+    final freshAccess=_sortProductAccess(fresh);
+    expect(freshAccess.currentOrdinal,1);
+    final edited=fresh.copyWith(styling:'${fresh.styling}\n/* production sort retained */');
+    final ordinary=await fresh.coreSave!.save(edited,(){});
+    expect((await f.services.getNotetype(basic)).config.sortFieldIdx,1);
+    expect(_sortProductAccess(ordinary).currentOrdinal,1);
+    expect(await _sortProductLiveReal(f,outside),liveRealBefore);
+    expect(await _sortProductExactClosedRaw(other.path),otherRaw);
+    expect(_templateMedia(other.mediaPath),otherMedia);
+    expect(_templateMedia(f.mediaPath),mediaBefore);
+    final finalRaw=await _sortProductExactLiveRaw(f);
+    await f.close();
+    expect(await _sortProductExactClosedRaw(f.path),finalRaw);
+    expect(_sortProductPhysicalReal(f.path,outside),realBefore);
+  } on Object catch(error,stack){
+    primary=error;
+    primaryStack=stack;
+  } finally {
+    for(final fixture in [f,other]){
+      final result=await _sortCleanupFixture(fixture);
+      if(result!=null){primary??=result.error;primaryStack??=result.stack;}
+    }
+    SharedPreferencesAsyncPlatform.instance=previous;
+    if (primary!=null) {
+      Error.throwWithStackTrace(primary,primaryStack!);
+    }
+  }
+}
+
+Future<void> _sortProductLease() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final f=await _sortProductFixture('lease');
+  Object? primary;
+  StackTrace? primaryStack;
+  Completer<void>? release;
+  Future<({Object error,StackTrace stack})?>? held;
+  Future<({Object error,StackTrace stack})?>? queued;
+  try {
+    await f.open();
+    final mid=await f.type('Basic');
+    final nid=await f.add(mid,['Front','Back']);
+    final controller=CollectionCardBrowserController(f.runtime);
+    final loaded=await controller.loadNotetypeTemplates(mid);
+    final access=_sortProductAccess(loaded);
+    final peer=await CollectionCardBrowserController(f.runtime).loadNotetypeTemplates(mid);
+    final before=await f.raw();
+    final mediaBefore=_templateMedia(f.mediaPath);
+    final attempts=f.observed.notetypeUpdateCalls;
+    var cancelled=false;
+    await expectLater(access.changeSortFieldWithProgress(1,(){
+      if (cancelled) {
+        throw const CardTemplateCoreSortRejected('Cancelled');
+      }
+    },(stage,done,total){if(done>0) cancelled=true;},(){fail('cancel must not dispatch');}),
+        throwsA(isA<CardTemplateCoreSortRejected>()));
+    expect(cancelled,isTrue);
+    expect(await f.raw(),before);
+    expect(f.observed.notetypeUpdateCalls,attempts);
+    expect(access.isCurrent,isTrue);
+    final entered=Completer<void>();
+    release=Completer<void>();
+    f.observed.notetypeGetEntered=entered;
+    f.observed.notetypeGetRelease=release;
+    CardTemplateEditorDocument? saved;
+    held=_templateHeldOutcome(access.changeSortField(1,(){}).then<void>((value){saved=value;}));
+    await Future.any<void>([entered.future,held.then((result){
+      if (result!=null) {
+        Error.throwWithStackTrace(result.error,result.stack);
+      }
+      if (!entered.isCompleted) {
+        throw StateError('Expected actual held Core GetNotetype');
+      }
+    })]).timeout(const Duration(seconds:15));
+    _sortExpectLocked(await _sortOutsideWriter(f.path,nid));
+    var competitorFinished=false;
+    queued=_templateHeldOutcome(peer.coreSave!.save(peer,(){}).then<void>((_){}))
+        .whenComplete(()=>competitorFinished=true);
+    await Future<void>.delayed(Duration.zero);
+    expect(competitorFinished,isFalse);
+    expect(f.observed.notetypeUpdateCalls,attempts);
+    // Arm a second actual GetNotetype gate before releasing the first.
+    final secondEntered=Completer<void>();
+    final secondRelease=Completer<void>();
+    f.observed.notetypeGetEntered=secondEntered;
+    f.observed.notetypeGetRelease=secondRelease;
+    release.complete();
+    release=secondRelease;
+    await Future.any<void>([secondEntered.future,held.then((result){
+      if (result!=null) {
+        Error.throwWithStackTrace(result.error,result.stack);
+      }
+      if (!secondEntered.isCompleted) {
+        throw StateError('Expected second actual Core read');
+      }
+    })]).timeout(const Duration(seconds:15));
+    _sortExpectLocked(await _sortOutsideWriter(f.path,nid));
+    expect(f.observed.notetypeUpdateCalls,attempts);
+    expect(competitorFinished,isFalse);
+    release.complete();
+    final failure=await held.timeout(const Duration(seconds:45));
+    if (failure!=null) {
+      Error.throwWithStackTrace(failure.error,failure.stack);
+    }
+    final rejected=await queued.timeout(const Duration(seconds:15));
+    expect(rejected?.error,isA<StateError>());
+    expect(f.observed.notetypeUpdateCalls,attempts+1);
+    expect(_sortProductAccess(saved!).currentOrdinal,1);
+    final stale=_sortProductAccess(peer);
+    expect(stale.isCurrent,isFalse);
+    final ready=_sortProductAccess(saved!);
+    f.observed.loseNextNotetypeUpdateResponse=true;
+    await expectLater(ready.changeSortField(0,(){}),throwsA(isA<CardTemplateCoreSortUnconfirmed>()));
+    expect(f.observed.notetypeUpdateCalls,attempts+2);
+    expect(ready.isCurrent,isFalse);
+    expect(saved!.coreSave!.isCurrent,isFalse);
+    await expectLater(ready.changeSortField(0,(){}),throwsA(isA<CardTemplateCoreSortRejected>()));
+    expect(f.observed.notetypeUpdateCalls,attempts+2);
+    final fresh=await controller.loadNotetypeTemplates(mid);
+    expect(_sortProductAccess(fresh).currentOrdinal,0);
+    final after=await f.raw();
+    expect(_templateMedia(f.mediaPath),mediaBefore);
+    await f.close();
+    expect(await _templateClosedRaw(f.path),after);
+    final positive=await _sortOutsideWriter(f.path,nid);
+    expect(positive['outcome'],'wrote_rolled_back');
+    expect(await _templateClosedRaw(f.path),after);
+    await f.open();
+    expect(f.observed.notetypeUpdateCalls,0);
+    final reopened=await CollectionCardBrowserController(f.runtime).loadNotetypeTemplates(mid);
+    expect(_sortProductAccess(reopened).currentOrdinal,0);
+    expect(await f.raw(),after);
+    final aba=_sortProductAccess(reopened);
+    const alternate = ProfileId('sort-aba');
+    final selectedHistory = <ProfileId>[];
+    var selected = f.profile;
+    Future<void> selectProfile(ProfileId target) async {
+      await f.runtime.switchProfile(target, () async {
+        selected = target;
+        selectedHistory.add(target);
+      });
+      expect(selected, target);
+      expect(f.runtime.openProfileId, isNull);
+      await f.runtime.openCore(target);
+      expect(f.runtime.openProfileId, target);
+    }
+
+    final firstBackend = f.runtime.coreBackend;
+    expect(firstBackend, isNotNull);
+    await selectProfile(alternate);
+    final alternateBackend = f.runtime.coreBackend;
+    expect(alternateBackend, isNotNull);
+    expect(identical(alternateBackend, firstBackend), isFalse);
+    final alternatePath = '${f.root.path}/${alternate.value}/collection.anki2';
+    final alternateMedia = '${f.root.path}/${alternate.value}/media';
+    expect(alternatePath, isNot(f.path));
+    expect(await f.runtime.currentCoreCollectionLocation(), alternatePath);
+    final alternateMid = await f.type('Basic');
+    final alternateFile = (await f.services.addMediaFile(
+      media.AddMediaFileRequest(
+        desiredName: 'sort-aba.png',
+        data: [7, 8, 9, 10],
+      ),
+    )).val;
+    await f.add(alternateMid, ['Other <img src="$alternateFile">', 'Other back']);
+    final alternateRaw = await _templateLiveRaw(
+      f.runtime, alternate, alternatePath,
+    );
+    final alternateMediaBefore = _templateMedia(alternateMedia);
+    final alternateAttempts = f.observed.notetypeUpdateCalls;
+    expect(alternateAttempts, 0);
+    expect(aba.isCurrent, isFalse);
+    await expectLater(
+      aba.changeSortField(1, () {}),
+      throwsA(isA<CardTemplateCoreSortRejected>()),
+    );
+    expect(f.observed.notetypeUpdateCalls, alternateAttempts);
+    expect(await _templateLiveRaw(f.runtime, alternate, alternatePath),
+        alternateRaw);
+    expect(_templateMedia(alternateMedia), alternateMediaBefore);
+    await selectProfile(f.profile);
+    final returnedBackend = f.runtime.coreBackend;
+    expect(returnedBackend, isNotNull);
+    expect(identical(returnedBackend, firstBackend), isFalse);
+    expect(identical(returnedBackend, alternateBackend), isFalse);
+    expect(selectedHistory, [alternate, f.profile]);
+    expect(await f.runtime.currentCoreCollectionLocation(), f.path);
+    expect(await _templateClosedRaw(alternatePath), alternateRaw);
+    expect(_templateMedia(alternateMedia), alternateMediaBefore);
+    final countAfterAba=f.observed.notetypeUpdateCalls;
+    await expectLater(aba.changeSortField(1,(){}),throwsA(isA<CardTemplateCoreSortRejected>()));
+    expect(f.observed.notetypeUpdateCalls,countAfterAba);
+    expect(await f.raw(),after);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+  } on Object catch(error,stack){
+    primary=error; primaryStack=stack;
+  } finally {
+    if (release!=null&&!release.isCompleted) {
+      release.complete();
+    }
+    try{
+      if(held!=null) await held.timeout(const Duration(seconds:45));
+      if(queued!=null) await queued.timeout(const Duration(seconds:15));
+      final cleanup=await _sortCleanupFixture(f);
+      if(cleanup!=null){primary??=cleanup.error;primaryStack??=cleanup.stack;}
+    } on Object catch(error,stack){primary??=error;primaryStack??=stack;}
+    if (primary!=null) {
+      Error.throwWithStackTrace(primary,primaryStack!);
+    }
+  }
+}
+
+int _sortProductRowCapacity(sqlite.Database db,Int64 id) {
+  const columns=['id','guid','mid','mod','usn','tags','flds','sfld','csum','flags','data'];
+  final estimate=columns.map((c){
+    final q='"$c"';
+    return "CASE WHEN typeof($q) IN ('text','blob') THEN length(CAST($q AS BLOB))*2+40 ELSE 48 END";
+  }).join('+');
+  final size=db.select('SELECT $estimate+128 AS bytes FROM notes WHERE id=?',[id.toInt()]).single['bytes'] as int;
+  return ((2*1024*1024-size)/2).floor();
+}
+
+Future<void> _sortProductRejection(String kind) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final f=await _sortProductFixture('reject-$kind');
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    await f.open();
+    final mid=await f.type('Basic');
+    final nid=await f.add(mid,['known front','known back']);
+    final type=await f.services.getNotetype(mid);
+    final outsideId=kind=='size-over'
+        ? await f.add(await f.type('Basic (and reversed card)'),['Unrelated','large'])
+        : null;
+    final mediaBefore=_templateMedia(f.mediaPath);
+    await f.close();
+    final canonical=await _templateClosedRaw(f.path);
+    final db=sqlite.sqlite3.open(f.path);
+    try {
+      registerUnicaseCollation(db);
+        switch (kind) {
+          case 'unknown':
+          case 'duplicate':
+          case 'default':
+          case 'order':
+          case 'enum':
+            final bytes = type.config.writeToBuffer();
+            final suffix = switch (kind) {
+              'unknown' => [0xa0, 0x06, 1],
+              // Explicit sort-field scalar twice; default kind explicitly set.
+              'duplicate' => [0x10, 0, 0x10, 0],
+              'default' => [0x08, 0],
+              _ => [0x08, 127],
+            };
+            final replacement = kind == 'order'
+                ? _sortMoveFirstWireField(bytes)
+                : [...bytes, ...suffix];
+            db.execute('UPDATE notetypes SET config=? WHERE id=?', [
+              Uint8List.fromList(replacement),
+              mid.toInt(),
+            ]);
+          case 'field-unknown':
+            db.execute('UPDATE fields SET config=? WHERE ntid=? AND ord=0', [
+              Uint8List.fromList([
+                ...type.fields.first.config.writeToBuffer(),
+                0xa0,
+                0x06,
+                1,
+              ]),
+              mid.toInt(),
+            ]);
+          case 'template-unknown':
+            db.execute('UPDATE templates SET config=? WHERE ntid=? AND ord=0', [
+              Uint8List.fromList([
+                ...type.templates.first.config.writeToBuffer(),
+                0xa0,
+                0x06,
+                1,
+              ]),
+              mid.toInt(),
+            ]);
+          case 'tags':
+            db.execute('UPDATE notes SET tags=? WHERE id=?', [
+              '  canonical\u3000sort::fixture  ',
+              nid.toInt(),
+            ]);
+          case 'utf8':
+            db.execute(
+              "UPDATE notes SET flds=CAST(X'FF1F6261636B' AS TEXT) WHERE id=?",
+              [nid.toInt()],
+            );
+          case 'storage':
+            db.execute('UPDATE notes SET flds=? WHERE id=?', [
+              Uint8List.fromList(utf8.encode('known front\x1fknown back')),
+              nid.toInt(),
+            ]);
+          case 'control':
+            db.execute('UPDATE notes SET flds=? WHERE id=?', [
+              'known\u0001front\x1fknown back',
+              nid.toInt(),
+            ]);
+          case 'decomposed':
+            db.execute('UPDATE notes SET flds=? WHERE id=?', [
+              'e\u0301\x1fknown back',
+              nid.toInt(),
+            ]);
+          case 'count':
+            db.execute('UPDATE notes SET flds=? WHERE id=?', [
+              'one field only',
+              nid.toInt(),
+            ]);
+          case 'config':
+            db.execute(
+              'INSERT OR REPLACE INTO config(KEY,usn,mtime_secs,val) VALUES(?,?,?,?)',
+              [
+                'normalize_note_text',
+                -1,
+                1,
+                Uint8List.fromList(utf8.encode('"not-a-bool"')),
+              ],
+            );
+          case 'orphan':
+            db.execute('DELETE FROM cards WHERE nid=?',[nid.toInt()]);
+          case 'mtime-overflow':
+            db.execute('UPDATE notes SET mod=? WHERE id=?',[4294967296,nid.toInt()]);
+          case 'usn-overflow':
+            db.execute('UPDATE notes SET usn=? WHERE id=?',[2147483648,nid.toInt()]);
+          case 'unicode-maybe':
+            db.execute('UPDATE notes SET flds=? WHERE id=?',['\u0301\x1fknown back',nid.toInt()]);
+          case 'del':
+            db.execute('UPDATE notes SET flds=? WHERE id=?',['front\x7f\x1fknown back',nid.toInt()]);
+            db.execute('INSERT OR REPLACE INTO config(KEY,usn,mtime_secs,val) VALUES(?,?,?,?)',
+                ['normalize_note_text',-1,1,Uint8List.fromList(utf8.encode('false'))]);
+          case 'future-col-mod':
+            db.execute('UPDATE col SET mod=?',[DateTime.now().millisecondsSinceEpoch+86400000]);
+          case 'future-col-scm':
+            db.execute('UPDATE col SET scm=?',[DateTime.now().millisecondsSinceEpoch+86400000]);
+          case 'future-note-mtime':
+            db.execute('UPDATE notes SET mod=? WHERE id=?',[DateTime.now().millisecondsSinceEpoch~/1000+86400,nid.toInt()]);
+          case 'future-type-mtime':
+            db.execute('UPDATE notetypes SET mtime_secs=? WHERE id=?',[DateTime.now().millisecondsSinceEpoch~/1000+86400,mid.toInt()]);
+          case 'nonfinite-derived':
+            db.execute('UPDATE notes SET flds=? WHERE id=?',['known front\x1f1e999',nid.toInt()]);
+          case 'size-over':
+            final target=outsideId!;
+            db.execute("UPDATE notes SET data='' WHERE id=?",[target.toInt()]);
+            final bounds=_sortProductRowCapacity(db,target);
+            db.execute('UPDATE notes SET data=? WHERE id=?',['z'*(bounds+1),target.toInt()]);
+            expect(_sortProductRowCapacity(db,target),lessThan(0));
+
+        }
+    } finally {
+      db.close();
+    }
+    final raw=await _templateClosedRaw(f.path);
+    expect(raw,isNot(canonical));
+    Object? openFailure;
+    try{await f.open();} on CoreBackendException catch(error){openFailure=error;}
+    if(openFailure==null){
+      expect(await f.raw(),raw);
+      final count=f.observed.notetypeUpdateCalls;
+      final undo=await f.services.getUndoStatus();
+      CardTemplateEditorDocument? loaded;
+      try{
+        loaded=await CollectionCardBrowserController(f.runtime).loadNotetypeTemplates(mid);
+      } on CoreBackendException {
+        // The actual typed source is unreadable; never invent a capability.
+      }
+      if(loaded!=null&&loaded.sortField!=null){
+        final access=_sortProductAccess(loaded);
+        var dispatches=0;
+        await expectLater(access.changeSortFieldWithProgress(1,(){},(_,_,_){},(){dispatches++;}),
+            throwsA(isA<CardTemplateCoreSortRejected>()));
+        expect(dispatches,0);
+      } else {
+        expect(kind,anyOf('unknown','duplicate','default','order','enum','field-unknown','template-unknown'),
+            reason:'a readable canonical type must reach the actual production preflight');
+      }
+      expect(f.observed.notetypeUpdateCalls,count);
+      expect(await f.services.getUndoStatus(),undo);
+      expect(await f.raw(),raw);
+      expect(_templateMedia(f.mediaPath),mediaBefore);
+    } else {
+      expect(f.observed.notetypeUpdateCalls,0);
+      expect(
+        const <String>[
+          'unknown', 'duplicate', 'default', 'order', 'enum',
+          'field-unknown', 'template-unknown', 'utf8', 'storage',
+          'usn-overflow', 'mtime-overflow',
+        ],
+        contains(kind),
+        reason: 'unexpected collection-open refusal before testing the product',
+      );
+    }
+    await f.close();
+    expect(await _templateClosedRaw(f.path),raw);
+    expect(_templateMedia(f.mediaPath),mediaBefore);
+  } on Object catch(error,stack){
+    primary=error;primaryStack=stack;
+  } finally {
+    final cleanup=await _sortCleanupFixture(f);
+    if(cleanup!=null){primary??=cleanup.error;primaryStack??=cleanup.stack;}
+    if (primary!=null) {
+      Error.throwWithStackTrace(primary,primaryStack!);
+    }
+  }
+}
+
+
+Future<_TemplateRaw> _sortProductMainRaw(_SortNativeFixture f) =>
+    f.runtime.withCoreCollection((backend,_) => _templateRawSnapshot((sql,args) {
+      final main=sql.replaceFirst('pragma_table_info(?)',"pragma_table_info(?,'main')")
+          .replaceFirstMapped(RegExp(r' FROM ([A-Za-z_][A-Za-z0-9_]*) ORDER BY'),
+              (m)=>' FROM main.${m.group(1)} ORDER BY');
+      return _sortQuery(backend,main,args);
+    }),exclusive:true);
+
+Future<List<List<Object?>>> _sortProductSchemaRows(_SortNativeFixture f,String schema) {
+  expect(['main','temp'],contains(schema));
+  return f.runtime.withCoreCollection((backend,_) => _sortQuery(backend,
+    "SELECT type,name,tbl_name,coalesce(sql,'') FROM $schema.sqlite_schema ORDER BY type,name",[]),
+    exclusive:true);
+}
+
+/// Test-only same-connection DDL for an actual disposable collection.
+/// The production helper never calls this mutation route. Commit the fixture
+/// setup and take its real main baseline afterwards (dbproxy may update col.mod).
+Future<void> _sortProductInstallTemp(_SortNativeFixture f,String kind) =>
+    f.runtime.withCoreCollection((backend,_) async {
+      Future<void> command(Map<String,Object?> value) async {
+        await backend.runDbCommand(Uint8List.fromList(utf8.encode(jsonEncode(value))));
+      }
+      Future<void> ddl(String sql) => command({
+        'kind':'query','sql':sql,'args':[],'first_row_only':false,
+      });
+      await command({'kind':'begin'});
+      try {
+        switch(kind){
+          case 'temp-shadow':
+            await ddl('CREATE TEMP TABLE notes (id INTEGER PRIMARY KEY, sfld TEXT)');
+            await ddl("INSERT INTO temp.notes VALUES(7,'shadow value')");
+          case 'temp-trigger':
+            await ddl('CREATE TEMP TRIGGER a13_temp_write AFTER UPDATE OF sfld ON main.notes BEGIN UPDATE cards SET flags=flags+1 WHERE nid=NEW.id; END');
+          case 'benign-temp':
+            // Exact legitimate Core search-table definitions; sort's direct
+            // NoOrder search must not reject them merely for existing.
+            await ddl('CREATE TEMP TABLE search_nids (nid integer PRIMARY KEY NOT NULL)');
+            await ddl('CREATE TEMP TABLE search_cids (cid integer NOT NULL)');
+          default:
+            fail('Unexpected disposable temp fixture');
+        }
+        await command({'kind':'commit'});
+      } on Object {
+        await command({'kind':'rollback'});
+        rethrow;
+      }
+    },exclusive:true);
+
+Future<void> _sortProductSchemaFixture(String kind) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final f=await _sortProductFixture('schema-$kind');
+  Object? primary;
+  StackTrace? primaryStack;
+  try {
+    await f.open();
+    final mid=await f.type('Basic');
+    final nid=await f.add(mid,['First','Second']);
+    final mediaBefore=_templateMedia(f.mediaPath);
+    final temp=kind.startsWith('temp-')||kind=='benign-temp';
+    if(temp){
+      await _sortProductInstallTemp(f,kind);
+    }else{
+      await f.close();
+      final db=sqlite.sqlite3.open(f.path);
+      try {
+        registerUnicaseCollation(db);
+        switch(kind){
+          case 'main-fk':
+            // Same column order/ordinary indexes as the pinned notes table,
+            // but a genuine nonstandard cascading FK.
+            db.execute('PRAGMA foreign_keys=OFF');
+            db.execute('ALTER TABLE notes RENAME TO notes_before_fk');
+            db.execute('''CREATE TABLE notes (
+              id integer PRIMARY KEY, guid text NOT NULL, mid integer NOT NULL,
+              mod integer NOT NULL, usn integer NOT NULL, tags text NOT NULL,
+              flds text NOT NULL, sfld integer NOT NULL, csum integer NOT NULL,
+              flags integer NOT NULL, data text NOT NULL,
+              FOREIGN KEY(mid) REFERENCES notetypes(id) ON DELETE CASCADE
+            )''');
+            db.execute('INSERT INTO notes SELECT * FROM notes_before_fk');
+            db.execute('DROP TABLE notes_before_fk');
+            db.execute('CREATE INDEX ix_notes_usn ON notes(usn)');
+            db.execute('CREATE INDEX ix_notes_csum ON notes(csum)');
+            db.execute('CREATE INDEX idx_notes_mid ON notes(mid)');
+            expect(db.select("SELECT [table],[from],[to],on_delete FROM pragma_foreign_key_list('notes','main')").single['on_delete'],'CASCADE');
+          case 'main-trigger':
+            db.execute('CREATE TRIGGER a13_main_write AFTER UPDATE OF sfld ON notes BEGIN UPDATE cards SET flags=flags+1 WHERE nid=NEW.id; END');
+          case 'main-unique':
+            db.execute('CREATE UNIQUE INDEX a13_extra_sort ON notes(sfld)');
+        }
+      } finally {
+        db.close();
+      }
+      await f.open();
+    }
+    final existingMain=await _sortProductSchemaRows(f,'main');
+    final existingTemp=await _sortProductSchemaRows(f,'temp');
+    if(kind=='temp-shadow'){
+      expect(existingTemp.any((r)=>r[0]=='table'&&r[1]=='notes'),isTrue);
+      await f.runtime.withCoreCollection((backend,_) async {
+        expect(await _sortQuery(backend,'SELECT CAST(id AS TEXT) FROM notes',[]),[['7']]);
+        expect(await _sortQuery(backend,'SELECT CAST(id AS TEXT) FROM main.notes',[]),[[nid.toString()]]);
+      },exclusive:true);
+    }else if(kind=='temp-trigger'){
+      expect(existingTemp.any((r)=>r[0]=='trigger'&&r[1]=='a13_temp_write'&&r[2]=='notes'),isTrue);
+    }else if(kind=='main-fk'){
+      await f.runtime.withCoreCollection((backend,_) async {
+        expect(await _sortQuery(backend,"SELECT [table],[from],[to],on_delete FROM pragma_foreign_key_list('notes','main')",[]),
+            [['notetypes','mid','id','CASCADE']]);
+      },exclusive:true);
+    }else if(kind=='main-trigger'){
+      expect(existingMain.any((r)=>r[0]=='trigger'&&r[1]=='a13_main_write'),isTrue);
+    }else if(kind=='main-unique'){
+      expect(existingMain.any((r)=>r[0]=='index'&&r[1]=='a13_extra_sort'),isTrue);
+    }
+    final before=await _sortProductMainRaw(f);
+    final undo=await f.services.getUndoStatus();
+    final attempts=f.observed.notetypeUpdateCalls;
+    final controller=CollectionCardBrowserController(f.runtime);
+    final doc=await controller.loadNotetypeTemplates(mid);
+    final access=_sortProductAccess(doc);
+    var dispatches=0;
+    if(kind=='benign-temp'){
+      expect(existingTemp.any((r)=>r[1]=='search_nids'),isTrue);
+      expect(existingTemp.any((r)=>r[1]=='search_cids'),isTrue);
+      final original=await f.services.getNotetype(mid);
+      final expected=await f.runtime.withCoreCollection(
+          (backend,_)=>_sortPreimage(backend,before,original,1),exclusive:true);
+      final start=DateTime.now().millisecondsSinceEpoch;
+      final result=await access.changeSortFieldWithProgress(1,(){},(_,_,_){},(){dispatches++;});
+      final end=DateTime.now().millisecondsSinceEpoch;
+      expect(_sortProductAccess(result).currentOrdinal,1);
+      expect(dispatches,1);
+      expect(f.observed.notetypeUpdateCalls,attempts+1);
+      final saved=await f.services.getNotetype(mid);
+      final after=await _sortProductMainRaw(f);
+      _sortExpectScope(before,after,original,saved,expected.typed,start,end);
+      expect(await _sortProductSchemaRows(f,'main'),existingMain);
+      expect(await _sortProductSchemaRows(f,'temp'),existingTemp);
+      await f.close();
+      expect(await _templateClosedRaw(f.path),after);
+    }else{
+      await expectLater(access.changeSortFieldWithProgress(1,(){},(_,_,_){},(){dispatches++;}),
+          throwsA(isA<CardTemplateCoreSortRejected>()));
+      expect(dispatches,0);
+      expect(f.observed.notetypeUpdateCalls,attempts);
+      expect(await f.services.getUndoStatus(),undo);
+      expect(await _sortProductMainRaw(f),before);
+      expect(await _sortProductSchemaRows(f,'main'),existingMain);
+      expect(await _sortProductSchemaRows(f,'temp'),existingTemp);
+      await f.close();
+      expect(await _templateClosedRaw(f.path),before);
+    }
+    final closedDb=sqlite.sqlite3.open(f.path,mode:sqlite.OpenMode.readOnly);
+    try {
+      final closedSchema=closedDb.select(
+        "SELECT type,name,tbl_name,coalesce(sql,'') AS ddl FROM main.sqlite_schema ORDER BY type,name",
+      ).map((r)=>[r['type'],r['name'],r['tbl_name'],r['ddl']]).toList();
+      expect(closedSchema,existingMain);
+    } finally {
+      closedDb.close();
+    }
+    expect(_templateMedia(f.mediaPath),mediaBefore);
+  } on Object catch(error,stack){
+    primary=error;primaryStack=stack;
+  } finally {
+    final cleanup=await _sortCleanupFixture(f);
+    if(cleanup!=null){primary??=cleanup.error;primaryStack??=cleanup.stack;}
+    if(primary!=null){
+      Error.throwWithStackTrace(primary,primaryStack!);
+    }
+  }
+}
+
+Future<void> _sortProductWidgetUntil(
+  WidgetTester tester,String stage,bool Function() ready,
+) async {
+  // Real execution yields only; runtime calls stay in the widget test zone.
+  for(var i=0;i<1500&&!ready();i++){
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds:10));
+    });
+    await tester.pump(const Duration(milliseconds:16));
+  }
+  expect(ready(),isTrue,reason:'A13 production widget stage: $stage');
+}
+
+Future<T> _sortProductWidgetOperation<T>(
+  WidgetTester tester, String stage, Future<T> Function() operation,
+) async {
+  var complete = false;
+  final actual = Future<T>.sync(operation);
+  final observed = actual.then<void>((_) {
+    complete = true;
+  }, onError: (Object _, StackTrace _) {
+    complete = true;
+  });
+  await _sortProductWidgetUntil(tester, stage, () => complete);
+  await observed;
+  return await actual;
+}
+
+Future<void> _sortProductRealRejectedWidget(
+  WidgetTester tester, {required bool old}
+) async {
+  final dir = await tester.runAsync(() async {
+    final temporary = await Directory.systemTemp.createTemp('anki-sort-undo-ui-');
+    return Directory(await temporary.resolveSymbolicLinks());
+  });
+  final f = _SortNativeFixture(dir!);
+  Object? primary;
+  StackTrace? primaryStack;
+  final sort = find.byKey(const Key('card-template-sort-field'));
+  final apply = find.byKey(const Key('card-template-sort-field-apply'));
+  final picker = find.byKey(const Key('card-template-sort-field-ordinal'));
+  bool enabled() => sort.evaluate().length == 1 &&
+      tester.widget<TextButton>(sort).onPressed != null;
+  Future<_TemplateRaw> readRaw() => _templateLiveRaw(
+    f.runtime, f.profile, f.path, validate: expectSync,
+  );
+  Future<List<String>> readRealBits() async {
+    final answer = await _sortProductWidgetOperation(
+      tester, 'actual raw REAL typed query',
+      () => f.runtime.withCoreCollection(
+        (backend, _) => backend.runServiceMethod(
+          15, 5, sort_generic.Json(json: utf8.encode(jsonEncode({
+            'kind': 'query', 'sql': _sortProductAllRealSql,
+            'args': <Object?>[], 'first_row_only': false,
+          }))).writeToBuffer(),
+        ), exclusive: true,
+      ),
+    );
+    final result = sort_db.DbResponse.fromBuffer(answer);
+    expect(result.hasResult(), isTrue);
+    expect(result.startIndex, Int64.ZERO);
+    expect(result.rowCount, result.result.rows.length);
+    expect(result.rowCount, old ? 1 : 0);
+    return result.result.rows.map((row) {
+      expect(row.fields[0].whichData(), sort_db.SqlValue_Data.longValue);
+      expect(row.fields[1].stringValue, 'real');
+      expect(row.fields[2].whichData(), sort_db.SqlValue_Data.doubleValue);
+      return '${row.fields[0].longValue}:${_sortProductBits(row.fields[2].doubleValue)}';
+    }).toList();
+  }
+  try {
+    await tester.binding.setSurfaceSize(const Size(420, 640));
+    await _sortProductWidgetOperation(tester, 'open actual Core', f.open);
+    final mid = await _sortProductWidgetOperation(
+      tester, 'load Basic', () => f.type('Basic'),
+    );
+    final file = await _sortProductWidgetOperation(
+      tester, 'seed actual media', () => f.services.addMediaFile(
+        media.AddMediaFileRequest(desiredName: 'real-refusal-ui.png', data: [1,2,3]),
+      ),
+    );
+    final note = await _sortProductWidgetOperation(
+      tester, 'actual new note', () => f.services.newNote(mid),
+    );
+    expect(note.fields.length, 2);
+    final safe = 'Safe <img src="${file.val}">';
+    final fields = old
+        ? ['1.0000000000000002', safe] : [safe, '1.0000000000000002'];
+    note.fields.setAll(0, fields);
+    note.tags.addAll(['canonical', 'sort::fixture']);
+    final defaults = await _sortProductWidgetOperation(
+      tester, 'actual defaults', f.services.defaultsForAdding,
+    );
+    final added = await _sortProductWidgetOperation(
+      tester, 'actual add note',
+      () => f.services.addNote(notes.AddNoteRequest(note: note, deckId: defaults.deckId)),
+    );
+    expect(added.noteId > Int64.ZERO, isTrue);
+    final baseline = await _sortProductWidgetOperation(tester, 'raw baseline', readRaw);
+    final bits = await readRealBits();
+    if (old) {
+      expect(bits.single, '${added.noteId}:3FF0000000000001');
+    }
+    final undo = await _sortProductWidgetOperation(
+      tester, 'undo baseline', f.services.getUndoStatus,
+    );
+    final mediaBefore = _templateMedia(f.mediaPath);
+    final attempts = f.observed.notetypeUpdateCalls;
+    final controller = CollectionCardBrowserController(f.runtime);
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: CardTemplateEditorScreen(port: controller, notetypeId: mid),
+    ));
+    await _sortProductWidgetUntil(tester, 'editor loaded', enabled);
+    expect(find.text('Sort field: Front'), findsOneWidget);
+    await tester.ensureVisible(sort);
+    await tester.pump();
+    expect(sort.hitTestable(), findsOneWidget);
+    await tester.tap(sort);
+    await _sortProductWidgetUntil(tester, 'confirmation visible', () =>
+      apply.hitTestable().evaluate().length == 1 &&
+      ModalRoute.of(tester.element(apply))?.animation?.status == AnimationStatus.completed);
+    expect(find.textContaining('full sync'), findsOneWidget);
+    await tester.ensureVisible(picker);
+    await tester.tap(picker);
+    await _sortProductWidgetUntil(tester, 'dropdown visible', () =>
+        find.text('2. Back').hitTestable().evaluate().isNotEmpty);
+    await tester.tap(find.text('2. Back').hitTestable().last);
+    await _sortProductWidgetUntil(tester, 'dropdown closed', () =>
+        apply.hitTestable().evaluate().length == 1 &&
+        ModalRoute.of(tester.element(apply))?.isCurrent == true);
+    expect(tester.widget<FilledButton>(apply).onPressed, isNotNull);
+    await tester.tap(apply);
+    final refusal = find.textContaining('cannot safely undo or redo');
+    await _sortProductWidgetUntil(tester, 'actual refusal', () =>
+        enabled() && refusal.evaluate().length == 1);
+    expect(refusal, findsOneWidget);
+    expect(find.text('Sort field: Front'), findsOneWidget);
+    expect(find.text('Sort field saved'), findsNothing);
+    expect(find.byKey(const Key('card-template-editor-reload')), findsNothing);
+    expect(f.observed.notetypeUpdateCalls, attempts);
+    expect(await _sortProductWidgetOperation(tester, 'raw after refusal', readRaw), baseline);
+    expect(await readRealBits(), bits);
+    expect(await _sortProductWidgetOperation(
+      tester, 'undo after refusal', f.services.getUndoStatus,
+    ), undo);
+    expect(_templateMedia(f.mediaPath), mediaBefore);
+  } on Object catch (error, stack) {
+    primary = error;
+    primaryStack = stack;
+  } finally {
+    try {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await _sortProductWidgetOperation(tester, 'close actual Core', f.close);
+      await tester.runAsync(() => f.root.delete(recursive: true));
+    } on Object catch (error, stack) {
+      primary ??= error;
+      primaryStack ??= stack;
+    }
+    try {
+      await tester.binding.setSurfaceSize(null);
+    } on Object catch (error, stack) {
+      primary ??= error;
+      primaryStack ??= stack;
+    }
+    if (primary != null) Error.throwWithStackTrace(primary, primaryStack!);
+  }
+}
+
+Future<void> _sortProductWidget(WidgetTester tester) async {
+  final dir=await tester.runAsync(() async {
+    final temporary=await Directory.systemTemp.createTemp('anki-core-sort-widget-');
+    return Directory(await temporary.resolveSymbolicLinks());
+  });
+  final f=_SortNativeFixture(dir!);
+  ValueNotifier<CardTemplateEditorPort>? visible;
+  Completer<void>? release;
+  Object? primary;
+  StackTrace? primaryStack;
+  final sort=find.byKey(const Key('card-template-sort-field'));
+  final apply=find.byKey(const Key('card-template-sort-field-apply'));
+  final field=find.byKey(const Key('card-template-editor-text'),skipOffstage:false);
+  final progress=find.byKey(const Key('card-template-core-sort-progress'));
+  final cancelProgress=find.byKey(const Key('card-template-core-sort-cancel'));
+  // Raw snapshot checks run as asynchronous Core callbacks concurrent with
+  // the explicit pump. Keep the same matcher assertions without guardSync.
+  Future<_TemplateRaw> readRaw() => _templateLiveRaw(
+    f.runtime, f.profile, f.path, validate: expectSync,
+  );
+  bool enabled()=>sort.evaluate().length==1&&tester.widget<TextButton>(sort).onPressed!=null;
+  Future<void> openPicker() async {
+    await _sortProductWidgetUntil(tester,'sort entry enabled',enabled);
+    await tester.ensureVisible(sort);
+    await tester.pump();
+    expect(sort.hitTestable(),findsOneWidget);
+    await tester.tap(sort);
+    await _sortProductWidgetUntil(tester,'confirmation visible',()=>apply.hitTestable().evaluate().length==1&&
+        ModalRoute.of(tester.element(apply))?.animation?.status==AnimationStatus.completed);
+    expect(find.textContaining('full sync'),findsOneWidget);
+  }
+  Future<void> choose(String text) async {
+    final picker=find.byKey(const Key('card-template-sort-field-ordinal'));
+    await tester.ensureVisible(picker);
+    await tester.tap(picker);
+    await _sortProductWidgetUntil(tester,'dropdown option $text',()=>find.text(text).hitTestable().evaluate().isNotEmpty);
+    await tester.tap(find.text(text).hitTestable().last);
+    await _sortProductWidgetUntil(tester,'dropdown closed',()=>apply.hitTestable().evaluate().length==1&&
+        ModalRoute.of(tester.element(apply))?.isCurrent==true);
+  }
+  Future<void> tapApply() async {
+    expect(apply.hitTestable(),findsOneWidget);
+    expect(tester.widget<FilledButton>(apply).onPressed,isNotNull);
+    await tester.tap(apply);
+  }
+  try {
+    await tester.binding.setSurfaceSize(const Size(420,640));
+    await _sortProductWidgetOperation(tester,'open actual Core',f.open);
+    final mid=await _sortProductWidgetOperation(tester,'load Basic',()=>f.type('Basic'));
+    final note = await _sortProductWidgetOperation(
+      tester, 'seed actual new note', () => f.services.newNote(mid),
+    );
+    expect(note.fields.length, 2);
+    note.fields.setAll(0, ['Front', 'Back']);
+    note.tags.addAll(['canonical', 'sort::fixture']);
+    final deckId = (await _sortProductWidgetOperation(
+      tester, 'seed actual defaults', f.services.defaultsForAdding,
+    )).deckId;
+    final seededNote = await _sortProductWidgetOperation(
+      tester, 'seed actual add note',
+      () => f.services.addNote(notes.AddNoteRequest(note: note, deckId: deckId)),
+    );
+    expect(seededNote.noteId > Int64.ZERO, isTrue);
+    final rawBefore=await _sortProductWidgetOperation(tester,'raw baseline',readRaw);
+    final controller=CollectionCardBrowserController(f.runtime);
+    final other=CollectionCardBrowserController(f.runtime);
+    final notifier=visible=ValueNotifier<CardTemplateEditorPort>(controller);
+    await tester.pumpWidget(MaterialApp(
+      locale:const Locale('en'),
+      localizationsDelegates:AppLocalizations.localizationsDelegates,
+      supportedLocales:AppLocalizations.supportedLocales,
+      home:ValueListenableBuilder<CardTemplateEditorPort>(
+        valueListenable:notifier,
+        builder:(_,port,_)=>CardTemplateEditorScreen(port:port,notetypeId:mid),
+      ),
+    ));
+    await _sortProductWidgetUntil(tester,'actual editor loaded',enabled);
+    expect(find.text('Sort field: Front'),findsOneWidget);
+    final attempts=f.observed.notetypeUpdateCalls;
+    // Dirty editor disables sort. Restore exact text without a write.
+    final original=tester.widget<TextField>(field).controller!.text;
+    await tester.ensureVisible(field);
+    await tester.enterText(field,'$original dirty');
+    await tester.pump();
+    expect(tester.widget<TextButton>(sort).onPressed,isNull);
+    await tester.enterText(field,original);
+    await tester.pump();
+    await openPicker();
+    final cancel=find.widgetWithText(TextButton,'Cancel').hitTestable();
+    expect(cancel,findsOneWidget);
+    await tester.tap(cancel);
+    await _sortProductWidgetUntil(tester,'dialog cancelled',enabled);
+    expect(f.observed.notetypeUpdateCalls,attempts);
+    await openPicker();
+    await tapApply(); // current ordinal, fresh read only
+    await _sortProductWidgetUntil(tester,'no-op complete',enabled);
+    expect(f.observed.notetypeUpdateCalls,attempts);
+    expect(await _sortProductWidgetOperation(tester,'raw after noop',readRaw),rawBefore);
+    // Invalidate a held confirmation through same-ID route ABA.
+    await openPicker();
+    await choose('2. Back');
+    notifier.value=other;
+    await tester.pump();
+    await _sortProductWidgetUntil(tester,'other editor loaded',()=>field.evaluate().isNotEmpty);
+    notifier.value=controller;
+    await tester.pump();
+    await _sortProductWidgetUntil(tester,'old target shown again',()=>field.evaluate().isNotEmpty);
+    await tapApply();
+    await _sortProductWidgetUntil(tester,'stale dialog dismissed',()=>enabled()&&apply.evaluate().isEmpty);
+    expect(f.observed.notetypeUpdateCalls,attempts);
+    // Hold an actual Core response, cancel before any mutation.
+    await openPicker();
+    await choose('2. Back');
+    final entered=Completer<void>();
+    release=Completer<void>();
+    f.observed.notetypeGetEntered=entered;
+    f.observed.notetypeGetRelease=release;
+    await tapApply();
+    await _sortProductWidgetUntil(tester,'actual preflight held',()=>entered.isCompleted&&progress.evaluate().isNotEmpty);
+    await tester.ensureVisible(cancelProgress);
+    await tester.pump();
+    expect(cancelProgress.hitTestable(),findsOneWidget);
+    await tester.tap(cancelProgress);
+    release.complete();
+    await _sortProductWidgetUntil(tester,'preflight cancelled',enabled);
+    expect(f.observed.notetypeUpdateCalls,attempts);
+    expect(await _sortProductWidgetOperation(tester,'raw after cancel',readRaw),rawBefore);
+    // Real Navigator coverage ABA on the same editor, same port, same ID.
+    // The held RPC must not revive the previously confirmed operation.
+    await openPicker();
+    await choose('2. Back');
+    final coveredRead=Completer<void>();
+    release=Completer<void>();
+    f.observed.notetypeGetEntered=coveredRead;
+    f.observed.notetypeGetRelease=release;
+    await tapApply();
+    await _sortProductWidgetUntil(tester,'held actual preflight before route cover',()=>coveredRead.isCompleted&&progress.evaluate().isNotEmpty);
+    final editor=find.byType(CardTemplateEditorScreen);
+    final editorRoute=ModalRoute.of(tester.element(editor));
+    final navigator=Navigator.of(tester.element(editor));
+    final cover=MaterialPageRoute<void>(builder:(_)=>const Scaffold(
+      body:Center(child:Text('Temporary cover',key:Key('a13-real-route-cover'))),
+    ));
+    final covered=navigator.push(cover);
+    final coverFinder=find.byKey(const Key('a13-real-route-cover'));
+    await _sortProductWidgetUntil(tester,'real route pushed',()=>coverFinder.hitTestable().evaluate().length==1&&cover.animation?.status==AnimationStatus.completed);
+    expect(editorRoute?.isCurrent,isFalse);
+    var coverExited=false;
+    final exited=cover.completed.then<void>((_){coverExited=true;});
+    navigator.pop();
+    await _sortProductWidgetUntil(tester,'real route popped',()=>coverExited&&coverFinder.evaluate().isEmpty&&editorRoute?.isCurrent==true);
+    await covered;
+    await exited;
+    expect(f.observed.notetypeUpdateCalls,attempts);
+    release.complete();
+    await _sortProductWidgetUntil(tester,'covered preflight permanently discarded',enabled);
+    expect(f.observed.notetypeUpdateCalls,attempts);
+    expect(await _sortProductWidgetOperation(tester,'raw after real route ABA',readRaw),rawBefore);
+    // Reuse the actual same fixture at desktop width, then a fresh explicit
+    // confirmation is the only operation allowed to commit.
+    await tester.binding.setSurfaceSize(const Size(1000,800));
+    await tester.pump();
+    await tester.ensureVisible(sort);
+    await tester.pump();
+    expect(sort.hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await openPicker();
+    await choose('2. Back');
+    expect(tester.takeException(),isNull);
+    final committedRead = Completer<void>();
+    release = Completer<void>();
+    f.observed.sortPostUpdateGetEntered = committedRead;
+    f.observed.sortPostUpdateGetRelease = release;
+    await tapApply();
+    await _sortProductWidgetUntil(tester,'actual Update committed before readback',()=>committedRead.isCompleted);
+    expect(f.observed.notetypeUpdateCalls,attempts+1);
+    expect(cancelProgress,findsNothing);
+    expect(find.textContaining('cannot cancel'),findsOneWidget);
+    release.complete();
+    await _sortProductWidgetUntil(tester,'real success',()=>enabled()&&find.text('Sort field: Back').evaluate().length==1);
+    expect(f.observed.notetypeUpdateCalls,attempts+1);
+    expect(find.text('Sort field saved'),findsOneWidget);
+    // Actual committed response lost, the stale receipt cannot replay.
+    await openPicker();
+    await choose('1. Front');
+    f.observed.loseNextNotetypeUpdateResponse=true;
+    await tapApply();
+    final reload=find.byKey(const Key('card-template-editor-reload'));
+    await _sortProductWidgetUntil(tester,'lost committed response',()=>reload.evaluate().length==1);
+    expect(f.observed.notetypeUpdateCalls,attempts+2);
+    expect(find.textContaining('Reload before retrying'),findsOneWidget);
+    await tester.ensureVisible(reload);
+    await tester.pump();
+    expect(reload.hitTestable(),findsOneWidget);
+    await tester.tap(reload);
+    await _sortProductWidgetUntil(tester,'explicit reload',()=>enabled()&&find.text('Sort field: Front').evaluate().length==1);
+    expect(f.observed.notetypeUpdateCalls,attempts+2);
+    final current=await _sortProductWidgetOperation(tester,'actual type after reload',()=>f.services.getNotetype(mid));
+    expect(current.config.sortFieldIdx,0);
+    // After an actual commit, a newly visible same-ID editor must not receive
+    // the old operation's success, error or saving-state changes.
+    await openPicker();
+    await choose('2. Back');
+    final staleRead = Completer<void>();
+    release = Completer<void>();
+    f.observed.sortPostUpdateGetEntered = staleRead;
+    f.observed.sortPostUpdateGetRelease = release;
+    await tapApply();
+    await _sortProductWidgetUntil(tester,'held committed stale readback',()=>staleRead.isCompleted);
+    expect(f.observed.notetypeUpdateCalls,attempts+3);
+    notifier.value=other;
+    await tester.pump();
+    release.complete();
+    await _sortProductWidgetUntil(tester,'new editor after held commit',()=>enabled()&&find.text('Sort field: Back').evaluate().length==1);
+    expect(find.byKey(const Key('card-template-saved-message')),findsNothing);
+    expect(find.byKey(const Key('card-template-save-error')),findsNothing);
+    expect(f.observed.notetypeUpdateCalls,attempts+3);
+  } on Object catch(error,stack){
+    primary=error;primaryStack=stack;
+  } finally {
+    if (release!=null&&!release.isCompleted) {
+      release.complete();
+    }
+    try{
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      visible?.dispose();
+      await _sortProductWidgetOperation(tester,'close actual Core',f.close);
+      await tester.runAsync(()=>f.root.delete(recursive:true));
+    } on Object catch(error,stack){primary??=error;primaryStack??=stack;}
+    try {
+      await tester.binding.setSurfaceSize(null);
+    } on Object catch(error,stack) { primary??=error;primaryStack??=stack; }
+    if (primary!=null) {
+      Error.throwWithStackTrace(primary,primaryStack!);
     }
   }
 }

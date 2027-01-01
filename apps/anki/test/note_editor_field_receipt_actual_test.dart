@@ -1781,19 +1781,62 @@ void main() {
       final history=f.history();
       await ui.mount();
       await ui.tap('genuine existing IO editor',ui.home);
-      await ui.until('actual IO fields and original special mask action',() =>
-        ui.editorSettled && ui.field(2).evaluate().length==1 &&
-        find.widgetWithText(OutlinedButton,AppLocalizationsEn().maskEdit).evaluate().length==1 &&
-        ui.save.evaluate().length==1 &&
-        tester.widget<FilledButton>(ui.save).onPressed!=null);
-      expect(find.byKey(const Key('note-editor-ordinary-save-unavailable')),findsNothing);
-      expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton,AppLocalizationsEn().maskEdit)).onPressed,isNotNull);
-      for(final (index,value) in read.values.indexed) {
-        expect(tester.widget<TextField>(ui.field(index)).controller!.text,value);
+      final mask = find.widgetWithText(OutlinedButton, AppLocalizationsEn().maskEdit);
+      final unavailable = find.byKey(const Key('note-editor-ordinary-save-unavailable'));
+      // The actual ListView builds its top controls/fields and bottom
+      // controls in separate lazy children. Verify the top first rather
+      // than requiring an offscreen bottom Save to already be mounted.
+      await ui.until('actual IO fields and top special mask action', () =>
+        ui.editorSettled && mask.evaluate().length == 1 &&
+        read.values.indexed.every((entry) => ui.field(entry.$1).evaluate().length == 1));
+      await tester.ensureVisible(mask);
+      await ui.until('actual top special mask action enabled and current', () {
+        final visible = mask.hitTestable();
+        return visible.evaluate().length == 1 &&
+          ModalRoute.of(tester.element(visible))?.isCurrent == true &&
+          tester.widget<OutlinedButton>(visible).onPressed != null;
+      });
+      expect(unavailable, findsNothing);
+      expect(tester.widget<OutlinedButton>(mask).onPressed, isNotNull);
+      for (final (index,value) in read.values.indexed) {
+        final field = tester.widget<TextField>(ui.field(index));
+        expect(field.controller!.text, value);
+        expect(field.decoration!.labelText, read.labels[index]);
+        expect(field.enabled, isTrue);
+        expect(field.readOnly, isFalse);
       }
+      final scrollState = Scrollable.of(tester.element(ui.field(2)), axis: Axis.vertical);
+      final root = find.byElementPredicate((element) => identical(element, scrollState.context));
+      expect(root, findsOneWidget);
+      expect(find.ancestor(of: root, matching: find.byType(ListView)), findsOneWidget);
+      expect(scrollState.widget.axisDirection, AxisDirection.down);
+      final route = ModalRoute.of(scrollState.context);
+      expect(route?.isCurrent, isTrue);
+      debugPrint('Actual IO top: mask visible=1 fields=${read.values.length} save mounted=${ui.save.evaluate().length} offset=${scrollState.position.pixels}');
       await tester.ensureVisible(ui.field(2));
-      await tester.enterText(ui.field(2),'Changed actual IO header');
+      await tester.enterText(ui.field(2), 'Changed actual IO header');
       await tester.pump();
+      expect(tester.widget<TextField>(ui.field(2)).controller!.text, 'Changed actual IO header');
+      bool bottomReady() {
+        final visible = ui.save.hitTestable();
+        return route?.isCurrent == true && visible.evaluate().length == 1 &&
+            ModalRoute.of(tester.element(visible)) == route &&
+            tester.widget<FilledButton>(visible).onPressed != null;
+      }
+      final scrollWatch = Stopwatch()..start();
+      for (var step = 0; step < 12 &&
+          scrollWatch.elapsed < const Duration(seconds: 8) && !bottomReady(); step++) {
+        expect(route?.isCurrent, isTrue);
+        expect(root, findsOneWidget);
+        final rect = tester.getRect(root);
+        // Use the ListView's own padding gutter, not an inner multiline
+        // TextField scrollable, for each real bounded gesture.
+        await tester.dragFrom(Offset(rect.right - 8, rect.center.dy), const Offset(0, -150));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      debugPrint('Actual IO bottom: offset=${scrollState.position.pixels}/${scrollState.position.maxScrollExtent} mask mounted=${mask.evaluate().length} save mounted=${ui.save.evaluate().length} ready=${bottomReady()}');
+      expect(bottomReady(), isTrue, reason: 'actual IO bottom Save reached by bounded root ListView scrolling');
+      expect(unavailable, findsNothing);
       final outcome=await ui.saveOnce();
       expect(outcome.errors,0);
       expect(outcome.announcements,1);

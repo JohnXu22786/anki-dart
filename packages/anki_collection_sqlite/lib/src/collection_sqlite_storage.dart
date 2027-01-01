@@ -274,7 +274,7 @@ final class SqliteOrdinaryNoteSaveAdmission {
       (_afterCards ?? _beforeCards)?.sameAs(actual._cards) == true &&
       (_afterSideRows == null ||
           (actual._sideRows != null &&
-              _afterSideRows!.sameAs(actual._sideRows!)));
+              _afterSideRows!.sameAs(actual._sideRows)));
 
   void _verifyOwner(CollectionSqliteStorage owner) {
     verifyOwner();
@@ -3588,7 +3588,7 @@ final class CollectionSqliteStorage
               (source._sideRows != null &&
                   !_ordinaryNoteSideRows(
                     touchedTags: writeSideTags,
-                  ).sameAs(source._sideRows!)))) {
+                  ).sameAs(source._sideRows)))) {
         throw StateError('The note changed while being read.');
       }
       List<Notetype> selectable = const [];

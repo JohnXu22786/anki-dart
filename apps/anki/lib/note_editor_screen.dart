@@ -1421,9 +1421,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       } else {
         final noteId = widget.noteId ?? await widget.resolveNoteId!();
         final port = widget.port;
-        content = port is NoteEditorOrdinarySavePort &&
-                port.requiresOrdinaryNoteSaveReceipt
-            ? await port.loadOrdinaryNote(noteId)
+        final Object ordinaryCandidate = port;
+        final ordinary = ordinaryCandidate is NoteEditorOrdinarySavePort
+            ? ordinaryCandidate
+            : null;
+        content = ordinary != null && ordinary.requiresOrdinaryNoteSaveReceipt
+            ? await ordinary.loadOrdinaryNote(noteId)
             : await port.loadNote(noteId);
         if (!mounted || generation != _generation) return;
         _resolvedNoteId = noteId;
@@ -2386,7 +2389,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   Future<void> _insertImage(int fieldIndex) async {
     if (_ordinarySaveRequiresReopen || _insertingImage ||
-        widget.port is! NoteEditorMediaPort) return;
+        widget.port is! NoteEditorMediaPort) {
+      return;
+    }
     final content = _content;
     if (content == null) return;
     final replacesImage =

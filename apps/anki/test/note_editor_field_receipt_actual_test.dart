@@ -24,6 +24,7 @@ import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -1189,7 +1190,7 @@ void main() {
       await f.close();
       final cold = _cold(f.path);
       expect(saveFailure?.$1, isA<StateError>());
-      _checkSameNote(actual, converted!);
+      _checkSameNote(actual, converted);
       expect(after, before);
       expect(afterHistory, history);
       expect(cold, before);

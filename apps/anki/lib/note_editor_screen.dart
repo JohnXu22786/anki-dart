@@ -72,6 +72,7 @@ final class NoteEditorContent {
     List<Int64>? fieldInputIds,
     this.fieldInputLifecycle,
     this.duplicateProvenance,
+    this.ordinarySave,
     List<String> tags = const [],
     List<String> availableTags = const [],
     this.notetypeId,
@@ -117,6 +118,7 @@ final class NoteEditorContent {
 
   /// Exact local read view for advisory duplicate seeds, never a write lease.
   final NoteDuplicateProvenance? duplicateProvenance;
+  final NoteEditorOrdinarySaveReceipt? ordinarySave;
   final List<String> tags;
   final List<String> availableTags;
   final Int64? notetypeId;
@@ -134,6 +136,7 @@ final class NoteEditorContent {
         fieldInputIds: fieldInputIds,
         fieldInputLifecycle: fieldInputLifecycle,
         duplicateProvenance: duplicateProvenance,
+        ordinarySave: ordinarySave,
         tags: tags,
         availableTags: availableTags,
         notetypeId: notetypeId,
@@ -155,6 +158,76 @@ abstract interface class DraftFieldInputLocalePort {
 abstract interface class NoteEditorPort {
   Future<NoteEditorContent> loadNote(Int64 noteId);
   Future<void> saveNote(Int64 noteId, List<String> fields, List<String> tags);
+}
+
+/// Opt-in only for the actual ordinary existing-note controller. Reviewer
+/// wrappers and legacy/special editors keep their existing delegation.
+abstract interface class NoteEditorOrdinarySavePort {
+  bool get requiresOrdinaryNoteSaveReceipt;
+  Future<NoteEditorContent> loadOrdinaryNote(Int64 noteId);
+}
+
+abstract interface class NoteEditorOrdinarySaveReceipt {
+  Future<void> save(
+    List<String> fields, List<String> tags, void Function() verifyRoute,
+  );
+}
+
+/// The original ordinary save may have committed. Keep local text available
+/// for copying or canceling, but never dispatch this receipt a second time.
+final class NoteEditorOrdinarySaveUnconfirmed implements Exception {
+  const NoteEditorOrdinarySaveUnconfirmed(this.cause, {this.requiresCollectionReopen = false});
+  final Object cause;
+  final bool requiresCollectionReopen;
+}
+
+final class _OrdinaryNoteSaveRouteWitness {
+  _OrdinaryNoteSaveRouteWitness(this.route)
+      : _animation = route.animation, _secondary = route.secondaryAnimation {
+    _animation?.addStatusListener(_status);
+    _secondary?.addStatusListener(_status);
+    _secondary?.addListener(_observe);
+    _observe();
+  }
+
+  final ModalRoute<dynamic> route;
+  final Animation<double>? _animation;
+  final Animation<double>? _secondary;
+  bool _valid = true;
+  bool _disposed = false;
+
+  void _status(AnimationStatus _) => _observe();
+
+  void _observe() {
+    if (_disposed || !_valid) return;
+    final animation = _animation;
+    final secondary = _secondary;
+    if (!route.isCurrent ||
+        (animation != null && animation.status != AnimationStatus.completed) ||
+        (secondary != null &&
+            (secondary.status != AnimationStatus.dismissed || secondary.value != 0))) {
+      _valid = false;
+    }
+  }
+
+  void dependencyChanged(ModalRoute<dynamic>? actual, bool? current) {
+    if (!identical(actual, route) || current != true) _valid = false;
+    _observe();
+  }
+
+  bool get current {
+    _observe();
+    return _valid && !_disposed;
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _valid = false;
+    _animation?.removeStatusListener(_status);
+    _secondary?.removeStatusListener(_status);
+    _secondary?.removeListener(_observe);
+  }
 }
 
 /// Immutable only-for-advisory view; independent from locale hint metadata.
@@ -777,6 +850,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   int _noteTypeSelectionRevision = 0;
   int _fieldInputRefreshGeneration = 0;
   bool _committedRetryPending = false;
+  bool _ordinarySaveRequiresReopen = false;
+  _OrdinaryNoteSaveRouteWitness? _ordinarySaveWitness;
   bool _committedMediaReviewRequired = false;
   bool _allowPendingRecoveryExit = false;
   bool _pendingRecoveryDialogOpen = false;
@@ -841,6 +916,20 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   bool get _ordinaryEditor =>
       _content != null && !_content!.isImageOcclusion && _pendingMask == null;
+
+  bool get _actualExistingMediaSave =>
+      _draftImagesBlockConversion ||
+      _draftMedia?.hasPublishedOrUnknown == true ||
+      _draftMedia?.noteMayNeedFlush == true;
+
+  bool get _requiresOrdinaryNoteReceipt =>
+      !widget._isNewNote && _ordinaryEditor &&
+      widget.port is NoteEditorOrdinarySavePort &&
+      (widget.port as NoteEditorOrdinarySavePort).requiresOrdinaryNoteSaveReceipt &&
+      !_actualExistingMediaSave;
+
+  bool get _ordinaryNoteSaveUnavailable =>
+      _requiresOrdinaryNoteReceipt && _content?.ordinarySave == null;
 
   bool get _ordinaryDirty =>
       _ordinaryEditor &&
@@ -1160,6 +1249,14 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ordinarySaveWitness?.dependencyChanged(
+      ModalRoute.of(context), ModalRoute.isCurrentOf(context),
+    );
+  }
+
+  @override
   void didUpdateWidget(covariant NoteEditorScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.noteId != widget.noteId ||
@@ -1190,6 +1287,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   @override
   void dispose() {
+    _ordinarySaveWitness?.dispose();
+    _ordinarySaveWitness = null;
     final localOnly = _isCapturedLocalOnlyExit(widget.port);
     _invalidateOrdinaryExit();
     _invalidateCopyDialog();
@@ -1271,6 +1370,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _invalidateCopyDialog();
     _invalidateRenameDialog();
     _invalidateDuplicateCheck();
+    _ordinarySaveWitness?.dispose();
+    _ordinarySaveWitness = null;
     final generation = ++_generation;
     _draftMedia = null;
     setState(() {
@@ -1279,6 +1380,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       _loadError = null;
       _saveError = null;
       _committedRetryPending = false;
+      _ordinarySaveRequiresReopen = false;
       _committedMediaReviewRequired = false;
     });
     try {
@@ -1318,7 +1420,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         content = seed ?? draft.content;
       } else {
         final noteId = widget.noteId ?? await widget.resolveNoteId!();
-        content = await widget.port.loadNote(noteId);
+        final port = widget.port;
+        content = port is NoteEditorOrdinarySavePort &&
+                port.requiresOrdinaryNoteSaveReceipt
+            ? await port.loadOrdinaryNote(noteId)
+            : await port.loadNote(noteId);
         if (!mounted || generation != _generation) return;
         _resolvedNoteId = noteId;
       }
@@ -2022,11 +2128,14 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   Future<void> _save() async {
     final generation = _generation;
+    _OrdinaryNoteSaveRouteWitness? witness;
+    var receiptConfirmed = false;
     if (_loading ||
         _changingType ||
         _saving ||
         _insertingImage ||
         _committedMediaReviewRequired ||
+        _ordinarySaveRequiresReopen ||
         _content == null) {
       return;
     }
@@ -2047,6 +2156,18 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       final saveDraft = _newNoteDraft;
       final guardedOrdinarySave = _ordinaryEditor && !_committedRetryPending;
       final route = ModalRoute.of(context);
+      final capturedNoteId = _resolvedNoteId;
+      final scopedOrdinarySave = _requiresOrdinaryNoteReceipt;
+      final ordinaryReceipt = saveContent?.ordinarySave;
+      if (scopedOrdinarySave) {
+        if (ordinaryReceipt == null || route == null || capturedNoteId == null) {
+          throw StateError('The actual note must be reopened before saving.');
+        }
+        final started = _OrdinaryNoteSaveRouteWitness(route);
+        witness = started;
+        _ordinarySaveWitness = started;
+        if (!started.current) throw StateError('The note editor is not current.');
+      }
       bool ordinarySaveCurrent() =>
           mounted &&
           generation == _generation &&
@@ -2054,7 +2175,15 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           identical(saveContent, _content) &&
           identical(saveDraft, _newNoteDraft) &&
           identical(saveOwner, _currentNoteTypeOwner) &&
-          _actualOwnerValid(editorPort, saveOwner);
+          _actualOwnerValid(editorPort, saveOwner) &&
+          (!scopedOrdinarySave ||
+              (witness?.current == true && _resolvedNoteId == capturedNoteId));
+      void verifyOrdinaryReceiptRoute() {
+        if (!scopedOrdinarySave || !ordinarySaveCurrent() ||
+            !identical(ordinaryReceipt, saveContent?.ordinarySave)) {
+          throw StateError('The note editor changed before saving.');
+        }
+      }
       bool admitOrdinarySave() {
         if (!guardedOrdinarySave || ordinarySaveCurrent()) return true;
         // A same-port owner change can leave the old draft visible. In
@@ -2135,7 +2264,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       await _materializePendingMaskImage(fields);
       if (!mounted || generation != _generation) return;
       if (!admitOrdinarySave()) return;
-      if (media != null) {
+      if (media != null && !scopedOrdinarySave) {
         await draftPort!.saveNoteWithDraftMedia(
           noteId: _resolvedNoteId!,
           notetypeId: _content!.notetypeId!,
@@ -2146,9 +2275,23 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           isCurrent: isCurrent,
         );
       } else {
-        await widget.port.saveNote(_resolvedNoteId!, fields, tags);
+        if (scopedOrdinarySave) {
+          verifyOrdinaryReceiptRoute();
+          await ordinaryReceipt!.save(fields, tags, verifyOrdinaryReceiptRoute);
+          receiptConfirmed = true;
+        } else {
+          await widget.port.saveNote(_resolvedNoteId!, fields, tags);
+        }
       }
       if (!mounted || generation != _generation) return;
+      if (receiptConfirmed && !ordinarySaveCurrent()) {
+        setState(() {
+          _saving = false;
+          _ordinarySaveRequiresReopen = true;
+          _saveError = 'The note save finished while the editor changed. Copy unsaved text, then cancel and reopen the note.';
+        });
+        return;
+      }
       if (!admitOrdinarySave()) return;
       if (_ordinaryEditor && !savedOwnerCurrent()) {
         // The response belongs to the old editor. Do not clean up through
@@ -2209,7 +2352,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _saving = false;
         _committedRetryPending = committedButNotFlushed;
         _committedMediaReviewRequired = imageNeedsInspection;
-        _saveError = imageNeedsInspection
+        _ordinarySaveRequiresReopen = error is NoteEditorOrdinarySaveUnconfirmed;
+        _saveError = _ordinarySaveRequiresReopen
+            ? (error is NoteEditorOrdinarySaveUnconfirmed && error.requiresCollectionReopen
+                ? 'The note storage could not be confirmed. Copy unsaved text, then close and reopen the collection before saving again.'
+                : 'The note save could not be confirmed. Copy unsaved text, then cancel and reopen the note before saving again.')
+            : imageNeedsInspection
             ? strings.noteEditorDraftImageCommittedChanged
             : committedButNotFlushed
             ? strings.noteEditorPendingRecoveryMessage
@@ -2230,11 +2378,15 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             : strings.noteEditorSaveError;
       });
       _duplicateFieldsChanged(force: true);
+    } finally {
+      witness?.dispose();
+      if (identical(_ordinarySaveWitness, witness)) _ordinarySaveWitness = null;
     }
   }
 
   Future<void> _insertImage(int fieldIndex) async {
-    if (_insertingImage || widget.port is! NoteEditorMediaPort) return;
+    if (_ordinarySaveRequiresReopen || _insertingImage ||
+        widget.port is! NoteEditorMediaPort) return;
     final content = _content;
     if (content == null) return;
     final replacesImage =
@@ -3076,6 +3228,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 ],
                 onChanged:
                     _pendingMask != null ||
+                        _ordinarySaveRequiresReopen ||
                         _saving ||
                         _changingType ||
                         _insertingImage ||
@@ -3195,6 +3348,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                                         _changingType ||
                                         _insertingImage ||
                                         _committedRetryPending ||
+                                        _ordinarySaveRequiresReopen ||
                                         _pendingMask?.index == index ||
                                         !(widget.port as NoteEditorMediaPort)
                                             .canInsertImages
@@ -3258,6 +3412,16 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               ),
               const SizedBox(height: 12),
             ],
+            if (_ordinaryNoteSaveUnavailable) ...[
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  '${strings.noteEditorValidationError} Ordinary Save is unavailable for this stored field structure. Copy unsaved text or cancel and reopen the note.',
+                  key: const Key('note-editor-ordinary-save-unavailable'),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (_saveError case final error?) ...[
               Semantics(liveRegion: true, child: Text(error)),
               const SizedBox(height: 12),
@@ -3284,7 +3448,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       _saving ||
                           _changingType ||
                           _insertingImage ||
-                          _committedMediaReviewRequired
+                          _committedMediaReviewRequired ||
+                          _ordinarySaveRequiresReopen ||
+                          _ordinaryNoteSaveUnavailable
                       ? null
                       : _save,
                   icon: _saving
@@ -3434,6 +3600,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final port = widget.port;
     if (noteId == null ||
         port is! ExistingNoteTypeChangePort ||
+        _ordinarySaveRequiresReopen ||
         _insertingImage) {
       return;
     }
@@ -3678,6 +3845,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             duplicateProvenance: refreshedContent == null
                 ? _content!.duplicateProvenance
                 : refreshedContent.duplicateProvenance,
+            ordinarySave: refreshedContent == null
+                ? _content!.ordinarySave
+                : refreshedContent.ordinarySave,
             tags: refreshedContent?.tags ?? _content!.tags,
             availableTags:
                 refreshedContent?.availableTags ?? _content!.availableTags,
@@ -3817,6 +3987,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             fieldInputIds: content.fieldInputIds,
             fieldInputLifecycle: content.fieldInputLifecycle,
             duplicateProvenance: result.advisory.provenance,
+            ordinarySave: content.ordinarySave,
             tags: content.tags,
             availableTags: content.availableTags,
             notetypeId: content.notetypeId,

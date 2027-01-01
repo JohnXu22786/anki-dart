@@ -151,6 +151,7 @@ async function flutterContext(browser) {
     assertCollectionDatabase(databases);
     await page.getByRole('button', { name: 'Open decks' }).click();
     await exerciseDeckSearchJourney(browser);
+    await exerciseRapidCollapseJourney(browser);
     await exerciseSavedSearchJourney(browser);
     await exerciseDraftImageJourney(browser);
     // The isolated feature context may have taken browser focus, especially on WebKit.
@@ -593,6 +594,1145 @@ async function exerciseStudyJourney(page) {
   await button(/^Journey New: 1 Learning: 1 Due: 0/).waitFor();
 }
 // Real chooser → editor → persisted profile-local IndexedDB media.
+// A01-03: isolated real Deck Picker, trusted rapid pointer inputs,
+// observed IndexedDB transaction receipts, and independent portable copies.
+async function exerciseRapidCollapseJourney(browser) {
+  const context = await flutterContext(browser);
+  const assert = require('node:assert/strict');
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { execFileSync } = require('node:child_process');
+  const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-a01-03-'));
+  const parent = 'A01 Rapid Parent';
+  const middle = 'Rapid Middle';
+  const leaf = 'Rapid Leaf';
+  const control = 'A01 Rapid Control';
+  const child = 'Rapid Control Leaf';
+  const names = [parent, control];
+  const errors = [];
+  let page;
+  await context.addInitScript(() => {
+    // Transparent observation only. The original native write transaction is
+    // returned unchanged, with no additional request or mutation in its scope.
+    const transaction = IDBDatabase.prototype.transaction;
+    const stats = { started: 0, complete: 0, aborted: 0, active: 0 };
+    window.a0103Vfs = stats;
+    let receipt = null;
+    const tick = () => ++receipt.serial;
+    const requestResult = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const openExisting = name => new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      let failed = false;
+      const timer = setTimeout(() => {
+        failed = true;
+        reject(new Error('A01-03 existing database timed out: ' + name));
+      }, 10000);
+      const fail = error => {
+        clearTimeout(timer);
+        failed = true;
+        reject(error);
+      };
+      request.onupgradeneeded = () => request.transaction.abort();
+      request.onblocked = () => fail(new Error('A01-03 existing database blocked: ' + name));
+      request.onsuccess = () => {
+        clearTimeout(timer);
+        if (failed) request.result.close();
+        else resolve(request.result);
+      };
+      request.onerror = () => fail(request.error);
+    });
+    const toBase64 = async value => {
+      const raw = value instanceof Blob ? await value.arrayBuffer() : value;
+      if (!(raw instanceof ArrayBuffer)) throw new Error('Non-binary actual VFS block');
+      const bytes = new Uint8Array(raw);
+      if (bytes.length !== 4096) throw new Error('Unexpected actual VFS block length');
+      return btoa(String.fromCharCode(...bytes));
+    };
+    // All four requests are queued synchronously in ONE native readonly
+    // transaction over both stores. The complete callback starts this before
+    // returning to the app's later oncomplete listener (pinned sqlite3 VFS).
+    function snapshot(database, record) {
+      if (database.version !== 1 || database.objectStoreNames.length !== 2 ||
+          !database.objectStoreNames.contains('files') ||
+          !database.objectStoreNames.contains('blocks')) {
+        throw new Error('Unexpected actual pinned VFS store schema');
+      }
+      const read = transaction.call(database, ['files', 'blocks'], 'readonly');
+      record.snapshotCreated = tick();
+      const files = read.objectStore('files'), blocks = read.objectStore('blocks');
+      if (!files.autoIncrement || !files.indexNames.contains('fileName') ||
+          files.index('fileName').keyPath !== 'name' || !files.index('fileName').unique ||
+          blocks.keyPath !== null) {
+        throw new Error('Unexpected actual pinned VFS file index/block key schema');
+      }
+      const requestFiles = files.getAll(), requestFileKeys = files.getAllKeys();
+      const requestBlocks = blocks.getAll(), requestBlockKeys = blocks.getAllKeys();
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          // Only the observer's own readonly transaction, never the app's.
+          try { read.abort(); } catch (_) {}
+          reject(new Error('Actual readonly snapshot timed out'));
+        }, 10000);
+        const fail = error => {
+          clearTimeout(timer);
+          reject(error);
+        };
+        read.addEventListener('abort', () => fail(read.error), { once: true });
+        read.addEventListener('error', () => fail(read.error), { once: true });
+        read.addEventListener('complete', () => {
+          try {
+            record.snapshotComplete = tick();
+            const entries = requestFiles.result, fileKeys = requestFileKeys.result;
+            const values = requestBlocks.result, blockKeys = requestBlockKeys.result;
+            if (entries.length !== fileKeys.length || values.length !== blockKeys.length ||
+                entries.length > 4 || values.length > 4 * 2048) {
+              throw new Error('Actual VFS key/value cardinality or synthetic size mismatch');
+            }
+            // Conversion is after native snapshot completion, never before
+            // creation; the results belong to that exact readonly tx.
+            Promise.all(values.map(toBase64)).then(encoded => {
+              clearTimeout(timer);
+              resolve({
+                files: entries.map((entry, i) => ({
+                  id: fileKeys[i], name: entry.name, length: entry.length,
+                })),
+                blocks: encoded.map((value, i) => ({ key: blockKeys[i], value })),
+              });
+            }, fail);
+          } catch (error) {
+            fail(error);
+          }
+        }, { once: true });
+      });
+    }
+    const defaultKey = 'ZGVmYXVsdA';
+    const defaultDatabase = 'anki.collection.sqlite.v1';
+    const backupName = 'anki.collection.backups.' + defaultKey;
+    const legacyKey = 'anki.collection.active.' + defaultKey;
+    async function selection() {
+      const roster = (await indexedDB.databases()).map(entry => entry.name);
+      let selected = null, selectedPresent = false, media = null;
+      if (roster.includes(backupName)) {
+        const database = await openExisting(backupName);
+        try {
+          const read = transaction.call(database, 'metadata', 'readonly');
+          const done = new Promise((resolve, reject) => {
+            read.addEventListener('complete', resolve, { once: true });
+            read.addEventListener('abort', () => reject(read.error), { once: true });
+            read.addEventListener('error', () => reject(read.error), { once: true });
+          });
+          const store = read.objectStore('metadata');
+          const result = await Promise.all([
+            requestResult(store.count('active-generation')),
+            requestResult(store.get('active-generation')),
+            requestResult(store.get('active-media')),
+            done,
+          ]);
+          selectedPresent = result[0] === 1;
+          if (result[0] > 1) throw new Error('Non-unique default generation');
+          selected = result[1] ?? null;
+          media = result[2] ?? null;
+        } finally {
+          database.close();
+        }
+      }
+      const legacy = localStorage.getItem(legacyKey);
+      // This is a freshly onboarded default profile, not a restore test.
+      // Require its real selector and legacy mirror to point to the known
+      // default database or be absent; never guess a restored generation.
+      const active = selected ?? legacy ?? defaultDatabase;
+      if (active !== defaultDatabase ||
+          (legacy !== null && legacy !== defaultDatabase) ||
+          !roster.includes(defaultDatabase)) {
+        throw new Error('Unexpected active generation: ' + JSON.stringify({ selected, legacy, roster }));
+      }
+      const mediaName = media ?? 'anki.collection.media.v1.' + defaultKey;
+      const mediaBase = 'anki.collection.media.v1.' + defaultKey;
+      if (typeof mediaName !== 'string' ||
+          (mediaName !== mediaBase && !mediaName.startsWith(mediaBase + '.'))) {
+        throw new Error('Unexpected active media generation');
+      }
+      return { selectedPresent, selected, legacy, database: defaultDatabase, mediaName };
+    }
+    window.a0103Receipt = {
+      async arm() {
+        if (receipt?.armed || stats.active !== 0) throw new Error('Actual VFS not idle before receipt');
+        const selected = await selection();
+        receipt = { selected, armed: false, serial: 0, records: [], errors: [], pending: 0 };
+        const before = { ...stats };
+        const database = await openExisting(selected.database);
+        try {
+          const record = {};
+          const baseline = await snapshot(database, record);
+          if (stats.active !== 0 || stats.started !== before.started ||
+              stats.complete !== before.complete || stats.aborted !== before.aborted) {
+            throw new Error('Actual VFS changed while reading pre-burst baseline');
+          }
+          receipt.armed = true;
+          return { selected, baseline, order: record };
+        } finally {
+          database.close();
+        }
+      },
+      // Firefox's real native input transport can span a full reload between
+      // pairs. Hold genuine overlapping IndexedDB readonly scope, not an app
+      // callback, result, response or DOM timer. This is a storage-contention
+      // control for the same real mouse gesture regression tested natively.
+      async beginHold(mainFile) {
+        if (!receipt?.armed || receipt.hold || stats.active !== 0 ||
+            receipt.records.length !== 0) {
+          throw new Error('Actual readonly contention admission not idle');
+        }
+        const group = receipt;
+        const database = await openExisting(group.selected.database);
+        let read;
+        try {
+          read = transaction.call(database, ['files', 'blocks'], 'readonly');
+        } catch (error) {
+          database.close();
+          throw error;
+        }
+        const scopes = Array.from(read.objectStoreNames);
+        const record = {
+          opened: tick(), firstRead: null, lastRead: null, count: 0,
+          released: null, completed: null, releaseReason: null,
+          pointerSerials: [], scopes, mode: read.mode, file: mainFile,
+          initialComplete: stats.complete,
+        };
+        let readyResolve, readyReject, doneResolve;
+        const ready = new Promise((resolve, reject) => {
+          readyResolve = resolve; readyReject = reject;
+        });
+        const done = new Promise(resolve => { doneResolve = resolve; });
+        let stopped = false;
+        let failed = false;
+        const deadline = performance.now() + 8000;
+        function fail(error) {
+          if (failed) return;
+          failed = true;
+          stopped = true;
+          group.errors.push('Actual readonly contention failed: ' + String(error));
+          readyReject(error);
+          // Abort only our own actual readonly transaction, never the app.
+          try { read.abort(); } catch (_) {}
+        }
+        const timer = setTimeout(() => fail(new Error('Readonly hold deadline exceeded')), 8000);
+        function complete(aborted) {
+          clearTimeout(timer);
+          record.completed = tick();
+          record.aborted = aborted;
+          database.close();
+          if (record.released === null || aborted) {
+            group.errors.push('Actual readonly contention ended before valid release or aborted');
+            readyReject(new Error('Actual readonly hold did not settle normally'));
+          }
+          doneResolve(record);
+        }
+        group.hold = {
+          record, done,
+          release(reason, valid) {
+            if (record.released !== null) return;
+            record.released = tick();
+            record.releaseReason = reason;
+            stopped = true;
+            if (!valid || record.completed !== null ||
+                stats.complete !== record.initialComplete ||
+                !group.records.some(write => write.registered > record.opened &&
+                  write.registered < record.released && write.writeComplete === null)) {
+              group.errors.push('No proven actual overlapping app write held through all pointer pairs');
+            }
+          },
+        };
+        read.addEventListener('complete', () => complete(false), { once: true });
+        read.addEventListener('abort', () => complete(true), { once: true });
+        read.addEventListener('error', () => fail(read.error), { once: true });
+        if (read.mode !== 'readonly' || scopes.length !== 2 ||
+            !scopes.includes('files') || !scopes.includes('blocks') ||
+            !Number.isSafeInteger(mainFile.id) || mainFile.id <= 0 ||
+            !['profiles/ZGVmYXVsdA/collection.anki2',
+              '/profiles/ZGVmYXVsdA/collection.anki2'].includes(mainFile.name)) {
+          fail(new Error('Actual exact file/readonly scope mismatch'));
+        } else {
+          const store = read.objectStore('files');
+          function readAgain() {
+            // The transaction stays active only through actual native read
+            // requests queued in its own success handlers. No write request,
+            // artificial app acknowledgement or deliberate sleep is used.
+            if (stopped) return;
+            if (performance.now() >= deadline || record.count >= 8192) {
+              fail(new Error('Actual readonly request bound exceeded'));
+              return;
+            }
+            try {
+              const request = store.get(mainFile.id);
+              request.onerror = () => fail(request.error);
+              request.onsuccess = () => {
+                const value = request.result;
+                if (!value || value.name !== mainFile.name || value.length !== mainFile.length) {
+                  fail(new Error('Actual readonly file identity changed'));
+                  return;
+                }
+                record.count++;
+                record.lastRead = tick();
+                if (record.firstRead === null) {
+                  record.firstRead = record.lastRead;
+                  // The first real successful request proves this actual
+                  // readonly transaction is active before input admission.
+                  if (stats.active !== 0 || group.records.length !== 0) {
+                    fail(new Error('Actual app write preceded held readonly admission'));
+                    return;
+                  }
+                  readyResolve({ opened: record.opened, firstRead: record.firstRead });
+                }
+                readAgain();
+              };
+            } catch (error) {
+              fail(error);
+            }
+          }
+          readAgain();
+        }
+        return ready;
+      },
+      markHeldPointer(event) {
+        const hold = receipt?.hold;
+        if (!hold) throw new Error('No actual readonly hold for pointer');
+        const serial = tick();
+        hold.record.pointerSerials.push({
+          serial, phase: event.phase, expected: event.expected, time: event.time,
+          trusted: event.trusted, writeCompletions: stats.complete,
+        });
+        return serial;
+      },
+      releaseHold(reason, valid) { receipt?.hold?.release(reason, valid); },
+      async finishHold() { return receipt?.hold ? receipt.hold.done : null; },
+      status() {
+        return { pending: receipt?.pending ?? 0, errors: receipt?.errors ?? [] };
+      },
+      async finish() {
+        if (!receipt?.armed || receipt.pending !== 0 || stats.active !== 0) {
+          throw new Error('Incomplete actual receipt queue');
+        }
+        receipt.armed = false;
+        const stopped = { ...stats };
+        const afterSelection = await selection();
+        if (stats.active !== 0 || stats.started !== stopped.started ||
+            stats.complete !== stopped.complete || stats.aborted !== stopped.aborted) {
+          throw new Error('Actual VFS changed during final readonly owner observation');
+        }
+        return { selected: receipt.selected, afterSelection,
+          records: receipt.records, errors: receipt.errors,
+          hold: receipt.hold?.record ?? null };
+      },
+    };
+    IDBDatabase.prototype.transaction = function(...args) {
+      const result = transaction.apply(this, args);
+      if (result.mode !== 'readwrite') return result;
+      const names = Array.from(result.objectStoreNames);
+      if (receipt?.armed &&
+          (this.name === receipt.selected.mediaName || this.name === backupName)) {
+        receipt.errors.push('Unexpected actual media/selector write during collapse burst: ' + this.name);
+      }
+      if (this.name === defaultDatabase && names.some(name => name === 'files' || name === 'blocks')) {
+        stats.started++;
+        stats.active++;
+        const group = receipt?.armed ? receipt : null;
+        let record = null;
+        if (group) {
+          const previous = group.records[group.records.length - 1];
+          record = { registered: tick(), writeComplete: null, snapshotCreated: null,
+            snapshotComplete: null, state: null, stores: names };
+          if (names.length !== 2 || !names.includes('files') || !names.includes('blocks') ||
+              (previous && previous.snapshotCreated === null)) {
+            group.errors.push('Actual write registered before preceding atomic snapshot or wrong stores');
+          }
+          group.records.push(record);
+        }
+        const database = this;
+        result.addEventListener('complete', () => {
+          stats.complete++; stats.active--;
+          if (!group) return;
+          record.writeComplete = tick();
+          group.pending++;
+          try {
+            // CRITICAL: create readonly transaction synchronously here,
+            // before the app receives this actual write completion.
+            snapshot(database, record).then(state => {
+              record.state = state;
+            }, error => {
+              group.errors.push('Actual atomic snapshot failed: ' + String(error));
+            }).finally(() => { group.pending--; });
+          } catch (error) {
+            group.errors.push('Actual atomic snapshot admission failed: ' + String(error));
+            group.pending--;
+          }
+        }, { once: true });
+        result.addEventListener('abort', () => {
+          stats.aborted++; stats.active--;
+          if (group) group.errors.push('Actual VFS write aborted');
+        }, { once: true });
+      }
+      return result;
+    };
+  });
+  const action = name => page.getByRole('button', {
+    name: new RegExp('^' + name + '(?:\\s+' + name + ')?$'), disabled: false,
+  });
+  const study = name => action('Study ' + name);
+  const toggle = (name, collapsed) =>
+    action((collapsed ? 'Expand ' : 'Collapse ') + name);
+  const sample = locator => locator.evaluateAll(nodes => ({
+    count: nodes.length,
+    visible: nodes.filter(node => {
+      const r = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return node.isConnected && r.width > 0 && r.height > 0 &&
+        style.display !== 'none' && style.visibility !== 'hidden' &&
+        style.visibility !== 'collapse';
+    }).length,
+  }));
+  const one = s => s.count === 1 && s.visible === 1;
+  async function stable(observe, accept, label) {
+    const deadline = Date.now() + 30000;
+    let previous = null, last = null, timer;
+    try {
+      return await Promise.race([
+        (async () => {
+          while (Date.now() < deadline) {
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+            last = await observe();
+            const signature = JSON.stringify(last);
+            if (accept(last)) {
+              if (signature === previous) return last;
+              previous = signature;
+            } else previous = null;
+          }
+          throw new Error(label + ': no stable actual semantics: ' + JSON.stringify(last));
+        })(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(
+            label + ': no stable actual semantics: ' + JSON.stringify(last),
+          )), 30000);
+        }),
+      ]);
+    } finally { clearTimeout(timer); }
+  }
+  async function unique(locator, label) {
+    await stable(() => sample(locator), one, label);
+    return locator;
+  }
+  async function openPage(first) {
+    page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.stack || error.message));
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    await page.bringToFront();
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForFlutterReady(page);
+    await page.locator('flt-semantics-placeholder').press('Enter');
+    if (first) await (await unique(action('Set up Anki'), 'set up')).click();
+    await unique(page.getByText('Active profile: Default', { exact: true }), 'isolated actual profile');
+    assertCollectionDatabase(await page.evaluate(() => indexedDB.databases()));
+    await (await unique(action('Open decks'), 'Open decks')).click();
+    await unique(page.getByText('Decks', { exact: true }), 'actual Deck Picker');
+  }
+  async function ensureExpanded(name) {
+    const state = await stable(async () => ({
+      expand: await sample(toggle(name, true)),
+      collapse: await sample(toggle(name, false)),
+    }), s => (one(s.expand) && s.collapse.count === 0) ||
+        (one(s.collapse) && s.expand.count === 0), 'exclusive action ' + name);
+    if (one(state.expand)) await toggle(name, true).click();
+    await unique(toggle(name, false), 'expanded ' + name);
+  }
+  async function add(full, leafName, ancestor = null) {
+    await (await unique(action('Add'), 'add deck')).click();
+    await (await unique(action('Create deck'), 'create deck')).press('Enter');
+    await page.getByLabel('Deck name', { exact: true }).fill(full);
+    const submit = await unique(action('Create'), 'confirm creation');
+    await submit.press('Enter');
+    await submit.waitFor({ state: 'hidden', timeout: 30000 });
+    if (ancestor !== null) await ensureExpanded(ancestor);
+    await unique(study(leafName), 'actual created deck ' + leafName);
+  }
+  async function verifyView(expected) {
+    await stable(async () => ({
+      parent: await sample(toggle(parent, expected[parent])),
+      oppositeParent: await sample(toggle(parent, !expected[parent])),
+      control: await sample(toggle(control, expected[control])),
+      oppositeControl: await sample(toggle(control, !expected[control])),
+      middle: await sample(study(middle)), leaf: await sample(study(leaf)),
+      child: await sample(study(child)),
+    }), s => one(s.parent) && s.oppositeParent.count === 0 &&
+        one(s.control) && s.oppositeControl.count === 0 &&
+        (expected[parent] ? s.middle.count === 0 && s.leaf.count === 0 :
+          one(s.middle) && one(s.leaf)) &&
+        (expected[control] ? s.child.count === 0 : one(s.child)),
+    'actual exclusive collapse controls and children');
+    if (!expected[parent]) {
+      const boxes = await Promise.all([parent, middle, leaf].map(name => study(name).boundingBox()));
+      assert(boxes.every(Boolean) && boxes[0].y < boxes[1].y && boxes[1].y < boxes[2].y);
+    }
+    if (!expected[control]) {
+      const boxes = await Promise.all([control, child].map(name => study(name).boundingBox()));
+      assert(boxes.every(Boolean) && boxes[0].y < boxes[1].y);
+    }
+  }
+  async function rapidBurst(burst, expected, portableBaseline, burstIndex) {
+    await verifyView(expected);
+    const starting = { ...expected };
+    const controls = [];
+    for (const name of names) {
+      const locator = await unique(toggle(name, expected[name]), 'actual enabled ' + name);
+      const handle = await locator.elementHandle();
+      const box = await handle.boundingBox();
+      assert(box && box.width > 0 && box.height > 0);
+      controls.push({ name, handle, box });
+    }
+    const before = await stable(() => page.evaluate(() => ({ ...window.a0103Vfs })),
+      s => s.active === 0, 'previous actual VFS writes settled');
+    const armed = await page.evaluate(() => window.a0103Receipt.arm());
+    const holding = browserType === firefox && burst.length > 1;
+    const observer = await page.evaluateHandle(({ controls, burst, holding }) => {
+      const events = [];
+      const bounds = element => {
+        const r = element.getBoundingClientRect();
+        return [r.left, r.top, r.width, r.height];
+      };
+      const sameBounds = (a, b) => a.every((value, i) => value === b[i]);
+      const containsPoint = (rect, x, y) => rect[2] > 0 && rect[3] > 0 &&
+        x >= rect[0] && x <= rect[0] + rect[2] &&
+        y >= rect[1] && y <= rect[1] + rect[3];
+      const labelOf = element => element.getAttribute('aria-label') ?? element.textContent;
+      const initial = controls.map(({ name, handle, box }) => ({
+        name, element: handle, label: labelOf(handle),
+        rect: bounds(handle),
+        view: handle.closest('flutter-view'),
+        expectedPoint: [box.x + box.width / 2, box.y + box.height / 2],
+      }));
+      const view = initial[0].view;
+      if (!view || !initial.every(c => c.view === view)) {
+        throw new Error('Actual collapse controls do not share one Flutter view');
+      }
+      const glassPanes = Array.from(view.children).filter(
+        element => element.localName === 'flt-glass-pane',
+      );
+      if (glassPanes.length !== 1) {
+        throw new Error('Expected unique direct Flutter rendering host');
+      }
+      const glass = glassPanes[0];
+      const isOriginal = (node, target) => node instanceof Element &&
+        (node === target.element || target.element.contains(node));
+      const isSurface = node => node instanceof Element &&
+        (node === view || node === glass || glass.contains(node));
+      const isCompetingControl = (node, target) => node instanceof Element &&
+        !isOriginal(node, target) && node.getAttribute('aria-disabled') !== 'true' &&
+        node.matches('button,[role="button"],[flt-tappable]');
+      const describe = node => {
+        if (!(node instanceof Element)) return { node: node?.constructor?.name ?? null };
+        return {
+          tag: node.localName, id: node.id || null,
+          role: node.getAttribute('role'), label: node.getAttribute('aria-label'),
+          tappable: node.hasAttribute('flt-tappable'),
+          pointerEvents: getComputedStyle(node).pointerEvents,
+          rect: bounds(node),
+          text: (node.textContent ?? '').slice(0, 300),
+          children: Array.from(node.children).slice(0, 12).map(child => ({
+            tag: child.localName, id: child.id || null,
+            role: child.getAttribute('role'),
+            text: (child.textContent ?? '').slice(0, 160),
+          })),
+          attributes: Array.from(node.attributes).slice(0, 24).map(
+            attr => [attr.name, attr.value.slice(0, 300)],
+          ),
+          overflow: [getComputedStyle(node).overflowX, getComputedStyle(node).overflowY],
+        };
+      };
+      function onPointer(event) {
+        const expected = burst[Math.floor(events.length / 2)];
+        const target = initial.find(c => c.name === expected);
+        const current = initial.every(({ element, label, rect, view: owner }) =>
+          element.isConnected && element.closest('flutter-view') === owner &&
+          labelOf(element) === label && element.getAttribute('aria-disabled') !== 'true' &&
+          sameBounds(bounds(element), rect));
+        const route = event.composedPath();
+        const exactTarget = !!target && route.includes(target.element);
+        const point = [event.clientX, event.clientY];
+        const hitStack = document.elementsFromPoint(...point);
+        const top = document.elementFromPoint(...point);
+        const hit = !!target && containsPoint(target.rect, ...point) &&
+          point.every((value, i) => Math.abs(value - target.expectedPoint[i]) <= 1) &&
+          initial.filter(c => containsPoint(c.rect, ...point)).length === 1;
+        const actualSurface = route[0] === view || route.includes(glass);
+        const surfaceVisible = glass.isConnected && glass.parentElement === view &&
+          containsPoint(bounds(glass), ...point) &&
+          getComputedStyle(glass).visibility !== 'hidden' &&
+          getComputedStyle(glass).display !== 'none';
+        const topMatches = !!target && top === hitStack[0] &&
+          (isOriginal(top, target) || isSurface(top));
+        const competing = !!target && route.some(node => isCompetingControl(node, target));
+        // Pinned Flutter PointerBinding receives coordinate pointer events at
+        // this exact flutter-view root and forwards them to the framework;
+        // the alternate exact semantic target routes via SemanticsAction.tap.
+        // Neither an arbitrary node in the view nor geometry alone suffices.
+        const rawViewTarget = !!target && !exactTarget && route.includes(view) &&
+          actualSurface && surfaceVisible && topMatches && !competing;
+        // Pinned semantics.dart gives a noninteractive defer leaf pointer
+        // events:auto. PointerBinding forwards such a non-flt-tappable
+        // native pointer to the same Flutter view's framework coordinate
+        // route. Only the exact observed full-view, empty leaf shape is
+        // eligible, and only with independent per-commit SQLite receipts.
+        const noninteractiveOverlay = node => node instanceof Element &&
+          !node.matches('button,a,input,select,textarea,[contenteditable],[role],[flt-tappable],[aria-modal="true"]') &&
+          !node.querySelector('flt-semantics,button,a,input,select,textarea,[contenteditable],[role],[flt-tappable]') &&
+          !['auto', 'scroll'].includes(getComputedStyle(node).overflowX) &&
+          !['auto', 'scroll'].includes(getComputedStyle(node).overflowY);
+        const semanticsHost = target?.element.closest('flt-semantics-host');
+        const overlayPath = route.slice(0, route.indexOf(semanticsHost));
+        // A Flutter host wrapper may have no own layout box. The pinned
+        // DomManager listens on the owning flutter-view and places actual
+        // rendering in the OPEN shadow root of its direct glass host. Prove
+        // the visible current render leaf at the actual pointer coordinate,
+        // not the layout box of a non-rendering wrapper.
+        const currentGlasses = Array.from(view.children).filter(
+          node => node.localName === 'flt-glass-pane',
+        );
+        const shadow = glass.shadowRoot;
+        const sceneHosts = shadow ? Array.from(shadow.children).filter(
+          node => node.localName === 'flt-scene-host',
+        ) : [];
+        const sceneHost = sceneHosts.length === 1 ? sceneHosts[0] : null;
+        const scenes = sceneHost ? Array.from(sceneHost.children).filter(
+          node => node.localName === 'flt-scene',
+        ) : [];
+        const scene = scenes.length === 1 ? scenes[0] : null;
+        const cssVisible = node => {
+          if (!(node instanceof Element) || !node.isConnected) return false;
+          const css = getComputedStyle(node);
+          return css.display !== 'none' && css.visibility === 'visible' &&
+            Number(css.opacity) > 0;
+        };
+        const renderVisible = canvas => {
+          if (!(canvas instanceof HTMLCanvasElement) || canvas.width <= 0 ||
+              canvas.height <= 0 || !containsPoint(bounds(canvas), ...point)) return false;
+          for (let node = canvas; node; node = node.parentElement) {
+            if (!cssVisible(node)) return false;
+            if (node === sceneHost) return true;
+          }
+          return false;
+        };
+        const canvases = scene ? Array.from(scene.querySelectorAll('canvas')) : [];
+        const coveringCanvases = canvases.filter(renderVisible);
+        const renderChecks = {
+          owningView: cssVisible(view) && containsPoint(bounds(view), ...point),
+          exactGlass: currentGlasses.length === 1 && currentGlasses[0] === glass &&
+            glass.parentElement === view && cssVisible(glass),
+          openShadow: !!shadow && shadow.host === glass && shadow.mode === 'open',
+          exactSceneHost: !!sceneHost && sceneHost.parentNode === shadow && cssVisible(sceneHost),
+          exactCurrentScene: !!scene && scene.parentElement === sceneHost && cssVisible(scene),
+          coveringRenderLeaf: coveringCanvases.length > 0,
+        };
+        const describeRender = node => {
+          if (!(node instanceof Element)) return null;
+          const css = getComputedStyle(node);
+          return { tag: node.localName, rect: bounds(node), connected: node.isConnected,
+            display: css.display, visibility: css.visibility, opacity: css.opacity,
+            position: css.position, pointerEvents: css.pointerEvents,
+            children: Array.from(node.children).slice(0, 12).map(child => child.localName) };
+        };
+        const isElement = top instanceof Element;
+        const topStyle = isElement ? getComputedStyle(top) : null;
+        const fullLeafChecks = {
+          targetAndHost: !!target && !!semanticsHost,
+          originalCurrentAndHit: current && hit && !exactTarget && !rawViewTarget && !competing,
+          sameActualRoot: route.includes(view) && route.includes(semanticsHost),
+          actualTop: top === hitStack[0] && route[0] === top,
+          exactLeaf: isElement && top.localName === 'flt-semantics' &&
+            /^flt-semantic-node-\d+$/.test(top.id),
+          exactOwner: isElement && top.closest('flutter-view') === view &&
+            top.closest('flt-semantics-host') === semanticsHost &&
+            semanticsHost?.parentElement === view,
+          emptyLeaf: isElement && top.getAttribute('aria-label') === null &&
+            top.textContent === '' && top.childElementCount === 0 &&
+            Array.from(top.attributes).every(attr => attr.name === 'id' || attr.name === 'style'),
+          fullViewRect: isElement && sameBounds(bounds(top), bounds(view)),
+          exactLeafStyle: !!topStyle && topStyle.pointerEvents === 'auto' &&
+            topStyle.position === 'absolute' && topStyle.zIndex === '2' &&
+            topStyle.overflowX === 'visible' && topStyle.overflowY === 'visible',
+          noninteractiveLeaf: isElement && noninteractiveOverlay(top),
+          originalDirectlyBelow: !!target && hitStack[1] === target.element,
+          exactAncestorPath: overlayPath.length === 3 &&
+            overlayPath.slice(1).every(node => node instanceof Element &&
+              node.localName === 'flt-semantics' &&
+              sameBounds(bounds(node), bounds(view)) &&
+              getComputedStyle(node).pointerEvents === 'none' &&
+              !node.matches('button,a,input,select,textarea,[contenteditable],[role],[flt-tappable],[aria-modal="true"]') &&
+              !['auto', 'scroll'].includes(getComputedStyle(node).overflowX) &&
+              !['auto', 'scroll'].includes(getComputedStyle(node).overflowY)),
+        };
+        const fullViewRawTarget = Object.values(renderChecks).every(Boolean) &&
+          Object.values(fullLeafChecks).every(Boolean);
+        events.push({
+          expected, phase: event.type, trusted: event.isTrusted,
+          pointerId: event.pointerId, pointerType: event.pointerType,
+          button: event.button, buttons: event.buttons, time: event.timeStamp,
+          current, exactTarget, rawViewTarget, hit, topMatches, competing,
+          fullViewRawTarget, fullLeafChecks, renderChecks,
+          render: {
+            legacySurfaceVisible: surfaceVisible,
+            root: describeRender(view), glass: describeRender(glass),
+            shadowMode: shadow?.mode ?? null,
+            shadowChildren: shadow ? Array.from(shadow.children).slice(0, 12).map(node => node.localName) : [],
+            sceneHost: describeRender(sceneHost), scene: describeRender(scene),
+            canvasCount: canvases.length, coveringCanvasCount: coveringCanvases.length,
+            canvases: canvases.slice(0, 16).map(canvas => ({
+              ...describeRender(canvas), width: canvas.width, height: canvas.height,
+              coversActualPoint: coveringCanvases.includes(canvas),
+            })),
+          },
+          point, rect: target?.rect,
+          target: describe(route[0]), top: describe(top),
+          path: route.slice(0, 16).map(describe),
+          hitStack: hitStack.slice(0, 12).map(describe),
+          controls: initial.map(c => ({
+            name: c.name, rect: bounds(c.element), connected: c.element.isConnected,
+            label: labelOf(c.element), pointerEvents: getComputedStyle(c.element).pointerEvents,
+          })),
+          vfs: { ...window.a0103Vfs },
+        });
+        if (holding) {
+          const observed = events[events.length - 1];
+          observed.holdSerial = window.a0103Receipt.markHeldPointer(observed);
+          if (events.length === burst.length * 2) {
+            // Last genuine pointer-up has reached the actual owning document.
+            // Stop extending our real readonly transaction now, without
+            // delaying or intercepting this event's normal downstream route.
+            const valid = burst.every((name, i) => {
+              const down = events[2 * i], up = events[2 * i + 1];
+              const validEvent = (event, phase, buttons) =>
+                event.expected === name && event.phase === phase &&
+                event.trusted && event.pointerType === 'mouse' && event.button === 0 &&
+                event.buttons === buttons && event.current && event.hit &&
+                ((event.topMatches && (event.exactTarget || event.rawViewTarget)) ||
+                  event.fullViewRawTarget);
+              return validEvent(down, 'pointerdown', 1) && validEvent(up, 'pointerup', 0) &&
+                down.pointerId === up.pointerId && up.time >= down.time &&
+                down.point.every((value, axis) => value === up.point[axis]) &&
+                (i === 0 || down.time >= events[2 * i - 1].time);
+            });
+            window.a0103Receipt.releaseHold('actual complete trusted pointer pairs', valid);
+          }
+        }
+      }
+      document.addEventListener('pointerdown', onPointer, true);
+      document.addEventListener('pointerup', onPointer, true);
+      return { events, stop: () => {
+        document.removeEventListener('pointerdown', onPointer, true);
+        document.removeEventListener('pointerup', onPointer, true);
+      } };
+    }, { controls, burst, holding });
+    const rawLeafRoutes = [];
+    let heldReceipt = null;
+    try {
+      if (holding) {
+        const actualFiles = armed.baseline.files.filter(file =>
+          file.name === 'profiles/ZGVmYXVsdA/collection.anki2' ||
+          file.name === '/profiles/ZGVmYXVsdA/collection.anki2');
+        assert.equal(actualFiles.length, 1, 'exact actual selected main file before readonly hold');
+        const admitted = await page.evaluate(file => window.a0103Receipt.beginHold(file),
+          actualFiles[0]);
+        console.log('A01-03 actual readonly contention admission', JSON.stringify(admitted));
+      }
+      // Each real input targets the same original enabled controls. Do not
+      // wait for a prior click's reload or resolve a replacement locator.
+      for (const name of burst) {
+        const target = controls.find(c => c.name === name);
+        await page.mouse.click(target.box.x + target.box.width / 2,
+          target.box.y + target.box.height / 2);
+        expected[name] = !expected[name];
+      }
+      const events = await observer.evaluate(o => o.events);
+      console.log('A01-03 actual Web pointer routes', JSON.stringify(events));
+      assert.equal(events.length, burst.length * 2, 'one real pointer pair per intended tap');
+      for (let i = 0; i < burst.length; i++) {
+        const down = events[2 * i], up = events[2 * i + 1];
+        for (const [event, phase, buttons] of [
+          [down, 'pointerdown', 1], [up, 'pointerup', 0],
+        ]) {
+          assert(event.expected === burst[i] && event.phase === phase &&
+            event.trusted && event.pointerType === 'mouse' && event.button === 0 &&
+            event.buttons === buttons && event.current && event.hit,
+          'actual trusted rapid pointer identity and control geometry: ' + JSON.stringify(event));
+          const strictRoute = event.topMatches && (event.exactTarget || event.rawViewTarget);
+          if (!strictRoute) {
+            assert(event.fullViewRawTarget,
+              'real pointer route must be exact semantic, exact render surface or exact full-view empty raw leaf: ' +
+                JSON.stringify(event));
+            rawLeafRoutes.push(event);
+          }
+        }
+        assert(down.pointerId === up.pointerId && up.time >= down.time,
+          'actual matched pointer pair');
+        assert.deepEqual(down.point, up.point, 'fixed actual control coordinate');
+        if (i > 0) assert(down.time >= events[2 * i - 1].time, 'actual pointer order');
+      }
+    } finally {
+      if (holding) {
+        // Idempotent on a normal last pair; releases the genuine readonly
+        // transaction on any early failure and observes its real completion.
+        try {
+          await page.evaluate(() => window.a0103Receipt.releaseHold('cleanup before all pairs', false));
+          heldReceipt = await page.evaluate(() => window.a0103Receipt.finishHold());
+          console.log('A01-03 actual readonly contention settled', JSON.stringify(heldReceipt));
+        } catch (cleanup) {
+          console.error('A01-03 readonly contention cleanup failed', String(cleanup));
+        }
+      }
+      await observer.evaluate(o => o.stop());
+      await observer.dispose();
+      for (const c of controls) await c.handle.dispose();
+    }
+    if (holding) assert(heldReceipt, 'actual readonly hold completion missing');
+    // A completed VFS transaction alone does not identify a SQL mutation.
+    // Require every actual committed snapshot's independent SQLite row state
+    // in order, with each named reversal proven exactly once.
+    const after = await stable(() => page.evaluate(() => ({
+      ...window.a0103Vfs, ...window.a0103Receipt.status(),
+    })), s => s.complete > before.complete &&
+        s.active === 0 && s.pending === 0 && s.aborted === before.aborted,
+      'actual IndexedDB storage and atomic receipt snapshots settled');
+    assert.deepEqual(after.errors, [], 'actual receipt observer errors');
+    await verifyView(expected);
+    const receipt = await page.evaluate(() => window.a0103Receipt.finish());
+    assert.deepEqual(receipt.errors, [], 'no failed actual atomic receipt');
+    assert.deepEqual(receipt.selected, armed.selected, 'exact actual owner at admission');
+    assert.deepEqual(receipt.afterSelection, armed.selected, 'exact active generation unchanged');
+    assert.equal(receipt.records.length, after.complete - before.complete,
+      'every actual write completion has an independent snapshot');
+    if (holding) {
+      assert.deepEqual(receipt.hold, heldReceipt, 'exact actual held transaction receipt');
+      const hold = receipt.hold;
+      assert.equal(hold.mode, 'readonly');
+      assert.deepEqual([...hold.scopes].sort(), ['blocks', 'files']);
+      assert.equal(hold.aborted, false);
+      assert.equal(hold.releaseReason, 'actual complete trusted pointer pairs');
+      assert(hold.count > 0 && hold.count <= 8192 &&
+        hold.opened < hold.firstRead && hold.firstRead <= hold.lastRead &&
+        hold.lastRead < hold.completed && hold.released < hold.completed,
+      'actual readonly request and completion order');
+      assert.equal(hold.pointerSerials.length, burst.length * 2);
+      assert(hold.pointerSerials.every((event, index) =>
+        event.trusted && event.expected === burst[Math.floor(index / 2)] &&
+        event.phase === (index % 2 === 0 ? 'pointerdown' : 'pointerup') &&
+        event.writeCompletions === hold.initialComplete &&
+        hold.firstRead < event.serial && event.serial < hold.released &&
+        (index === 0 || event.serial > hold.pointerSerials[index - 1].serial)),
+      'all actual matched trusted pairs delivered during genuine readonly contention');
+      assert(receipt.records.some(write =>
+        hold.opened < write.registered && write.registered < hold.released),
+      'at least one actual overlapping app write was registered before release');
+      assert(receipt.records.every(write => hold.completed < write.writeComplete),
+        'actual app commits happen only after readonly release completion');
+    } else {
+      assert.equal(receipt.hold, null, 'no readonly contention in previously fast path');
+    }
+    await verifyCommittedTransitions(armed, receipt, portableBaseline, starting, burst, burstIndex);
+    console.log('A01-03 actual Web burst', JSON.stringify({
+      burst, expected, vfsTransactions: after.complete - before.complete,
+      exactPhysicalTransitions: burst.length,
+      fullViewRawPointerEvents: rawLeafRoutes.length,
+    }));
+  }
+
+  async function inspect(label) {
+    await (await unique(action('Preferences'), 'Preferences')).click();
+    await (await unique(page.getByRole('button', {
+      name: /Browser-local collection snapshots/, disabled: false,
+    }), 'snapshot screen')).press('Enter');
+    const exported = await unique(action('Download with media'), 'portable copy');
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000 }), exported.press('Enter'),
+    ]);
+    const bytes = await fs.readFile(await download.path());
+    assert(bytes.length >= 48 && bytes.length < 4 * 1024 * 1024);
+    const start = 48 + bytes.readUInt32BE(8);
+    assert(start <= bytes.length);
+    const manifest = JSON.parse(bytes.subarray(48, start));
+    const end = start + manifest.database.length;
+    assert(Number.isSafeInteger(end) && end > start && end <= bytes.length);
+    const file = path.join(dir, label + '.anki2');
+    await fs.writeFile(file, bytes.subarray(start, end), { flag: 'wx' });
+    const snapshot = readPhysicalDatabase(file, false);
+    snapshot.media = require('node:crypto').createHash('sha256')
+      .update(bytes.subarray(end)).digest('hex');
+    return snapshot;
+  }
+  function readPhysicalDatabase(file, raw) {
+    const script = [
+      'import sqlite3,json,sys,base64,pathlib',
+      'raw=sys.argv[4]=="raw"',
+      'db=sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri()+("?mode=ro" if raw else "?mode=ro&immutable=1"),uri=True)',
+      'def reject(a,b): raise RuntimeError("unexpected collation comparison")',
+      'db.create_collation("unicase",reject)',
+      'db.execute("PRAGMA query_only=ON")',
+      'if raw: assert db.execute("PRAGMA quick_check").fetchall()==[("ok",)]',
+      'def enc(v):',
+      '    if isinstance(v,bytes): return {"bytes":base64.b64encode(v).decode()}',
+      '    if isinstance(v,int): return {"int64":str(v)}',
+      '    return v',
+      'def varint(b,i):',
+      '    value=0',
+      '    for shift in range(0,70,7):',
+      '        assert i<len(b)',
+      '        x=b[i]; i+=1; value|=(x&127)<<shift',
+      '        if x<128: return value,i',
+      '    raise AssertionError("bad protobuf varint")',
+      'def common(b):',
+      '    i=0; rest=bytearray(); collapsed=False; seen=False',
+      '    while i<len(b):',
+      '        begin=i; key,i=varint(b,i); field=key>>3; kind=key&7',
+      '        assert field>0',
+      '        if kind==0: value,i=varint(b,i)',
+      '        elif kind==1: i+=8',
+      '        elif kind==2: length,i=varint(b,i); i+=length',
+      '        elif kind==5: i+=4',
+      '        else: raise AssertionError("invalid protobuf wire type")',
+      '        assert i<=len(b)',
+      '        if field==1:',
+      '            assert kind==0 and value in (0,1) and not seen',
+      '            collapsed=bool(value); seen=True',
+      '        else: rest.extend(b[begin:i])',
+      '    return collapsed,base64.b64encode(rest).decode()',
+      'rows={}; selected={}; colmod=None; names=set(sys.argv[2:4])',
+      'for table in ("notes","cards","revlog","graves","notetypes","fields","templates","decks","deck_config","tags","config","col"):',
+      '    cursor=db.execute("SELECT * FROM "+table+" NOT INDEXED")',
+      '    columns=[str(d[0]).lower() for d in cursor.description]',
+      '    assert len(set(columns))==len(columns)',
+      '    result=[]',
+      '    for values in cursor:',
+      '        row=dict(zip(columns,values))',
+      '        if table=="decks" and row["name"] in names:',
+      '            name=row["name"]; assert name not in selected',
+      '            assert isinstance(row["id"],int) and isinstance(row["common"],bytes)',
+      '            collapsed,rest=common(row.pop("common"))',
+      '            mtime=row.pop("mtime_secs"); usn=row.pop("usn")',
+      '            assert isinstance(mtime,int) and isinstance(usn,int)',
+      '            selected[name]={"collapsed":collapsed,"rest":rest,"mtime":str(mtime),"usn":str(usn),"row":{k:enc(v) for k,v in row.items()}}',
+      '        else:',
+      '            if table=="col":',
+      '                assert colmod is None and isinstance(row["mod"],int)',
+      '                colmod=str(row.pop("mod"))',
+      '            result.append({k:enc(v) for k,v in row.items()})',
+      '    rows[table]=sorted(result,key=lambda r:json.dumps(r,sort_keys=True))',
+      'assert set(selected)==names and colmod is not None',
+      'print(json.dumps({"rows":rows,"decks":selected,"mod":colmod},sort_keys=True))',
+      'db.close()',
+    ].join('\n');
+    return JSON.parse(execFileSync('python3', ['-c', script, file, parent, control, raw ? 'raw' : 'portable'], {
+      encoding: 'utf8', timeout: 10000, maxBuffer: 16 * 1024 * 1024,
+    }));
+  }
+  function comparePhysicalRows(baseline, actual, expected) {
+    assert.deepEqual(actual.rows, baseline.rows, 'exact unrelated twelve-table rows');
+    assert(BigInt(actual.mod) >= BigInt(baseline.mod), 'collection mod monotonic');
+    for (const name of names) {
+      const old = baseline.decks[name], now = actual.decks[name];
+      assert.deepEqual(now.row, old.row, 'exact deck identity/other columns');
+      assert.equal(now.rest, old.rest, 'exact common bytes except studyCollapsed');
+      assert.equal(now.collapsed, expected[name], 'actual persisted collapse');
+      assert(BigInt(now.mtime) >= BigInt(old.mtime), 'deck mtime monotonic');
+      assert.equal(now.usn, '-1', 'client mutation USN');
+    }
+  }
+  function comparePhysical(baseline, actual, expected) {
+    comparePhysicalRows(baseline, actual, expected);
+    assert.equal(actual.media, baseline.media, 'exact media bytes');
+  }
+
+  async function reconstructActualSnapshot(snapshot, burstIndex, ordinal) {
+    const mainPath = 'profiles/ZGVmYXVsdA/collection.anki2';
+    const allowed = new Set(['', '-wal', '-shm', '-journal']);
+    const output = path.join(dir, 'physical-' + burstIndex + '-' + ordinal);
+    await fs.mkdir(output);
+    const physical = new Map();
+    const ids = new Set();
+    const fileRecords = new Map();
+    for (const item of snapshot.files) {
+      assert(Number.isSafeInteger(item.id) && item.id > 0 && !ids.has(item.id),
+        'actual unique VFS file ID');
+      assert(typeof item.name === 'string', 'actual VFS file name');
+      const name = item.name.startsWith('/') ? item.name.slice(1) : item.name;
+      assert(name.startsWith(mainPath) && allowed.has(name.slice(mainPath.length)),
+        'unexpected active-generation VFS file: ' + item.name);
+      const suffix = name.slice(mainPath.length);
+      assert(!physical.has(suffix), 'unique exact main file or sidecar');
+      assert(Number.isSafeInteger(item.length) && item.length >= 0 &&
+        item.length <= 8 * 1024 * 1024, 'bounded actual VFS file length');
+      const bytes = Buffer.alloc(item.length);
+      const entry = { id: item.id, name: item.name, bytes, offsets: new Set() };
+      ids.add(item.id);
+      fileRecords.set(item.id, entry);
+      physical.set(suffix, entry);
+    }
+    assert(physical.has(''), 'actual selected profile collection file exists');
+    for (const block of snapshot.blocks) {
+      assert(Array.isArray(block.key) && block.key.length === 2,
+        'actual pinned VFS compound block key');
+      const [id, offset] = block.key;
+      const file = fileRecords.get(id);
+      assert(file && Number.isSafeInteger(offset) && offset >= 0 && offset % 4096 === 0 &&
+        !file.offsets.has(offset), 'actual unique aligned VFS block');
+      file.offsets.add(offset);
+      const bytes = Buffer.from(block.value, 'base64');
+      assert(bytes.length === 4096 && bytes.toString('base64') === block.value,
+        'exact pinned VFS 4096-byte block payload');
+      // The pinned VFS treats missing blocks as zero bytes and ignores old
+      // trailing blocks past file length. Reconstruct its actual semantics.
+      if (offset < file.bytes.length) {
+        bytes.copy(file.bytes, offset, 0, Math.min(4096, file.bytes.length - offset));
+      }
+    }
+    const file = path.join(output, 'collection.anki2');
+    const main = physical.get('');
+    assert(main.bytes.length >= 4096 &&
+      main.bytes.subarray(0, 16).equals(Buffer.from('SQLite format 3\0')),
+      'actual SQLite database header');
+    assert([1,2].includes(main.bytes[18]) && [1,2].includes(main.bytes[19]),
+      'actual SQLite write/read file-format versions');
+    const wal = physical.get('-wal');
+    if (wal?.bytes.length) {
+      assert(wal.bytes.length >= 32 &&
+        [0x377f0682, 0x377f0683].includes(wal.bytes.readUInt32BE(0)) &&
+        main.bytes[18] === 2 && main.bytes[19] === 2,
+      'actual persisted WAL header and WAL-mode collection');
+    }
+    // Copy every actual main/sidecar file into a private disposable
+    // directory. Read with SQLite mode=ro, NOT immutable: the actual WAL (if
+    // present) must participate. A hot journal or unsupported state fails.
+    for (const [suffix, entry] of physical) {
+      await fs.writeFile(file + suffix, entry.bytes, { flag: 'wx' });
+    }
+    const state = readPhysicalDatabase(file, true);
+    for (const [suffix, entry] of physical) {
+      if (suffix === '-shm') continue; // SQLite may rebuild its local read index.
+      assert((await fs.readFile(file + suffix)).equals(entry.bytes),
+        'read-only SQLite must not alter actual reconstructed main/WAL/journal');
+    }
+    const sha256 = bytes => require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+    const files = Array.from(physical, ([suffix, entry]) => ({
+      suffix, id: entry.id, name: entry.name, bytes: entry.bytes.length,
+      sha256: sha256(entry.bytes), blocks: entry.offsets.size,
+    }));
+    console.log('A01-03 actual atomic physical snapshot', JSON.stringify({
+      burstIndex, ordinal, files, readVersion: main.bytes[19], writeVersion: main.bytes[18],
+      ids: Object.fromEntries(names.map(name => [name, state.decks[name].row.id])),
+      bitmap: Object.fromEntries(names.map(name => [name, state.decks[name].collapsed])),
+    }));
+    return { mainId: main.id, mainName: main.name, state };
+  }
+
+  async function verifyCommittedTransitions(armed, receipt, baseline, starting, burst, burstIndex) {
+    const original = await reconstructActualSnapshot(armed.baseline, burstIndex, 0);
+    comparePhysicalRows(baseline, original.state, starting);
+    let previous = original.state;
+    let previousOrder = armed.order;
+    let nextTap = 0;
+    const expected = { ...starting };
+    const exactTransitions = [];
+    for (const [index, record] of receipt.records.entries()) {
+      assert(record.state &&
+        ['registered','writeComplete','snapshotCreated','snapshotComplete']
+          .every(key => Number.isSafeInteger(record[key])),
+      'every actual write has an exact completed atomic snapshot');
+      assert(previousOrder.snapshotCreated < record.registered &&
+        previousOrder.snapshotComplete < record.writeComplete &&
+        record.registered < record.writeComplete &&
+        record.writeComplete < record.snapshotCreated &&
+        record.snapshotCreated < record.snapshotComplete,
+      'actual prior readonly snapshot admitted before next write and read before next commit');
+      const current = await reconstructActualSnapshot(record.state, burstIndex, index + 1);
+      assert.equal(current.mainId, original.mainId, 'exact active VFS file ID unchanged');
+      assert.equal(current.mainName, original.mainName, 'exact active VFS file name unchanged');
+      const changed = names.filter(name =>
+        current.state.decks[name].collapsed !== previous.decks[name].collapsed);
+      if (changed.length === 0) {
+        // A nonbusiness VFS commit is not counted as a tap. Its independently
+        // reconstructed SQLite state must be byte-value identical to the
+        // previous committed state, including all retained metadata.
+        assert.deepEqual(current.state, previous, 'unexplained non-collapse VFS commit');
+      } else {
+        assert(nextTap < burst.length, 'unexpected extra physical collapse mutation');
+        assert.deepEqual(changed, [burst[nextTap]], 'actual one exact target per physical transition');
+        const target = burst[nextTap++];
+        expected[target] = !expected[target];
+        comparePhysicalRows(previous, current.state, expected);
+        comparePhysicalRows(baseline, current.state, expected);
+        for (const name of names.filter(name => name !== target)) {
+          assert.deepEqual(current.state.decks[name], previous.decks[name],
+            'other actual deck and metadata unchanged at this commit');
+        }
+        exactTransitions.push({
+          target, collapsed: expected[target], writeComplete: record.writeComplete,
+          snapshotCreated: record.snapshotCreated, snapshotComplete: record.snapshotComplete,
+        });
+      }
+      previous = current.state;
+      previousOrder = record;
+    }
+    assert.equal(nextTap, burst.length, 'one independent committed physical reversal per actual tap');
+    assert.deepEqual(exactTransitions.map(step => step.target), burst);
+    console.log('A01-03 actual ordered physical transition receipts', JSON.stringify(exactTransitions));
+  }
+  try {
+    await openPage(true);
+    await add(parent, parent);
+    await add(parent + '::' + middle, middle, parent);
+    await add(parent + '::' + middle + '::' + leaf, leaf, middle);
+    await add(control, control);
+    await add(control + '::' + child, child, control);
+    await ensureExpanded(parent);
+    await ensureExpanded(middle);
+    await ensureExpanded(control);
+    const expected = { [parent]: false, [control]: false };
+    await verifyView(expected);
+    const baseline = await inspect('before');
+    for (const name of names) assert.equal(baseline.decks[name].collapsed, false);
+    await page.close();
+    await openPage(false);
+    let index = 0;
+    for (const burst of [
+      [parent], [parent,parent], [parent,parent,parent], [control,parent,control],
+    ]) {
+      await rapidBurst(burst, expected, baseline, index + 1);
+      // Independent actual portable copy after each rapid group, and cold
+      // reopen from the same browser profile after each physical observation.
+      comparePhysical(baseline, await inspect('burst-' + (++index)), expected);
+      await page.close();
+      await openPage(false);
+      await verifyView(expected);
+    }
+    comparePhysical(baseline, await inspect('cold'), expected);
+    assert.deepEqual(errors, [], 'isolated pageErrors[]');
+    console.log('A01-03 actual Web rapid collapse and IndexedDB cold state passed');
+  } catch (error) {
+    if (page && !page.isClosed()) {
+      console.error('A01-03 Web diagnostic', JSON.stringify({
+        vfs: await page.evaluate(() => ({ ...window.a0103Vfs })).catch(() => null),
+        semantics: await page.locator('flt-semantics-host flt-semantics[aria-label]')
+          .evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label')).slice(0,80))
+          .catch(() => []),
+        pageErrors: errors,
+      }));
+    }
+    throw error;
+  } finally {
+    await context.close();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
 // A01-09: actual browser profile/SQLite only; all fixture decks are created
 // through the visible Deck Picker, and reload reopens the same IndexedDB.
 async function exerciseDeckSearchJourney(browser) {

@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:anki_app/app_collection_callbacks.dart';
 import 'package:anki_app/collection_card_browser_controller.dart';
 import 'package:anki_app/collection_runtime.dart';
+import 'package:anki_app/deck_picker_repository.dart';
 import 'package:anki_app/l10n/app_localizations.dart';
 import 'package:anki_app/l10n/app_localizations_en.dart';
 import 'package:anki_app/note_editor_screen.dart';
@@ -2343,7 +2344,482 @@ void main() {
       await _disposeDirect(f, primary);
     }
   });
+  test(
+    'A01-03 and ordinary note Save share actual SQLite history and queued ownership',
+    () async {
+      for (final queued in [false, true]) {
+        final f = _RealNoteFixture(injectFlush: true);
+        (Object, StackTrace)? primary;
+        final events = <String>[];
+        final flushRows = <Map<String, Object>>[];
+        StreamSubscription<SqliteUpdate>? observation;
+        Future<void> stopObservation() async {
+          final active = observation;
+          if (active == null) return;
+          observation = null;
+          try {
+            await active.cancel();
+          } catch (_) {
+            f.retain = true;
+            rethrow;
+          }
+        }
 
+        try {
+          await f.seed(canonicalTagRegistered: true);
+          await f.addSecondNote();
+          final repo = CollectionDeckPickerRepository(f.runtime);
+          await repo.createDeck('Joined Parent');
+          await repo.createDeck('Joined Parent::Child');
+          final selected = f.db.select(
+            'SELECT id FROM main.decks WHERE name=?',
+            ['Joined Parent'],
+          ).single;
+          final deckId = Int64.parseInt(selected['id'].toString());
+          final owner = f.storage;
+          final collapse = repo.captureDeckCollapse(
+            deckId,
+            visibleProfileId: ProfileId.defaultId.value,
+          )!;
+          expect(collapse.ownerCurrent(), isTrue);
+          bool collapsed() =>
+              owner.decks.getDeck(deckId)!.common.studyCollapsed;
+          if (collapsed()) {
+            await collapse.toggle(collapse.ownerCurrent);
+          }
+          expect(collapsed(), isFalse);
+          final initial = f.raw();
+          final schedule = f.originalSchedule();
+          final initialCommon = owner.decks.getDeck(deckId)!.common.deepCopy();
+          final original = await f.loadReceipt();
+          final originalFields = List<String>.of(original.values);
+          expect(originalFields, _originalFields);
+          expect(original.ordinarySave, isNotNull);
+
+          // The pinned sqlite3 update stream reports actual writes without
+          // introducing triggers or changing the schema. Its public event
+          // has kind/tableName/rowId, but no database-name field. Confirm this
+          // fixture has no attached database or same-named temporary objects.
+          expect(
+            f.db
+                .select('PRAGMA database_list')
+                .map((row) => row['name'])
+                .toSet(),
+            everyElement(isIn(['main', 'temp'])),
+          );
+          expect(
+            f.db.select(
+              "SELECT name FROM temp.sqlite_schema WHERE name IN ('notes','decks')",
+            ),
+            isEmpty,
+          );
+          observation = f.db.updatesSync.listen((event) {
+            if (event.tableName != 'notes' && event.tableName != 'decks') {
+              return;
+            }
+            final table = event.tableName == 'notes' ? 'note' : 'deck';
+            // Keep all IDs and kinds: an unexpected insert/delete or write to
+            // another note/deck must not disappear from the exact trace.
+            final kind = event.kind == SqliteUpdateKind.update
+                ? ''
+                : '${event.kind.name}:';
+            events.add('$kind$table:${event.rowId}');
+          });
+          f.onFlush = () {
+            expect(f.runtime.storage, same(owner));
+            expect(f.db.autocommit, isTrue);
+            events.add('flush');
+            flushRows.add(f.raw());
+          };
+          Future<void> saveFresh(
+            NoteEditorContent source,
+            List<String> values,
+          ) => source.ordinarySave!.save(values, source.tags, () {
+            if (!collapse.ownerCurrent()) {
+              throw StateError('Joined fixture owner changed');
+            }
+          });
+          void expectCollapsedRows(
+            Map<String, Object> before,
+            Map<String, Object> after,
+          ) {
+            _expectJoinedRawDelta(before, after, 'decks', deckId, const {
+              'common',
+              'mtime_secs',
+              'usn',
+            });
+            final current = owner.decks.getDeck(deckId)!;
+            expect(current.id, deckId);
+            expect(current.common.studyCollapsed, isTrue);
+            expect(
+              current.common.browserCollapsed,
+              initialCommon.browserCollapsed,
+            );
+            final expected = initialCommon.deepCopy()..studyCollapsed = true;
+            expect(current.common.writeToBuffer(), expected.writeToBuffer());
+            final persisted = f.db.select(
+              'SELECT common,usn FROM main.decks WHERE id=?',
+              [deckId.toInt()],
+            ).single;
+            expect(persisted['common'], expected.writeToBuffer());
+            expect(persisted['usn'], -1);
+          }
+
+          void expectNoteRows(
+            Map<String, Object> before,
+            Map<String, Object> after,
+          ) {
+            _expectJoinedRawDelta(before, after, 'notes', f.noteId, const {
+              'flds',
+              'sfld',
+              'csum',
+              'mod',
+              'usn',
+            });
+            expect(f.originalSchedule(), schedule);
+          }
+
+          if (!queued) {
+            // Real guarded save followed by real owned Undo yields an actual
+            // redo guard. Collapse must invalidate that history, not replay it.
+            await saveFresh(original, _freshFields);
+            final edited = f.raw();
+            expectNoteRows(initial, edited);
+            expect((await f.load()).values, _freshFields);
+            expect(owner.canUndoCollectionOperation, isTrue);
+            expect(owner.canRedoCollectionOperation, isFalse);
+            final oldUndo = owner.captureOwnedCollectionReplayGuard(
+              owner.collectionUndoGeneration,
+            );
+            expect(oldUndo, isNotNull);
+            final undone = await f.runtime.withCapturedSqliteCollection(
+              ProfileId.defaultId,
+              owner,
+              (storage) => storage.replayOwnedCollectionOperation(
+                oldUndo!,
+                ownerIsCurrent: collapse.ownerCurrent,
+              ),
+            );
+            expect(undone.persistenceConfirmed, isTrue);
+            expect(undone.next, isNotNull);
+            expect(owner.canRedoCollectionOperation, isTrue);
+            expect(f.raw(), initial);
+            expect((await f.load()).values, originalFields);
+
+            events.clear();
+            flushRows.clear();
+            await collapse.toggle(collapse.ownerCurrent);
+            final atCollapse = f.raw();
+            expectCollapsedRows(initial, atCollapse);
+            expect(events, ['deck:$deckId', 'flush']);
+            expect(flushRows, [atCollapse]);
+            expect(owner.canUndoCollectionOperation, isFalse);
+            expect(owner.canRedoCollectionOperation, isFalse);
+            expect(owner.collectionUndoChanges, isEmpty);
+            expect(owner.collectionRedoChanges, isEmpty);
+            expect(
+              owner.captureOwnedCollectionReplayGuard(
+                owner.collectionUndoGeneration,
+              ),
+              isNull,
+            );
+            final afterCollapseHistory = f.history();
+            for (final stale in [oldUndo!, undone.next!]) {
+              await expectLater(
+                f.runtime.withCapturedSqliteCollection(
+                  ProfileId.defaultId,
+                  owner,
+                  (storage) => storage.replayOwnedCollectionOperation(
+                    stale,
+                    ownerIsCurrent: collapse.ownerCurrent,
+                  ),
+                ),
+                throwsStateError,
+              );
+            }
+            expect(f.raw(), atCollapse);
+            expect(f.history(), afterCollapseHistory);
+            expect(events, ['deck:$deckId', 'flush']);
+            expect(flushRows, [atCollapse]);
+
+            final next = await f.loadReceipt();
+            await saveFresh(next, _staleFields);
+            final atSave = f.raw();
+            expectNoteRows(atCollapse, atSave);
+            expect((await f.load()).values, _staleFields);
+            expect(owner.canUndoCollectionOperation, isTrue);
+            expect(owner.canRedoCollectionOperation, isFalse);
+            final freshUndo = owner.captureOwnedCollectionReplayGuard(
+              owner.collectionUndoGeneration,
+            );
+            expect(freshUndo, isNotNull);
+            final replay = await f.runtime.withCapturedSqliteCollection(
+              ProfileId.defaultId,
+              owner,
+              (storage) => storage.replayOwnedCollectionOperation(
+                freshUndo!,
+                ownerIsCurrent: collapse.ownerCurrent,
+              ),
+            );
+            expect(replay.persistenceConfirmed, isTrue);
+            expect(replay.next, isNotNull);
+            expect(f.raw(), atCollapse);
+            expect(collapsed(), isTrue);
+            expect(owner.canUndoCollectionOperation, isFalse);
+            expect(owner.canRedoCollectionOperation, isTrue);
+            final restored = await f.runtime.withCapturedSqliteCollection(
+              ProfileId.defaultId,
+              owner,
+              (storage) => storage.replayOwnedCollectionOperation(
+                replay.next!,
+                ownerIsCurrent: collapse.ownerCurrent,
+              ),
+            );
+            expect(restored.persistenceConfirmed, isTrue);
+            expect(f.raw(), atSave);
+            expect(collapsed(), isTrue);
+            expect(owner.canUndoCollectionOperation, isTrue);
+            expect(owner.canRedoCollectionOperation, isFalse);
+          } else {
+            // Hold the actual same-runtime owner queue. Both ordinary user
+            // capabilities are admitted before release; no direct concurrent
+            // calls into the raw storage mutation API.
+            final entered = Completer<void>();
+            final release = Completer<void>();
+            final collapseStarted = Completer<void>();
+            final saveStarted = Completer<void>();
+            (Object, StackTrace)? blockerFailure, collapseFailure, saveFailure;
+            final blocker = f.runtime
+                .withCapturedSqliteCollection(ProfileId.defaultId, owner, (
+                  _,
+                ) async {
+                  entered.complete();
+                  await release.future;
+                })
+                .then<void>(
+                  (_) {},
+                  onError: (Object error, StackTrace stack) {
+                    blockerFailure = (error, stack);
+                  },
+                );
+            Future<void>? pendingCollapse, pendingSave;
+            (Object, StackTrace)? queueFailure;
+            try {
+              await entered.future.timeout(const Duration(seconds: 8));
+              pendingCollapse = collapse
+                  .toggle(() {
+                    if (!collapseStarted.isCompleted) {
+                      collapseStarted.complete();
+                    }
+                    return collapse.ownerCurrent();
+                  })
+                  .then<void>(
+                    (_) {},
+                    onError: (Object error, StackTrace stack) {
+                      collapseFailure = (error, stack);
+                    },
+                  );
+              await collapseStarted.future.timeout(const Duration(seconds: 8));
+              pendingSave = original.ordinarySave!
+                  .save(_freshFields, original.tags, () {
+                    if (!saveStarted.isCompleted) saveStarted.complete();
+                    if (!collapse.ownerCurrent()) {
+                      throw StateError('Joined queued save owner changed');
+                    }
+                  })
+                  .then<void>(
+                    (_) {},
+                    onError: (Object error, StackTrace stack) {
+                      saveFailure = (error, stack);
+                    },
+                  );
+              await saveStarted.future.timeout(const Duration(seconds: 8));
+              expect(events, isEmpty);
+              expect(flushRows, isEmpty);
+              expect(f.raw(), initial);
+              expect(collapsed(), isFalse);
+            } catch (error, stack) {
+              queueFailure = (error, stack);
+            } finally {
+              if (!release.isCompleted) release.complete();
+              try {
+                await Future.wait<void>([
+                  blocker,
+                  ?pendingCollapse,
+                  ?pendingSave,
+                ]).timeout(const Duration(seconds: 8));
+              } catch (error, stack) {
+                f.retain = true;
+                queueFailure ??= (error, stack);
+                debugPrint(
+                  'Joined owner queue did not settle; retain fixture.',
+                );
+              }
+            }
+            for (final failure in [
+              queueFailure,
+              blockerFailure,
+              collapseFailure,
+              saveFailure,
+            ]) {
+              if (failure != null) {
+                Error.throwWithStackTrace(failure.$1, failure.$2);
+              }
+            }
+            expect(events, [
+              'deck:$deckId',
+              'flush',
+              'note:${f.noteId}',
+              'flush',
+            ]);
+            expect(flushRows, hasLength(2));
+            final afterCollapse = flushRows.first;
+            final afterSave = f.raw();
+            expectCollapsedRows(initial, afterCollapse);
+            expectNoteRows(afterCollapse, afterSave);
+            expect(flushRows.last, afterSave);
+            expect((await f.load()).values, _freshFields);
+            expect(collapsed(), isTrue);
+            expect(owner.canUndoCollectionOperation, isTrue);
+            expect(owner.canRedoCollectionOperation, isFalse);
+            final guard = owner.captureOwnedCollectionReplayGuard(
+              owner.collectionUndoGeneration,
+            );
+            expect(guard, isNotNull);
+            final undo = await f.runtime.withCapturedSqliteCollection(
+              ProfileId.defaultId,
+              owner,
+              (storage) => storage.replayOwnedCollectionOperation(
+                guard!,
+                ownerIsCurrent: collapse.ownerCurrent,
+              ),
+            );
+            expect(undo.persistenceConfirmed, isTrue);
+            expect(undo.next, isNotNull);
+            expect(f.raw(), afterCollapse);
+            expect(owner.canUndoCollectionOperation, isFalse);
+            expect(collapsed(), isTrue);
+            final redo = await f.runtime.withCapturedSqliteCollection(
+              ProfileId.defaultId,
+              owner,
+              (storage) => storage.replayOwnedCollectionOperation(
+                undo.next!,
+                ownerIsCurrent: collapse.ownerCurrent,
+              ),
+            );
+            expect(redo.persistenceConfirmed, isTrue);
+            expect(f.raw(), afterSave);
+            expect(owner.canUndoCollectionOperation, isTrue);
+            expect(owner.canRedoCollectionOperation, isFalse);
+            expect(collapsed(), isTrue);
+          }
+          expect(collapse.ownerCurrent(), isTrue);
+          expect(f.originalSchedule(), schedule);
+          f.expectBoundMedia(await f.boundMedia());
+          f.expectMedia(f.mediaObservation());
+          final finalRaw = f.raw();
+          f.onFlush = null;
+          await stopObservation();
+          await f.close();
+          expect(_cold(f.path), finalRaw);
+          f.expectMedia(f.mediaObservation());
+        } catch (error, stack) {
+          primary = (error, stack);
+          rethrow;
+        } finally {
+          // The actual close flush occurs after the database handle closes.
+          // Stop the real observer first, preserving a primary failure and
+          // retaining the fixture if observer cancellation is unconfirmed.
+          f.onFlush = null;
+          (Object, StackTrace)? cancelFailure;
+          try {
+            await stopObservation();
+          } catch (error, stack) {
+            cancelFailure = (error, stack);
+            debugPrint('Joined SQL update observation did not cancel.');
+          } finally {
+            await _disposeDirect(f, primary ?? cancelFailure);
+          }
+          if (primary == null && cancelFailure != null) {
+            Error.throwWithStackTrace(cancelFailure.$1, cancelFailure.$2);
+          }
+        }
+      }
+    },
+  );
+
+}
+
+// Compare the entire physical 12-table snapshot, admitting only the named
+// row's explicit metadata/content fields and the singleton collection mod.
+void _expectJoinedRawDelta(
+  Map<String, Object> before,
+  Map<String, Object> after,
+  String changedTable,
+  Int64 changedId,
+  Set<String> allowed,
+) {
+  expect(after.keys, before.keys);
+  final idHex = changedId
+      .toString()
+      .codeUnits
+      .map((unit) => unit.toRadixString(16).padLeft(2, '0').toUpperCase())
+      .join();
+  for (final table in before.keys) {
+    if (table != changedTable && table != 'col') {
+      expect(after[table], before[table], reason: table);
+      continue;
+    }
+    final oldTable = before[table]! as Map<String, Object>;
+    final newTable = after[table]! as Map<String, Object>;
+    final columns = oldTable['columns']! as List<String>;
+    expect(newTable['columns'], columns);
+    final oldRows = oldTable['rows']! as List;
+    final newRows = newTable['rows']! as List;
+    expect(newRows, hasLength(oldRows.length));
+    final idIndex = columns.indexOf('id');
+    expect(idIndex, greaterThanOrEqualTo(0));
+    if (table == 'col') expect(oldRows, hasLength(1));
+    var matched = 0;
+    for (var index = 0; index < oldRows.length; index++) {
+      final oldRow = oldRows[index] as List;
+      final newRow = newRows[index] as List;
+      expect(oldRow, hasLength(columns.length));
+      expect(newRow, hasLength(columns.length));
+      expect(newRow[idIndex], oldRow[idIndex]);
+      final modified = table == 'col' || oldRow[idIndex] == ('integer', idHex);
+      if (modified) matched++;
+      for (var col = 0; col < columns.length; col++) {
+        final allow =
+            modified &&
+            (table == 'col'
+                ? columns[col] == 'mod'
+                : allowed.contains(columns[col]));
+        if (!allow) {
+          expect(newRow[col], oldRow[col], reason: '$table.${columns[col]}');
+          continue;
+        }
+        final oldCell = oldRow[col] as (Object?, Object?);
+        final newCell = newRow[col] as (Object?, Object?);
+        expect(newCell.$1, oldCell.$1);
+        if (columns[col] == 'mod' || columns[col] == 'mtime_secs') {
+          int integer((Object?, Object?) cell) {
+            expect(cell.$1, 'integer');
+            final hex = cell.$2! as String;
+            return int.parse(
+              String.fromCharCodes([
+                for (var i = 0; i < hex.length; i += 2)
+                  int.parse(hex.substring(i, i + 2), radix: 16),
+              ]),
+            );
+          }
+
+          expect(integer(newCell), greaterThanOrEqualTo(integer(oldCell)));
+        }
+      }
+    }
+    expect(matched, 1, reason: '$table exact modified row');
+  }
 }
 
 Future<void> _disposeDirect(_RealNoteFixture fixture, (Object, StackTrace)? primary) async {

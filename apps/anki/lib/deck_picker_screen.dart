@@ -203,6 +203,24 @@ abstract interface class DeckPickerCompactToolbarOwnerProvider {
   bool Function()? captureCompactToolbarOwner(String? visibleProfileId);
 }
 
+/// A one-owner capability captured from the deck row, not from a later tap.
+final class CapturedDeckCollapse {
+  const CapturedDeckCollapse({
+    required this.ownerCurrent,
+    required this.toggle,
+  });
+
+  final bool Function() ownerCurrent;
+  final Future<void> Function(bool Function() routeCurrent) toggle;
+}
+
+abstract interface class DeckPickerCapturedCollapseProvider {
+  CapturedDeckCollapse? captureDeckCollapse(
+    Int64 deckId, {
+    required String? visibleProfileId,
+  });
+}
+
 /// Optional source route for opening the shared new-note editor from a deck.
 abstract interface class DeckPickerNewNotePortProvider {
   Future<NewNoteEditorPort> selectDeckAndCreateNewNotePort(DeckPickerDeck deck);
@@ -1188,6 +1206,20 @@ final class DeckPickerScreen extends StatefulWidget {
   State<DeckPickerScreen> createState() => _DeckPickerScreenState();
 }
 
+final class _DeckCollapseGroup {
+  _DeckCollapseGroup({
+    required this.current,
+    required this.history,
+    required this.generation,
+  });
+
+  final bool Function() current;
+  final DeckPickerCollectionUndoProvider? history;
+  final int? generation;
+  int pending = 0;
+  bool failed = false;
+}
+
 final class _DeckPickerScreenState extends State<DeckPickerScreen>
     with RestorationMixin {
   late Future<List<DeckPickerDeck>> _load;
@@ -1211,6 +1243,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   CommittedCollectionReopen? _deferredCommittedRefresh;
   int _committedReopenViewGeneration = 0;
   Object? _compactToolbarMenu;
+  _DeckCollapseGroup? _deckCollapseGroup;
+  int _collapseViewGeneration = 0;
+  ModalRoute<dynamic>? _collapseRoute;
+  bool? _collapseRouteCurrent;
+  Animation<double>? _collapseRouteSecondaryAnimation;
   final _filterController = TextEditingController();
   final _searchFocusNode = FocusNode();
   Int64? _selectedExactId;
@@ -1250,6 +1287,23 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    final current = ModalRoute.isCurrentOf(context);
+    final secondary = route?.secondaryAnimation;
+    if (!identical(secondary, _collapseRouteSecondaryAnimation)) {
+      _collapseRouteSecondaryAnimation?.removeStatusListener(
+        _onDeckCollapseRouteTransition,
+      );
+      _collapseRouteSecondaryAnimation = secondary;
+      secondary?.addStatusListener(_onDeckCollapseRouteTransition);
+      _invalidateDeckCollapseView();
+    }
+    if (!identical(route, _collapseRoute) ||
+        current != _collapseRouteCurrent) {
+      _invalidateDeckCollapseView();
+      _collapseRoute = route;
+      _collapseRouteCurrent = current;
+    }
     _launchWidgetNoteIfNeeded();
     _launchWidgetDeckOptionsIfNeeded();
     if (_deferredCommittedRefresh != null) {
@@ -1341,6 +1395,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
   @override
   void initState() {
     super.initState();
+    _reviewerDeckId.addListener(_invalidateDeckCollapseView);
     _stopFileDrops = listenForFiles(_receive);
     _scheduleShare();
     _selectedExactId = _currentStudyDeckId();
@@ -1356,6 +1411,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
         !identical(oldWidget.repository, widget.repository) ||
         oldWidget.initialReviewDeckId != widget.initialReviewDeckId ||
         oldWidget.reviewLaunchGeneration != widget.reviewLaunchGeneration) {
+      _invalidateDeckCollapseView();
       _invalidateCustomStudyFlow();
       _reviewerFinishedCustomStudy = null;
     }
@@ -1410,6 +1466,11 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
 
   @override
   void dispose() {
+    _invalidateDeckCollapseView();
+    _reviewerDeckId.removeListener(_invalidateDeckCollapseView);
+    _collapseRouteSecondaryAnimation?.removeStatusListener(
+      _onDeckCollapseRouteTransition,
+    );
     _invalidateCustomStudyFlow();
     unawaited(_committedRecoverySubscription?.cancel());
     unawaited(_undoHistoryOwnerSubscription?.cancel());
@@ -3928,6 +3989,126 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
     ],
   );
 
+  void _onDeckCollapseRouteTransition(AnimationStatus status) {
+    // Observe an actual transition even when route-current dependency rebuilds
+    // are coalesced. A later return does not revive an admitted old callback.
+    if (status != AnimationStatus.dismissed) {
+      _invalidateDeckCollapseView();
+      return;
+    }
+    // An animation can finish without another dependency rebuild. Rebind the
+    // visible controls on return, without reauthorizing any old closure.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _collapseRoute?.isCurrent == true) {
+        setState(() {});
+      }
+    });
+  }
+
+  void _invalidateDeckCollapseView() {
+    _collapseViewGeneration++;
+    _deckCollapseGroup = null;
+  }
+
+  VoidCallback? _captureDeckCollapseAction(DeckPickerDeck deck) {
+    final repository = widget.repository;
+    final profile = widget.profileId;
+    final route = ModalRoute.of(context);
+    final view = _collapseViewGeneration;
+    final ownerView = _committedReopenViewGeneration;
+    final exactId = deck.exactId;
+    final provider = repository is DeckPickerCapturedCollapseProvider
+        ? repository as DeckPickerCapturedCollapseProvider
+        : null;
+    final captured = provider == null || exactId == null
+        ? null
+        : provider.captureDeckCollapse(exactId, visibleProfileId: profile);
+    if (provider != null && captured == null) return null;
+
+    bool current() =>
+        mounted &&
+        identical(widget.repository, repository) &&
+        widget.profileId == profile &&
+        _collapseViewGeneration == view &&
+        _committedReopenViewGeneration == ownerView &&
+        identical(ModalRoute.of(context), route) &&
+        (route?.isCurrent ?? (provider == null)) &&
+        _reviewerDeckId.value == null &&
+        (captured?.ownerCurrent() ?? true);
+
+    if (!current()) return null;
+    return () {
+      if (!current()) return;
+      unawaited(_runDeckCollapse(
+        repository,
+        current,
+        captured?.toggle ?? ((_) => repository.toggleDeckExpand(deck.id)),
+      ));
+    };
+  }
+
+  Future<void> _runDeckCollapse(
+    DeckPickerRepository repository,
+    bool Function() current,
+    Future<void> Function(bool Function()) toggle,
+  ) async {
+    if (!current()) return;
+    var group = _deckCollapseGroup;
+    if (group == null || !group.current()) {
+      final history = repository is DeckPickerCollectionUndoProvider
+          ? repository as DeckPickerCollectionUndoProvider
+          : null;
+      group = _DeckCollapseGroup(
+        current: current,
+        history: history,
+        generation: history?.collectionUndoGeneration,
+      );
+      _deckCollapseGroup = group;
+    }
+    final admitted = group;
+    admitted.pending++;
+    if (_showAddActions) {
+      setState(() => _showAddActions = false);
+    }
+    try {
+      await toggle(() =>
+          identical(_deckCollapseGroup, admitted) && current());
+    } on Object {
+      if (identical(_deckCollapseGroup, admitted) && current()) {
+        admitted.failed = true;
+      }
+    } finally {
+      admitted.pending--;
+      if (admitted.pending == 0 &&
+          identical(_deckCollapseGroup, admitted)) {
+        _deckCollapseGroup = null;
+        if (mounted && admitted.current()) {
+          // Do not hide the row while another admitted tap is still pending.
+          // The final refresh uses the actual persisted state, never the old
+          // rendered boolean or a speculative count of visual clicks.
+          _reload();
+          final history = admitted.history;
+          if (history != null &&
+              admitted.generation != history.collectionUndoGeneration &&
+              history.collectionUndoHasEntryAtCurrentGeneration &&
+              history.canUndoCollectionOperation) {
+            _showCollectionUndoSnackbar(
+              history,
+              generation: history.collectionUndoGeneration,
+              failedAfterCommit: admitted.failed,
+            );
+          } else if (admitted.failed) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppLocalizations.of(context)!.deckActionFailed),
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+
   Widget _deckTile(
     DisplayDeckNode row,
     DeckPickerDeck deck,
@@ -3955,9 +4136,7 @@ final class _DeckPickerScreenState extends State<DeckPickerScreen>
                       tooltip: deck.collapsed
                           ? s.expandDeck(label)
                           : s.collapseDeck(label),
-                      onPressed: () => _invoke(
-                        () => widget.repository.toggleDeckExpand(deck.id),
-                      ),
+                      onPressed: _captureDeckCollapseAction(deck),
                       icon: Icon(
                         deck.collapsed
                             ? Icons.chevron_right

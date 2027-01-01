@@ -42,6 +42,7 @@ import 'package:anki_dart/anki_dart.dart'
 import 'package:anki_backend_protocol/anki/backend.pb.dart' show BackendInit;
 import 'package:anki_backend_protocol/anki/collection.pb.dart' as collection;
 import 'package:anki_backend_protocol/anki/deck_config.pb.dart' as deck_config;
+import 'package:anki_backend_protocol/anki/decks.pb.dart' as decks;
 import 'package:anki_backend_protocol/anki/import_export.pb.dart' as core_io;
 import 'package:anki_backend_protocol/anki/media.pb.dart' as media;
 import 'package:anki_backend_protocol/anki/notes.pb.dart' as notes;
@@ -524,6 +525,379 @@ void main() {
       }
     }
   });
+
+
+  testWidgets('A01-03 real host rapid deck collapse parity and cold state', (
+    tester,
+  ) async {
+    const profile = ProfileId('platform-rapid-collapse');
+    const parent = 'A Parent';
+    const middle = 'A Middle';
+    const leaf = 'A Leaf';
+    const control = 'B Control';
+    const child = 'B Child';
+    const parentPath = parent;
+    const middlePath = '$parent::$middle';
+    const leafPath = '$middlePath::$leaf';
+    const controlPath = control;
+    const childPath = '$control::$child';
+    final previous = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    Directory? root;
+    late _HostCollapseTrace trace;
+    final runtime = CollectionRuntime(
+      locationForProfile: (_) async => path.join(root!.path, 'collection.anki2'),
+      coreOwnsCollection: true,
+      createCoreBackend: (_) async => trace = _HostCollapseTrace(
+        await NativeCoreBackendTransport.open(
+          initRequest: BackendInit().writeToBuffer(),
+        ),
+      ),
+      openCoreCollectionForProfile: (_, backend, location) async {
+        final media = await Directory(path.join(root!.path, 'media'))
+            .create(recursive: true);
+        await backend.openCollection(
+          collectionPath: location,
+          mediaFolderPath: media.path,
+          mediaDbPath: path.join(root!.path, 'media.db'),
+        );
+      },
+    );
+    final repository = CollectionDeckPickerRepository(runtime);
+    final services = CoreCollectionServices(runtime.runCoreServiceMethod);
+    final ids = <String, Int64>{};
+    final strings = AppLocalizationsEn();
+    final refreshes = <int>[];
+    final pending = <Object>{};
+    (Object, StackTrace)? primary;
+    Completer<void>? release;
+
+    Future<void> until(String stage, bool Function() ready) async {
+      final clock = Stopwatch()..start();
+      while (!ready() && clock.elapsed < const Duration(seconds: 30)) {
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      if (!ready()) throw TimeoutException('A01-03 host: $stage');
+    }
+
+    Future<T> real<T>(String stage, Future<T> Function() work) async {
+      final token = Object();
+      pending.add(token);
+      late T value;
+      var done = false;
+      (Object, StackTrace)? failure;
+      final started = await tester.runAsync(() async {
+        unawaited(
+          Future<T>.sync(work).then<void>(
+            (result) {
+              value = result;
+              done = true;
+              pending.remove(token);
+            },
+            onError: (Object error, StackTrace stack) {
+              failure = (error, stack);
+              done = true;
+              pending.remove(token);
+            },
+          ),
+        );
+        return true;
+      });
+      if (started != true) throw StateError('A01-03 host admission: $stage');
+      await until(stage, () => done);
+      if (failure case final error?) {
+        Error.throwWithStackTrace(error.$1, error.$2);
+      }
+      return value;
+    }
+
+    Iterable<DeckPickerDeck> flatten(Iterable<DeckPickerDeck> values) sync* {
+      for (final value in values) {
+        yield value;
+        yield* flatten(value.children);
+      }
+    }
+
+    Int64 id(String name) => ids[name]!;
+    Finder row(String name) =>
+        find.byKey(ValueKey('deck-row-${id(name).toInt()}'));
+    Finder action(String name, bool collapsed) => find.byWidgetPredicate(
+      (widget) => widget is IconButton &&
+          widget.tooltip == (collapsed
+              ? strings.expandDeck(name)
+              : strings.collapseDeck(name)),
+    );
+    bool ready(String name, bool collapsed) =>
+        action(name, collapsed).evaluate().length == 1 &&
+        tester.widget<IconButton>(action(name, collapsed)).onPressed != null &&
+        ModalRoute.of(tester.element(action(name, collapsed)))?.isCurrent == true;
+
+    bool viewReady(
+      Map<String, bool> expected,
+      Map<String, VoidCallback>? previous,
+    ) {
+      if (!ready(parent, expected[parent]!) ||
+          !ready(control, expected[control]!) ||
+          action(parent, !expected[parent]!).evaluate().isNotEmpty ||
+          action(control, !expected[control]!).evaluate().isNotEmpty ||
+          row(middlePath).evaluate().length != (expected[parent]! ? 0 : 1) ||
+          row(leafPath).evaluate().length != (expected[parent]! ? 0 : 1) ||
+          row(childPath).evaluate().length != (expected[control]! ? 0 : 1) ||
+          find.byType(CircularProgressIndicator).evaluate().isNotEmpty) {
+        return false;
+      }
+      return previous == null ||
+          [parent, control].every((name) => !identical(
+            tester.widget<IconButton>(action(name, expected[name]!)).onPressed,
+            previous[name],
+          ));
+    }
+
+    String viewDiagnostic(Map<String, bool> expected, String stage) =>
+        'stage=$stage expected=$expected '
+        'loader=${find.byType(CircularProgressIndicator).evaluate().length} '
+        'controls=${[parent, control].map((name) =>
+            [name, action(name, true).evaluate().length,
+              action(name, false).evaluate().length,
+              ready(name, expected[name]!)]).toList()} '
+        'refreshes=$refreshes dispatches=${trace.dispatches} writes=${trace.writes}';
+
+    Future<void> verifyView(
+      Map<String, bool> expected, {
+      Map<String, VoidCallback>? previous,
+      required String stage,
+    }) async {
+      final observed = await real('real Core state after actual actions', () async {
+        final result = <String, decks.Deck>{};
+        for (final name in [...expected.keys, middlePath]) {
+          final deck = await services.getDeck(id(name));
+          deck.freeze();
+          result[name] = deck;
+        }
+        return Map<String, decks.Deck>.unmodifiable(result);
+      });
+      for (final name in expected.keys) {
+        final deck = observed[name]!;
+        expect(deck.id, id(name));
+        expect(deck.common.studyCollapsed, expected[name]);
+      }
+      expect(observed[middlePath]!.id, id(middlePath));
+      expect(observed[middlePath]!.common.studyCollapsed, isFalse);
+
+      // An even burst can leave the old rendered labels unchanged while its
+      // real refresh is still pending. Observe a fresh callback and two
+      // consecutive actual frames only after the actual Core read completes.
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      var stable = 0;
+      final clock = Stopwatch()..start();
+      try {
+        while (stable < 2 && clock.elapsed < const Duration(seconds: 30)) {
+          await tester.pump(const Duration(milliseconds: 16));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          stable = viewReady(expected, previous) ? stable + 1 : 0;
+        }
+        if (stable < 2) {
+          throw TimeoutException('A01-03 host refreshed controls: $stage');
+        }
+      } catch (_) {
+        debugPrint('A01-03 host refresh diagnostic ${viewDiagnostic(expected, stage)} '
+            'actual=${observed.map((name, deck) =>
+                MapEntry(name, (deck.id, deck.common.studyCollapsed)))}');
+        rethrow;
+      }
+      expect(action(parent, !expected[parent]!), findsNothing);
+      expect(action(control, !expected[control]!), findsNothing);
+      expect(row(middlePath), expected[parent]! ? findsNothing : findsOneWidget);
+      expect(row(leafPath), expected[parent]! ? findsNothing : findsOneWidget);
+      expect(row(childPath), expected[control]! ? findsNothing : findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(viewReady(expected, previous), isTrue);
+    }
+
+    Future<void> mount(Map<String, bool> expected) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DeckPickerScreen(
+            repository: repository,
+            profileId: profile.value,
+            onDeckDataChanged: () async {
+              refreshes.add(trace.writes.length);
+            },
+          ),
+        ),
+      );
+      await verifyView(expected, stage: 'mount actual current profile');
+    }
+
+    try {
+      final seeded = await real('seed actual disposable Core collection', () async {
+        root = await Directory.systemTemp.createTemp('anki-host-collapse-');
+        await runtime.openCore(profile);
+        for (final name in [
+          parentPath, middlePath, leafPath, controlPath, childPath,
+        ]) {
+          await repository.createDeck(name);
+        }
+        final initial = flatten(await repository.loadDecks()).toList();
+        final initialIds = <String, Int64>{};
+        for (final name in [parentPath, middlePath, leafPath, controlPath, childPath]) {
+          final deck = initial.singleWhere((deck) => deck.name == name);
+          initialIds[name] = deck.exactId!;
+          if (deck.children.isNotEmpty && deck.collapsed) {
+            await repository.toggleDeckExpand(deck.id);
+          }
+        }
+        final configured = List<DeckPickerDeck>.unmodifiable(
+          flatten(await repository.loadDecks()),
+        );
+        final opened = runtime.openProfileId;
+        final actualOwner = runtime.coreOwnsCollection &&
+            runtime.isOpenFor(profile) &&
+            identical(runtime.coreBackend, trace);
+        File(path.join(root!.path, 'media', 'collapse-control.bin'))
+            .writeAsBytesSync([0, 4, 17, 255]);
+        await runtime.flushPendingWrites();
+        await runtime.close();
+        return (
+          ids: Map<String, Int64>.unmodifiable(initialIds),
+          configured: configured,
+          profile: opened,
+          owner: actualOwner,
+        );
+      });
+      expect(seeded.profile, profile);
+      expect(seeded.owner, isTrue);
+      expect(runtime.openProfileId, isNull);
+      ids.addAll(seeded.ids);
+      expect(ids.values.toSet(), hasLength(ids.length));
+      for (final name in ids.keys) {
+        expect(seeded.configured.singleWhere((deck) => deck.name == name).exactId,
+            id(name));
+      }
+      expect(seeded.configured.singleWhere((deck) => deck.name == parentPath).collapsed, isFalse);
+      expect(seeded.configured.singleWhere((deck) => deck.name == middlePath).collapsed, isFalse);
+      expect(seeded.configured.singleWhere((deck) => deck.name == controlPath).collapsed, isFalse);
+      final before = _hostCollapseRaw(path.join(root!.path, 'collection.anki2'));
+      final expected = {parent: false, control: false};
+      await real('reopen seeded Core', () => runtime.openCore(profile));
+      await mount(expected);
+      for (final names in [
+        [parent],
+        [parent, parent],
+        [parent, parent, parent],
+        [control, parent, control],
+      ]) {
+        final starting = Map<String, bool>.of(expected);
+        expect(viewReady(starting, null), isTrue,
+            reason: viewDiagnostic(starting, 'before group $names'));
+        final previousCallbacks = {
+          for (final name in [parent, control])
+            name: tester.widget<IconButton>(action(name, starting[name]!)).onPressed!,
+        };
+        final writes = <(Int64, bool)>[];
+        final writeStart = trace.writes.length;
+        final dispatchStart = trace.dispatches.length;
+        final refreshStart = refreshes.length;
+        release = Completer<void>();
+        trace
+          ..gate = release
+          ..held = false
+          ..targets = {id(parent), id(control)};
+        final delivered = <String>[];
+        for (final name in names) {
+          final controlFinder = action(name, starting[name]!);
+          expect(ready(name, starting[name]!), isTrue,
+              reason: viewDiagnostic(starting, 'group $names before tap $name'));
+          await tester.ensureVisible(controlFinder);
+          await tester.pump();
+          expect(controlFinder.hitTestable(), findsOneWidget);
+          await tester.tap(controlFinder);
+          delivered.add(name);
+          await tester.pump();
+          if (delivered.length == 1) {
+            // Delegate already returned a genuine disk-owner GetDeck reply;
+            // do not let the first write/reload run before the remaining taps.
+            await until('first actual GetDeck held', () => trace.held);
+          }
+          expect(trace.dispatches.length, dispatchStart);
+          expect(refreshes.length, refreshStart);
+          expected[name] = !expected[name]!;
+          writes.add((id(name), expected[name]!));
+        }
+        expect(delivered, names);
+        release.complete();
+        await until('all actual reviewer collapse acknowledgements and final refresh',
+            () => trace.writes.length >= writeStart + names.length &&
+                refreshes.skip(refreshStart).any((count) =>
+                    count >= writeStart + names.length));
+        await verifyView(expected, previous: previousCallbacks, stage: 'after group $names');
+        expect(trace.dispatches.sublist(dispatchStart), writes);
+        expect(trace.writes.sublist(writeStart), writes);
+        debugPrint('A01-03 real host burst=$names writes=$writes state=$expected');
+        trace.targets = {};
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await real('actual cold close', runtime.close);
+      expect(runtime.openProfileId, isNull);
+      final cold = _hostCollapseRaw(path.join(root!.path, 'collection.anki2'));
+      _expectHostCollapseRaw(before, cold, {
+        id(parent): expected[parent]!,
+        id(control): expected[control]!,
+      });
+      expect(
+        File(path.join(root!.path, 'media', 'collapse-control.bin')).readAsBytesSync(),
+        [0, 4, 17, 255],
+      );
+      await real('actual cold reopen', () => runtime.openCore(profile));
+      await mount(expected);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await real('final actual close', runtime.close);
+      expect(_hostCollapseRaw(path.join(root!.path, 'collection.anki2')), cold);
+      expect(tester.takeException(), isNull);
+      debugPrint('A01-03 real host rapid collapse and physical cold state passed');
+    } catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      if (release != null && !release.isCompleted) release.complete();
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        if (pending.isEmpty) {
+          await real('bounded fixture close', runtime.close);
+          expect(runtime.openProfileId, isNull);
+          if (primary == null) root?.deleteSync(recursive: true);
+        }
+      } catch (error, stack) {
+        if (primary == null) {
+          primary = (error, stack);
+          rethrow;
+        }
+        debugPrint('Secondary A01-03 host cleanup: ${error.runtimeType}');
+      } finally {
+        try {
+          SharedPreferencesAsyncPlatform.instance = previous;
+        } catch (error) {
+          if (primary == null) rethrow;
+          debugPrint('Secondary A01-03 host preference reset: ${error.runtimeType}');
+        }
+      }
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   testWidgets('real host deck search restores collapsed and expanded paths', (
     tester,
@@ -3006,4 +3380,130 @@ Future<void> _waitForGradedCard(
     await tester.pump(const Duration(milliseconds: 50));
   }
   fail('Reviewer grade did not persist in Core');
+}
+
+final class _HostCollapseTrace implements CoreBackendTransport {
+  _HostCollapseTrace(this.delegate);
+  final CoreBackendTransport delegate;
+  Set<Int64> targets = {};
+  Completer<void>? gate;
+  bool held = false;
+  final dispatches = <(Int64, bool)>[];
+  final writes = <(Int64, bool)>[];
+
+  @override
+  Future<apkg_data.Uint8List> runServiceMethod(
+    int serviceId,
+    int methodId,
+    apkg_data.Uint8List request, {
+    bool allowConcurrent = false,
+  }) async {
+    final deckService = serviceId == CoreCollectionServices.backendDecksServiceId;
+    final mutation = deckService &&
+        methodId == CoreCollectionServices.backendDeckSetCollapsedMethodId;
+    (Int64, bool)? event;
+    if (mutation) {
+      final value = decks.SetDeckCollapsedRequest.fromBuffer(request);
+      if (value.scope != decks.SetDeckCollapsedRequest_Scope.REVIEWER) {
+        throw StateError('Unexpected actual host collapse scope');
+      }
+      event = (value.deckId, value.collapsed);
+      dispatches.add(event);
+    }
+    final response = await delegate.runServiceMethod(
+      serviceId, methodId, request, allowConcurrent: allowConcurrent,
+    );
+    if (event != null) writes.add(event);
+    if (deckService && methodId == CoreCollectionServices.backendDeckGetMethodId) {
+      final id = decks.DeckId.fromBuffer(request).did;
+      final hold = gate;
+      if (hold != null && targets.contains(id) && !held) {
+        if (decks.Deck.fromBuffer(response).id != id) {
+          throw StateError('Unexpected actual host collapse target');
+        }
+        held = true;
+        await hold.future;
+      }
+    }
+    return response;
+  }
+
+  @override
+  Future<apkg_data.Uint8List> runDbCommand(apkg_data.Uint8List request) =>
+      delegate.runDbCommand(request);
+  @override
+  Future<void> openCollection({
+    required String collectionPath,
+    required String mediaFolderPath,
+    required String mediaDbPath,
+  }) => delegate.openCollection(
+    collectionPath: collectionPath,
+    mediaFolderPath: mediaFolderPath,
+    mediaDbPath: mediaDbPath,
+  );
+  @override
+  Future<void> closeCollection() => delegate.closeCollection();
+  @override
+  Future<void> close() => delegate.close();
+}
+
+Map<String, List<String>> _hostCollapseRaw(String filename) {
+  final db = sqlite3.open(filename, mode: OpenMode.readOnly);
+  try {
+    registerUnicaseCollation(db);
+    return {
+      for (final table in [
+        'notes', 'cards', 'revlog', 'graves', 'notetypes', 'fields',
+        'templates', 'decks', 'deck_config', 'tags', 'config', 'col',
+      ])
+        table: db.select('SELECT * FROM $table NOT INDEXED')
+            .map((row) => jsonEncode(Map<String, Object?>.of(row)))
+            .toList()..sort(),
+    };
+  } finally {
+    db.close();
+  }
+}
+
+void _expectHostCollapseRaw(
+  Map<String, List<String>> before,
+  Map<String, List<String>> after,
+  Map<Int64, bool> changed,
+) {
+  expect(after.keys, before.keys);
+  for (final table in before.keys.where((t) => t != 'decks' && t != 'col')) {
+    expect(after[table], before[table], reason: table);
+  }
+  Map<Int64, Map<String, dynamic>> rows(List<String> input) => {
+    for (final row in input.map((s) => jsonDecode(s) as Map<String, dynamic>))
+      Int64.parseInt(row['id'].toString()): row,
+  };
+  final oldDecks = rows(before['decks']!);
+  final newDecks = rows(after['decks']!);
+  expect(newDecks.keys.toSet(), oldDecks.keys.toSet());
+  for (final id in oldDecks.keys) {
+    final oldRow = oldDecks[id]!;
+    final newRow = newDecks[id]!;
+    if (!changed.containsKey(id)) {
+      expect(newRow, oldRow, reason: 'untouched deck $id');
+      continue;
+    }
+    final oldCommon = decks.Deck_Common.fromBuffer((oldRow['common'] as List).cast<int>());
+    final newCommon = decks.Deck_Common.fromBuffer((newRow['common'] as List).cast<int>());
+    expect(newCommon.studyCollapsed, changed[id]);
+    expect(newCommon.browserCollapsed, oldCommon.browserCollapsed);
+    oldCommon.clearStudyCollapsed();
+    newCommon.clearStudyCollapsed();
+    expect(newCommon.writeToBuffer(), oldCommon.writeToBuffer());
+    expect(newRow['mtime_secs'], greaterThanOrEqualTo(oldRow['mtime_secs']));
+    expect(newRow['usn'], -1);
+    expect(newRow, Map<String, dynamic>.of(oldRow)
+      ..['common'] = newRow['common']
+      ..['mtime_secs'] = newRow['mtime_secs']
+      ..['usn'] = newRow['usn']);
+  }
+  final oldCol = jsonDecode(before['col']!.single) as Map<String, dynamic>;
+  final newCol = jsonDecode(after['col']!.single) as Map<String, dynamic>;
+  expect(newCol['mod'], greaterThanOrEqualTo(oldCol['mod']));
+  expect(newCol, Map<String, dynamic>.of(oldCol)..['mod'] = newCol['mod']);
 }

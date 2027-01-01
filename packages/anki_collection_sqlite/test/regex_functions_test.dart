@@ -94,6 +94,86 @@ void main() {
     expect(coreRegexHasMatch('needle', 'hay'), isFalse);
   });
 
+  test('absolute regex anchors never match inside a Unicode scalar', () {
+    const emptyPatterns = [
+      r'^$',
+      r'(?i)^$',
+      r'\A\z',
+      r'(?i)\A\z',
+      r'(?m)^$',
+      r'(?mR)^$',
+      r'(?m:^$)',
+      r'(?mR:^$)',
+      r'(?m:\A\z)',
+      r'(?mR:\A\z)',
+    ];
+    const nonempty = ['x', '漢', 'e\u0301', '😀', 'x😀y', '😀😀'];
+    for (final pattern in emptyPatterns) {
+      expect(coreRegexHasMatch(pattern, ''), isTrue, reason: pattern);
+      for (final text in nonempty) {
+        expect(
+          coreRegexHasMatch(pattern, text),
+          isFalse,
+          reason: '$pattern on $text',
+        );
+      }
+    }
+    for (final pattern in [r'^$', r'(?i)^$', r'\A\z', r'(?m:\A\z)']) {
+      for (final text in ['\n', '\r\n', '😀\n', 'x\n']) {
+        expect(
+          coreRegexHasMatch(pattern, text),
+          isFalse,
+          reason: '$pattern on ${text.codeUnits}',
+        );
+      }
+    }
+    expect(coreRegexHasMatch(r'^😀$', '😀'), isTrue);
+    expect(coreRegexHasMatch(r'^😀$', '😀\n'), isFalse);
+    expect(coreRegexHasMatch(r'\A😀\z', '😀\r\n'), isFalse);
+    expect(coreRegexHasMatch(r'(?m:^😀$)', 'x\n😀\ny'), isTrue);
+    expect(coreRegexHasMatch(r'(?mR:^😀$)', 'x\r\n😀\r\ny'), isTrue);
+    expect(coreRegexHasMatch(r'(?m:^$)', 'x\n\ny'), isTrue);
+    expect(coreRegexHasMatch(r'(?mR:\A😀\z)', 'x\r\n😀\r\ny'), isFalse);
+    expect(coreRegexHasMatch(r'\^\$', r'^$'), isTrue);
+    expect(coreRegexHasMatch(r'^[\^$]{2}$', r'^$'), isTrue);
+  });
+
+  test(
+    'registered regexp_fields keeps empty and nonempty Unicode distinct',
+    () {
+      final database = sqlite3.openInMemory();
+      addTearDown(database.close);
+      registerRegexFunctions(database);
+
+      for (final pattern in [r'(?i)^$', r'(?i)\A\z', r'(?m:^$)', r'(?mR:^$)']) {
+        for (final field in ['', 'x', 'e\u0301', '😀', 'x😀y', '😀😀']) {
+          final expected = field.isEmpty ? 1 : 0;
+          final direct = database.select(
+            'SELECT regexp(?, ?) AS direct, regexp_tags(?, ?) AS tags',
+            [pattern, field, pattern, field],
+          ).single;
+          expect(direct['direct'], expected, reason: '$pattern on $field');
+          expect(direct['tags'], expected, reason: '$pattern on $field');
+          expect(
+            database.select('SELECT regexp_fields(?, ?, 1)', [
+              pattern,
+              'front\x1f$field',
+            ]).single[0],
+            expected,
+            reason: '$pattern on $field',
+          );
+          expect(
+            database.select('SELECT regexp_fields(?, ?, 0)', [
+              pattern,
+              'front\x1f$field',
+            ]).single[0],
+            0,
+          );
+        }
+      }
+    },
+  );
+
   test('regexp_fields splits fields and optionally filters field ordinals', () {
     final database = sqlite3.openInMemory();
     addTearDown(database.close);

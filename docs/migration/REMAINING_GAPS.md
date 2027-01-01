@@ -37,7 +37,7 @@
 - [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 — 对空集合、全字段内容及字段可见性，在Core与SQLite结果集逐一对齐
 - [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 — 比较未知限定符、冒号转义、字段名大小写及不存在字段在两后端行为
 - [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID — 验证同名、层级名、空格牌组名、ID列表与filtered deck；逐项确认Core/SQLite结果一致
-- [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — 对照Core parser及sqlwriter测试全集，覆盖regex转义/非法模式、NFC、cloze、word-boundary及字段可见性
+- [A10-09](areas/A10.md) `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 — 对照Core parser及sqlwriter测试全集，覆盖regex转义/非法模式、NFC、cloze、word-boundary及字段可见性 独立实际 native/Dart 3.13.7 诊断：`(?mR)^$` 在 `a\r\nb` 误匹配，`(?mR:^x$)` 对 `x\n` 漏匹配；固定 Core regex 1.11.2 `src/lib.rs` L835–844 指定 CR/LF 行边界且不得在 CRLF 中间匹配。原始诊断 SHA256 `f72ca21f7ed890f2b770e5a435defa023f88a3bc8ffa705d44594422f89cbeaf`；本次仅修绝对锚代理 surrogate 错误，CRLF 专属分支未改。独立闭合需实际 lone CR/LF、CRLF、无内部空匹配、真正空/非空/astral、scoped flags 和原 regex/NFC/cloze/word-boundary 验收，仍 PARTIAL。
 - [A10-15](areas/A10.md) `cid:`/`nid:` ID列表，`dupe:`重复笔记查询，`has-cd:`自定义数据存在 — 验证空/非法/大ID、重复字段规范化、缺失custom data以及Core/SQLite结果。[#699](https://github.com/JohnXu22786/anki-dart/pull/699) 完成上述标准中的局部真实双后端对照（仅测试，无生产修复）：真实 Native Core/SQLite 两端 Cards/Notes 的23个正例、8个错误（含 Unicode Nd 通过解析但 SQL 失败）、3个 dupe 规范化对照；相邻 >2^53 的精确 ID、卡片 signed-max、笔记 signed-max−1、前导零/重复/溢出/缺失，has-cd 对象/序列、JSON null 与缺失/大小写/转义/畸形数据；实际 Browser 空查询→单 ID→选择（真实批量/编辑入口可见）→非法查询清除旧行及入口→合法查询恢复未选中；两独立物理集合、12表及媒体 SHA/mtime、冷重开一致；仍需实际 Web/Apple 该功能用户路径、在途旧搜索 receipt/全部 ABA、额外序列/Unicode 畸形边界及完整平台对照。
 - [A10-16](areas/A10.md) `preset:` 牌组选项预设名搜索；转义和未知语法错误 — 验证存在/缺失preset、冒号空值、坏数值/日期/regex及错误文本回显；避免把无效语法静默降级
 - [A10-19](areas/A10.md) 高级字段搜索插入器生成字段查询 — 逐项验字段、精确/空/非空/regex选项生成的查询，插入后提交并与Android对照
@@ -145,7 +145,7 @@
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能
 - [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — [SQLite 隔离恢复测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50470285239/job/155729566741) 已验证关闭副本修复后只读重开的五表保全；该样本的 `quick_check` 不报错，仍需对齐入口检测与恢复条件、验证应用端到端且原始库不变，并接入 Core 和适用平台
 
-## IMPLEMENTED（319）
+## IMPLEMENTED（318）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — 在目标平台验证空集合、重新载入及计数刷新时机
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — 验证长层级、收起父级后的子项可见性及屏幕阅读器顺序
@@ -284,7 +284,6 @@
 - [A10-03](areas/A10.md) 空格隐式 AND、显式 `and`/`or`、括号分组、前置 `-` 否定 — 对照Core测试补测混合优先级、嵌套否定及错误位置，再验UI错误呈现
 - [A10-07](areas/A10.md) `note:` 笔记类型名称、`card:` 卡片模板序号/名称 — 用重名/不存在名称、多模板、序号0/1验证错误与匹配结果
 - [A10-08](areas/A10.md) `tag:` 普通标签，`tag:re:`正则，`tag:nc:`去组合符标签 — 对大小写、层级标签、组合字符及非法regex验证Core/SQLite运行时结果
-- [A10-10](areas/A10.md) `*` 通配符及转义通配字符；名称匹配规则 — 精确对照Core wildcard转换，测前缀/后缀/多星号/下划线/转义星号及Unicode，记录每类字段差异
 - [A10-11](areas/A10.md) `added:`/`edited:`/`introduced:` 天数，`rated:`/`resched:` 评分与手动重排 — 对0天、评分按钮及手动重排、跨日边界用固定时钟比对Core和SQLite
 - [A10-12](areas/A10.md) `is:` 状态限定：new/review/learn/due/buried/buried-manually/buried-sibling/suspended — 构造每种队列/埋藏/暂停卡并比对命中，覆盖无效状态报错
 - [A10-13](areas/A10.md) `flag:0..7` 与非法旗标输入 — 验证0–7、越界/非数字、结果与行色图例

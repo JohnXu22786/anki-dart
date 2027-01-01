@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 4 · IMPLEMENTED 319 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 5 · IMPLEMENTED 318 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -206,7 +206,7 @@ VERIFIED 4 · IMPLEMENTED 319 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A10-07](areas/A10.md) | `note:` 笔记类型名称、`card:` 卡片模板序号/名称 | IMPLEMENTED |
 | [A10-08](areas/A10.md) | `tag:` 普通标签，`tag:re:`正则，`tag:nc:`去组合符标签 | IMPLEMENTED |
 | [A10-09](areas/A10.md) | `re:` 未限定正则；`nc:` 不区分组合符；`sc:` 忽略填空删除标记；`w:` 单词边界 | PARTIAL |
-| [A10-10](areas/A10.md) | `*` 通配符及转义通配字符；名称匹配规则 | IMPLEMENTED |
+| [A10-10](areas/A10.md) | `*` 通配符及转义通配字符；名称匹配规则 | VERIFIED |
 | [A10-11](areas/A10.md) | `added:`/`edited:`/`introduced:` 天数，`rated:`/`resched:` 评分与手动重排 | IMPLEMENTED |
 | [A10-12](areas/A10.md) | `is:` 状态限定：new/review/learn/due/buried/buried-manually/buried-sibling/suspended | IMPLEMENTED |
 | [A10-13](areas/A10.md) | `flag:0..7` 与非法旗标输入 | IMPLEMENTED |

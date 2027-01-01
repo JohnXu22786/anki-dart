@@ -10,7 +10,7 @@
 
 VERIFIED 6 · IMPLEMENTED 317 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
 
-[A10-09 / A10-25](areas/A10.md)：本地 parser24、SQL80、adapter662 与共享正则 JS861 项已实证；App 用户入口尚待真实 Flutter 和最终 App/Web 验证，两项仍 PARTIAL，状态计数不变。
+[A10-09 / A10-25](areas/A10.md)：本地 parser24、SQL80、adapter662 与共享正则 JS861 项已实证；App 用户入口尚待真实 Flutter 和最终 App/Web 验证，两项仍 PARTIAL，状态计数不变。 A10-09 后续：上述 App 待验为当时本地阶段，#723 旧基线实际 App1730+2、9项具名及三Web通过；原方向断言/数字逃逸差异已由本次本地定向23/23、adapter698/698、Node861+126、16步真实检查修复，原完整regex/其它consumer/实际UI设备与Core runtime残余及本次最终仓库门仍待，详见 A10-09 证据。
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）

@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 4 · IMPLEMENTED 319 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
 
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
@@ -41,7 +41,7 @@ VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | --- | --- | --- |
 | [A01-01](areas/A01.md) | 打开牌组页后加载牌组树、计数并显示树节点 | IMPLEMENTED |
 | [A01-02](areas/A01.md) | 展示父子牌组、层级缩进、展开/折叠 | IMPLEMENTED |
-| [A01-03](areas/A01.md) | 展开/折叠状态切换并重新计算可见节点 | IMPLEMENTED |
+| [A01-03](areas/A01.md) | 展开/折叠状态切换并重新计算可见节点 | VERIFIED |
 | [A01-04](areas/A01.md) | 从牌组行直接进入学习 | IMPLEMENTED |
 | [A01-05](areas/A01.md) | 牌组上下文菜单提供管理动作并按牌组类型区分选项 | IMPLEMENTED |
 | [A01-06](areas/A01.md) | 新建普通牌组及创建子牌组 | IMPLEMENTED |
@@ -200,7 +200,7 @@ VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A10-01](areas/A10.md) | 从复习器进入浏览器、提交查询并呈现匹配卡片 | IMPLEMENTED |
 | [A10-02](areas/A10.md) | 空查询代表全库；未限定文本搜索字段内容 | PARTIAL |
 | [A10-03](areas/A10.md) | 空格隐式 AND、显式 `and`/`or`、括号分组、前置 `-` 否定 | IMPLEMENTED |
-| [A10-04](areas/A10.md) | 引号短语、部分引号限定值与转义 | IMPLEMENTED |
+| [A10-04](areas/A10.md) | 引号短语、部分引号限定值与转义（提交前本地精确对照 21/21；最终仓库门以本 PR 实际检查为准） | VERIFIED |
 | [A10-05](areas/A10.md) | 冒号语法分派、大小写关键字及未知键作为字段名搜索 | PARTIAL |
 | [A10-06](areas/A10.md) | `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID | PARTIAL |
 | [A10-07](areas/A10.md) | `note:` 笔记类型名称、`card:` 卡片模板序号/名称 | IMPLEMENTED |

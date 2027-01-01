@@ -307,4 +307,171 @@ void main() {
       );
     }
   });
+
+  test('A10-04 pinned quote and escape vectors retain exact payloads', () {
+    expect(value('  '), isA<WholeCollection>());
+    expect(value('\u3000'), isA<WholeCollection>());
+    const escapedQuote = Search(SingleFieldSearch(
+        field: 'field', text: 'va"lue', mode: FieldSearchMode.normal));
+    for (final query in [
+      r'"field:va\"lue"',
+      r'field:"va\"lue"',
+      r'field:va\"lue',
+    ]) {
+      expect(parse(query), [escapedQuote], reason: query);
+    }
+    expect(value(r'\"\:\(\)\-'), const TextSearch('":()-'));
+    expect(value(r'\\\*\_'), const TextSearch(r'\\\*\_'));
+    for (final query in [r'"\)\("', r'")("']) {
+      expect(value(query), const TextSearch(')('), reason: query);
+    }
+    const colonValue = Search(SingleFieldSearch(
+        field: 'field', text: 'val:ue', mode: FieldSearchMode.normal));
+    for (final query in [
+      'field:val:ue',
+      r'field:val\:ue',
+      '"field:val:ue"',
+      'field:"val:ue"',
+    ]) {
+      expect(parse(query), [colonValue], reason: query);
+    }
+    const escapedKey = SingleFieldSearch(
+        field: 'field:name', text: 'value', mode: FieldSearchMode.normal);
+    for (final query in [
+      r'field\:name:value',
+      r'field\:name:"value"',
+      r'"field\:name:value"',
+    ]) {
+      expect(value(query), escapedKey, reason: query);
+    }
+    for (final (query, text) in [
+      ('-', '-'),
+      (r'\-', '-'),
+      ('A-', 'A-'),
+      (r'A\-', 'A-'),
+      ('"-A"', '-A'),
+      (r'\-A', '-A'),
+      (r'\\', r'\\'),
+      (r'\\%', r'\\%'),
+      (r'\\\"', r'\\"'),
+    ]) {
+      expect(value(query), TextSearch(text), reason: query);
+    }
+    expect(parse('-A'), [const NegatedNode(Search(TextSearch('A')))]);
+    const adjacent = [
+      Search(TextSearch('a')),
+      BooleanNode(NodeKind.and),
+      Search(TextSearch('b')),
+      BooleanNode(NodeKind.and),
+      GroupNode([Search(TextSearch('c'))]),
+    ];
+    expect(parse('a"b"(c)'), adjacent);
+    expect(parse('a b (c)'), adjacent);
+    expect(parse('a\u3000b\u3000(c)'), adjacent);
+    expect(value('"a\u3000b"'), const TextSearch('a\u3000b'));
+    expect(value('" "'), const TextSearch(' '));
+    expect(value('"foo bar"'), const TextSearch('foo bar'));
+    final quotedProperty = value('"prop:cds:abc=foo bar"') as Property;
+    expect(quotedProperty.operator, '=');
+    expect(
+        quotedProperty.kind,
+        isA<CustomDataStringProperty>()
+            .having((n) => n.key, 'key', 'abc')
+            .having((n) => n.value, 'value', 'foo bar'));
+    expect(value('deck:"default one"'),
+        isA<Deck>().having((n) => n.name, 'name', 'default one'));
+    expect(value('deck:"default\u3000one"'),
+        isA<Deck>().having((n) => n.name, 'name', 'default\u3000one'));
+  });
+
+  test('A10-04 special value modes do not use ordinary unescape', () {
+    expect(value(r'"re:\btest\%"'),
+        isA<RegexSearch>().having((n) => n.pattern, 'pattern', r'\btest\%'));
+    expect(value(r're:te\"st'),
+        isA<RegexSearch>().having((n) => n.pattern, 'pattern', 'te"st'));
+    expect(
+        value(r'tag:re:\\'),
+        isA<Tag>()
+            .having((n) => n.tag, 'tag', r'\\')
+            .having((n) => n.mode, 'mode', FieldSearchMode.regex));
+    for (final query in [
+      r'"field:re:\b\"a"',
+      r'field:"re:\b\"a"',
+      r'field:re:\b\"a',
+    ]) {
+      expect(
+          value(query),
+          const SingleFieldSearch(
+              field: 'field', text: r'\b"a', mode: FieldSearchMode.regex),
+          reason: query);
+    }
+    expect(
+        value(r'field:"nc:\%\"a"'),
+        const SingleFieldSearch(
+            field: 'field', text: r'\%"a', mode: FieldSearchMode.noCombining));
+    // The pinned preset dispatch preserves the raw value, letting the
+    // dedicated preset search handle it; ordinary escaping is not applied.
+    expect(value(r'preset:"va\"lue\%"'),
+        isA<Preset>().having((n) => n.name, 'name', r'va\"lue\%'));
+  });
+
+  test('A10-04 pinned malformed quote and escape errors retain payloads', () {
+    for (final query in ['""', 'foo:""']) {
+      expectError(query, SearchErrorCode.emptyQuote);
+    }
+    for (final query in [' " ', '" foo', r'"\', 'foo:"bar', r'foo:"bar\']) {
+      expectError(query, SearchErrorCode.unclosedQuote);
+    }
+    for (final query in [':', ':foo', r':"foo"']) {
+      expectError(query, SearchErrorCode.missingKey);
+    }
+    expectError('"flag: "', SearchErrorCode.invalidFlag);
+    expect(
+        () => parse('"is:learn "'),
+        throwsA(isA<SearchParseException>()
+            .having((n) => n.code, 'code', SearchErrorCode.invalidState)
+            .having((n) => n.provided, 'provided', 'learn ')));
+    for (final (query, provided) in [
+      (r'\', r'\'),
+      (r'\%', r'\%'),
+      (r'foo\', r'\'),
+      (r'\foo', r'\f'),
+      (r'\ ', r'\'),
+      (r'"\ "', r'\ '),
+      (r'\\\', r'\'),
+      (r'\\\%', r'\%'),
+      ('"\\\u3000"', '\\\u3000'),
+    ]) {
+      expect(
+          () => parse(query),
+          throwsA(isA<SearchParseException>()
+              .having((n) => n.code, 'code', SearchErrorCode.unknownEscape)
+              .having((n) => n.provided, 'provided', provided)),
+          reason: query);
+    }
+  });
+
+  test('A10-04 unquoted escaped whitespace rejects without copying query tail',
+      () {
+    // Core e64c6b1a unquoted_term formats nom 8's NoneOf remaining
+    // input into provided. For an interior space this can include the
+    // entire later query. Preserve the same rejection/error category
+    // without intentionally expanding Dart's existing diagnostic.
+    const sentinel = 'SYNTHETIC_PRIVATE_QUERY_TAIL';
+    for (final query in [
+      r'a\ b',
+      r'a\ b (' + sentinel + ')',
+      'a\\\u3000b',
+      'a\\\u3000b ' + sentinel,
+    ]) {
+      expect(
+          () => parse(query),
+          throwsA(isA<SearchParseException>()
+              .having((n) => n.code, 'code', SearchErrorCode.unknownEscape)
+              .having((n) => n.provided, 'provided', r'\')
+              .having((n) => n.provided!.contains(sentinel),
+                  'provided contains later query', isFalse)),
+          reason: query);
+    }
+  });
 }

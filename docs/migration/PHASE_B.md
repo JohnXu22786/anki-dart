@@ -179,7 +179,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 
 - [ ] [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 · IMPLEMENTED · 在目标平台验证空集合、重新载入及计数刷新时机
 - [ ] [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 · IMPLEMENTED · 验证长层级、收起父级后的子项可见性及屏幕阅读器顺序
-- [ ] [A01-03](areas/A01.md) 展开/折叠状态切换并重新计算可见节点 · IMPLEMENTED · 集成验证快速连续点击、重载后展开状态保存策略
+- [x] [A01-03](areas/A01.md) 展开/折叠状态切换并重新计算可见节点 · VERIFIED · 集成验证快速连续点击、重载后展开状态保存策略 [#709](https://github.com/JohnXu22786/anki-dart/pull/709) 双后端八具名实测、五真实原生宿主及三浏览器精确逐次反转/冷重开，旧产品树正式 15/15（macOS/iOS/Android 各一次单项恢复）；合并 main 6721e5642f7e32a65035beb00575eb8982eaea86，#720 CI 保留且不声称新组合 workflow 实测。
 - [ ] [A01-04](areas/A01.md) 从牌组行直接进入学习 · IMPLEMENTED · 在Android、桌面及Web确认选中高亮、学习目标与返回状态
 - [ ] [A01-05](areas/A01.md) 牌组上下文菜单提供管理动作并按牌组类型区分选项 · IMPLEMENTED · 对照所有普通/过滤牌组菜单逐项验收选项、禁用态和无障碍标签
 - [ ] [A01-06](areas/A01.md) 新建普通牌组及创建子牌组 · IMPLEMENTED · 验证重名、非法名称和保存后树刷新
@@ -278,7 +278,7 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A10-01](areas/A10.md) 从复习器进入浏览器、提交查询并呈现匹配卡片 · IMPLEMENTED · 在Android与Flutter实际集合各提交普通词和限定词，核对请求、结果及错误回显
 - [ ] [A10-02](areas/A10.md) 空查询代表全库；未限定文本搜索字段内容 · PARTIAL · 对空集合、全字段内容及字段可见性，在Core与SQLite结果集逐一对齐
 - [ ] [A10-03](areas/A10.md) 空格隐式 AND、显式 `and`/`or`、括号分组、前置 `-` 否定 · IMPLEMENTED · 对照Core测试补测混合优先级、嵌套否定及错误位置，再验UI错误呈现
-- [ ] [A10-04](areas/A10.md) 引号短语、部分引号限定值与转义 · IMPLEMENTED · 将Core `parser.rs` 转义/引号测试逐项对照Dart：尾反斜杠、空引号、空格、冒号、括号、连字符；差异补齐并加对应测试
+- [x] [A10-04](areas/A10.md) 引号短语、部分引号限定值与转义 · VERIFIED · 将Core `parser.rs` 转义/引号测试逐项对照Dart：尾反斜杠、空引号、空格、冒号、括号、连字符；差异补齐并加对应测试。 固定 Core `e64c6b1a` `parser.rs` 原用例逐项与 Dart 对照，含尾反斜杠、空引号、ASCII/U+3000 空格、冒号、括号、连字符及奇偶反斜杠、部分引号和特殊值模式；新增 `official_vectors_test.dart` 四项精确 AST/错误类别及 payload 测试（测试叶 `95f1cb11043629fdb1edd5e55d1312999af7307a`），未改生产解析器。独立实际本地 Dart 3.13.7，52 个原锁 hosted 依赖及 54 个真实解析路径完整核验、158 源文件与 3846 个缓存文件前后精确，独立无外网且未启 loopback 的 namespace 不变；原锁不变。严格 format（11 文件零变化）、analyze、离线 enforce-lockfile、JS compile smoke（256191 B）、原编译产物实际 Node v24.24.0 执行 exit 0（无输出，独立无外网 namespace 前后不变）及来源校验通过；原 17 + 新 4 共 21/21 实际测试通过，Dart 子进程 exit 0（14.279 s，原日志 SHA256 `aedd9b7b9968cf95a5981d966588634652a79d2286d780f0d3f52d547ae41845`）；外层颜色标记文本匹配非零并非测试失败。Core 对内部转义空格的 `UnknownEscape.provided` 可能包含后续查询全文（固定 Core/nom8 源码证据）；Dart 保留较小的单反斜杠 payload，新增合成哨兵用例验证拒绝类别一致且不复制后续查询，引用原 `remaining` 行为未改。该额外诊断差异明确保留；不是所有 Core payload 逐字相等，也不是跨后端 SQL 或全平台 UI 证明。旧同解析器/原测试叶的正式 job 164391387568 和 push job 164391369304 各实际 17 通过、格式/静态检查通过；不将旧 CI 当新四项证据。提交前本地 21/21，最终仓库门以本 PR 实际检查为准；本项原 parser 验收已本地完成，VERIFIED 仅随最终正常合并生效。
 - [ ] [A10-05](areas/A10.md) 冒号语法分派、大小写关键字及未知键作为字段名搜索 · PARTIAL · 比较未知限定符、冒号转义、字段名大小写及不存在字段在两后端行为
 - [ ] [A10-06](areas/A10.md) `deck:` 牌组名、`did:` 指定牌组ID（含过滤牌组卡片）、`mid:` 笔记类型ID · PARTIAL · 验证同名、层级名、空格牌组名、ID列表与filtered deck；逐项确认Core/SQLite结果一致
 - [ ] [A10-07](areas/A10.md) `note:` 笔记类型名称、`card:` 卡片模板序号/名称 · IMPLEMENTED · 用重名/不存在名称、多模板、序号0/1验证错误与匹配结果

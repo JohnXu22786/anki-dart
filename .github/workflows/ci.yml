@@ -4,15 +4,27 @@
 name: Dart and Flutter CI
 
 on:
-  push:
   pull_request:
+  schedule:
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Comma-separated platform lanes (web,android,linux,windows,macos,ios), or all
+        required: true
+        default: all
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   dart:
-    name: Pure Dart package
+    name: Dart packages
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,38 +34,40 @@ jobs:
         with:
           sdk: 3.13.7
       - name: Resolve dependencies
+        if: ${{ !cancelled() }}
         run: dart pub get
       - name: Check Dart formatting
+        if: ${{ !cancelled() }}
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze
+        if: ${{ !cancelled() }}
         run: dart analyze lib test
       - name: Run tests
+        if: ${{ !cancelled() }}
         run: dart test
       - name: Compile and run portable helper smoke test on JavaScript
+        if: ${{ !cancelled() }}
         run: |
           dart compile js tool/web_compat_smoke.dart -o /tmp/anki_dart_web_compat.js
           node /tmp/anki_dart_web_compat.js
       - name: Validate licenses and COPYING
+        if: ${{ !cancelled() }}
         run: python3 tool/check_licenses.py
+      - name: Test platform CI risk selection
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s tool -p 'test_ci_platform_risk.py' -v
 
-  anki-backend-protocol:
-    name: AGPL Anki protobuf package
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.13.7
       - uses: arduino/setup-protoc@v3
+        if: ${{ !cancelled() }}
         with:
           version: 29.3
           repo-token: ${{ github.token }}
       - name: Resolve protocol package dependencies
+        if: ${{ !cancelled() }}
         working-directory: packages/anki_backend_protocol
         run: dart pub get
       - name: Check generated protocol output
+        if: ${{ !cancelled() }}
         run: |
           packages/anki_backend_protocol/tool/generate.sh
           git diff --exit-code -- packages/anki_backend_protocol/lib
@@ -64,31 +78,241 @@ jobs:
             exit 1
           fi
       - name: Check formatting
+        if: ${{ !cancelled() }}
         working-directory: packages/anki_backend_protocol
         run: dart format --output=none --set-exit-if-changed lib/anki_backend_protocol.dart test tool
       - name: Analyze protocol package
+        if: ${{ !cancelled() }}
         working-directory: packages/anki_backend_protocol
         run: dart analyze lib test tool
       - name: Test wire compatibility
+        if: ${{ !cancelled() }}
         working-directory: packages/anki_backend_protocol
         run: dart test
       - name: Compile for the web-compatible Dart target
+        if: ${{ !cancelled() }}
         working-directory: packages/anki_backend_protocol
         run: dart compile js tool/compile_smoke.dart -o /tmp/anki_backend_protocol.js
       - name: Test SPDX normalization and checks
+        if: ${{ !cancelled() }}
         working-directory: packages/anki_backend_protocol
         run: python3 -m unittest discover -s test -p 'test_*.py' -v
       - name: Validate source license and generated files
+        if: ${{ !cancelled() }}
         working-directory: packages/anki_backend_protocol
         run: python3 tool/check_package.py
 
+      - name: Resolve model package dependencies
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_models
+        run: dart pub get
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_models
+        run: dart format --output=none --set-exit-if-changed lib test tool
+      - name: Analyze model package
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_models
+        run: dart analyze lib test tool
+      - name: Test card and note models
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_models
+        run: dart test
+      - name: Compile for the web-compatible Dart target
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_models
+        run: dart compile js tool/compile_smoke.dart -o /tmp/anki_backend_models.js
+      - name: Validate AGPL provenance and source hashes
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_models
+        run: python3 tool/check_package.py
+  anki-backend-storage:
+    name: SQLite and search packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.13.7
+      - name: Resolve storage package dependencies
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_storage
+        run: dart pub get
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_storage
+        run: dart format --output=none --set-exit-if-changed lib test tool
+      - name: Analyze storage package
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_storage
+        run: dart analyze lib test tool
+      - name: Test SQLite note mutations
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_storage
+        run: dart test
+      - name: Compile and run the web-compatible smoke test
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_storage
+        run: |
+          dart compile js tool/web_compile_smoke.dart -o /tmp/anki_backend_storage.js
+          node /tmp/anki_backend_storage.js
+      - name: Validate AGPL provenance and source hashes
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_backend_storage
+        run: python3 tool/check_package.py
+
+      - name: Resolve schema package dependencies
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_schema
+        run: dart pub get
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_schema
+        run: dart format --output=none --set-exit-if-changed lib test tool
+      - name: Analyze schema package
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_schema
+        run: dart analyze lib test tool
+      - name: Test schema catalog and source fixtures
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_schema
+        run: dart test
+      - name: Compile web-compatible smoke target
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_schema
+        run: dart compile js tool/compile_smoke.dart -o /tmp/anki_collection_schema.js
+      - name: Validate AGPL source hashes and package metadata
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_schema
+        run: python3 tool/check_package.py
+      - name: Resolve SQLite adapter dependencies
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_sqlite
+        run: dart pub get
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_sqlite
+        run: dart format --output=none --set-exit-if-changed lib test tool
+      - name: Analyze SQLite adapter
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_sqlite
+        run: dart analyze lib test tool
+      - name: Test real SQLite storage adapter
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_sqlite
+        run: dart test
+      - name: Compile native SQLite driver smoke target
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_sqlite
+        run: dart compile exe tool/native_compile_smoke.dart -o /tmp/anki_collection_sqlite
+      - name: Compile web and IndexedDB driver smoke target
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_sqlite
+        run: dart compile js tool/web_compile_smoke.dart -o /tmp/anki_collection_sqlite.js
+      - name: Run process_text on the Web-compatible JavaScript target
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_sqlite
+        run: |
+          dart compile js tool/process_text_web_smoke.dart -o /tmp/anki_process_text_web.js
+          node /tmp/anki_process_text_web.js
+          dart compile js tool/fnvhash_web_smoke.dart -o /tmp/anki_fnvhash_web.js
+          node /tmp/anki_fnvhash_web.js
+          dart compile js tool/card_data_web_smoke.dart -o /tmp/anki_card_data_web.js
+          node /tmp/anki_card_data_web.js
+      - name: Validate AGPL metadata and Dart SPDX headers
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_collection_sqlite
+        run: python3 tool/check_package.py
+
+      - name: Resolve parser package dependencies
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_parser
+        run: dart pub get
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_parser
+        run: dart format --output=none --set-exit-if-changed lib test tool
+      - name: Analyze parser package
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_parser
+        run: dart analyze lib test tool
+      - name: Test parser grammar and error fixtures
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_parser
+        run: dart test
+      - name: Compile and run JavaScript parser smoke test
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_parser
+        run: |
+          dart compile js tool/compile_smoke.dart -o /tmp/anki_search_parser.js
+          node /tmp/anki_search_parser.js
+      - name: Validate AGPL provenance and source hash
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_parser
+        run: python3 tool/check_package.py
+
+      - name: Resolve SQL package dependencies
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_sql
+        run: dart pub get
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_sql
+        run: dart format --output=none --set-exit-if-changed lib test tool
+      - name: Analyze SQL package
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_sql
+        run: dart analyze lib test tool
+      - name: Test source-compatible SQL fixtures
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_sql
+        run: dart test
+      - name: Compile and run JavaScript SQL smoke test
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_sql
+        run: |
+          dart compile js tool/compile_smoke.dart -o /tmp/anki_search_sql.js
+          node /tmp/anki_search_sql.js
+      - name: Validate AGPL provenance and source hash
+        if: ${{ !cancelled() }}
+        working-directory: packages/anki_search_sql
+        run: python3 tool/check_package.py
   flutter-test:
     name: Flutter app tests
     runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.platform-risk.outputs.web }}
+      android: ${{ steps.platform-risk.outputs.android }}
+      linux: ${{ steps.platform-risk.outputs.linux }}
+      windows: ${{ steps.platform-risk.outputs.windows }}
+      macos: ${{ steps.platform-risk.outputs.macos }}
+      ios: ${{ steps.platform-risk.outputs.ios }}
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/apps/anki/rust/anki_core_bridge/target
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select platform lanes for this run
+        id: platform-risk
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MANUAL_PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          if [[ "$EVENT_NAME" == "schedule" ]]; then
+            python3 tool/ci_platform_risk.py --all-platforms
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            python3 tool/ci_platform_risk.py --manual-platforms "$MANUAL_PLATFORMS"
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
+            python3 tool/ci_platform_risk.py --base "$BASE_SHA" --head "$HEAD_SHA"
+          else
+            for platform in web android linux windows macos ios; do
+              echo "$platform=false" >> "$GITHUB_OUTPUT"
+            done
+          fi
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.9
@@ -118,6 +342,8 @@ jobs:
         run: flutter test
 
   flutter-web:
+    needs: flutter-test
+    if: ${{ !cancelled() && needs.flutter-test.outputs.web == 'true' }}
     name: Flutter web build
     runs-on: ubuntu-latest
     steps:
@@ -166,6 +392,8 @@ jobs:
           done
 
   flutter-android:
+    needs: flutter-test
+    if: ${{ !cancelled() && needs.flutter-test.outputs.android == 'true' }}
     name: Flutter Android build
     runs-on: ubuntu-latest
     steps:
@@ -223,6 +451,8 @@ jobs:
           script: bash apps/anki/tool/ci/android_emulator_acceptance.sh
 
   flutter-linux:
+    needs: flutter-test
+    if: ${{ !cancelled() && needs.flutter-test.outputs.linux == 'true' }}
     name: Flutter Linux desktop build
     runs-on: ubuntu-latest
     steps:
@@ -264,6 +494,8 @@ jobs:
         run: xvfb-run -a flutter test integration_test/platform_acceptance_journey_test.dart --device-id linux
 
   flutter-windows:
+    needs: flutter-test
+    if: ${{ !cancelled() && needs.flutter-test.outputs.windows == 'true' }}
     name: Flutter Windows desktop build
     runs-on: windows-latest
     steps:
@@ -348,6 +580,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   flutter-macos:
+    needs: flutter-test
+    if: ${{ !cancelled() && needs.flutter-test.outputs.macos == 'true' }}
     name: Flutter macOS desktop build
     runs-on: macos-latest
     steps:
@@ -373,6 +607,8 @@ jobs:
           ANKI_CORE_BRIDGE_LIBRARY="$PWD/$bridge" flutter test integration_test/platform_acceptance_journey_test.dart --device-id macos
 
   flutter-ios:
+    needs: flutter-test
+    if: ${{ !cancelled() && needs.flutter-test.outputs.ios == 'true' }}
     name: Flutter iOS build
     runs-on: macos-latest
     steps:
@@ -430,181 +666,3 @@ jobs:
           set -e
           flutter test integration_test/ios_core_runtime_smoke_test.dart --device-id "$SIMULATOR_UDID"
           flutter test integration_test/platform_acceptance_journey_test.dart --device-id "$SIMULATOR_UDID"
-
-  anki-backend-models:
-    name: AGPL Anki card and note models
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.13.7
-      - name: Resolve model package dependencies
-        working-directory: packages/anki_backend_models
-        run: dart pub get
-      - name: Check formatting
-        working-directory: packages/anki_backend_models
-        run: dart format --output=none --set-exit-if-changed lib test tool
-      - name: Analyze model package
-        working-directory: packages/anki_backend_models
-        run: dart analyze lib test tool
-      - name: Test card and note models
-        working-directory: packages/anki_backend_models
-        run: dart test
-      - name: Compile for the web-compatible Dart target
-        working-directory: packages/anki_backend_models
-        run: dart compile js tool/compile_smoke.dart -o /tmp/anki_backend_models.js
-      - name: Validate AGPL provenance and source hashes
-        working-directory: packages/anki_backend_models
-        run: python3 tool/check_package.py
-  anki-backend-storage:
-    name: AGPL Anki SQLite note storage
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.13.7
-      - name: Resolve storage package dependencies
-        working-directory: packages/anki_backend_storage
-        run: dart pub get
-      - name: Check formatting
-        working-directory: packages/anki_backend_storage
-        run: dart format --output=none --set-exit-if-changed lib test tool
-      - name: Analyze storage package
-        working-directory: packages/anki_backend_storage
-        run: dart analyze lib test tool
-      - name: Test SQLite note mutations
-        working-directory: packages/anki_backend_storage
-        run: dart test
-      - name: Compile and run the web-compatible smoke test
-        working-directory: packages/anki_backend_storage
-        run: |
-          dart compile js tool/web_compile_smoke.dart -o /tmp/anki_backend_storage.js
-          node /tmp/anki_backend_storage.js
-      - name: Validate AGPL provenance and source hashes
-        working-directory: packages/anki_backend_storage
-        run: python3 tool/check_package.py
-
-  anki-collection-schema:
-    name: AGPL Anki collection schema catalog
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.13.7
-      - name: Resolve schema package dependencies
-        working-directory: packages/anki_collection_schema
-        run: dart pub get
-      - name: Check formatting
-        working-directory: packages/anki_collection_schema
-        run: dart format --output=none --set-exit-if-changed lib test tool
-      - name: Analyze schema package
-        working-directory: packages/anki_collection_schema
-        run: dart analyze lib test tool
-      - name: Test schema catalog and source fixtures
-        working-directory: packages/anki_collection_schema
-        run: dart test
-      - name: Compile web-compatible smoke target
-        working-directory: packages/anki_collection_schema
-        run: dart compile js tool/compile_smoke.dart -o /tmp/anki_collection_schema.js
-      - name: Validate AGPL source hashes and package metadata
-        working-directory: packages/anki_collection_schema
-        run: python3 tool/check_package.py
-  anki-collection-sqlite:
-    name: AGPL Anki collection SQLite adapter
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.13.7
-      - name: Resolve SQLite adapter dependencies
-        working-directory: packages/anki_collection_sqlite
-        run: dart pub get
-      - name: Check formatting
-        working-directory: packages/anki_collection_sqlite
-        run: dart format --output=none --set-exit-if-changed lib test tool
-      - name: Analyze SQLite adapter
-        working-directory: packages/anki_collection_sqlite
-        run: dart analyze lib test tool
-      - name: Test real SQLite storage adapter
-        working-directory: packages/anki_collection_sqlite
-        run: dart test
-      - name: Compile native SQLite driver smoke target
-        working-directory: packages/anki_collection_sqlite
-        run: dart compile exe tool/native_compile_smoke.dart -o /tmp/anki_collection_sqlite
-      - name: Compile web and IndexedDB driver smoke target
-        working-directory: packages/anki_collection_sqlite
-        run: dart compile js tool/web_compile_smoke.dart -o /tmp/anki_collection_sqlite.js
-      - name: Run process_text on the Web-compatible JavaScript target
-        working-directory: packages/anki_collection_sqlite
-        run: |
-          dart compile js tool/process_text_web_smoke.dart -o /tmp/anki_process_text_web.js
-          node /tmp/anki_process_text_web.js
-          dart compile js tool/fnvhash_web_smoke.dart -o /tmp/anki_fnvhash_web.js
-          node /tmp/anki_fnvhash_web.js
-          dart compile js tool/card_data_web_smoke.dart -o /tmp/anki_card_data_web.js
-          node /tmp/anki_card_data_web.js
-      - name: Validate AGPL metadata and Dart SPDX headers
-        working-directory: packages/anki_collection_sqlite
-        run: python3 tool/check_package.py
-
-  anki-search-parser:
-    name: AGPL Anki search query parser
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.13.7
-      - name: Resolve parser package dependencies
-        working-directory: packages/anki_search_parser
-        run: dart pub get
-      - name: Check formatting
-        working-directory: packages/anki_search_parser
-        run: dart format --output=none --set-exit-if-changed lib test tool
-      - name: Analyze parser package
-        working-directory: packages/anki_search_parser
-        run: dart analyze lib test tool
-      - name: Test parser grammar and error fixtures
-        working-directory: packages/anki_search_parser
-        run: dart test
-      - name: Compile and run JavaScript parser smoke test
-        working-directory: packages/anki_search_parser
-        run: |
-          dart compile js tool/compile_smoke.dart -o /tmp/anki_search_parser.js
-          node /tmp/anki_search_parser.js
-      - name: Validate AGPL provenance and source hash
-        working-directory: packages/anki_search_parser
-        run: python3 tool/check_package.py
-
-  anki-search-sql:
-    name: AGPL Anki search SQL subset
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.13.7
-      - name: Resolve SQL package dependencies
-        working-directory: packages/anki_search_sql
-        run: dart pub get
-      - name: Check formatting
-        working-directory: packages/anki_search_sql
-        run: dart format --output=none --set-exit-if-changed lib test tool
-      - name: Analyze SQL package
-        working-directory: packages/anki_search_sql
-        run: dart analyze lib test tool
-      - name: Test source-compatible SQL fixtures
-        working-directory: packages/anki_search_sql
-        run: dart test
-      - name: Compile and run JavaScript SQL smoke test
-        working-directory: packages/anki_search_sql
-        run: |
-          dart compile js tool/compile_smoke.dart -o /tmp/anki_search_sql.js
-          node /tmp/anki_search_sql.js
-      - name: Validate AGPL provenance and source hash
-        working-directory: packages/anki_search_sql
-        run: python3 tool/check_package.py

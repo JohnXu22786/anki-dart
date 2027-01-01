@@ -1548,6 +1548,205 @@ async function probeDraftImagePersistedRow(page, {noteFront, expectedBack}) {
   }
 }
 
+// A13-23 evidence reads the actual committed browser VFS in one readonly
+// IndexedDB transaction, using sqlite3.dart 3.9.1's pinned files/blocks
+// layout (file metadata length and 4096-byte blocks keyed [fileId,offset]).
+// The browser's runtime uses writeAutomatically:false and explicit flush;
+// this is independent of the app's live query or widget state.
+async function readFieldRenameWebPhysical(page) {
+  const assert = require('node:assert/strict');
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { execFileSync } = require('node:child_process');
+  const copies = await page.evaluate(async () => {
+    const record = JSON.parse(JSON.parse(window.localStorage.getItem('anki.shared.runtime.v1')));
+    const active = record.profiles.find(row => row.id === record.activeProfileId);
+    const control = record.profiles.find(row => row.id === 'default');
+    if (record.version !== 1 || active?.name !== 'Web Work' ||
+        !control || active.id === control.id) throw new Error('Unexpected fixture owners');
+    const keyOf = id => btoa(String.fromCharCode(...new TextEncoder().encode(id)))
+      .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    const openExisting = name => new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onupgradeneeded = () => request.transaction.abort();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error('Read-only VFS probe blocked'));
+    });
+    const result = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const done = tx => new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('Read-only VFS transaction aborted'));
+    });
+    async function capture(owner) {
+      const key = keyOf(owner.id);
+      const metadata = await openExisting('anki.collection.backups.' + key);
+      let name;
+      try {
+        const tx = metadata.transaction('metadata', 'readonly'), terminal = done(tx);
+        name = await result(tx.objectStore('metadata').get('active-generation'));
+        await terminal;
+      } finally { metadata.close(); }
+      name ??= window.localStorage.getItem('anki.collection.active.' + key) ?? 'anki.collection.sqlite.v1';
+      if (typeof name !== 'string') throw new Error('Invalid VFS selector');
+      const db = await openExisting(name);
+      const location = 'profiles/' + key + '/collection.anki2';
+      try {
+        if (db.version !== 1 || !db.objectStoreNames.contains('files') ||
+            !db.objectStoreNames.contains('blocks')) throw new Error('Unsupported VFS layout');
+        const tx = db.transaction(['files', 'blocks'], 'readonly'), terminal = done(tx);
+        const files = tx.objectStore('files'), blocks = tx.objectStore('blocks');
+        const fileIndex = files.index('fileName');
+        const suffixes = ['', '-wal', '-shm', '-journal'];
+        // The previously validated VFS fixture accepts exactly one actual
+        // relative or absolute spelling, never a guessed duplicate alias.
+        const lookups = suffixes.map(suffix => ({
+          suffix,
+          candidates: [location + suffix, '/' + location + suffix].map(name => ({
+            name, id: result(fileIndex.getKey(name)),
+            metadata: result(fileIndex.get(name)),
+          })),
+        }));
+        const rows = await Promise.all(lookups.map(async ({suffix, candidates}) => {
+          const found = (await Promise.all(candidates.map(async ({name, id, metadata}) =>
+            ({name, fileId: await id, file: await metadata}))))
+            .filter(({fileId, file}) => fileId != null || file != null);
+          if (found.length === 0) return null;
+          if (found.length !== 1) throw new Error('Duplicate persisted VFS alias');
+          const {name, fileId, file} = found[0];
+          if (!Number.isSafeInteger(fileId) || fileId <= 0 || file?.name !== name ||
+              !Number.isSafeInteger(file.length) || file.length < 0 ||
+              file.length > 16 * 1024 * 1024) throw new Error('Invalid controlled VFS file metadata');
+          const rawBlocks = await new Promise((resolve, reject) => {
+            const values = [], cursor = blocks.openCursor(IDBKeyRange.bound([fileId, 0], [fileId, 2 ** 53]));
+            cursor.onerror = () => reject(cursor.error);
+            cursor.onsuccess = () => {
+              const row = cursor.result;
+              if (row == null) { resolve(values); return; }
+              if (!Array.isArray(row.key) || row.key[0] !== fileId ||
+                  !Number.isSafeInteger(row.key[1]) || row.key[1] < 0 ||
+                  row.key[1] % 4096 !== 0) {
+                tx.abort();
+                reject(new Error('Invalid VFS block key'));
+                return;
+              }
+              values.push([row.key[1], row.value]);
+              row.continue();
+            };
+          });
+          return { suffix, fileId, length: file.length, rawBlocks };
+        }));
+        await terminal;
+        const physical = {}, fileIds = new Set();
+        for (const row of rows.filter(Boolean)) {
+          // Pinned VFS treats missing blocks as zero and ignores old
+          // trailing blocks at/past the authoritative logical length.
+          if (fileIds.has(row.fileId)) throw new Error('Duplicate actual VFS file ID');
+          fileIds.add(row.fileId);
+          const bytes = new Uint8Array(row.length), offsets = new Set();
+          for (const [offset, raw] of row.rawBlocks) {
+            if (offsets.has(offset)) throw new Error('Duplicate actual VFS block offset');
+            offsets.add(offset);
+            if (offset >= row.length) continue;
+            const block = raw instanceof Blob
+              ? new Uint8Array(await raw.arrayBuffer())
+              : raw instanceof ArrayBuffer ? new Uint8Array(raw) : null;
+            if (block == null || block.length !== 4096) throw new Error('Invalid VFS block length');
+            bytes.set(block.subarray(0, Math.min(4096, row.length - offset)), offset);
+          }
+          physical[row.suffix] = Array.from(bytes);
+        }
+        if (!physical['']?.length) throw new Error('Actual persisted collection is absent');
+        return { key, name, physical };
+      } finally { db.close(); }
+    }
+    return { active: await capture(active), control: await capture(control) };
+  });
+  const tables = [
+    ['notes','id'], ['cards','id'], ['revlog','id'], ['graves','oid,type'],
+    ['decks','id'], ['deck_config','id'], ['notetypes','id'], ['fields','ntid,ord'],
+    ['templates','ntid,ord'], ['config','"KEY" COLLATE BINARY'],
+    ['tags','tag COLLATE BINARY'], ['col','id'],
+  ];
+  async function read(copy) {
+    const dir = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'anki-a13-vfs-proof-'));
+    try {
+      const filename = path.join(dir, 'readonly.anki2');
+      for (const [suffix, bytes] of Object.entries(copy.physical)) {
+        assert.ok(['','-wal','-shm','-journal'].includes(suffix));
+        await fs.writeFile(filename + suffix, Buffer.from(bytes), {flag: 'wx'});
+      }
+      const main = Buffer.from(copy.physical['']);
+      assert.ok(main.length >= 4096 && main.subarray(0,16).equals(Buffer.from('SQLite format 3\0')));
+      assert.ok([1,2].includes(main[18]) && [1,2].includes(main[19]));
+      const wal = copy.physical['-wal'];
+      if (wal?.length) {
+        assert.ok(wal.length >= 32 &&
+          [0x377f0682, 0x377f0683].includes(Buffer.from(wal).readUInt32BE(0)) &&
+          main[18] === 2 && main[19] === 2);
+      }
+      // A nonempty journal is not evidence of a hot journal. Retain every
+      // persisted sidecar and let the real SQLite read-only open/quick_check
+      // determine whether recovery is required, without modifying the copy.
+      const script = [
+        'import sqlite3,sys,json,pathlib,struct',
+        'db=sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri()+"?mode=ro",uri=True)',
+        'def reject(a,b): raise RuntimeError("unexpected collation comparison")',
+        'db.create_collation("unicase",reject)',
+        'db.execute("PRAGMA query_only=ON")',
+        'assert db.execute("PRAGMA quick_check").fetchall()==[("ok",)]',
+        'specs=json.loads(sys.argv[2]); rows={}',
+        'def q(s): return chr(34)+s.replace(chr(34),chr(34)*2)+chr(34)',
+        'for table,order in specs:',
+        '    columns=[r[1] for r in db.execute("PRAGMA table_info("+q(table)+")")]',
+        '    assert columns and len(set(columns))==len(columns)',
+        '    projection=[]',
+        '    for col in columns:',
+        '        n=q(col); projection.extend(["typeof("+n+")","CASE WHEN typeof("+n+")=\'real\' THEN "+n+" ELSE hex(CAST("+n+" AS BLOB)) END"])',
+        '    result=[]',
+        '    for row in db.execute("SELECT "+",".join(projection)+" FROM "+q(table)+" NOT INDEXED ORDER BY "+order):',
+        '        assert len(row)==2*len(columns)',
+        '        values=[]',
+        '        for i in range(0,len(row),2):',
+        '            typ,val=row[i:i+2]',
+        '            if typ=="real":',
+        '                assert isinstance(val,float); val=struct.pack(">d",val).hex().upper()',
+        '            else:',
+        '                assert typ in ("integer","text","blob","null") and isinstance(val,str)',
+        '            values.append([typ,val])',
+        '        result.append(values)',
+        '    rows[table]={"columns":columns,"rows":result}',
+        'db.close()',
+        'print(json.dumps(rows,sort_keys=True))',
+      ].join('\n');
+      const rows = JSON.parse(execFileSync('python3',
+        ['-c', script, filename, JSON.stringify(tables)],
+        {encoding: 'utf8', timeout: 10000, maxBuffer: 16 * 1024 * 1024}));
+      for (const suffix of ['', '-wal', '-journal']) {
+        const original = copy.physical[suffix];
+        try {
+          const now = await fs.readFile(filename + suffix);
+          assert.ok(original !== undefined,
+            'independent reader unexpectedly created a persistent sidecar');
+          assert.deepEqual(now, Buffer.from(original),
+            'independent reader modified persisted sidecar ' + suffix);
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+          assert.ok(original === undefined,
+            'independent reader removed a persisted sidecar ' + suffix);
+        }
+      }
+      // The independent read-only reader may establish its own transient
+      // SHM index; this is intentionally not treated as collection data.
+      return { key: copy.key, name: copy.name, rows };
+    } finally { await fs.rm(dir, {recursive: true, force: true}); }
+  }
+  return {active: await read(copies.active), control: await read(copies.control)};
+}
+
 async function verifyDraftImageMedia(page) {
   const assert = require('node:assert/strict');
   const button = name => page.getByRole('button', { name, exact: true });
@@ -1583,7 +1782,7 @@ async function verifyDraftImageMedia(page) {
     });
     const profileKey = id => btoa(String.fromCharCode(...new TextEncoder().encode(id)))
       .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-    const files = {};
+    const files = {}, versions = {};
     async function capture(profile) {
       const key = profileKey(profile.id);
       const base = 'anki.collection.media.v1.' + key;
@@ -1625,6 +1824,12 @@ async function verifyDraftImageMedia(page) {
         if (rows.some(([key]) => key.startsWith('\u0000apkg-stage:'))) {
           throw new Error('Unexpected APKG staging keys: ' + name);
         }
+        const versionRows = rows.filter(([key]) => key === '\u0000media-version');
+        if (versionRows.length > 1 ||
+            (versionRows.length === 1 && typeof versionRows[0][1] !== 'string')) {
+          throw new Error('Invalid actual media version');
+        }
+        versions[name] = versionRows.length === 1 ? versionRows[0][1] : null;
         files[name] = Object.fromEntries(await Promise.all(rows
           .filter(([key]) => !key.startsWith('\u0000'))
           .map(async ([key, value]) => {
@@ -1642,7 +1847,7 @@ async function verifyDraftImageMedia(page) {
     const active = await capture(selected);
     const unselected = await capture(control);
     if (active === unselected) throw new Error('Two profiles resolve to one media store');
-    return { active, unselected, files };
+    return { active, unselected, files, versions };
   });
   const media = async () => (await mediaSnapshot()).files;
   const activeField = async name => {
@@ -2129,6 +2334,252 @@ async function verifyDraftImageMedia(page) {
   await cancelFixtureEditor(unicodeFront);
   await press('Back');
   console.log('A19-15 decomposed chooser filename saved and reopened with exact NFC note and media');
+
+  // A13-23: actual field identity must survive neither an outstanding draft
+  // nor a nested editor across a genuine same-label A→B→A rename. These
+  // are two actual user renames, not an assertion of the separate Undo UI.
+  // The earlier A19 assertions and actual IndexedDB fixture are unchanged.
+  const physical = () => readFieldRenameWebPhysical(page);
+  const hexText = value => ['text', Buffer.from(value).toString('hex').toUpperCase()];
+  const cell = (table, row, column) => row[table.columns.indexOf(column)];
+  function assertRenameScope(before, after, oldName, newName, original = null) {
+    assert.deepEqual(after.control, before.control, 'independent profile changed');
+    assert.equal(after.active.key, before.active.key);
+    assert.equal(after.active.name, before.active.name);
+    const b = before.active.rows, a = after.active.rows;
+    const basic = b.notetypes.rows.filter(row =>
+      JSON.stringify(cell(b.notetypes, row, 'name')) === JSON.stringify(hexText('Basic')));
+    assert.equal(basic.length, 1);
+    const mid = cell(b.notetypes, basic[0], 'id');
+    let renamed = 0, changedFormats = 0;
+    for (const name of Object.keys(b)) {
+      assert.deepEqual(a[name].columns, b[name].columns, name);
+      assert.equal(a[name].rows.length, b[name].rows.length, name);
+      for (let i = 0; i < b[name].rows.length; i++) {
+        const old = b[name].rows[i], next = a[name].rows[i];
+        const expected = old.map(value => [...value]);
+        const sameMid = column =>
+          JSON.stringify(cell(b[name], old, column)) === JSON.stringify(mid);
+        const permit = column => { expected[b[name].columns.indexOf(column)] = cell(a[name], next, column); };
+        if (name === 'fields' && sameMid('ntid') &&
+            JSON.stringify(cell(b[name], old, 'name')) === JSON.stringify(hexText(oldName))) {
+          expected[b[name].columns.indexOf('name')] = hexText(newName);
+          renamed++;
+        } else if (name === 'templates' && sameMid('ntid')) {
+          if (JSON.stringify(cell(b[name], old, 'config')) !== JSON.stringify(cell(a[name], next, 'config'))) {
+            changedFormats++;
+            for (const c of ['config','mtime_secs','usn']) permit(c);
+          }
+        } else if (name === 'notetypes' && sameMid('id')) {
+          for (const c of ['mtime_secs','usn']) permit(c);
+        } else if (name === 'col') {
+          permit('mod');
+        }
+        assert.deepEqual(next, expected, name + ' physical row ' + i);
+      }
+    }
+    assert.equal(renamed, 1);
+    assert.ok(changedFormats > 0, 'actual template config did not change');
+    if (original) {
+      assert.deepEqual(a.fields, original.active.rows.fields, 'same field identities/labels not restored');
+      assert.deepEqual(a.templates.rows.map(r => cell(a.templates,r,'config')),
+        original.active.rows.templates.rows.map(r => cell(original.active.rows.templates,r,'config')),
+        'exact original template configs not restored');
+    }
+  }
+  function assertPublication(before, after) {
+    assert.equal(after.active, before.active);
+    assert.equal(after.unselected, before.unselected);
+    assert.equal(after.versions[after.unselected], before.versions[before.unselected]);
+    assert.notEqual(after.versions[after.active], before.versions[before.active], 'actual media version did not advance');
+  }
+
+  // Genuine unrelated numeric and scheduled control rows before the rename
+  // journey. The unchanged A19 journey above has already completed.
+  await add('1.0000000000000002', 'Unrelated exact numeric control');
+  await save();
+  await button(/^Draft media proof New: 7(?:\s|$)/).waitFor();
+  await press(/^Study Draft media proof/);
+  await button('Show answer').click();
+  await button('Good').click();
+  await button('Good').waitFor({ state: 'hidden' });
+  await press('Back');
+  await button(/^Draft media proof New: 6(?:\s|$)/).waitFor();
+  const controls = await physical();
+  assert.ok(controls.active.rows.revlog.rows.length > 0, 'actual graded history missing');
+  assert.ok(controls.active.rows.notes.rows.some(row =>
+    JSON.stringify(cell(controls.active.rows.notes, row, 'sfld')) === JSON.stringify(['real','3FF0000000000001'])),
+    'actual unrelated adjacent REAL control missing');
+
+  async function renameFromOpenNewDraft() {
+    const templateAction = page.getByRole('button', {
+      name: 'Edit cards', exact: true, disabled: false,
+    });
+    await templateAction.waitFor({ state: 'visible', timeout: phaseTimeout });
+    assert.equal(await templateAction.count(), 1);
+    await templateAction.click({ timeout: phaseTimeout });
+    const rename = page.getByRole('button', {
+      name: 'Rename field', exact: true, disabled: false,
+    });
+    async function renameOnce(oldName, newName) {
+      await rename.waitFor({ state: 'visible', timeout: phaseTimeout });
+      assert.equal(await rename.count(), 1);
+      await rename.click({ timeout: phaseTimeout });
+      const field = page.getByRole('textbox', { name: 'Field name', exact: true });
+      const dialog = page.getByRole('alertdialog').filter({ has: field });
+      await dialog.waitFor({ state: 'visible', timeout: phaseTimeout });
+      assert.equal(await dialog.count(), 1);
+      assert.equal(await read('Field name'), oldName);
+      await type('Field name', newName);
+      await dialog.getByText(oldName + ' → ' + newName, { exact: true })
+        .waitFor({ state: 'visible', timeout: phaseTimeout });
+      const confirm = dialog.getByRole('button', {
+        name: 'Rename', exact: true, disabled: false,
+      });
+      assert.equal(await confirm.count(), 1);
+      await confirm.click({ timeout: phaseTimeout });
+      await dialog.waitFor({ state: 'hidden', timeout: phaseTimeout });
+      await page.getByRole('button', { name: 'Sort field: ' + newName, exact: true })
+        .waitFor({ state: 'visible', timeout: phaseTimeout });
+      await rename.waitFor({ state: 'visible', timeout: phaseTimeout });
+    }
+    const original = await physical(), mediaBefore = await mediaSnapshot();
+    await renameOnce('Front', 'Question');
+    const middle = await physical();
+    assertRenameScope(original, middle, 'Front', 'Question');
+    assert.deepEqual(await mediaSnapshot(), mediaBefore);
+    await renameOnce('Question', 'Front');
+    const restored = await physical();
+    assertRenameScope(middle, restored, 'Question', 'Front', original);
+    assert.deepEqual(await mediaSnapshot(), mediaBefore);
+    const templateHeading = page.getByRole('heading', { name: 'Basic', exact: true });
+    const currentSort = page.getByRole('button', {
+      name: 'Sort field: Front', exact: true, disabled: false,
+    });
+    const dialogs = page.getByRole('alertdialog');
+    await templateHeading.waitFor({ state: 'visible', timeout: phaseTimeout });
+    await currentSort.waitFor({ state: 'visible', timeout: phaseTimeout });
+    await rename.waitFor({ state: 'visible', timeout: phaseTimeout });
+    await dialogs.waitFor({ state: 'hidden', timeout: phaseTimeout });
+    assert.equal(await templateHeading.count(), 1);
+    assert.equal(await currentSort.count(), 1);
+    assert.equal(await rename.count(), 1);
+    assert.equal(await dialogs.count(), 0);
+    // The actual template AppBar has both a semantic label and a tooltip.
+    // Chromium exposed "Back\\nBack"; other engines may expose "Back".
+    const back = page.getByRole('button', {
+      name: /^Back(?:\s+Back)?$/, disabled: false,
+    });
+    await back.waitFor({ state: 'visible', timeout: phaseTimeout });
+    assert.equal(await back.count(), 1);
+    await back.click({ timeout: phaseTimeout });
+    await editorHeading('Add note').waitFor({ state: 'visible', timeout: phaseTimeout });
+  }
+
+  const staleNewName = 'field-receipt-new.png';
+  const staleNewMarkup = '<img src="' + staleNewName + '">';
+  const staleNewFront = 'Field receipt new draft';
+  await add(staleNewFront, 'private ');
+  await insert(selectedPng, staleNewMarkup, staleNewName);
+  assert.deepEqual(await media(), expectedUnicode, 'A13-23 new draft published before Save');
+  await renameFromOpenNewDraft();
+  const beforeStaleAdd = await physical(), beforeStaleAddMedia = await mediaSnapshot();
+  await requireEditorFields('A13-23 same-label ABA kept old new draft',
+    staleNewFront, 'private ' + staleNewMarkup, { title: 'Add note' });
+  await button('Save').click({ timeout: phaseTimeout });
+  await page.getByText('Changes could not be saved. Try again.', { exact: true })
+    .waitFor({ state: 'visible', timeout: phaseTimeout });
+  await requireEditorFields('A13-23 stale Add refusal kept old draft',
+    staleNewFront, 'private ' + staleNewMarkup, { title: 'Add note' });
+  assert.deepEqual(await media(), expectedUnicode, 'A13-23 stale Add published a file');
+  assert.deepEqual(await mediaSnapshot(), beforeStaleAddMedia);
+  assert.deepEqual(await physical(), beforeStaleAdd, 'stale Add changed persisted collection');
+  await button('Cancel').last().click({ timeout: phaseTimeout });
+  await confirmDiscard();
+  await button(/^Draft media proof New: 6(?:\s|$)/).waitFor({ timeout: phaseTimeout });
+
+  const freshFront = 'Fresh field receipt card';
+  await add(freshFront, 'fresh ');
+  await insert(selectedPng, staleNewMarkup, staleNewName);
+  await save();
+  await button(/^Draft media proof New: 7(?:\s|$)/).waitFor({ timeout: phaseTimeout });
+  const afterFreshAdd = {
+    ...expectedUnicode,
+    [key]: { ...expectedUnicode[key], [staleNewName]: Array.from(selectedPng) },
+  };
+  assert.deepEqual(await media(), afterFreshAdd, 'A13-23 fresh Add media mismatch');
+  assertPublication(beforeStaleAddMedia, await mediaSnapshot());
+  const freshAddRaw = await physical();
+  assert.equal(freshAddRaw.active.rows.notes.rows.length, beforeStaleAdd.active.rows.notes.rows.length + 1);
+  assert.equal(freshAddRaw.active.rows.cards.rows.length, beforeStaleAdd.active.rows.cards.rows.length + 1);
+  assert.deepEqual(freshAddRaw.control, beforeStaleAdd.control);
+
+  // Existing parent draft stays alive under its independent Duplicate
+  // editor; the child's actual template renames consume the shared field
+  // epoch, without publishing the parent's private staged image.
+  await press(/^More actions for Draft media proof/);
+  await press('Browse cards');
+  const oldFront = unicodeFront;
+  const oldBack = 'Unicode attachment ' + unicodeMarkup;
+  const staleExistingName = 'field-receipt-existing.png';
+  const staleExistingMarkup = '<img src="' + staleExistingName + '">';
+  await openFixtureEditor(oldFront, oldBack, 'A13-23 original existing note');
+  await insert(savedPng, staleExistingMarkup, staleExistingName);
+  const dirtyBack = oldBack + staleExistingMarkup;
+  await requireEditorFields('A13-23 existing staged private parent', oldFront, dirtyBack);
+  assert.deepEqual(await media(), afterFreshAdd, 'A13-23 existing staged file leaked');
+  await button('Change selected text').click({ timeout: phaseTimeout });
+  await page.getByRole('menuitem', { name: 'Duplicate as new note' })
+    .click({ timeout: phaseTimeout });
+  await requireEditorFields('A13-23 child copied parent draft', oldFront, dirtyBack,
+    { title: 'Add note' });
+  await renameFromOpenNewDraft();
+  await button('Cancel').last().click({ timeout: phaseTimeout });
+  await confirmDiscard();
+  const beforeStaleExisting = await physical(), beforeStaleExistingMedia = await mediaSnapshot();
+  await requireEditorFields('A13-23 original parent restored after same-label ABA', oldFront, dirtyBack);
+  await button('Save').click({ timeout: phaseTimeout });
+  await page.getByText('Changes could not be saved. Try again.', { exact: true })
+    .waitFor({ state: 'visible', timeout: phaseTimeout });
+  await requireEditorFields('A13-23 stale existing Save kept exact draft', oldFront, dirtyBack);
+  assert.deepEqual(await media(), afterFreshAdd, 'A13-23 stale existing Save published a file');
+  assert.deepEqual(await mediaSnapshot(), beforeStaleExistingMedia);
+  assert.deepEqual(await physical(), beforeStaleExisting, 'stale existing Save changed persisted collection');
+  await cancelFixtureEditor(oldFront, { dirty: true });
+  await openFixtureEditor(oldFront, oldBack, 'A13-23 explicitly reopened current existing note');
+  await insert(savedPng, staleExistingMarkup, staleExistingName);
+  await button('Save').click({ timeout: phaseTimeout });
+  await requireBrowserRow(oldFront);
+  const afterFreshExisting = {
+    ...afterFreshAdd,
+    [key]: { ...afterFreshAdd[key], [staleExistingName]: Array.from(savedPng) },
+  };
+  assert.deepEqual(await media(), afterFreshExisting, 'A13-23 fresh existing media mismatch');
+  assertPublication(beforeStaleExistingMedia, await mediaSnapshot());
+  const finalMedia = await mediaSnapshot();
+  const finalRaw = await physical();
+  assert.deepEqual(finalRaw.control, beforeStaleExisting.control);
+  assert.deepEqual(finalRaw.active.rows.cards, beforeStaleExisting.active.rows.cards);
+  assert.deepEqual(finalRaw.active.rows.revlog, beforeStaleExisting.active.rows.revlog);
+  await press('Back');
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await waitForFlutterReady(page);
+  await page.locator('flt-semantics-placeholder').press('Enter');
+  await page.getByText('Active profile: Web Work').waitFor();
+  await button('Open decks').click();
+  await button(/^Draft media proof New: 7(?:\s|$)/).waitFor({ timeout: phaseTimeout });
+  assert.deepEqual(await media(), afterFreshExisting, 'A13-23 field receipt cold media mismatch');
+  assert.deepEqual(await mediaSnapshot(), finalMedia);
+  assert.deepEqual(await physical(), finalRaw, 'fresh persisted raw12 did not survive reload');
+  await press(/^More actions for Draft media proof/);
+  await press('Browse cards');
+  await openFixtureEditor(freshFront, 'fresh ' + staleNewMarkup, 'A13-23 cold fresh Add exact fields');
+  await cancelFixtureEditor(freshFront);
+  await openFixtureEditor(oldFront, dirtyBack, 'A13-23 cold fresh existing exact fields');
+  await cancelFixtureEditor(oldFront);
+  await press('Back');
+  console.log('A13-23 Web actual two-rename ABA rejected both old new/existing drafts before IndexedDB publication; fresh explicit Save and cold readback exact');
 }
 
 

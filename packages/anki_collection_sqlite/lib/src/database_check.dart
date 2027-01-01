@@ -677,6 +677,7 @@ WHERE id = ?
       templates: stock.templates,
       config: stock.config,
     );
+    _invalidateFieldStructureIdentity(id);
     _database.execute(
       'INSERT INTO notetypes (id, name, mtime_secs, usn, config) '
       'VALUES (?, ?, ?, ?, ?)',

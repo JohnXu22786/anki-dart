@@ -73,6 +73,7 @@ final class NoteEditorContent {
     this.fieldInputLifecycle,
     this.duplicateProvenance,
     this.ordinarySave,
+    this.fieldStructure,
     List<String> tags = const [],
     List<String> availableTags = const [],
     this.notetypeId,
@@ -119,6 +120,7 @@ final class NoteEditorContent {
   /// Exact local read view for advisory duplicate seeds, never a write lease.
   final NoteDuplicateProvenance? duplicateProvenance;
   final NoteEditorOrdinarySaveReceipt? ordinarySave;
+  final NoteEditorFieldReceipt? fieldStructure;
   final List<String> tags;
   final List<String> availableTags;
   final Int64? notetypeId;
@@ -137,6 +139,7 @@ final class NoteEditorContent {
         fieldInputLifecycle: fieldInputLifecycle,
         duplicateProvenance: duplicateProvenance,
         ordinarySave: ordinarySave,
+        fieldStructure: fieldStructure,
         tags: tags,
         availableTags: availableTags,
         notetypeId: notetypeId,
@@ -165,6 +168,83 @@ abstract interface class NoteEditorPort {
 abstract interface class NoteEditorOrdinarySavePort {
   bool get requiresOrdinaryNoteSaveReceipt;
   Future<NoteEditorContent> loadOrdinaryNote(Int64 noteId);
+}
+
+/// Immutable, nonpersistent identity of the actual ordered SQLite fields.
+/// Advisory UI equality is never the authority for a storage write.
+abstract interface class NoteEditorFieldReceipt {
+  bool get isCurrent;
+  bool sameSourceAs(NoteEditorFieldReceipt other);
+}
+
+/// Real SQLite editor paths with captured field identities. Implementations
+/// must hold actual collection ownership through their storage admission.
+abstract interface class NoteEditorFieldConversionPort {
+  Future<NoteEditorDraftConversion> prepareFieldConversion({
+    required NoteEditorContent original,
+    required Int64 noteId,
+    required Int64 target,
+    required void Function() verifyRoute,
+  });
+
+  Future<NoteEditorContent> convertNoteWithFieldReceipt({
+    required NoteEditorDraftConversion prepared,
+    required nt.ChangeNotetypeRequest mapping,
+    required Int64 noteId,
+    required Int64 target,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+    NoteEditorDraftMedia? media,
+  });
+}
+
+final class NoteEditorImmediateMediaUnconfirmed implements Exception {
+  const NoteEditorImmediateMediaUnconfirmed(this.filename, this.publishedKnown);
+  final String filename;
+  final bool publishedKnown;
+}
+
+abstract interface class NoteEditorFieldGuardedPort {
+  bool get requiresNoteEditorFieldReceipt;
+
+  Future<int> saveNewNoteWithFieldReceipt({
+    required NewNoteEditorDraft draft,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+    NoteEditorDraftMedia? media,
+  });
+
+  Future<void> saveExistingNoteWithFieldMediaReceipt({
+    required NoteEditorContent content,
+    required Int64 noteId,
+    required NoteEditorDraftMedia media,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+  });
+
+  Future<NewNoteEditorDraft> changeNewNoteTypeWithFieldReceipt({
+    required NewNoteEditorDraft draft,
+    required Int64 notetypeId,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+    NoteEditorDraftMedia? media,
+  });
+
+  Future<String> addImageWithFieldReceipt({
+    required NoteEditorContent content,
+    required PickedNoteImage image,
+    required void Function() verifyRoute,
+  });
+
+  void acknowledgeImmediateImage({
+    required NoteEditorContent content,
+    required String filename,
+    required void Function() verifyRoute,
+  });
 }
 
 abstract interface class NoteEditorOrdinarySaveReceipt {
@@ -227,6 +307,287 @@ final class _OrdinaryNoteSaveRouteWitness {
     _animation?.removeStatusListener(_status);
     _secondary?.removeStatusListener(_status);
     _secondary?.removeListener(_observe);
+  }
+}
+
+// A Dropdown route reports its chosen value when popped, before its
+// reverse animation has necessarily completed. Wait only for that actual
+// already-popping route; a new covering route can never authorize the action.
+Future<void> awaitFieldEditorPickerRoute(
+  ModalRoute<dynamic> route,
+  bool Function() operationCurrent,
+) async {
+  if (!operationCurrent() || !route.isCurrent) {
+    throw StateError('The note editor changed.');
+  }
+  final secondary = route.secondaryAnimation;
+  if (secondary == null ||
+      (secondary.status == AnimationStatus.dismissed && secondary.value == 0)) {
+    return;
+  }
+  if (secondary.status != AnimationStatus.reverse) {
+    throw StateError('The editor picker is not closing.');
+  }
+  final settled = Completer<void>();
+  void observe() {
+    if (settled.isCompleted) return;
+    if (!operationCurrent() || !route.isCurrent ||
+        (secondary.status != AnimationStatus.reverse &&
+            secondary.status != AnimationStatus.dismissed)) {
+      settled.completeError(StateError('The editor picker changed.'));
+    } else if (secondary.status == AnimationStatus.dismissed && secondary.value == 0) {
+      settled.complete();
+    }
+  }
+  void status(AnimationStatus _) => observe();
+  secondary.addStatusListener(status);
+  secondary.addListener(observe);
+  try {
+    final completion = settled.future.timeout(const Duration(seconds: 2));
+    observe();
+    await completion;
+  } finally {
+    secondary.removeStatusListener(status);
+    secondary.removeListener(observe);
+  }
+}
+
+/// Tracks one owned conversion dialog and only the actual dropdown popup
+/// routes constructed by its own item builders. An unrelated covering route
+/// cannot make the old dialog confirmation current again.
+final class FieldConversionDialogScope<T> {
+  FieldConversionDialogScope._(this.sourceCurrent);
+  final bool Function() sourceCurrent;
+  late final DialogRoute<T> route;
+  ModalRoute<dynamic>? _popup;
+  bool _popupAttached = false;
+  bool _valid = true, _closed = false, _accepted = false, _attached = false;
+  bool get valid => _valid && sourceCurrent();
+
+  void _observePopup() {
+    final popup = _popup;
+    if (popup == null || _closed || !_popupAttached) return;
+    final secondary = popup.secondaryAnimation;
+    if (secondary != null &&
+        (secondary.status != AnimationStatus.dismissed || secondary.value != 0)) {
+      _valid = false;
+    }
+    if (!popup.isCurrent && popup.animation?.status != AnimationStatus.reverse &&
+        popup.animation?.status != AnimationStatus.dismissed) {
+      _valid = false;
+    }
+  }
+
+  void _popupStatus(AnimationStatus _) => _observePopup();
+  void _observeRoute() {
+    if (_closed || !_valid) return;
+    if (!sourceCurrent()) {
+      _valid = false;
+      return;
+    }
+    final secondary = route.secondaryAnimation;
+    final covered = secondary != null &&
+        (secondary.status != AnimationStatus.dismissed || secondary.value != 0);
+    if (_popup != null) {
+      // The one exact child is allocated and recorded synchronously before
+      // Navigator.push; no framework-private or arbitrary popup is admitted.
+      _observePopup();
+      return;
+    }
+    if (covered || (!route.isCurrent &&
+        route.animation?.status != AnimationStatus.reverse &&
+        !(_accepted && route.animation?.status == AnimationStatus.dismissed))) {
+      _valid = false;
+    }
+  }
+
+  void _routeStatus(AnimationStatus _) => _observeRoute();
+
+  void _attach() {
+    _attached = true;
+    route.secondaryAnimation?.addListener(_observeRoute);
+    route.secondaryAnimation?.addStatusListener(_routeStatus);
+    route.animation?.addStatusListener(_routeStatus);
+    _observeRoute();
+  }
+
+  void _releasePopup() {
+    final popup = _popup;
+    _popup = null;
+    if (_popupAttached) {
+      popup?.secondaryAnimation?.removeListener(_observePopup);
+      popup?.secondaryAnimation?.removeStatusListener(_popupStatus);
+      popup?.animation?.removeStatusListener(_popupStatus);
+    }
+    _popupAttached = false;
+  }
+
+  /// A guarded choice uses an explicitly owned modal rather than relying on
+  /// DropdownButton.onTap (which Flutter invokes after its private push).
+  /// A pointer click or normal keyboard activation reaches this same method.
+  Future<R?> choose<R extends Object>({
+    required BuildContext context,
+    required String label,
+    required List<(R, String)> options,
+  }) async {
+    _observeRoute();
+    if (!valid || !route.isCurrent || _popup != null ||
+        !identical(ModalRoute.of(context), route)) {
+      _valid = false;
+      return null;
+    }
+    final navigator = route.navigator!;
+    var selected = false;
+    late final DialogRoute<R> child;
+    child = DialogRoute<R>(
+      context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      builder: (childContext) => SimpleDialog(
+        key: const Key('field-conversion-choice-dialog'),
+        title: Text(label),
+        children: [
+          for (final (i, option) in options.indexed)
+            TextButton(
+              key: ValueKey('field-conversion-choice-option-$i'),
+              autofocus: i == 0,
+              onPressed: () {
+                _observePopup();
+                if (!valid || !identical(_popup, child) || !child.isCurrent ||
+                    selected) {
+                  return;
+                }
+                selected = true;
+                navigator.pop(option.$1);
+              },
+              child: Text(option.$2),
+            ),
+          TextButton(
+            key: const Key('field-conversion-choice-cancel'),
+            onPressed: () {
+              if (child.isCurrent) navigator.pop();
+            },
+            child: Text(MaterialLocalizations.of(childContext).cancelButtonLabel),
+          ),
+        ],
+      ),
+    );
+    _popup = child;
+    try {
+      final pending = navigator.push<R>(child);
+      _popupAttached = true;
+      child.secondaryAnimation?.addListener(_observePopup);
+      child.secondaryAnimation?.addStatusListener(_popupStatus);
+      child.animation?.addStatusListener(_popupStatus);
+      _observePopup();
+      final result = await pending;
+      await child.completed;
+      // The concrete child may already have disposed its animations.
+      // Its secondary observer covered the actual interval; confirm the
+      // original dialog has really returned before offering the value.
+      if (!route.isCurrent || !sourceCurrent()) _valid = false;
+      if (result != null && (!selected || !valid)) {
+        _valid = false;
+        return null;
+      }
+      return valid ? result : null;
+    } on Object {
+      _valid = false;
+      rethrow;
+    } finally {
+      _releasePopup();
+      _observeRoute();
+    }
+  }
+
+  Widget choice<R extends Object>({
+    required Key key,
+    required String label,
+    required R? value,
+    required List<(R, String)> options,
+    required ValueChanged<R> onChanged,
+  }) =>
+      Builder(
+        builder: (context) {
+          final selected = options.where((option) => option.$1 == value);
+          final selectedLabel = selected.isEmpty ? label : selected.single.$2;
+          return InputDecorator(
+            decoration: InputDecoration(labelText: label),
+            child: OutlinedButton(
+              key: key,
+              onPressed: () async {
+                final result = await choose(
+                  context: context, label: label, options: options,
+                );
+                if (result != null && context.mounted && valid && route.isCurrent) {
+                  onChanged(result);
+                }
+              },
+              child: Row(
+                children: [
+                  Expanded(child: Text(selectedLabel, overflow: TextOverflow.ellipsis)),
+                  const Icon(Icons.arrow_drop_down),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+
+  bool accept(T result) {
+    _observeRoute();
+    if (!valid || !route.isCurrent || _popup != null ||
+        (route.secondaryAnimation?.value ?? 0) != 0 ||
+        (route.secondaryAnimation != null &&
+            route.secondaryAnimation!.status != AnimationStatus.dismissed) ||
+        _accepted) {
+      _valid = false;
+      return false;
+    }
+    _accepted = true;
+    route.navigator!.pop(result);
+    return true;
+  }
+
+  void _dispose() {
+    _closed = true;
+    _releasePopup();
+    if (_attached) {
+      route.secondaryAnimation?.removeListener(_observeRoute);
+      route.secondaryAnimation?.removeStatusListener(_routeStatus);
+      route.animation?.removeStatusListener(_routeStatus);
+    }
+  }
+}
+
+/// Explicit own dialog route, including completion of its reverse animation.
+/// The builder must call scope.accept for a non-null confirmed result.
+Future<T?> showFieldConversionDialog<T>(
+  BuildContext context, {
+  required bool Function() sourceCurrent,
+  required Widget Function(BuildContext, FieldConversionDialogScope<T>) builder,
+}) async {
+  if (!sourceCurrent() || ModalRoute.of(context)?.isCurrent != true) {
+    throw StateError('The conversion editor changed.');
+  }
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final scope = FieldConversionDialogScope<T>._(sourceCurrent);
+  final route = DialogRoute<T>(
+    context: context,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
+    builder: (dialogContext) => builder(dialogContext, scope),
+  );
+  scope.route = route;
+  try {
+    final result = navigator.push<T>(route);
+    scope._attach();
+    final accepted = await result;
+    await route.completed;
+    if (accepted != null && (!scope._accepted || !scope.valid)) {
+      throw StateError('The conversion dialog was covered or changed.');
+    }
+    return accepted;
+  } finally {
+    scope._dispose();
   }
 }
 
@@ -1405,6 +1766,13 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           if (!listEquals(seed.labels, draft.content.labels)) {
             throw StateError('Note type changed');
           }
+          final oldFields = seed.fieldStructure;
+          final newFields = draft.content.fieldStructure;
+          if ((oldFields != null || newFields != null) &&
+              (oldFields == null || newFields == null ||
+                  !oldFields.isCurrent || !oldFields.sameSourceAs(newFields))) {
+            throw StateError('The duplicate field identities changed.');
+          }
           final media = widget.seedDraftMedia;
           if (media != null) {
             if (!identical(media.owner, draft.owner) ||
@@ -1446,7 +1814,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           next.deckId == previous.deckId &&
           !content.isImageOcclusion &&
           !previous.content.isImageOcclusion &&
-          listEquals(content.labels, previous.content.labels)) {
+          listEquals(content.labels, previous.content.labels) &&
+          ((content.fieldStructure == null && previous.content.fieldStructure == null) ||
+              (content.fieldStructure != null && previous.content.fieldStructure != null &&
+                  content.fieldStructure!.sameSourceAs(previous.content.fieldStructure!)))) {
         for (final index in next.stickyFields.intersection(
           previous.stickyFields,
         )) {
@@ -1500,7 +1871,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       labels: source.labels,
       values: [for (final f in _fields) f.text],
       fieldInputLocales: source.fieldInputLocales,
+      fieldInputIds: source.fieldInputIds,
+      fieldInputLifecycle: source.fieldInputLifecycle,
       duplicateProvenance: source.duplicateProvenance,
+      fieldStructure: source.fieldStructure,
       tags: _tags,
       availableTags: source.availableTags,
       notetypeId: source.notetypeId,
@@ -2161,9 +2535,19 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       final route = ModalRoute.of(context);
       final capturedNoteId = _resolvedNoteId;
       final scopedOrdinarySave = _requiresOrdinaryNoteReceipt;
+      final Object fieldCandidate = editorPort;
+      final fieldPort = fieldCandidate is NoteEditorFieldGuardedPort &&
+          fieldCandidate.requiresNoteEditorFieldReceipt && _ordinaryEditor
+          ? fieldCandidate : null;
+      final scopedFieldSave = fieldPort != null && (widget._isNewNote || (media != null && !scopedOrdinarySave));
       final ordinaryReceipt = saveContent?.ordinarySave;
-      if (scopedOrdinarySave) {
-        if (ordinaryReceipt == null || route == null || capturedNoteId == null) {
+      if (scopedOrdinarySave || scopedFieldSave) {
+        if (scopedFieldSave && saveContent?.fieldStructure == null) {
+          throw UnsupportedError('This readable draft has no safe field identity. Copy the draft or reopen before saving.');
+        }
+        if ((scopedOrdinarySave && (ordinaryReceipt == null || capturedNoteId == null)) ||
+            (scopedFieldSave && saveContent?.fieldStructure?.isCurrent != true) ||
+            route == null) {
           throw StateError('The actual note must be reopened before saving.');
         }
         final started = _OrdinaryNoteSaveRouteWitness(route);
@@ -2179,7 +2563,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           identical(saveDraft, _newNoteDraft) &&
           identical(saveOwner, _currentNoteTypeOwner) &&
           _actualOwnerValid(editorPort, saveOwner) &&
-          (!scopedOrdinarySave ||
+          (!(scopedOrdinarySave || scopedFieldSave) ||
               (witness?.current == true && _resolvedNoteId == capturedNoteId));
       void verifyOrdinaryReceiptRoute() {
         if (!scopedOrdinarySave || !ordinarySaveCurrent() ||
@@ -2187,8 +2571,14 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           throw StateError('The note editor changed before saving.');
         }
       }
+      void verifyFieldRoute() {
+        if (!scopedFieldSave || !ordinarySaveCurrent() ||
+            saveContent?.fieldStructure?.isCurrent != true) {
+          throw StateError('The note editor or field identity changed before saving.');
+        }
+      }
       bool admitOrdinarySave() {
-        if (!guardedOrdinarySave || ordinarySaveCurrent()) return true;
+        if ((!guardedOrdinarySave && !scopedFieldSave) || ordinarySaveCurrent()) return true;
         // A same-port owner change can leave the old draft visible. In
         // particular, a note ID alone does not authorize writing the newly
         // selected physical collection. Keep the old draft for local exit.
@@ -2240,7 +2630,12 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         await _materializePendingMaskImage(fields);
         if (!mounted || generation != _generation) return;
         if (!admitOrdinarySave()) return;
-        final cardCount = media != null
+        final cardCount = scopedFieldSave
+            ? await fieldPort.saveNewNoteWithFieldReceipt(
+                draft: draft, fields: fields, tags: tags,
+                verifyRoute: verifyFieldRoute, media: media,
+              )
+            : media != null
             ? await draftPort!.saveNewNoteWithDraftMedia(
                 draft: draft,
                 media: media,
@@ -2267,7 +2662,13 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       await _materializePendingMaskImage(fields);
       if (!mounted || generation != _generation) return;
       if (!admitOrdinarySave()) return;
-      if (media != null && !scopedOrdinarySave) {
+      if (media != null && scopedFieldSave) {
+        await fieldPort.saveExistingNoteWithFieldMediaReceipt(
+          content: saveContent!, noteId: capturedNoteId!, media: media,
+          fields: fields, tags: tags, verifyRoute: verifyFieldRoute,
+        );
+        receiptConfirmed = true;
+      } else if (media != null && !scopedOrdinarySave) {
         await draftPort!.saveNoteWithDraftMedia(
           noteId: _resolvedNoteId!,
           notetypeId: _content!.notetypeId!,
@@ -2388,7 +2789,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _insertImage(int fieldIndex) async {
-    if (_ordinarySaveRequiresReopen || _insertingImage ||
+    if (_ordinarySaveRequiresReopen || _committedMediaReviewRequired || _insertingImage ||
         widget.port is! NoteEditorMediaPort) {
       return;
     }
@@ -2398,6 +2799,10 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         content.isImageOcclusion && content.imageFieldIndex == fieldIndex;
     final mediaPort = widget.port as NoteEditorMediaPort;
     final generation = _generation;
+    _OrdinaryNoteSaveRouteWitness? fieldWitness;
+    final Object candidate = mediaPort;
+    final fieldPort = !content.isImageOcclusion && candidate is NoteEditorFieldGuardedPort &&
+        candidate.requiresNoteEditorFieldReceipt ? candidate : null;
     final owner = _newNoteDraft?.owner ?? content.owner;
     bool current() =>
         mounted &&
@@ -2472,6 +2877,20 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 .pickImageWithByteLimit(byteLimit)
           : await picker.pickImage();
       if (picked == null || !current()) return;
+      if (fieldPort != null) {
+        if (route == null || content.fieldStructure?.isCurrent != true) {
+          throw StateError('The note fields changed; reopen the editor.');
+        }
+        await awaitFieldEditorPickerRoute(route, current);
+        if (!current()) return;
+        fieldWitness = _OrdinaryNoteSaveRouteWitness(route);
+      }
+      void verifyFieldRoute() {
+        if (!current() || fieldWitness?.current != true ||
+            content.fieldStructure?.isCurrent != true) {
+          throw StateError('The note fields changed; reopen the editor.');
+        }
+      }
       checkOwner();
       final String filename;
       if (stage) {
@@ -2491,21 +2910,34 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           _saveError = AppLocalizations.of(context)!.noteEditorDraftImageLimit;
           return;
         }
+        if (fieldPort != null) verifyFieldRoute();
         filename = await draftPort!.suggestNoteEditorDraftImage(media, picked);
         if (!current() || (route != null && !route.isCurrent)) return;
+        if (fieldPort != null) verifyFieldRoute();
         checkOwner();
         media.images[filename] = NoteEditorDraftImage(picked.bytes);
       } else {
-        filename = await mediaPort.addImage(
+        filename = fieldPort != null
+            ? await fieldPort.addImageWithFieldReceipt(
+                content: content, image: picked, verifyRoute: verifyFieldRoute,
+              )
+            : await mediaPort.addImage(
           picked,
           retainForImageOcclusion:
               widget._isNewNote && content.isImageOcclusion,
         );
         if (!current()) {
-          mediaPort.discardImage(filename);
+          if (fieldPort == null) mediaPort.discardImage(filename);
           return;
         }
         checkOwner();
+        if (fieldPort != null) {
+          try {
+            verifyFieldRoute();
+          } catch (_) {
+            throw NoteEditorImmediateMediaUnconfirmed(filename, true);
+          }
+        }
         _uploadedMedia.add(filename);
       }
       if (widget._isNewNote && content.isImageOcclusion) {
@@ -2524,17 +2956,34 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         value,
         noteEditorImageMarkup(filename),
       );
+      if (fieldPort != null && !stage) {
+        try {
+          fieldPort.acknowledgeImmediateImage(
+            content: content, filename: filename, verifyRoute: verifyFieldRoute,
+          );
+        } catch (_) {
+          throw NoteEditorImmediateMediaUnconfirmed(filename, true);
+        }
+      }
     } catch (error) {
       if (!mounted) return;
       if (current()) {
         final strings = AppLocalizations.of(context)!;
-        setState(
-          () => _saveError = error is NoteEditorImageByteLimit
+        setState(() {
+          if (error is NoteEditorImmediateMediaUnconfirmed) {
+            _committedMediaReviewRequired = true;
+            _saveError = error.publishedKnown
+                ? 'Image "${error.filename}" was published, but this editor changed. Copy your text, reopen and inspect the existing image before inserting again.'
+                : 'Publication of "${error.filename}" is unconfirmed. Copy your text, reopen and inspect media before inserting again.';
+          } else {
+            _saveError = error is NoteEditorImageByteLimit
               ? strings.noteEditorDraftImageLimit
-              : strings.noteEditorMediaInsertError,
-        );
+              : strings.noteEditorMediaInsertError;
+          }
+        });
       }
     } finally {
+      fieldWitness?.dispose();
       if (current()) {
         setState(() => _insertingImage = false);
         _duplicateFieldsChanged(force: true);
@@ -3354,6 +3803,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                                         _insertingImage ||
                                         _committedRetryPending ||
                                         _ordinarySaveRequiresReopen ||
+                                        _committedMediaReviewRequired ||
                                         _pendingMask?.index == index ||
                                         !(widget.port as NoteEditorMediaPort)
                                             .canInsertImages
@@ -3515,6 +3965,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   Future<void> _selectNoteType(Int64 notetypeId) async {
     final generation = _generation;
+    _OrdinaryNoteSaveRouteWitness? fieldWitness;
     final draft = _newNoteDraft!;
     final wasDirty = _ordinaryDirty;
     if (notetypeId == draft.notetypeId || _changingType || _insertingImage) {
@@ -3543,13 +3994,38 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       final media = _draftMedia;
       final editorPort = widget.port;
       final route = ModalRoute.of(context);
+      final Object candidate = editorPort;
+      final fieldPort = candidate is NoteEditorFieldGuardedPort &&
+          candidate.requiresNoteEditorFieldReceipt ? candidate : null;
+      if (fieldPort != null) {
+        if (route == null || draft.content.fieldStructure?.isCurrent != true) {
+          throw StateError('The draft field identities changed.');
+        }
+        await awaitFieldEditorPickerRoute(route, () =>
+          mounted && generation == _generation && identical(editorPort, widget.port) &&
+          identical(draft, _newNoteDraft) && identical(media, _draftMedia));
+        if (!mounted || generation != _generation) return;
+        fieldWitness = _OrdinaryNoteSaveRouteWitness(route);
+      }
       bool isCurrent() =>
           mounted &&
           generation == _generation &&
           identical(editorPort, widget.port) &&
           identical(media, _draftMedia) &&
-          (route == null || route.isCurrent);
-      final updated = media == null
+          (route == null || route.isCurrent) &&
+          (fieldPort == null ||
+              (fieldWitness?.current == true && identical(draft, _newNoteDraft)));
+      void verifyFieldRoute() {
+        if (!isCurrent() || draft.content.fieldStructure?.isCurrent != true) {
+          throw StateError('The draft field identities changed.');
+        }
+      }
+      final updated = fieldPort != null
+          ? await fieldPort.changeNewNoteTypeWithFieldReceipt(
+              draft: draft, notetypeId: notetypeId, fields: fields, tags: tags,
+              media: media, verifyRoute: verifyFieldRoute,
+            )
+          : media == null
           ? await (editorPort as NewNoteEditorPort).changeNewNoteType(
               draft: draft,
               notetypeId: notetypeId,
@@ -3566,6 +4042,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
                   isCurrent: isCurrent,
                 );
       if (!mounted || generation != _generation) return;
+      if (fieldPort != null && !isCurrent()) throw StateError('The editor changed.');
       if (updated.content.isImageOcclusion) _draftMedia = null;
       if (!updated.content.isImageOcclusion) {
         _discardStagedImages(endDraft: false);
@@ -3596,6 +4073,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
       });
       _duplicateFieldsChanged(force: true);
+    } finally {
+      fieldWitness?.dispose();
     }
   }
 
@@ -3619,6 +4098,11 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final typePort = port as ExistingNoteTypeChangePort;
     final media = _draftMedia;
     final original = _content;
+    final Object candidate = port;
+    final guardedCandidate = candidate is NoteEditorFieldGuardedPort ? candidate : null;
+    final fieldPort = guardedCandidate?.requiresNoteEditorFieldReceipt == true &&
+        candidate is NoteEditorFieldConversionPort ? candidate : null;
+    _OrdinaryNoteSaveRouteWitness? fieldWitness;
     final scopedPort = port is LocalNoteEditorDraftConversionPort
         ? port as LocalNoteEditorDraftConversionPort
         : null;
@@ -3635,13 +4119,32 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         generation == _generation &&
         identical(port, widget.port) &&
         identical(media, _draftMedia) &&
-        (route == null || route.isCurrent);
+        (route == null || route.isCurrent) &&
+        fieldWitness?.current != false;
+    bool sourceCurrent() => mounted && generation == _generation &&
+        identical(port, widget.port) && identical(original, _content) &&
+        identical(media, _draftMedia) && original?.fieldStructure?.isCurrent == true;
+    void verifyFieldRoute() {
+      if (!sourceCurrent() || !isCurrent()) throw StateError('The conversion editor changed.');
+    }
     setState(() {
       _changingType = true;
       _saveError = null;
     });
     try {
-      final prepared = media == null
+      if (fieldPort != null) {
+        if (route == null) throw StateError('The original editor route is missing.');
+        await awaitFieldEditorPickerRoute(route, sourceCurrent);
+        if (!mounted || generation != _generation) return;
+        fieldWitness = _OrdinaryNoteSaveRouteWitness(route);
+        verifyFieldRoute();
+      }
+      final prepared = fieldPort != null
+          ? await fieldPort.prepareFieldConversion(
+              original: original!, noteId: noteId, target: notetypeId,
+              verifyRoute: verifyFieldRoute,
+            )
+          : media == null
           ? null
           : await scopedPort!.prepareDraftMediaConversion(
               media: media,
@@ -3654,7 +4157,16 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
           prepared?.info ??
           await typePort.prepareConversion(noteId, notetypeId);
       if (!mounted || generation != _generation) return;
-      final mapping = await showConversionMapping(context, info);
+      if (fieldPort != null) {
+        verifyFieldRoute();
+        fieldWitness?.dispose();
+        fieldWitness = null;
+      }
+      final mapping = await showConversionMapping(
+        context, info,
+        waitForRouteCompletion: fieldPort != null,
+        isCurrentSelection: fieldPort == null ? null : sourceCurrent,
+      );
       if (!mounted || generation != _generation) return;
       if (mapping == null) {
         setState(() {
@@ -3663,9 +4175,19 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         });
         return;
       }
+      if (fieldPort != null) {
+        if (route == null) throw StateError('The editor route is missing.');
+        fieldWitness = _OrdinaryNoteSaveRouteWitness(route);
+        verifyFieldRoute();
+      }
       final fields = _fields.map((field) => field.text).toList(growable: false);
       final tags = List<String>.of(_tags);
-      final content = prepared == null
+      final content = fieldPort != null
+          ? await fieldPort.convertNoteWithFieldReceipt(
+              prepared: prepared!, mapping: mapping, noteId: noteId, target: notetypeId,
+              fields: fields, tags: tags, media: media, verifyRoute: verifyFieldRoute,
+            )
+          : prepared == null
           ? await typePort.changeExistingNoteType(
               original: original,
               mapping: mapping,
@@ -3685,6 +4207,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
               isCurrent: isCurrent,
             );
       if (!mounted || generation != _generation) return;
+      if (fieldPort != null && !isCurrent()) throw StateError('The editor changed.');
       _disposeFields();
       setState(() {
         _content = content;
@@ -3705,6 +4228,8 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         _conversionRevision++;
         _saveError = AppLocalizations.of(context)!.noteEditorSaveError;
       });
+    } finally {
+      fieldWitness?.dispose();
     }
   }
 
@@ -3853,6 +4378,9 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             ordinarySave: refreshedContent == null
                 ? _content!.ordinarySave
                 : refreshedContent.ordinarySave,
+            fieldStructure: refreshedContent == null
+                ? _content!.fieldStructure
+                : refreshedContent.fieldStructure,
             tags: refreshedContent?.tags ?? _content!.tags,
             availableTags:
                 refreshedContent?.availableTags ?? _content!.availableTags,
@@ -3993,6 +4521,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
             fieldInputLifecycle: content.fieldInputLifecycle,
             duplicateProvenance: result.advisory.provenance,
             ordinarySave: content.ordinarySave,
+            fieldStructure: content.fieldStructure,
             tags: content.tags,
             availableTags: content.availableTags,
             notetypeId: content.notetypeId,
@@ -4674,14 +5203,17 @@ bool validMapping(List<int> indices, int count, int size) {
 
 Future<nt.ChangeNotetypeRequest?> showConversionMapping(
   BuildContext context,
-  nt.ChangeNotetypeInfo info,
-) {
+  nt.ChangeNotetypeInfo info, {
+  bool waitForRouteCompletion = false,
+  bool Function()? isCurrentSelection,
+}) async {
   final s = AppLocalizations.of(context)!;
   final input = nt.ChangeNotetypeRequest.fromBuffer(info.input.writeToBuffer());
   var accepted = false;
-  return showDialog<nt.ChangeNotetypeRequest>(
-    context: context,
-    builder: (context) => StatefulBuilder(
+  var dispatched = false;
+  var staleSelection = false;
+  Widget body(BuildContext context, FieldConversionDialogScope<nt.ChangeNotetypeRequest>? scope) =>
+      StatefulBuilder(
       builder: (context, update) {
         final dropped = <String>[];
         final controls = <Widget>[];
@@ -4704,28 +5236,39 @@ Future<nt.ChangeNotetypeRequest?> showConversionMapping(
             controls.add(
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                child: DropdownButtonFormField<int>(
-                  key: ValueKey('$title-$i'),
-                  initialValue: selected[i],
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: name),
-                  items: [
-                    DropdownMenuItem(value: -1, child: Text(s.mappingNone)),
-                    for (final (j, label) in old.indexed)
-                      DropdownMenuItem(
-                        value: j,
-                        child: Text(label, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      update(() {
-                        selected[i] = v;
-                        accepted = false;
-                      });
-                    }
-                  },
-                ),
+                child: scope == null
+                  ? DropdownButtonFormField<int>(
+                      key: ValueKey('$title-$i'),
+                      initialValue: selected[i],
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: name),
+                      items: [
+                        DropdownMenuItem(value: -1, child: Text(s.mappingNone)),
+                        for (final (j, label) in old.indexed)
+                          DropdownMenuItem(value: j,
+                            child: Text(label, overflow: TextOverflow.ellipsis)),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) {
+                          update(() {
+                            selected[i] = v;
+                            accepted = false;
+                          });
+                        }
+                      },
+                    )
+                  : scope.choice<int>(
+                      key: ValueKey('$title-$i'),
+                      label: name,
+                      value: selected[i],
+                      options: [(-1, s.mappingNone), ...old.indexed],
+                      onChanged: (v) {
+                        update(() {
+                          selected[i] = v;
+                          accepted = false;
+                        });
+                      },
+                    ),
               ),
             );
           }
@@ -4757,6 +5300,8 @@ Future<nt.ChangeNotetypeRequest?> showConversionMapping(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ...controls,
+                if (staleSelection)
+                  const Text('The conversion changed. Cancel and reopen the editor.'),
                 if (!valid)
                   Text(
                     s.mappingInvalid,
@@ -4781,14 +5326,33 @@ Future<nt.ChangeNotetypeRequest?> showConversionMapping(
               child: Text(s.cancel),
             ),
             FilledButton(
-              onPressed: valid && (!risk || accepted)
-                  ? () => Navigator.pop(context, input)
+              onPressed: valid && (!risk || accepted) && !staleSelection
+                  ? () {
+                      if (dispatched) return;
+                      if (scope != null) {
+                        if (!scope.accept(input)) {
+                          update(() => staleSelection = true);
+                          return;
+                        }
+                      } else {
+                        Navigator.pop(context, input);
+                      }
+                      dispatched = true;
+                    }
                   : null,
               child: Text(s.noteEditorDone),
             ),
           ],
         );
       },
-    ),
+    );
+  if (waitForRouteCompletion) {
+    return showFieldConversionDialog<nt.ChangeNotetypeRequest>(
+      context, sourceCurrent: isCurrentSelection ?? (() => false),
+      builder: (context, scope) => body(context, scope),
+    );
+  }
+  return showDialog<nt.ChangeNotetypeRequest>(context: context,
+    builder: (context) => body(context, null),
   );
 }

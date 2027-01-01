@@ -160,9 +160,9 @@ String _translateRustPerlClasses(String pattern) {
               '(?<!$_rustWordClass)(?!$_rustWordClass))',
             );
           case 'A':
-            output.write(r'(?<![\s\S])');
+            output.write('^');
           case 'z':
-            output.write(r'(?![\s\S])');
+            output.write(r'$');
           default:
             output
               ..write(r'\')
@@ -566,17 +566,11 @@ String _translateInlineCaseFlags(String pattern) {
     }
     if (!inCharacterClass && character == '^') {
       output.write(
-        multiLine
-            ? (crlf
-                  ? r'(?:(?<![\s\S])|(?<=\n)|(?=\r\n))'
-                  : r'(?:(?<![\s\S])|(?<=\n))')
-            : r'(?<![\s\S])',
+        multiLine ? (crlf ? r'(?:^|(?<=\n)|(?=\r\n))' : r'(?:^|(?<=\n))') : '^',
       );
     } else if (!inCharacterClass && character == r'$') {
       output.write(
-        multiLine
-            ? (crlf ? r'(?:(?![\s\S])|(?=\r\n))' : r'(?:(?![\s\S])|(?=\n))')
-            : r'(?![\s\S])',
+        multiLine ? (crlf ? r'(?:$|(?=\r\n))' : r'(?:$|(?=\n))') : r'$',
       );
     } else if (!inCharacterClass && character == '.' && dotAll) {
       output.write(r'[\s\S]');

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'dart:typed_data';
 
+import 'package:anki_backend_models/anki_backend_models.dart'
+    show unicodeCaseFold;
 import 'package:fixnum/fixnum.dart';
 import 'package:anki_search_parser/anki_search_parser.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
@@ -1069,11 +1071,7 @@ String _writeUnqualified(
             if (range.start < 0 || range.end <= range.start || range.end > fieldContext.totalFieldsInNote) {
               throw RangeError('Searchable field ranges must be non-empty and within the note field count.');
             }
-            final pattern = List<String>.generate(fieldContext.totalFieldsInNote, (index) {
-              if (index == range.start) return "' || ?$argumentIndex || '";
-              if (range.start < index && index < range.end) return '';
-              return '%';
-            }).join('\u001f');
+            final pattern = _joinedFieldLikePattern(fieldContext.totalFieldsInNote, range, "' || ?$argumentIndex || '");
             fieldClause.add("$fieldsExpression like '$pattern' escape '\\'");
           }
           if (!fieldContext.sortFieldExcluded) {
@@ -1123,21 +1121,14 @@ String _writeSingleFieldSearch(
   final matchPattern = matchIsGlob
       ? RegExp('^${_toRegex(fieldName)}\$', caseSensitive: false, unicode: true)
       : null;
-  final exactName = matchIsGlob ? null : _toText(fieldName);
-  final exactNamePattern = exactName == null
-      ? null
-      : RegExp(
-          '^${RegExp.escape(exactName)}\$',
-          caseSensitive: false,
-          unicode: true,
-        );
+  final exactName = matchIsGlob ? null : unicodeCaseFold(_toText(fieldName));
   final matchNonEmpty = const {'*', '_*', '*_'}.contains(text);
   for (final notetype in context.notetypes) {
     final indices = <int>[];
     for (final field in notetype.fields) {
       final fieldMatches = matchPattern != null
           ? matchPattern.hasMatch(field.name)
-          : exactNamePattern!.hasMatch(field.name);
+          : unicodeCaseFold(field.name) == exactName;
       if (fieldMatches) indices.add(field.ordinal ?? 0);
     }
     if (indices.isEmpty) continue;
@@ -1174,13 +1165,11 @@ String _writeSingleFieldSearch(
   final fieldIndexText = "' || ?$argumentIndex || '";
   final clauses = matches.map((match) {
     final fieldClauses = match.ranges.map((range) {
-      final segments = List<String>.generate(match.notetype.fields.length, (
-        index,
-      ) {
-        if (index == range.start) return fieldIndexText;
-        if (range.start < index && index < range.end) return '';
-        return '%';
-      }).join('\u001f');
+      final segments = _joinedFieldLikePattern(
+        match.notetype.fields.length,
+        range,
+        fieldIndexText,
+      );
       return "$fieldsExpression like '$segments' escape '\\'";
     });
     return '(n.mid = ${match.notetype.notetypeId} and '
@@ -1188,6 +1177,20 @@ String _writeSingleFieldSearch(
   });
   return '(${clauses.join(' or ')})';
 }
+
+// Joined field ranges consume their interior separators through the bound LIKE
+// argument. Core omits each interior index rather than emitting an empty segment.
+String _joinedFieldLikePattern(
+  int fieldCount,
+  SearchableFieldRange range,
+  String marker,
+) => [
+  for (var index = 0; index < fieldCount; index++)
+    if (index == range.start)
+      marker
+    else if (index < range.start || index >= range.end)
+      '%',
+].join('\u001f');
 
 List<SearchableFieldRange> _collectFieldRanges(
   List<int> indices, {

@@ -2422,8 +2422,8 @@ void main() {
             // another note/deck must not disappear from the exact trace.
             final kind = event.kind == SqliteUpdateKind.update
                 ? ''
-                : event.kind.name + ':';
-            events.add(kind + table + ':' + event.rowId.toString());
+                : '${event.kind.name}:';
+            events.add('$kind$table:${event.rowId}');
           });
           f.onFlush = () {
             expect(f.runtime.storage, same(owner));
@@ -2511,7 +2511,7 @@ void main() {
             await collapse.toggle(collapse.ownerCurrent);
             final atCollapse = f.raw();
             expectCollapsedRows(initial, atCollapse);
-            expect(events, ['deck:' + deckId.toString(), 'flush']);
+            expect(events, ['deck:$deckId', 'flush']);
             expect(flushRows, [atCollapse]);
             expect(owner.canUndoCollectionOperation, isFalse);
             expect(owner.canRedoCollectionOperation, isFalse);
@@ -2539,7 +2539,7 @@ void main() {
             }
             expect(f.raw(), atCollapse);
             expect(f.history(), afterCollapseHistory);
-            expect(events, ['deck:' + deckId.toString(), 'flush']);
+            expect(events, ['deck:$deckId', 'flush']);
             expect(flushRows, [atCollapse]);
 
             final next = await f.loadReceipt();
@@ -2608,8 +2608,9 @@ void main() {
               await entered.future.timeout(const Duration(seconds: 8));
               pendingCollapse = collapse
                   .toggle(() {
-                    if (!collapseStarted.isCompleted)
+                    if (!collapseStarted.isCompleted) {
                       collapseStarted.complete();
+                    }
                     return collapse.ownerCurrent();
                   })
                   .then<void>(
@@ -2666,9 +2667,9 @@ void main() {
               }
             }
             expect(events, [
-              'deck:' + deckId.toString(),
+              'deck:$deckId',
               'flush',
-              'note:' + f.noteId.toString(),
+              'note:${f.noteId}',
               'flush',
             ]);
             expect(flushRows, hasLength(2));
@@ -2795,7 +2796,7 @@ void _expectJoinedRawDelta(
                 ? columns[col] == 'mod'
                 : allowed.contains(columns[col]));
         if (!allow) {
-          expect(newRow[col], oldRow[col], reason: table + '.' + columns[col]);
+          expect(newRow[col], oldRow[col], reason: '$table.${columns[col]}');
           continue;
         }
         final oldCell = oldRow[col] as (Object?, Object?);
@@ -2817,7 +2818,7 @@ void _expectJoinedRawDelta(
         }
       }
     }
-    expect(matched, 1, reason: table + ' exact modified row');
+    expect(matched, 1, reason: '$table exact modified row');
   }
 }
 

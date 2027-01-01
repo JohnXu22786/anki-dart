@@ -47,6 +47,65 @@ final class GlobalPreferencesScreen extends StatefulWidget {
       _GlobalPreferencesScreenState();
 }
 
+// Translation of these newly introduced result/status phrases is deferred.
+// Existing localized preview decisions, setting names, cancel/confirm and
+// complete-import strings continue to use AppLocalizations.
+final class _DisplayPreviewRoute extends DialogRoute<bool> {
+  _DisplayPreviewRoute({
+    required super.context,
+    required super.builder,
+    super.themes,
+    super.barrierColor,
+  });
+
+  bool everCovered = false;
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    // PageRoute can suppress a PopupRoute secondary animation; the actual
+    // navigator adjacency change still witnesses even a zero-duration ABA.
+    if (nextRoute != null) everCovered = true;
+    super.didChangeNext(nextRoute);
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    everCovered = true;
+    super.didPopNext(nextRoute);
+  }
+}
+
+abstract final class _DisplayImportText {
+  static const currentUnavailable = 'Current value unavailable';
+  static const legacyHiddenRange =
+      'Legacy-compatible value; current native range: 100–200. Not admitted.';
+  static const noFurtherWrites = 'No further writes attempted.';
+  static const reviewCurrent = 'Review current settings (read only)';
+  static const unconfirmed =
+      'Unconfirmed; review current settings. Do not replay.';
+
+  static String current(Object? value) =>
+      value == null ? currentUnavailable : 'Current: $value';
+
+  static String proposed(Object? value) => 'Proposed: $value';
+
+  static String label(DisplayImportState state) => switch (state) {
+    DisplayImportState.confirmed => 'Confirmed',
+    DisplayImportState.kept => 'Kept current setting',
+    DisplayImportState.observedUnchanged => 'Observed unchanged',
+    DisplayImportState.unconfirmed => 'Unconfirmed',
+    DisplayImportState.notAttempted => 'Not attempted',
+  };
+
+  static String slug(DisplayImportState state) => switch (state) {
+    DisplayImportState.confirmed => 'confirmed',
+    DisplayImportState.kept => 'kept',
+    DisplayImportState.observedUnchanged => 'observed-unchanged',
+    DisplayImportState.unconfirmed => 'unconfirmed',
+    DisplayImportState.notAttempted => 'not-attempted',
+  };
+}
+
 final class _GlobalPreferencesScreenState
     extends State<GlobalPreferencesScreen> {
   String? _query;
@@ -91,142 +150,464 @@ final class _GlobalPreferencesScreenState
 
   bool _importing = false;
   int _saving = 0;
+  int _importGeneration = 0;
+  int? _activeImport;
+  int _loadGeneration = 0;
+  VoidCallback? _hostCoverageCheck;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _hostCoverageCheck?.call();
+  }
+
+  @override
+  void didUpdateWidget(covariant GlobalPreferencesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.preferences, widget.preferences)) {
+      _importGeneration++;
+      _activeImport = null;
+      _hostCoverageCheck = null;
+      _importing = false;
+      final generation = _importGeneration;
+      final configured = widget.preferences;
+      _loading = _load(
+        importStore: _store,
+        importCurrent: () =>
+            mounted &&
+            generation == _importGeneration &&
+            identical(widget.preferences, configured),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _importGeneration++;
+    _activeImport = null;
+    _hostCoverageCheck = null;
+    _loadGeneration++;
+    super.dispose();
+  }
 
   Future<void> _importDisplay() async {
     if (_importing || _saving != 0) return;
+    final host = ModalRoute.of(context);
+    if (host == null || !host.isCurrent) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final operation = ++_importGeneration;
+    final configured = widget.preferences;
+    final store = _store;
+    _activeImport = operation;
     setState(() => _importing = true);
     final strings = AppLocalizations.of(context)!;
+    bool ownerCurrent() =>
+        mounted &&
+        _importGeneration == operation &&
+        _activeImport == operation &&
+        identical(widget.preferences, configured) &&
+        host.isActive;
+    final labels = {
+      ReviewerDisplayPreferences.cardZoomKey: strings.displayCard,
+      ReviewerDisplayPreferences.imageZoomKey: strings.displayImage,
+      ReviewerDisplayPreferences.answerButtonSizeKey: strings.displayButtons,
+      ReviewerDisplayPreferences.keepScreenOnKey: strings.displayAwake,
+      ReviewerDisplayPreferences.browserFontKey:
+          strings.preferencesBrowserFontSize,
+      ReviewerDisplayPreferences.filenamesKey:
+          strings.preferencesShowBrowserMediaFilenames,
+    };
+    var writePhase = false;
     try {
-      final result = await widget.displayPicker();
-      if (!mounted || result == null) return;
-      final values = result.values;
-      final labels = {
-        ReviewerDisplayPreferences.cardZoomKey: strings.displayCard,
-        ReviewerDisplayPreferences.imageZoomKey: strings.displayImage,
-        ReviewerDisplayPreferences.answerButtonSizeKey: strings.displayButtons,
-        ReviewerDisplayPreferences.keepScreenOnKey: strings.displayAwake,
-        ReviewerDisplayPreferences.browserFontKey: strings.preferencesBrowserFontSize,
-        ReviewerDisplayPreferences.filenamesKey: strings.preferencesShowBrowserMediaFilenames,
-      };
-      final incoming = ReviewerDisplayPreferences.withLegacyFallbacks(values);
-      final current = ReviewerDisplayPreferences.withLegacyFallbacks(
-        await _store.getAll(allowList: {
-          ...ReviewerDisplayPreferences.preferenceKeys,
-          ...ReviewerDisplayPreferences.legacyPreferenceKeys,
-        }),
-      );
-      if (!mounted) return;
-      final pending = labels.keys.where(
-        (key) => incoming.containsKey(key) && !current.containsKey(key),
-      ).toList();
-      final decisions = displayDecisions(result, current);
-      if (result.total == 0) throw const FormatException();
-      {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (dialog) => AlertDialog(
-            semanticLabel: strings.displayHeading,
-            insetPadding: const EdgeInsets.all(16),
-            content: SizedBox(
-              width: 420,
-              height: MediaQuery.sizeOf(dialog).height * .45,
-              child: ListView.builder(
-                itemCount: result.entries.length + 2,
-                itemBuilder: (_, index) {
-                  if (index == 0) {
-                    return Semantics(
-                      header: true,
-                      child: Text(
-                        '${strings.displayHeading} · ${pending.length}',
-                        style: Theme.of(dialog).textTheme.titleLarge,
-                      ),
-                    );
-                  }
-                  if (index == 1) {
-                    return Text([
-                      for (final key in pending) labels[key]!,
-                      if (result.unknown > 0)
-                        '${strings.displayUnknownKeys} · ${result.unknown}',
-                      if (result.total - result.unknown > pending.length)
-                        '${strings.displaySkippedKeys} · ${result.total - result.unknown - pending.length}',
-                    ].join('\n'));
-                  }
-                  final entry = result.entries[index - 2];
-                  final reason = switch (decisions[entry]!) {
-                    ImportDecision.unsupported => strings.displayUnknownKeys,
-                    ImportDecision.invalid => strings.displayImportInvalid,
-                    ImportDecision.duplicate => strings.displayImportDuplicate,
-                    ImportDecision.keep => strings.displayImportKeep,
-                    ImportDecision.apply => strings.importDeck,
-                  };
-                  return Text('#${entry.index} ${entry.key} · $reason');
-                },
-              ),
+      var pickerCovered = false;
+      final pickerAnimation = host.secondaryAnimation;
+      void pickerCoverage(AnimationStatus status) {
+        if (status != AnimationStatus.dismissed) pickerCovered = true;
+      }
+
+      void checkPickerCover() {
+        if (!host.isCurrent) pickerCovered = true;
+      }
+
+      _hostCoverageCheck = checkPickerCover;
+      pickerAnimation?.addStatusListener(pickerCoverage);
+      late final DisplayImport capturedInput;
+      late final Map<String, Object?> raw;
+      try {
+        final result = await widget.displayPicker();
+        if (!mounted ||
+            !ownerCurrent() ||
+            !host.isCurrent ||
+            pickerCovered ||
+            result == null) {
+          return;
+        }
+        capturedInput = result;
+        raw = await store.getAll(allowList: displayImportReadKeys);
+        if (!mounted || !ownerCurrent() || !host.isCurrent || pickerCovered) {
+          return;
+        }
+      } finally {
+        pickerAnimation?.removeStatusListener(pickerCoverage);
+        if (identical(_hostCoverageCheck, checkPickerCover)) {
+          _hostCoverageCheck = null;
+        }
+      }
+      if (!mounted || !ownerCurrent() || !host.isCurrent || pickerCovered) {
+        return;
+      }
+      final plan = reviewDisplayImport(capturedInput, raw);
+      if (capturedInput.total == 0) throw const FormatException();
+
+      // Own this exact DialogRoute. Its secondary animation records any
+      // cover/return ABA even when the same settings State is still mounted.
+      // Only one confirmation can consume the immutable allowed set.
+      var covered = false;
+      var consumed = false;
+      late final _DisplayPreviewRoute preview;
+      preview = _DisplayPreviewRoute(
+        context: context,
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+        barrierColor:
+            DialogTheme.of(context).barrierColor ??
+            Theme.of(context).dialogTheme.barrierColor ??
+            Colors.black54,
+        builder: (dialog) => AlertDialog(
+          semanticLabel: strings.displayHeading,
+          insetPadding: const EdgeInsets.all(16),
+          content: SizedBox(
+            width: 420,
+            height: MediaQuery.sizeOf(dialog).height * .45,
+            child: ListView.builder(
+              itemCount: plan.rows.length + 2,
+              itemBuilder: (_, index) {
+                if (index == 0) {
+                  return Semantics(
+                    header: true,
+                    child: Text(
+                      '${strings.displayHeading} · ${plan.allowed.length}',
+                      style: Theme.of(dialog).textTheme.titleLarge,
+                    ),
+                  );
+                }
+                if (index == 1) {
+                  return Text(
+                    [
+                      for (final key in plan.allowed.keys) labels[key]!,
+                      if (capturedInput.unknown > 0)
+                        '${strings.displayUnknownKeys} · ${capturedInput.unknown}',
+                      if (capturedInput.total - capturedInput.unknown >
+                          plan.allowed.length)
+                        '${strings.displaySkippedKeys} · ${capturedInput.total - capturedInput.unknown - plan.allowed.length}',
+                    ].join('\n'),
+                  );
+                }
+                final row = plan.rows[index - 2];
+                final entry = row.entry;
+                final reason = switch (row.decision) {
+                  ImportDecision.unsupported => strings.displayUnknownKeys,
+                  ImportDecision.invalid => strings.displayImportInvalid,
+                  ImportDecision.duplicate => strings.displayImportDuplicate,
+                  ImportDecision.keep => strings.displayImportKeep,
+                  ImportDecision.apply => strings.importDeck,
+                };
+                final details = [
+                  '#${entry.index} ${entry.key} · $reason',
+                  if (row.current != null)
+                    _DisplayImportText.current(row.current),
+                  if (row.current == null &&
+                      row.decision == ImportDecision.keep)
+                    _DisplayImportText.currentUnavailable,
+                  if (row.proposed != null)
+                    _DisplayImportText.proposed(row.proposed),
+                  if (row.outsideCurrentHiddenRange)
+                    _DisplayImportText.legacyHiddenRange,
+                ];
+                return Text(details.join('\n'));
+              },
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialog, false),
-                child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
-              ),
-              if (pending.isNotEmpty) FilledButton(
-                onPressed: () => Navigator.pop(dialog, true),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                if (preview.isCurrent) navigator.pop(false);
+              },
+              child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
+            ),
+            if (plan.allowed.isNotEmpty)
+              FilledButton(
+                onPressed: () {
+                  if (!ownerCurrent() ||
+                      covered ||
+                      preview.everCovered ||
+                      consumed ||
+                      !preview.isCurrent) {
+                    if (preview.isCurrent) navigator.pop(false);
+                    return;
+                  }
+                  consumed = true;
+                  navigator.pop(true);
+                },
                 child: Text(strings.importDeck),
               ),
-            ],
-          ),
-        );
-        if (!mounted || confirmed != true) return;
-      }
-      final count = pending.isEmpty
-          ? 0
-          : await importDisplayPreferences(_store, values);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            strings.importComplete('${strings.displayHeading} · $count'),
-          ),
+          ],
         ),
       );
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(strings.importFailed)));
+      final secondary = preview.secondaryAnimation;
+      if (secondary == null) return;
+      void observeCoverage(AnimationStatus status) {
+        if (status != AnimationStatus.dismissed) covered = true;
+      }
+
+      secondary.addStatusListener(observeCoverage);
+      bool? confirmed;
+      try {
+        confirmed = await navigator.push(preview);
+        await preview.completed;
+      } finally {
+        secondary.removeStatusListener(observeCoverage);
+      }
+      if (!mounted ||
+          !ownerCurrent() ||
+          !host.isCurrent ||
+          covered ||
+          preview.everCovered ||
+          !consumed ||
+          confirmed != true) {
+        return;
+      }
+
+      writePhase = true;
+      var writeCovered = false;
+      final writeAnimation = host.secondaryAnimation;
+      void checkWriteCover() {
+        if (!host.isCurrent) writeCovered = true;
+      }
+
+      void writeCoverage(AnimationStatus status) {
+        if (status != AnimationStatus.dismissed) writeCovered = true;
+      }
+
+      _hostCoverageCheck = checkWriteCover;
+      writeAnimation?.addStatusListener(writeCoverage);
+      late final DisplayImportResult applied;
+      try {
+        applied = await applyReviewedDisplayImport(
+          store,
+          plan,
+          isCurrent: () => ownerCurrent() && host.isCurrent && !writeCovered,
+        );
+      } finally {
+        writeAnimation?.removeStatusListener(writeCoverage);
+        if (identical(_hostCoverageCheck, checkWriteCover)) {
+          _hostCoverageCheck = null;
+        }
+      }
+      if (!mounted || !ownerCurrent() || !host.isCurrent || writeCovered) {
+        return;
+      }
+      if (applied.reviewRequired) {
+        await _showDisplayImportResult(store, applied, labels, ownerCurrent);
+      } else {
+        final count = applied.count(DisplayImportState.confirmed);
+        final kept = applied.count(DisplayImportState.kept);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              [
+                strings.importComplete('${strings.displayHeading} · $count'),
+                if (kept > 0) '${strings.displayImportKeep}: $kept',
+              ].join('\n'),
+            ),
+          ),
+        );
+      }
+    } on Object {
+      if (mounted && ownerCurrent() && host.isCurrent) {
+        // Generic parse/picker failure is pre-write. A failure after
+        // dispatch must never encourage a whole-file replay.
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              writePhase
+                  ? _DisplayImportText.unconfirmed
+                  : strings.importFailed,
+            ),
+          ),
+        );
       }
     } finally {
-      if (mounted) {
+      if (mounted && _activeImport == operation) {
         setState(() {
+          _activeImport = null;
           _importing = false;
-          _loading = _load();
+          if (_importGeneration == operation &&
+              identical(widget.preferences, configured) &&
+              host.isCurrent) {
+            _loading = _load(
+              importStore: store,
+              importCurrent: () =>
+                  mounted &&
+                  _importGeneration == operation &&
+                  identical(widget.preferences, configured),
+            );
+          }
         });
       }
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _showDisplayImportResult(
+    SharedPreferencesAsync store,
+    DisplayImportResult result,
+    Map<String, String> labels,
+    bool Function() ownerCurrent,
+  ) async {
+    if (!mounted || !ownerCurrent()) return;
+    var rows = result.outcomes;
+    var reading = false;
+    var reviewUnavailable = false;
+    final strings = AppLocalizations.of(context)!;
+    String statusLabel(DisplayImportState state) =>
+        state == DisplayImportState.kept
+        ? strings.displayImportKeep
+        : _DisplayImportText.label(state);
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (dialog, setDialog) => AlertDialog(
+          key: const ValueKey('display-import-result-summary'),
+          title: Text(strings.displayHeading),
+          content: SizedBox(
+            width: 420,
+            height: MediaQuery.sizeOf(dialog).height * .45,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final state in DisplayImportState.values)
+                    if (result.count(state) != 0)
+                      Text(
+                        '${statusLabel(state)}: ${result.count(state)}',
+                        key: ValueKey(
+                          'display-import-result-${_DisplayImportText.slug(state)}-count',
+                        ),
+                      ),
+                  if (result.stopped)
+                    const Text(_DisplayImportText.noFurtherWrites),
+                  if (reviewUnavailable)
+                    const Text(_DisplayImportText.currentUnavailable),
+                  for (final row in rows)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(labels[row.key]!),
+                          Text(
+                            statusLabel(row.state),
+                            key: ValueKey(
+                              'display-import-result:${row.key}:${_DisplayImportText.slug(row.state)}',
+                            ),
+                          ),
+                          Text(_DisplayImportText.proposed(row.proposed)),
+                          Text(
+                            row.currentRead
+                                ? _DisplayImportText.current(row.current)
+                                : _DisplayImportText.currentUnavailable,
+                            key: ValueKey(
+                              'display-import-result-current:${row.key}',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('display-import-result-review'),
+              onPressed: reading || !ownerCurrent()
+                  ? null
+                  : () async {
+                      final route = ModalRoute.of(dialog);
+                      bool current() =>
+                          ownerCurrent() &&
+                          dialog.mounted &&
+                          route?.isCurrent == true;
+                      if (!current()) return;
+                      setDialog(() => reading = true);
+                      final values = await readReviewedDisplayValues(
+                        store,
+                        result,
+                        isCurrent: current,
+                      );
+                      if (!dialog.mounted || !current()) return;
+                      setDialog(() {
+                        reading = false;
+                        reviewUnavailable = values == null;
+                        if (values != null) {
+                          rows = values;
+                        } else {
+                          rows = [
+                            for (final row in rows)
+                              (
+                                key: row.key,
+                                proposed: row.proposed,
+                                state: row.state,
+                                current: null,
+                                currentRead: false,
+                              ),
+                          ];
+                        }
+                      });
+                    },
+              child: const Text(_DisplayImportText.reviewCurrent),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(MaterialLocalizations.of(dialog).closeButtonLabel),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _load({
+    SharedPreferencesAsync? importStore,
+    bool Function()? importCurrent,
+  }) async {
+    final load = ++_loadGeneration;
+    bool current() =>
+        mounted && load == _loadGeneration && (importCurrent?.call() ?? true);
+    if (!current()) return;
     try {
-      final values = ReviewerDisplayPreferences.withLegacyFallbacks(await _store.getAll(
-        allowList: {
-          _themeKey,
-          _languageKey,
-          _browserFontSizeKey,
-          _showBrowserMediaFilenamesKey,
-          ...ReviewerInputPreferences.preferenceKeys,
-          ...ReviewerDisplayPreferences.preferenceKeys,
-          ...ReviewerDisplayPreferences.legacyPreferenceKeys,
-        },
-      ));
+      final values = ReviewerDisplayPreferences.withLegacyFallbacks(
+        await (importStore ?? _store).getAll(
+          allowList: {
+            _themeKey,
+            _languageKey,
+            _browserFontSizeKey,
+            _showBrowserMediaFilenamesKey,
+            ...ReviewerInputPreferences.preferenceKeys,
+            ...ReviewerDisplayPreferences.preferenceKeys,
+            ...ReviewerDisplayPreferences.legacyPreferenceKeys,
+          },
+        ),
+      );
+      if (!current()) return;
       final settings = ReviewerInputPreferences.fromValues(values);
       final collection = widget.studyPreferences;
       final audio = collection == null
           ? settings.showAudioPlayButtons
           : await collection.tryReadAudioButtons();
-      if (!mounted) return;
+      if (!current()) return;
       setState(() {
         _loadError = null;
-        final display = ReviewerDisplayPreferences.fromValues(
-          values,
-        );
+        final display = ReviewerDisplayPreferences.fromValues(values);
         _awake = display.keepScreenOn;
         _sizes[ReviewerDisplayPreferences.cardZoomKey] = display.cardZoom
             .toDouble();
@@ -260,7 +641,13 @@ final class _GlobalPreferencesScreenState
             : false;
       });
     } on Object catch (error) {
-      if (mounted) setState(() => _loadError = error.toString());
+      if (current()) {
+        setState(
+          () => _loadError = importStore == null
+              ? error.toString()
+              : _DisplayImportText.currentUnavailable,
+        );
+      }
     }
   }
 

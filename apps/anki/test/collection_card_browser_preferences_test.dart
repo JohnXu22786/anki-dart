@@ -630,8 +630,9 @@ void main() {
               const BrowserSortCollectionOrdering(key: 'deck', reverse: true),
             );
           }
-          if (earlier == 'deck')
+          if (earlier == 'deck') {
             expect(await controller.loadSelectedBrowserDeck(), outside);
+          }
         } finally {
           if (!gated.release.isCompleted) gated.release.complete();
           await prior.timeout(const Duration(seconds: 5));

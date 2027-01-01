@@ -856,8 +856,9 @@ void main() {
             nowHidden: actual.fields[1].config.excludeFromSearch,
           );
         });
-        if (seed == null)
+        if (seed == null) {
           throw tester.takeException() ?? StateError('seed did not finish');
+        }
         expect(seed.cardCounts, {'A': 1, 'B': 1, 'C': 1, 'D': 1});
         expect(seed.hiddenName, 'Back');
         expect(seed.initiallyHidden, isFalse);

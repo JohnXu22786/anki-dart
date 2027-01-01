@@ -85,7 +85,7 @@ VERIFIED 5 · IMPLEMENTED 318 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A03-13](areas/A03.md) | 生成当前预设的 FSRS 训练筛选提示，排除暂停卡 | IMPLEMENTED |
 | [A03-14](areas/A03.md) | 对预设 FSRS 参数执行优化后保存配置并处理不可用/无效目标 | IMPLEMENTED |
 | [A03-15](areas/A03.md) | 筛选牌组构建选项：搜索条件、顺序、限制、延迟、重建/清空 | IMPLEMENTED |
-| [A03-16](areas/A03.md) | 筛选牌组查询验证、空查询及错误时禁止/恢复构建 | IMPLEMENTED |
+| [A03-16](areas/A03.md) | 筛选牌组查询验证、空查询及错误时禁止/恢复构建（独立 SQLite storage 数据安全6项实证、adapter 668/668；Core/Android 源码边界对照，原 UI/设备 runtime 尚待） | IMPLEMENTED |
 | [A03-17](areas/A03.md) | 保存自定义调度脚本原文 | IMPLEMENTED |
 | [A03-18](areas/A03.md) | 未保存修改退出确认 | IMPLEMENTED |
 | [A04-01](areas/A04.md) | 进入复习器、展示当前卡与队列计数 | IMPLEMENTED |

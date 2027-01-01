@@ -92,6 +92,7 @@ final class CollectionCardBrowserController
         CardBrowserCapturedCardInfoController,
         CardBrowserCardInfoAvailability,
         CardBrowserNoteEditorController,
+        NoteEditorOrdinarySavePort,
         ExistingNoteTypeChangePort,
         NoteTypeManagementPort,
         CoreNoteTypeCopyPort,
@@ -3298,6 +3299,68 @@ final class CollectionCardBrowserController
     );
   }
 
+
+  @override
+  bool get requiresOrdinaryNoteSaveReceipt => !collections.coreOwnsCollection;
+
+  @override
+  Future<NoteEditorContent> loadOrdinaryNote(Int64 noteId) async {
+    if (collections.coreOwnsCollection) return loadNote(noteId);
+    final storage = _storage;
+    final profile = collections.openProfileId;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.sqliteViewEpoch;
+    final duplicateCapture = _captureSqliteDuplicateCheck();
+    if (profile == null) throw StateError('The note collection changed.');
+    bool currentOwner() =>
+        !collections.coreOwnsCollection &&
+        collections.openProfileId == profile &&
+        identical(collections.storage, storage) &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.sqliteViewEpoch, epoch) &&
+        collections.sqliteViewReady &&
+        !collections.sqliteViewTransitionPending;
+    void verifyOwner() {
+      if (!currentOwner()) throw StateError('The note collection changed.');
+    }
+
+    verifyOwner();
+    return collections.withCapturedSqliteCollection(profile, storage, (owner) async {
+      verifyOwner();
+      final read = await owner.readOrdinaryNoteEditor(
+        noteId, verifyOwner: verifyOwner,
+      );
+      verifyOwner();
+      final note = read.note;
+      final notetype = read.notetype;
+      final source = read.source;
+      final receipt = source == null ? null : _SqliteOrdinaryNoteReceipt(
+        issuer: this,
+        source: source,
+        owner: storage,
+        profile: profile,
+        currentOwner: currentOwner,
+      );
+      return NoteEditorContent(
+        ordinarySave: receipt,
+        owner: storage,
+        notetypeId: note.notetypeId,
+        noteTypes: _sortedNewNoteTypes(read.notetypes),
+        isCloze: notetype.isCloze,
+        isImageOcclusion: notetype.isImageOcclusion,
+        imageFieldIndex: _imageIndex(notetype),
+        labels: notetype.fields.map((field) => field.name).toList(growable: false),
+        fieldInputLocales: [
+          for (final field in notetype.fields) noteFieldInputLocale(field.config.other),
+        ],
+        duplicateProvenance: duplicateCapture?.call(notetype)?.provenance,
+        values: note.fields,
+        tags: note.tags,
+        availableTags: read.availableTags,
+      );
+    });
+  }
+
   @override
   Future<notetypes_proto.ChangeNotetypeInfo> prepareConversion(
     Int64 noteId,
@@ -3376,6 +3439,13 @@ final class CollectionCardBrowserController
   }) async {
     if (!collections.coreOwnsCollection) {
       final storage = _storage;
+      final originalReceipt = original?.ordinarySave;
+      if (originalReceipt != null &&
+          (originalReceipt is! _SqliteOrdinaryNoteReceipt ||
+              !identical(originalReceipt.issuer, this) ||
+              !originalReceipt.currentOwner())) {
+        throw StateError('The original note collection changed.');
+      }
       final note = _conversionSnapshots.remove((noteId, newNotetypeId));
       if (note == null ||
           (original != null &&
@@ -3395,6 +3465,12 @@ final class CollectionCardBrowserController
         fieldMap: mapping.newFields,
         templateMap: mapping.newTemplates,
       );
+      if (originalReceipt is _SqliteOrdinaryNoteReceipt) {
+        if (!originalReceipt.currentOwner()) {
+          throw StateError('The original note collection changed.');
+        }
+        return loadOrdinaryNote(noteId);
+      }
       return loadNote(noteId);
     }
     final note = await _core.getNote(noteId);
@@ -8689,6 +8765,99 @@ final class _CoreTemplateSortFieldPort implements CardTemplateCoreSortFieldPort 
 final _sqliteTemplateSaveGenerations = Expando<Map<Int64, Object>>();
 Map<Int64, Object> _sqliteTemplateGenerationsFor(CollectionSqliteStorage owner) =>
     _sqliteTemplateSaveGenerations[owner] ??= {};
+
+
+final class _SqliteOrdinaryNoteReceipt implements NoteEditorOrdinarySaveReceipt {
+  _SqliteOrdinaryNoteReceipt({
+    required this.issuer,
+    required this.source,
+    required this.owner,
+    required this.profile,
+    required this.currentOwner,
+  });
+
+  final CollectionCardBrowserController issuer;
+  final SqliteOrdinaryNoteSource source;
+  final CollectionSqliteStorage owner;
+  final ProfileId profile;
+  final bool Function() currentOwner;
+  bool _expired = false;
+
+  @override
+  Future<void> save(
+    List<String> fields, List<String> tags, void Function() verifyRoute,
+  ) async {
+    final desiredFields = List<String>.unmodifiable(fields);
+    final desiredTags = List<String>.unmodifiable(tags);
+    void verify() {
+      verifyRoute();
+      if (_expired || !currentOwner()) {
+        throw StateError('The ordinary note editor changed; reopen before saving.');
+      }
+      if (!owner.ordinaryNoteSourceUsable) {
+        _expired = true;
+        throw NoteEditorOrdinarySaveUnconfirmed(
+          StateError('The original note storage must be reopened.'),
+          requiresCollectionReopen: true,
+        );
+      }
+    }
+
+    verify();
+    SqliteOrdinaryNoteSaveAdmission? admission;
+    try {
+      final changed = await issuer.collections.withCapturedSqliteCollection(
+        profile, owner, (actual) async {
+          verify();
+          final edited = source.note;
+          if (desiredFields.length != edited.fields.length) {
+            throw StateError('The note field structure changed.');
+          }
+          edited.fieldsMut().setAll(0, desiredFields);
+          edited.tags
+            ..clear()
+            ..addAll(desiredTags);
+          final request = SqliteOrdinaryNoteSaveAdmission(
+            source: source, verifyOwner: verify,
+          );
+          admission = request;
+          final saved = await actual.updateExistingNote(
+            edited, ordinaryAdmission: request,
+          );
+          verify();
+          final readback = await actual.captureOrdinaryNoteSource(
+            edited.id, verifyOwner: verify, includeWriteSideRows: saved.changed,
+            writeSideTags: saved.undoRecord?.addedTags ?? const [],
+          );
+          verify();
+          final note = readback.note;
+          if (!request.matchesReadback(readback) ||
+              note.id != saved.note.id ||
+              note.guid != saved.note.guid ||
+              note.notetypeId != saved.note.notetypeId ||
+              !listEquals(note.fields, saved.note.fields) ||
+              !listEquals(note.tags, saved.note.tags)) {
+            throw StateError('The ordinary note save did not match its readback.');
+          }
+          return saved.changed;
+        },
+      );
+      verify();
+      if (changed) _expired = true;
+    } on Object catch (error, stack) {
+      if (error is SqliteOrdinaryNoteUnconfirmed ||
+          admission?.persistenceUnconfirmed == true ||
+          admission?.committed == true) {
+        _expired = true;
+        Error.throwWithStackTrace(
+          NoteEditorOrdinarySaveUnconfirmed(error,
+            requiresCollectionReopen: !owner.ordinaryNoteSourceUsable), stack,
+        );
+      }
+      rethrow;
+    }
+  }
+}
 
 final class _SqliteTemplateSaveReceipt implements CardTemplateSqliteSavePort {
   _SqliteTemplateSaveReceipt({

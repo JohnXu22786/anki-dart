@@ -286,7 +286,7 @@ VERIFIED 2 · IMPLEMENTED 321 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A13-20](areas/A13.md) | 模板新增、删除并行时调整临时序号偏移 | IMPLEMENTED |
 | [A13-21](areas/A13.md) | 新增字段 | MISSING |
 | [A13-22](areas/A13.md) | 删除字段 | MISSING |
-| [A13-23](areas/A13.md) | 改字段名（[#713](https://github.com/JohnXu22786/anki-dart/pull/713) 普通 SQLite 模板保存防误写前置能力；实际字段重命名未接入） | MISSING |
+| [A13-23](areas/A13.md) | 改字段名（[#713](https://github.com/JohnXu22786/anki-dart/pull/713) 普通 SQLite 模板保存防误写前置能力；[#716](https://github.com/JohnXu22786/anki-dart/pull/716) 普通 SQLite 已有笔记保存防误写前置能力；实际字段重命名未接入） | MISSING |
 | [A13-24](areas/A13.md) | 重排字段 | MISSING |
 | [A13-25](areas/A13.md) | 修改排序字段（[#703](https://github.com/JohnXu22786/anki-dart/pull/703) 普通 Core 模板保存回执保护，[#706](https://github.com/JohnXu22786/anki-dart/pull/706) 固定 Core 排序前置测试，[#711](https://github.com/JohnXu22786/anki-dart/pull/711) 生产 Core 英文 canonical Basic/Cloze TEXT 与精确 INTEGER 安全子集；目标 REAL 双向零写拒绝，全域无损 Undo/Redo 未完成） | PARTIAL |
 | [A13-26](areas/A13.md) | 字段语言提示 | PARTIAL |

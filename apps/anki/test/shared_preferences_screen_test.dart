@@ -37,6 +37,23 @@ class _InterleavedStore extends SharedPreferencesAsync {
   }
 }
 
+class _A22DuringWriteStore extends SharedPreferencesAsync {
+  final writes = <(String, int)>[];
+
+  @override
+  Future<void> setInt(String key, int value) async {
+    await super.setInt(key, value);
+    if (key.startsWith(ReviewerDisplayPreferences.importedPrefix)) {
+      writes.add((key, value));
+    }
+    if (key == 'imported_reviewer_card_zoom') {
+      // A separate real SharedPreferencesAsync facade writes a manual
+      // setting after the preceding fallback has actually been persisted.
+      await SharedPreferencesAsync().setInt('reviewer_image_zoom', 155);
+    }
+  }
+}
+
 void main() {
   test('display preferences bound invalid scales and preserve defaults', () {
     final display = ReviewerDisplayPreferences.fromValues({
@@ -795,6 +812,499 @@ void main() {
       expect(changedLocale, const Locale('af'));
     },
   );
+  testWidgets(
+    'A22-08 confirmed preview cannot enlarge its originally admitted keys',
+    (tester) async {
+      final live = SharedPreferencesAsync();
+      await live.setInt('reviewer_card_zoom', 175);
+      await live.setString('unknownDisplay', 'preserved-unknown');
+      await live.setString('unrelated', 'preserved-unrelated');
+      const xml =
+          '<map><int name="cardZoom" value="299"/>'
+          '<int name="imageZoom" value="251"/>'
+          '<int name="answerButtonSize" value="199"/>'
+          '<int name="imageZoom" value="301"/>'
+          '<string name="unknownDisplay" value="PRIVATE_FIXTURE_VALUE"/></map>';
+      await _a22OpenPreview(tester, SharedPreferencesAsync(), xml);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(GlobalPreferencesScreen)),
+      )!;
+      await _a22PreviewEntry(
+        tester,
+        '#1 cardZoom · ${strings.displayImportKeep}',
+      );
+      await _a22PreviewEntry(tester, '#2 imageZoom · ${strings.importDeck}');
+      await _a22PreviewEntry(
+        tester,
+        '#3 answerButtonSize · ${strings.importDeck}',
+      );
+      await _a22PreviewEntry(
+        tester,
+        '#4 imageZoom · ${strings.displayImportInvalid}',
+      );
+      await _a22PreviewEntry(
+        tester,
+        '#5 unknownDisplay · ${strings.displayUnknownKeys}',
+      );
+      expect(find.textContaining('PRIVATE_FIXTURE_VALUE'), findsNothing);
+
+      // The first key was explicitly Keep when the user saw the preview.
+      // The third was Apply but the user has since saved a manual value.
+      final other = SharedPreferencesAsync();
+      await other.remove('reviewer_card_zoom');
+      await other.setInt('reviewer_answer_button_size', 133);
+      final afterExternal = await other.getAll();
+      expect(afterExternal, {
+        'reviewer_answer_button_size': 133,
+        'unknownDisplay': 'preserved-unknown',
+        'unrelated': 'preserved-unrelated',
+      });
+      await _a22ConfirmPreview(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      final actual = await SharedPreferencesAsync().getAll();
+      expect(actual, {...afterExternal, 'imported_reviewer_image_zoom': 251});
+      final display = ReviewerDisplayPreferences.fromValues(
+        ReviewerDisplayPreferences.withLegacyFallbacks(actual),
+      );
+      expect(display.cardZoom, 100);
+      expect(display.imageZoom, 251);
+      expect(display.answerButtonSize, 133);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'A22-08 cancel and per-write cross-instance edits preserve exact preferences',
+    (tester) async {
+      final other = SharedPreferencesAsync();
+      await other.setString('unrelated', 'same');
+      final writer = _A22DuringWriteStore();
+      const xml =
+          '<map><int name="cardZoom" value="99"/>'
+          '<int name="imageZoom" value="151"/>'
+          '<int name="answerButtonSize" value="199"/>'
+          '<int name="answerBtnSize" value="125"/>'
+          '<boolean name="keepScreenOn" value="true"/>'
+          '<boolean name="card_browser_show_media_filenames" value="false"/>'
+          '<int name="relativeCardBrowserFontSize" value="101"/>'
+          '<string name="unknownDisplay" value="PRIVATE_FIXTURE_VALUE"/></map>';
+      final initial = await other.getAll();
+      await _a22OpenPreview(tester, writer, xml);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(GlobalPreferencesScreen)),
+      )!;
+      await _a22PreviewEntry(
+        tester,
+        '#3 answerButtonSize · ${strings.importDeck}',
+      );
+      await _a22PreviewEntry(
+        tester,
+        '#4 answerBtnSize · ${strings.displayImportDuplicate}',
+      );
+      final cancel = find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          )
+          .hitTestable();
+      expect(cancel, findsOneWidget);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(await SharedPreferencesAsync().getAll(), initial);
+      expect(writer.writes, isEmpty);
+      expect(find.byType(AlertDialog), findsNothing);
+
+      await _a22OpenPreview(tester, writer, xml);
+      await other.setInt('reviewer_answer_button_size', 133);
+      await _a22ConfirmPreview(tester);
+      expect(writer.writes, [
+        ('imported_relativeCardBrowserFontSize', 101),
+        ('imported_reviewer_card_zoom', 99),
+      ]);
+      final readback = await SharedPreferencesAsync().getAll();
+      expect(readback, {
+        ...initial,
+        'reviewer_answer_button_size': 133,
+        'reviewer_image_zoom': 155,
+        'imported_relativeCardBrowserFontSize': 101,
+        'imported_card_browser_show_media_filenames': false,
+        'imported_reviewer_card_zoom': 99,
+        'imported_reviewer_keep_screen_on': true,
+      });
+      final display = ReviewerDisplayPreferences.fromValues(
+        ReviewerDisplayPreferences.withLegacyFallbacks(readback),
+      );
+      expect(
+        [
+          display.cardZoom,
+          display.imageZoom,
+          display.answerButtonSize,
+          display.keepScreenOn,
+        ],
+        [99, 155, 133, true],
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'A22-08 preview exposes supported current and proposed typed values only',
+    (tester) async {
+      final store = SharedPreferencesAsync();
+      await store.setInt('reviewer_card_zoom', 175);
+      const xml =
+          '<map><int name="cardZoom" value="299"/>'
+          '<int name="imageZoom" value="251"/>'
+          '<string name="unknownDisplay" value="PRIVATE_FIXTURE_VALUE"/></map>';
+      final initial = await store.getAll();
+      await _a22OpenPreview(tester, SharedPreferencesAsync(), xml);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(GlobalPreferencesScreen)),
+      )!;
+      await _a22PreviewEntry(
+        tester,
+        '#1 cardZoom · ${strings.displayImportKeep}',
+      );
+      final dialog = find.byType(AlertDialog);
+      // Assert actual visible values within the preview, not private raw
+      // XML or a disconnected calculation of the proposed settings.
+      expect(
+        find.descendant(of: dialog, matching: find.textContaining('175')),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.textContaining('299')),
+        findsWidgets,
+      );
+      await _a22PreviewEntry(tester, '#2 imageZoom · ${strings.importDeck}');
+      expect(
+        find.descendant(of: dialog, matching: find.textContaining('251')),
+        findsWidgets,
+      );
+      await _a22PreviewEntry(
+        tester,
+        '#3 unknownDisplay · ${strings.displayUnknownKeys}',
+      );
+      expect(find.textContaining('PRIVATE_FIXTURE_VALUE'), findsNothing);
+      await _a22ConfirmPreview(tester);
+      expect(await SharedPreferencesAsync().getAll(), {
+        ...initial,
+        'imported_reviewer_image_zoom': 251,
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'A22-08 old preview confirmation cannot revive after actual route cover ABA',
+    (tester) async {
+      final store = SharedPreferencesAsync();
+      await store.setString('unrelated', 'unchanged');
+      final initial = await store.getAll();
+      await _a22OpenPreview(
+        tester,
+        SharedPreferencesAsync(),
+        '<map><int name="cardZoom" value="199"/></map>',
+      );
+      final confirm = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(FilledButton),
+      );
+      expect(confirm.hitTestable(), findsOneWidget);
+      final settings = find.byType(GlobalPreferencesScreen);
+      final originalState = tester.state(settings);
+      final context = tester.element(confirm);
+      expect(ModalRoute.of(context)?.isCurrent, isTrue);
+      final obsolete = tester.widget<FilledButton>(confirm).onPressed!;
+      final navigator = Navigator.of(context);
+      const coverKey = Key('a22-08-real-route-cover');
+      final returned = navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              const Scaffold(body: Text('Cover import preview', key: coverKey)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final cover = find.byKey(coverKey);
+      expect(cover, findsOneWidget);
+      expect(ModalRoute.of(tester.element(cover))?.isCurrent, isTrue);
+      navigator.pop();
+      await tester.pumpAndSettle();
+      await returned;
+      expect(cover, findsNothing);
+      // The pre-cover callback is explicitly old. Invoking it once is not
+      // a second user confirmation or a retry of an attempted write.
+      obsolete();
+      await tester.pumpAndSettle();
+      expect(await SharedPreferencesAsync().getAll(), initial);
+      expect(tester.takeException(), isNull);
+      // A genuinely fresh user preview on the SAME mounted settings screen
+      // must still be usable; the stale callback cannot poison subsequent work.
+      if (find.byType(AlertDialog).evaluate().isNotEmpty) {
+        final cancel = find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(TextButton),
+            )
+            .hitTestable();
+        expect(cancel, findsOneWidget);
+        await tester.tap(cancel);
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.state(settings), same(originalState));
+      await _a22PickCurrentPreview(tester);
+      expect(tester.state(settings), same(originalState));
+      await _a22ConfirmPreview(tester);
+      expect(await SharedPreferencesAsync().getAll(), {
+        ...initial,
+        'imported_reviewer_card_zoom': 199,
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'A22-08 normal preview refuses legacy hidden value outside current native domain',
+    (tester) async {
+      final store = SharedPreferencesAsync();
+      await store.setString('unrelated', 'unchanged');
+      final initial = await store.getAll();
+      // XML itself carries no provenance/version. The normal import preview
+      // uses the current hidden control domain, not a guess that the source
+      // was an older Android version.
+      const xml =
+          '<map><int name="answerBtnSize" value="99"/>'
+          '<int name="imageZoom" value="251"/></map>';
+      await _a22OpenPreview(tester, SharedPreferencesAsync(), xml);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(GlobalPreferencesScreen)),
+      )!;
+      await _a22PreviewEntry(
+        tester,
+        '#1 answerBtnSize · ${strings.displayImportInvalid}',
+      );
+      final dialog = find.byType(AlertDialog);
+      // The normal preview must explain the typed legacy-compatible value
+      // and its current native domain, without silently authorizing it.
+      for (final text in ['99', '100', '200']) {
+        expect(
+          find.descendant(of: dialog, matching: find.textContaining(text)),
+          findsWidgets,
+        );
+      }
+      await _a22PreviewEntry(tester, '#2 imageZoom · ${strings.importDeck}');
+      await _a22ConfirmPreview(tester);
+      expect(await SharedPreferencesAsync().getAll(), {
+        ...initial,
+        'imported_reviewer_image_zoom': 251,
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test('A22-08 generic XML legacy compatibility and typed readback', () async {
+    final previous = SharedPreferencesAsyncPlatform.instance;
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+    for (final (key, target, min, max) in [
+      ('cardZoom', 'reviewer_card_zoom', 10, 300),
+      ('imageZoom', 'reviewer_image_zoom', 50, 300),
+      ('answerButtonSize', 'reviewer_answer_button_size', 10, 200),
+      ('answerBtnSize', 'reviewer_answer_button_size', 10, 200),
+      ('relativeCardBrowserFontSize', 'relativeCardBrowserFontSize', 10, 200),
+    ]) {
+      for (final value in [min, min + 1, max - 1, max]) {
+        SharedPreferencesAsyncPlatform.instance =
+            InMemorySharedPreferencesAsync.empty();
+        final store = SharedPreferencesAsync();
+        await store.setString('unrelated', 'unchanged');
+        final result = inspectDisplayPreferences(
+          '<map><int name="$key" value="$value"/></map>',
+        );
+        expect(result.values, {key: value});
+        expect(result.entries.single.valid, isTrue);
+        expect(
+          displayDecisions(result, {})[result.entries.single],
+          ImportDecision.apply,
+        );
+        expect(await importDisplayPreferences(store, result.values), 1);
+        final reopened = SharedPreferencesAsync();
+        final raw = await reopened.getAll();
+        expect(raw, {'unrelated': 'unchanged', 'imported_$target': value});
+        expect(
+          ReviewerDisplayPreferences.withLegacyFallbacks(raw)[target],
+          value,
+        );
+      }
+      for (final invalid in [min - 1, max + 1]) {
+        final result = inspectDisplayPreferences(
+          '<map><int name="$key" value="$invalid"/></map>',
+        );
+        expect(result.values, isEmpty, reason: '$key compatible XML range');
+        expect(result.entries.single.valid, isFalse);
+        expect(
+          displayDecisions(result, {})[result.entries.single],
+          ImportDecision.invalid,
+        );
+      }
+    }
+    for (final (key, target) in [
+      ('keepScreenOn', 'reviewer_keep_screen_on'),
+      (
+        'card_browser_show_media_filenames',
+        'card_browser_show_media_filenames',
+      ),
+    ]) {
+      for (final value in [true, false]) {
+        SharedPreferencesAsyncPlatform.instance =
+            InMemorySharedPreferencesAsync.empty();
+        final store = SharedPreferencesAsync();
+        final result = inspectDisplayPreferences(
+          '<map><boolean name="$key" value="$value"/></map>',
+        );
+        expect(result.values, {key: value});
+        expect(await importDisplayPreferences(store, result.values), 1);
+        expect(await SharedPreferencesAsync().getAll(), {
+          'imported_$target': value,
+        });
+      }
+      final invalid = inspectDisplayPreferences(
+        '<map><boolean name="$key" value="invalid"/></map>',
+      );
+      expect(invalid.values, isEmpty);
+      expect(invalid.entries.single.valid, isFalse);
+    }
+
+    // Existing persisted hidden-key values and the generic legacy importer
+    // retain historic 10–99 compatibility. The normal user-facing preview
+    // must separately identify the current native domain (100–200).
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final store = SharedPreferencesAsync();
+    await store.setInt('answerBtnSize', 99);
+    final raw = await SharedPreferencesAsync().getAll();
+    expect(
+      ReviewerDisplayPreferences.fromValues(
+        ReviewerDisplayPreferences.withLegacyFallbacks(raw),
+      ).answerButtonSize,
+      99,
+    );
+    expect(raw, {'answerBtnSize': 99});
+
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final legacy = inspectDisplayPreferences(
+      '<map><int name="answerBtnSize" value="99"/></map>',
+    );
+    expect(legacy.values, {'answerBtnSize': 99});
+    expect(
+      await importDisplayPreferences(SharedPreferencesAsync(), legacy.values),
+      1,
+    );
+    final legacyRaw = await SharedPreferencesAsync().getAll();
+    expect(legacyRaw, {'imported_reviewer_answer_button_size': 99});
+    expect(
+      ReviewerDisplayPreferences.fromValues(
+        ReviewerDisplayPreferences.withLegacyFallbacks(legacyRaw),
+      ).answerButtonSize,
+      99,
+    );
+
+    final duplicate = inspectDisplayPreferences(
+      '<map><int name="answerButtonSize" value="199"/>'
+      '<int name="answerBtnSize" value="125"/>'
+      '<int name="answerButtonSize" value="201"/>'
+      '<string name="unknownDisplay" value="PRIVATE_FIXTURE_VALUE"/></map>',
+    );
+    final decisions = displayDecisions(duplicate, {});
+    expect(duplicate.entries.map((entry) => decisions[entry]), [
+      ImportDecision.apply,
+      ImportDecision.duplicate,
+      ImportDecision.invalid,
+      ImportDecision.unsupported,
+    ]);
+    expect(
+      ReviewerDisplayPreferences.fromValues(
+        ReviewerDisplayPreferences.withLegacyFallbacks(duplicate.values),
+      ).answerButtonSize,
+      199,
+    );
+  });
+
+}
+
+Future<void> _a22OpenPreview(
+  WidgetTester tester,
+  SharedPreferencesAsync store,
+  String xml,
+) async {
+  tester.view.physicalSize = const Size(800, 1200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pumpAndSettle();
+  await tester.pumpWidget(
+    _app(
+      GlobalPreferencesScreen(
+        preferences: store,
+        displayPicker: () async => inspectDisplayPreferences(xml),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  final heading = find.text('Reading and display');
+  await tester.scrollUntilVisible(
+    heading,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  expect(heading.hitTestable(), findsOneWidget);
+  await tester.tap(heading);
+  await tester.pumpAndSettle();
+  await _a22PickCurrentPreview(tester);
+}
+
+Future<void> _a22PickCurrentPreview(WidgetTester tester) async {
+  expect(find.byType(AlertDialog), findsNothing);
+  final picker = find.textContaining('(XML)');
+  await tester.ensureVisible(picker);
+  await tester.pumpAndSettle();
+  expect(picker.hitTestable(), findsOneWidget);
+  await tester.tap(picker);
+  await tester.pumpAndSettle();
+  expect(find.byType(AlertDialog), findsOneWidget);
+}
+
+Future<void> _a22PreviewEntry(WidgetTester tester, String prefix) async {
+  final list = find.descendant(
+    of: find.byType(AlertDialog),
+    matching: find.byType(ListView),
+  );
+  expect(list, findsOneWidget);
+  final scroll = find.descendant(of: list, matching: find.byType(Scrollable));
+  expect(scroll, findsOneWidget);
+  final entry = find.descendant(
+    of: list,
+    matching: find.textContaining(prefix),
+  );
+  await tester.scrollUntilVisible(entry, 120, scrollable: scroll);
+  expect(entry, findsOneWidget);
+}
+
+Future<void> _a22ConfirmPreview(WidgetTester tester) async {
+  final confirm = find.descendant(
+    of: find.byType(AlertDialog),
+    matching: find.byType(FilledButton),
+  );
+  expect(confirm, findsOneWidget);
+  await tester.ensureVisible(confirm);
+  await tester.pumpAndSettle();
+  expect(confirm.hitTestable(), findsOneWidget);
+  expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+  await tester.tap(confirm);
+  await tester.pumpAndSettle();
 }
 
 Widget _app(Widget home) => MaterialApp(

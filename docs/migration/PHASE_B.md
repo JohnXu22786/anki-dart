@@ -85,11 +85,13 @@ P00 是本计划 PR。每组按下方逐 ID 形成独立 PR，预期命名 `v13-
 - [ ] [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 · PARTIAL · 已验证含媒体的 Core 导出包通过实际牌组页替换、独立重开与所选状态恢复；其余字段、配置、媒体与平台边界见 [VERIFICATION](VERIFICATION.md)
 - [ ] [A17-10](areas/A17.md) 选择导出格式、范围和格式相关选项 · IMPLEMENTED · 对照格式、全牌组/单牌组范围和每种选项的可见性及默认值实测
 - [ ] [A17-11](areas/A17.md) APKG导出牌组并选择调度、牌组配置、媒体及旧格式 · IMPLEMENTED · 导出各选项组合，重新导入并核实调度/配置/媒体及旧格式兼容
-- [ ] [A17-12](areas/A17.md) APKG导出按牌组范围限制内容 · IMPLEMENTED · 导出父牌组、子牌组和全体牌组，检查实际包内牌组边界是否与AnkiDroid一致
+- [x] [A17-12](areas/A17.md) APKG导出按牌组范围限制内容 · VERIFIED · 导出父牌组、子牌组和全体牌组，检查实际包内牌组边界是否与AnkiDroid一致；固定 Core `e64c6b1a` 与 Android `d9bf072f` 源码对照；实际本地 Dart/SQLite 新9/9、全703/703、18步骤通过（详见 VERIFICATION）。原两宽组30秒超时，拆组未改时限；核合法层级、整笔记 sibling closure、现归属/原归属规则、实际主包/兼容表、媒体、真实冷读与原件历史。结构壳及非法目标差异分别见 A17-17/18，Core runtime、目标导入、UI/设备专项未证；最终仓库门以本 PR 实际检查为准。
 - [ ] [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 · PARTIAL · Linux CI 已通过四组合恢复和导出后源集合可写验证；其余平台同组合待验收，系统交付另见 A17-14
 - [ ] [A17-14](areas/A17.md) 文件导出交付和取消 · PARTIAL · 各目标平台验证取消、权限拒绝、同名文件和下载落盘；失败时应保留活动集合并显示可恢复错误 Deferred: pending export ownership and safe recovery are not ready. Resume when an integrated candidate can verify profile switches, exact dialog ownership, and Save/Cancel without losing an export.
 - [ ] [A17-15](areas/A17.md) 导入导出异常后恢复集合服务并刷新页面状态 · IMPLEMENTED · 注入导入/导出失败与重开失败，核实页面状态、undo缓存及用户提示
 - [ ] [A17-16](areas/A17.md) Web 从备份历史下载或恢复 COLPKG · IMPLEMENTED · 验证取消、超限、配额不足及恢复后的媒体和历史
+- [ ] [A17-17](areas/A17.md) APKG最小集合Default结构与空范围包可读性 · PARTIAL · 固定 Core `e64c6b1a` `export.rs` 的 new_minimal/CollectionBuilder 新库保留独立 Default/config 壳，Dart `_pruneApkgCollection` 剪掉未使用 Default；真实有效空范围 primary/compat 包没有 gathered decks；保留来源 deck_config/dconf ID1（带配置选项），primary collection config 为空，独立 SQLite readOnly quick_check 通过；没有来源 Default 牌组/笔记/卡片或无关媒体凭空入包（见 A17-12 9/703 实测）。尚未实际 Core 生成包、导入或验证消费者的壳依赖。 比较并实际读取固定 Core 与 Dart 生成的有效空范围包（最新/旧布局），双向实际导入/读取并检查最小 Default/config 壳、牌组与卡片 ID、配置及调度字段保全；不得带入来源 Default 的无关用户数据，若消费者需要该壳则狭义修复。
+- [ ] [A17-18](areas/A17.md) APKG过期/不存在牌组目标的失败合同 · PARTIAL · 固定 Core `e64c6b1a` `service.rs`→DeckIdWithChildren→`sqlwriter.rs` unknown→false/empty gather 为源码行为；Dart `exportApkg` 真未知单ID/含未知项的列表 ArgumentError fail closed，与合法有效空不同。源完整 raw12/schema/媒体和历史不变、正向重新提交成功（见 A17-12 9/703 实测）。真实 Core 不存在目标及 stale 用户目标、错误提示尚未实测。 核对两后端真实过期/不存在目标的失败合同，验证旧 target/profile/owner ABA 拒绝，不生成或覆盖用户文件；实际显示可恢复错误，重新选择有效目标后成功，不为机械等价把非法请求变为空包。
 - [ ] [A18-01](areas/A18.md) 从牌组页选择 CSV、TSV、TXT 并进入导入 · IMPLEMENTED · 在 Android、Web 实际选择三种扩展名并确认入口和字节流
 - [ ] [A18-02](areas/A18.md) 推断分隔符、解析记录及引号转义 · IMPLEMENTED · 对逗号/制表符、引号转义、嵌入换行跨后端比较
 - [ ] [A18-03](areas/A18.md) 指令或用户选项指定 delimiter · IMPLEMENTED · 验证逗号、TAB、分号、竖线、冒号、空格及无效指令反馈

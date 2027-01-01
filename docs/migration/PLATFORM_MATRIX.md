@@ -4,7 +4,7 @@
 
 按实际后端区分共享 Flutter、原生 Core 与本地 SQLite。源码可达性不保证各端运行结果。
 
-## VERIFIED（6）
+## VERIFIED（7）
 
 - [A01-03](areas/A01.md) 展开/折叠状态切换并重新计算可见节点 — Android列表适配器与Flutter局部状态更新机制不同；[#709](https://github.com/JohnXu22786/anki-dart/pull/709) 双后端捕获实际 owner/route 并真实逐次反转，真实 Linux、Windows、macOS、Android/iOS 模拟器、Chromium/Firefox/WebKit 四组顺序/物理冷重开均通过。正式 53072272213 attempt4 15/15、push 53072265461 13/15（两 Apple 取消）；旧产品树正式验收完成，新组合 #720 workflow 未执行、不声称移动实体设备实测。
 
@@ -16,9 +16,11 @@
 
 - [A11-05](areas/A11.md) 将搜索命名保存、读取和删除 — 原生Dialog与Flutter对话框表现不同；配置后端分Core/本地实现；实际原生 Core/SQLite 使用集合 config savedFilters；命名保存、重复同名拒绝（区分大小写）、按名应用与提交、删除取消和确认、真实冷重开；捕获 owner/epoch 与一次性显示快照，过时或并发改动拒绝，已提交但回执不确定时阻止重复写直到显式读回；畸形配置只读兼容且严格写入拒绝，不覆盖原始字节。 [#687](https://github.com/JohnXu22786/anki-dart/pull/687) [正式 CI 52506172419](https://github.com/JohnXu22786/anki-dart/actions/runs/52506172419) App 162440264367 与 [同头 push 52506167038](https://github.com/JohnXu22786/anki-dart/actions/runs/52506167038) App 162440246012：analyzer clean，1530通过/2跳过；`browser_saved_searches_actual_test.dart` 两个具名实际 Core/SQLite Browser 路径验证同 profile ABA、跨 profile、Core 同 backend 导出导致旧视图失效、物理12表与媒体冷重开，SQLite RAISE(FAIL) 触发器回滚及 caller-owned transaction 保留；正式13项非 Apple 检查通过（Android 原生9、一般集成10），push Android 在集成0前 VmServiceDisappearedException，不视作具名功能回归或通过；当前 iOS/macOS 合并时排队，旧同 donor 正式 52496675362 15/15含 Apple 通过，非本次具名宿主验收。 [#690 既有证据](https://github.com/JohnXu22786/anki-dart/pull/690)。 [#691](https://github.com/JohnXu22786/anki-dart/pull/691) 补完原宿主验收；上游 d9bf072f 中 SaveBrowserSearchDialogFragment、SavedBrowserSearchesDialogFragment 与 SavedSearches：非空名称及查询、保存时去查询首尾空白、名称区分大小写且拒绝同名，按确切名称删除。上游无独立改名动作；改名策略为另名保存（旧名仍存在）后确认删除旧名，取消保留两项，不缩减原验收。实际稳定双后端 App：[#691 正式 CI 52811238011](https://github.com/JohnXu22786/anki-dart/actions/runs/52811238011) App 163473247248 与 [同头 push 52811225959](https://github.com/JohnXu22786/anki-dart/actions/runs/52811225959) App 163473204046 各 analyzer clean、1565通过/2跳过，实际 Native Core/SQLite Browser 命名搜索及失败原子性、caller-owned transaction、明确回执/不确定回执禁止重放、owner/epoch/ABA、畸形 BLOB 保留用例均通过。窄屏及键盘/放大字体的名称查询及三动作完整可访问、宽屏、只读恢复禁用删除与真实回执丢失后物理读回均实测。原生 Core 实际具名 A11-05 流程（integration_test/platform_acceptance_journey_test.dart）：push Android 163473203841、iOS 163473203989、macOS 163473204162、Linux 163473204231、Windows 163473204399 均通过，正式除 macOS 排队外其余四宿主同具名流程通过；iOS 实际手势在小视口连续覆盖结果、Apply 不提交且原两行可达，Submit 仅第二行。真实双 profile、跨 owner/ABA 的旧确认回调拒绝及关闭重开；集合 config savedFilters、其他物理12表与媒体不变（仅许可的保存映射及 col.mod 单调变化）。正式 Web 163473245505 与 push Web 163473203924 的 Chromium/Firefox/WebKit 逐引擎独立顺序、另名保存、同名拒绝、Apply 与 Submit、取消及确认删除、真实页面销毁未确认保存拒写、实际 IndexedDB 冷重开/双 profile 持久化，独立只读导出 SQLite 12表/config/media 验证和 pageErrors=[] 均通过；同 head 15/15 push，合并时正式 14/15、macOS 163473246094 尚排队，由同 head 已完成实际 macOS push 补证。真实宿主与模拟器、浏览器，不声称移动实体设备实测。验收源 head 00bf9ae866cb6e573e8dc51468cc082e27372484、正式预览 056e919d1929483db10281b87b600c73a396bd73，tree 45e05b85f52cbc0245fc624ec976cb6c5fbb4ea8；正常 squash 到 main 7c666c9bb08dc98b1f31634eba5cde455d7076a5，原四个验收 donor 字节不变，基线新增独立 A10 测试/文档七路径，不声称新组合树已执行上述 CI。原验收条件不变，完成真实添加同名、改名策略、删除取消、冷重开和跨后端持久化。
 
+- [A17-12](areas/A17.md) APKG导出按牌组范围限制内容 — Core 走 exportApkg，SQLite 依赖原生驱动快照。固定 AnkiDroid `d9bf072f` `ExportDialogFragment.kt` / `BackendExporting.kt`，固定 Core `e64c6b1a` `rslib/src/import_export/service.rs`（7754d5d8）、`builder.rs`（0c22ff1e）、`search/sqlwriter.rs`（6d50a51f）、APKG `gather.rs`（7249e134）、`export.rs`（eeb60a36）：DeckIdWithChildren 按当前 did 选层级内卡，随后收集整笔记所有卡，保留实际归属及祖先（带调度时还保留原归属及祖先）；不把 odid-only 卡纳入普通牌组或把合规跨牌组同笔记卡当泄漏。 固定 Core `e64c6b1a` 与 Android `d9bf072f` 源码对照；实际本地 Dart/SQLite 新9/9、全703/703、18步骤通过（详见 VERIFICATION）。原两宽组30秒超时，拆组未改时限；核合法层级、整笔记 sibling closure、现归属/原归属规则、实际主包/兼容表、媒体、真实冷读与原件历史。结构壳及非法目标差异分别见 A17-17/18，Core runtime、目标导入、UI/设备专项未证；最终仓库门以本 PR 实际检查为准。
+
 - [A21-18](areas/A21.md) 旧集合结构升级 — SQLite 迁移与 Core 独立，须对照数据。 固定 Core `e64c6b1a` `rslib/src/storage/upgrades/mod.rs`、schema11/14/15/17/18 SQL、deckconfig/tag/config/notetype/deck/card 迁移与 schema11 数据转换源，独立推导字段及调度语义，对照真实 Dart/SQLite 数据。`schema_upgrade_physical_actual_test.dart`（测试叶 `5e418e3dc7edb08301b1ac0642481570f6c80ee6`）在本地 Linux Dart 3.13.7、真实原生 SQLite 官方资产 SHA256 `0a65852703763619a7a34633b4959b3b86c4103804a4dfe4e8b27b5de1c0647b`，11/14/15/16/17/18×client/server 共12项完整物理旧库（真实 catalog 前缀建库、实际 openOrCreateCollection 剩余迁移、18 无迁移写入、独立只读 quick_check 和冷重开）；逐字段 ID/ord、模板四侧/req、typed/完整 other 数据、TEXT/INTEGER/相邻 REAL bits、宽 ID、标签 alias 等价及非 alias 原字面/usn、17 collapsed/config、graves 复合键/去重、媒体 bytes/mtime。调度只修 invalid preset 对应 did/odid 的低 factor 1800/2000→2500，0/2001/valid preset 1400 保留，server USN42/client −1，其余卡片/复习记录及原始数值不变。6项真实失败（11 坏 conf/第二 type req、14 坏 deck JSON、15 坏 protobuf、16 tag USN 预读失败不声称已写、17 实际 DDL 索引冲突）验证原始错误、事务回滚、完整 schema/typed raw/媒体、独立冷检及精确修复重开；8项不支持/非法 ver（10/12/13/19/−1/256/TEXT/非整数REAL）验证零迁移写入及原样冷检/修复后重开。原 11→18→11 往返保留，提交前实际目标26/26（29.220 s，日志 SHA256 `3d1bac16e640770114f14b19847f0b9dd6be32ae5bd3484037440dbdb3927194`）；完整 adapter694/694（119.549 s，日志 SHA256 `398276a286dba112c50a9edc5ea6013f371454bcd69b2eb590974e7e6267e4c6`），65 原锁 hosted archive、4540 实际缓存 payload、73 真实解析路径，119 文件严格格式零变化、fatal analyze、native exe/Web JS、3 个 JS/Node、共享正则 Node861 与 provenance，19 个本地步骤 exit0。独立 schema 原锁49 hosted archive、3443 payload、50 解析路径，严格格式/分析、全量16/16（13.032 s，日志 SHA256 `43e73ae1f7b861085de695dbf02b4d27966f4b294d9f01c80075c5f9ad2767e9`），JS compile、Node 本地补充 smoke（非该包官方 CI 命令）、provenance29 pinned source 均真实通过；原外层误计31后停并独立只续3项，未重复16，31为未改 backend_storage 的旧 [#724](https://github.com/JohnXu22786/anki-dart/pull/724) 实际回归。归档取得初次 DNS 错误后用正常官方受管网络取得唯一 crypto3.0.7，锁定 SHA256 已核；两套离线测试的原锁、正式源、依赖及独立无外网 namespace 验证前后不变。此为原标准的 SQLite 数据语义验证，不声称实际同库 Core runtime 差分、全设备 Flutter 迁移/真实 Web 持久化或任意损坏库验证；最终仓库门以本 PR 实际检查为准。
 
-## IMPLEMENTED（317）
+## IMPLEMENTED（316）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -255,7 +257,6 @@
 - [A17-07](areas/A17.md) 恢复COLPKG前明确说明替换整个集合并要求同意 — 牌组页仅 Core 支持整库操作。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-10](areas/A17.md) 选择导出格式、范围和格式相关选项 — Android使用原生导出对话框/系统文件目标；Flutter用共享对话框，宿主各自交付文件
 - [A17-11](areas/A17.md) APKG导出牌组并选择调度、牌组配置、媒体及旧格式 — Core 走 exportApkg，SQLite 从 app_services.dart:193 调 generateDeckPickerApkgExport，依赖驱动快照能力
-- [A17-12](areas/A17.md) APKG导出按牌组范围限制内容 — Core 走 exportApkg，SQLite 从 app_services.dart:193 调 generateDeckPickerApkgExport，依赖驱动快照能力
 - [A17-15](areas/A17.md) 导入导出异常后恢复集合服务并刷新页面状态 — Core集合服务的关闭/重开只用于原生Core路径；Web SQLite导入为独立实现
 - [A17-16](areas/A17.md) Web 从备份历史下载或恢复 COLPKG — Web 本地整库下载为 Blob。导入按大小和流累计检查 64 MiB，并检查浏览器配额，确认文件名后才替换
 - [A18-01](areas/A18.md) 从牌组页选择 CSV、TSV、TXT 并进入导入 — Android 由系统选取文件；Flutter picker 依平台适配
@@ -338,7 +339,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（118）
+## PARTIAL（120）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -415,6 +416,8 @@
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 牌组页仅 Core 支持整库操作。Android 模拟器、Linux、Windows 已实测确认替换含媒体的 Core 导出包并用新 runtime 重开（以流替代系统文件选择；未测试导出界面）；本次无 Apple/Web 运行证据。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — 牌组页仅 Core 支持整库操作。Linux CI 的 Flutter 部件测试连接真实原生 Core，覆盖四种导出→恢复组合；替换了最终保存交付，未操作系统文件选择器，未验收其他原生平台同组合。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-14](areas/A17.md) 文件导出交付和取消 — Android文件访问框架、桌面保存对话框与Web下载行为不同；宿主文件访问失败可能发生在Core导出之后
+- [A17-17](areas/A17.md) APKG最小集合Default结构与空范围包可读性 — 固定 Core `e64c6b1a` `export.rs` 的 new_minimal/CollectionBuilder 新库保留独立 Default/config 壳，Dart `_pruneApkgCollection` 剪掉未使用 Default；真实有效空范围 primary/compat 包没有 gathered decks；保留来源 deck_config/dconf ID1（带配置选项），primary collection config 为空，独立 SQLite readOnly quick_check 通过；没有来源 Default 牌组/笔记/卡片或无关媒体凭空入包（见 A17-12 9/703 实测）。尚未实际 Core 生成包、导入或验证消费者的壳依赖。 比较并实际读取固定 Core 与 Dart 生成的有效空范围包（最新/旧布局），双向实际导入/读取并检查最小 Default/config 壳、牌组与卡片 ID、配置及调度字段保全；不得带入来源 Default 的无关用户数据，若消费者需要该壳则狭义修复。
+- [A17-18](areas/A17.md) APKG过期/不存在牌组目标的失败合同 — 固定 Core `e64c6b1a` `service.rs`→DeckIdWithChildren→`sqlwriter.rs` unknown→false/empty gather 为源码行为；Dart `exportApkg` 真未知单ID/含未知项的列表 ArgumentError fail closed，与合法有效空不同。源完整 raw12/schema/媒体和历史不变、正向重新提交成功（见 A17-12 9/703 实测）。真实 Core 不存在目标及 stale 用户目标、错误提示尚未实测。 核对两后端真实过期/不存在目标的失败合同，验证旧 target/profile/owner ABA 拒绝，不生成或覆盖用户文件；实际显示可恢复错误，重新选择有效目标后成功，不为机械等价把非法请求变为空包。
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — [#619](https://github.com/JohnXu22786/anki-dart/pull/619) 本地预览检查普通牌组并显示行号，写入时复核目标身份；真实 Flutter SQLite 已验，Core 路径不变，未验证所有宿主。
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — [#665](https://github.com/JohnXu22786/anki-dart/pull/665) 本地 SQLite 明确严格 UTF-8，单个起始 BOM 作为文件标记，保留真实字段 U+FEFF；拒绝 UTF-16/32 BOM、malformed UTF-8、重复起始 BOM 和 NUL，不猜测转码；Core 路径未改，需独立核验各宿主编码矩阵。

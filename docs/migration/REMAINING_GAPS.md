@@ -9,7 +9,7 @@
 - [A22-17](areas/A22.md) 从牌组页手动启动普通同步并显示完成或失败结果 — 仅原生 Core 路径已接通；需隔离端点实测，Web 无 Core transport
 - [A22-20](areas/A22.md) 全量下载覆盖本地前安全备份当前集合并等待完成 — 仅原生 Core 下载覆盖路径已接通；需核验可恢复及失败安全
 
-## PARTIAL（118）
+## PARTIAL（120）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 手工确认牌组计数刷新与 AnkiDroid 在空/有卡两态一致
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 端到端核对选中牌组、学习队列及返回概览恢复
@@ -86,6 +86,8 @@
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 含媒体的 Core 导出包已通过实际牌组页替换与重开，覆盖所选调度、复习记录、一个预设、一项学习偏好及所引用媒体；仍需验证未覆盖字段及配置项、同名媒体冲突与清理、系统文件选择、导出界面及其他平台
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — Linux CI 已覆盖旧/新格式 × 含/不含媒体的真实导出与恢复；其余平台上的同一组合未验收，系统文件交付另见 A17-14
 - [A17-14](areas/A17.md) 文件导出交付和取消 — 各目标平台验证取消、权限拒绝、同名文件和下载落盘；失败时应保留活动集合并显示可恢复错误 Deferred: pending export ownership and safe recovery are not ready. Resume when an integrated candidate can verify profile switches, exact dialog ownership, and Save/Cancel without losing an export.
+- [A17-17](areas/A17.md) APKG最小集合Default结构与空范围包可读性 — 固定 Core `e64c6b1a` `export.rs` 的 new_minimal/CollectionBuilder 新库保留独立 Default/config 壳，Dart `_pruneApkgCollection` 剪掉未使用 Default；真实有效空范围 primary/compat 包没有 gathered decks；保留来源 deck_config/dconf ID1（带配置选项），primary collection config 为空，独立 SQLite readOnly quick_check 通过；没有来源 Default 牌组/笔记/卡片或无关媒体凭空入包（见 A17-12 9/703 实测）。尚未实际 Core 生成包、导入或验证消费者的壳依赖。 比较并实际读取固定 Core 与 Dart 生成的有效空范围包（最新/旧布局），双向实际导入/读取并检查最小 Default/config 壳、牌组与卡片 ID、配置及调度字段保全；不得带入来源 Default 的无关用户数据，若消费者需要该壳则狭义修复。
+- [A17-18](areas/A17.md) APKG过期/不存在牌组目标的失败合同 — 固定 Core `e64c6b1a` `service.rs`→DeckIdWithChildren→`sqlwriter.rs` unknown→false/empty gather 为源码行为；Dart `exportApkg` 真未知单ID/含未知项的列表 ArgumentError fail closed，与合法有效空不同。源完整 raw12/schema/媒体和历史不变、正向重新提交成功（见 A17-12 9/703 实测）。真实 Core 不存在目标及 stale 用户目标、错误提示尚未实测。 核对两后端真实过期/不存在目标的失败合同，验证旧 target/profile/owner ABA 拒绝，不生成或覆盖用户文件；实际显示可恢复错误，重新选择有效目标后成功，不为机械等价把非法请求变为空包。
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — [#619](https://github.com/JohnXu22786/anki-dart/pull/619) 本地已验预览禁用、双牌组重开和陈旧目标拒绝；Core 的 CSV 解析规则仍独立；未验证所有宿主、原因反馈细分或 Core 的目标冲突行为。
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 验证UTF-8、BOM、非UTF-8样本并记录各路径接受范围；[#665](https://github.com/JohnXu22786/anki-dart/pull/665) 本地严格 UTF-8、单个文件起始 BOM、字段内 U+FEFF 与精确文本往返已实测，明确拒绝非 UTF-8、重复起始 BOM、NUL 和 malformed UTF-8；仍需实际 Core 导入解码接受范围、Web 同一编码矩阵、目标设备系统选文件及 Apple 验收。其他直接 SQL 文本读取路径未据此验证。
@@ -145,7 +147,7 @@
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能
 - [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — [SQLite 隔离恢复测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50470285239/job/155729566741) 已验证关闭副本修复后只读重开的五表保全；该样本的 `quick_check` 不报错，仍需对齐入口检测与恢复条件、验证应用端到端且原始库不变，并接入 Core 和适用平台
 
-## IMPLEMENTED（317）
+## IMPLEMENTED（316）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — 在目标平台验证空集合、重新载入及计数刷新时机
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — 验证长层级、收起父级后的子项可见性及屏幕阅读器顺序
@@ -380,7 +382,6 @@
 - [A17-07](areas/A17.md) 恢复COLPKG前明确说明替换整个集合并要求同意 — 在Core宿主验证取消无副作用、确认后全量替换；Web显示恢复不可用说明
 - [A17-10](areas/A17.md) 选择导出格式、范围和格式相关选项 — 对照格式、全牌组/单牌组范围和每种选项的可见性及默认值实测
 - [A17-11](areas/A17.md) APKG导出牌组并选择调度、牌组配置、媒体及旧格式 — 导出各选项组合，重新导入并核实调度/配置/媒体及旧格式兼容
-- [A17-12](areas/A17.md) APKG导出按牌组范围限制内容 — 导出父牌组、子牌组和全体牌组，检查实际包内牌组边界是否与AnkiDroid一致
 - [A17-15](areas/A17.md) 导入导出异常后恢复集合服务并刷新页面状态 — 注入导入/导出失败与重开失败，核实页面状态、undo缓存及用户提示
 - [A17-16](areas/A17.md) Web 从备份历史下载或恢复 COLPKG — 验证取消、超限、配额不足及恢复后的媒体和历史
 - [A18-01](areas/A18.md) 从牌组页选择 CSV、TSV、TXT 并进入导入 — 在 Android、Web 实际选择三种扩展名并确认入口和字节流

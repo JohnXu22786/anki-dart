@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 5 · IMPLEMENTED 318 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 6 · IMPLEMENTED 317 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
 
 [A10-09 / A10-25](areas/A10.md)：本地 parser24、SQL80、adapter662 与共享正则 JS861 项已实证；App 用户入口尚待真实 Flutter 和最终 App/Web 验证，两项仍 PARTIAL，状态计数不变。
 
@@ -438,7 +438,7 @@ VERIFIED 5 · IMPLEMENTED 318 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A21-15](areas/A21.md) | 恢复失败回退与普通启动的边界 | PARTIAL |
 | [A21-16](areas/A21.md) | 处理迁移/恢复中途失败，避免半写状态冒充成功 | PARTIAL |
 | [A21-17](areas/A21.md) | 旧版 Dart 集合交由 Core 前保留副本 | IMPLEMENTED |
-| [A21-18](areas/A21.md) | 旧集合结构升级 | IMPLEMENTED |
+| [A21-18](areas/A21.md) | 旧集合结构升级 | VERIFIED |
 | [A22-01](areas/A22.md) | 打开设置、按分组浏览并搜索偏好 | PARTIAL |
 | [A22-02](areas/A22.md) | 修改主题（跟随系统/亮/暗）和应用语言 | IMPLEMENTED |
 | [A22-03](areas/A22.md) | 控制复习器答题按钮显示、Hard/Easy 隐藏、答案按钮位置及顶栏 | IMPLEMENTED |

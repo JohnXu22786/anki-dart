@@ -73,6 +73,299 @@ final class _SqliteTemplateRawSnapshot {
   bool sameAs(_SqliteTemplateRawSnapshot other) => encoded == other.encoded;
 }
 
+/// Immutable source of one ordinary existing-note editor. The physical row,
+/// ordered field configuration, observed connection version and identity token
+/// are captured on the owning storage; caller-supplied models are not receipts.
+final class SqliteOrdinaryNoteSource {
+  SqliteOrdinaryNoteSource._(
+    this._owner,
+    Note note,
+    Notetype type,
+    this._raw,
+    this._cards,
+    this._sideRows,
+    this._identity,
+  ) : _note = copyNote(note),
+      _type = Notetype.fromProto(type.toProto().deepCopy());
+
+  final CollectionSqliteStorage _owner;
+  final Note _note;
+  final Notetype _type;
+  final _OrdinaryNoteRaw _raw;
+  final _OrdinaryCardHistory _cards;
+  final _OrdinaryNoteSideRows? _sideRows;
+  final Object _identity;
+
+  Note get note => copyNote(_note);
+  Notetype get notetype => Notetype.fromProto(_type.toProto().deepCopy());
+}
+
+/// The ordinary editor's actual readable content, captured under the same
+/// owner and storage transaction as its optional write authorization.
+final class SqliteOrdinaryNoteEditorRead {
+  SqliteOrdinaryNoteEditorRead._(
+    Note note,
+    Notetype type,
+    Iterable<Notetype> types,
+    Iterable<String> availableTags,
+    this.source,
+  ) : _note = copyNote(note),
+      _type = Notetype.fromProto(type.toProto().deepCopy()),
+      _types = List.unmodifiable(
+        types.map((type) => type.toProto().deepCopy()),
+      ),
+      availableTags = List.unmodifiable(availableTags);
+  final Note _note;
+  final Notetype _type;
+  final List<protoNotetype.Notetype> _types;
+  final List<String> availableTags;
+  final SqliteOrdinaryNoteSource? source;
+
+  Note get note => copyNote(_note);
+  Notetype get notetype => Notetype.fromProto(_type.toProto().deepCopy());
+  List<Notetype> get notetypes => List.unmodifiable(
+    _types.map((type) => Notetype.fromProto(type.deepCopy())),
+  );
+}
+
+final class _OrdinaryNoteRaw {
+  _OrdinaryNoteRaw(
+    List<String> row,
+    List<List<String>> fields,
+    this.kind,
+    this.version,
+  ) : row = List.unmodifiable(row),
+      fields = List.unmodifiable(fields.map(List<String>.unmodifiable));
+
+  final List<String> row;
+  final List<List<String>> fields;
+  final protoNotetype.Notetype_Config_Kind kind;
+  final Int64 version;
+
+  bool sameFields(_OrdinaryNoteRaw other) =>
+      kind == other.kind && jsonEncode(fields) == jsonEncode(other.fields);
+  bool sameAs(_OrdinaryNoteRaw other) =>
+      version == other.version &&
+      sameFields(other) &&
+      jsonEncode(row) == jsonEncode(other.row);
+}
+
+final class _OrdinaryCardHistory {
+  const _OrdinaryCardHistory(this.cards, this.revlog);
+  final List<List<String>> cards;
+  final List<List<String>> revlog;
+  bool sameAs(_OrdinaryCardHistory other) =>
+      jsonEncode(cards) == jsonEncode(other.cards) &&
+      jsonEncode(revlog) == jsonEncode(other.revlog);
+}
+
+/// This transaction/readback failed after its outcome became uncertain.
+/// The originating editor must reopen; it must not send its old draft again.
+final class SqliteOrdinaryNoteUnconfirmed implements Exception {
+  const SqliteOrdinaryNoteUnconfirmed(
+    this.cause,
+    this.stack, {
+    this.releaseFailure,
+    this.releaseStack,
+  });
+  final Object cause;
+  final StackTrace stack;
+  final Object? releaseFailure;
+  final StackTrace? releaseStack;
+}
+
+/// A readable old document cannot be authorized for an ordinary write.
+final class SqliteOrdinaryNoteSourceUnsupported extends StateError {
+  SqliteOrdinaryNoteSourceUnsupported(super.message);
+}
+
+final class _OrdinaryDigestSink implements Sink<Digest> {
+  Digest? result;
+  @override
+  void add(Digest value) {
+    if (result != null) throw StateError('Duplicate ordinary note digest.');
+    result = value;
+  }
+
+  @override
+  void close() {}
+}
+
+final class _OrdinaryNoteSideRows {
+  const _OrdinaryNoteSideRows(
+    this.tags,
+    this.config,
+    this.col,
+    this.tagCount,
+    this.tagDigest,
+    this.otherTagCount,
+    this.otherTagDigest,
+  );
+  final List<List<String>> tags;
+  final List<List<String>> config;
+  final List<List<String>> col;
+  final int tagCount;
+  final String tagDigest;
+  final int otherTagCount;
+  final String otherTagDigest;
+  bool sameAs(_OrdinaryNoteSideRows other) =>
+      tagCount == other.tagCount &&
+      tagDigest == other.tagDigest &&
+      otherTagCount == other.otherTagCount &&
+      otherTagDigest == other.otherTagDigest &&
+      jsonEncode(tags) == jsonEncode(other.tags) &&
+      jsonEncode(config) == jsonEncode(other.config) &&
+      jsonEncode(col) == jsonEncode(other.col);
+}
+
+final class _OrdinaryNoteReplayChange {
+  const _OrdinaryNoteReplayChange(
+    this.forward,
+    this.inverse,
+    this.before,
+    this.after,
+    this.beforeCards,
+    this.afterCards,
+    this.beforeSideRows,
+    this.afterSideRows,
+    this.step,
+  );
+  final Changeset forward;
+  final Changeset inverse;
+  final _OrdinaryNoteRaw before;
+  final _OrdinaryNoteRaw after;
+  final _OrdinaryCardHistory beforeCards;
+  final _OrdinaryCardHistory afterCards;
+  final _OrdinaryNoteSideRows beforeSideRows;
+  final _OrdinaryNoteSideRows afterSideRows;
+  final _ExistingNoteUpdateUndoStep step;
+}
+
+final class SqliteOrdinaryNoteSaveAdmission {
+  SqliteOrdinaryNoteSaveAdmission({
+    required this.source,
+    required this.verifyOwner,
+  });
+
+  final SqliteOrdinaryNoteSource source;
+  final void Function() verifyOwner;
+  bool _attempted = false;
+  bool _committed = false;
+  bool _uncertain = false;
+  _OrdinaryNoteRaw? _after;
+  _OrdinaryCardHistory? _beforeCards;
+  _OrdinaryCardHistory? _afterCards;
+  _OrdinaryNoteSideRows? _beforeSideRows;
+  _OrdinaryNoteSideRows? _afterSideRows;
+  List<String> _addedTags = const [];
+
+  bool get persistenceUnconfirmed => _uncertain;
+  bool get committed => _committed;
+  bool matchesReadback(SqliteOrdinaryNoteSource actual) =>
+      identical(actual._owner, source._owner) &&
+      actual._note.id == source._note.id &&
+      actual._note.notetypeId == source._note.notetypeId &&
+      actual._raw.sameAs(_after ?? source._raw) &&
+      identical(
+        actual._owner._ordinaryNoteIdentities[actual._note.id],
+        actual._identity,
+      ) &&
+      actual._owner.ordinaryNoteSourceUsable &&
+      (_afterCards ?? _beforeCards)?.sameAs(actual._cards) == true &&
+      (_afterSideRows == null ||
+          (actual._sideRows != null &&
+              _afterSideRows!.sameAs(actual._sideRows)));
+
+  void _verifyOwner(CollectionSqliteStorage owner) {
+    verifyOwner();
+    if (!owner.ordinaryNoteSourceUsable ||
+        !identical(source._owner, owner) ||
+        !identical(
+          owner._ordinaryNoteIdentities[source._note.id],
+          source._identity,
+        )) {
+      throw StateError('The note editor source changed; reopen before saving.');
+    }
+  }
+
+  void _verifyBeforeWrite(CollectionSqliteStorage owner, Note edited) {
+    _verifyOwner(owner);
+    if (owner._database.autocommit ||
+        edited.id != source._note.id ||
+        edited.guid != source._note.guid ||
+        edited.notetypeId != source._note.notetypeId ||
+        edited.fields.length != source._note.fields.length ||
+        !owner
+            ._ordinaryNoteRaw(edited.id, edited.notetypeId)
+            .sameAs(source._raw)) {
+      throw StateError('The note or its fields changed; reopen before saving.');
+    }
+    verifyOwner();
+  }
+
+  void _verifyOriginal(CollectionSqliteStorage owner, Note original) {
+    _verifyBeforeWrite(owner, original);
+    if (!owner._sameBytes(
+      original.toProto().writeToBuffer(),
+      source._note.toProto().writeToBuffer(),
+    )) {
+      throw StateError('The original note changed; reopen before saving.');
+    }
+    _beforeCards = owner._ordinaryCardHistory(original.id);
+  }
+
+  void _beginWrite(CollectionSqliteStorage owner, Note edited, Notetype type) {
+    _verifyBeforeWrite(owner, edited);
+    owner._verifyOrdinaryNoteFieldShape(source._raw, type);
+    owner._verifyOrdinaryNoteWriteSchema();
+    if (_beforeCards == null ||
+        !owner._ordinaryCardHistory(edited.id).sameAs(_beforeCards!)) {
+      throw StateError('The original note card history changed before saving.');
+    }
+    _beforeSideRows = owner._ordinaryNoteSideRows();
+    if (_attempted) throw StateError('The note editor admission was consumed.');
+    _attempted = true;
+  }
+
+  void _captureAfterWrite(
+    CollectionSqliteStorage owner,
+    Note edited,
+    List<Card> addedCards,
+    List<String> addedTags,
+  ) {
+    _verifyOwner(owner);
+    if (!_attempted || owner._database.autocommit) {
+      throw StateError('Ordinary note write escaped its transaction.');
+    }
+    final after = owner._ordinaryNoteRaw(edited.id, edited.notetypeId);
+    owner._verifyOrdinaryNotePost(source._raw, after, edited);
+    final afterCards = owner._ordinaryCardHistory(edited.id);
+    owner._verifyOrdinaryCardHistory(_beforeCards!, afterCards, addedCards);
+    _afterCards = afterCards;
+    _addedTags = List.unmodifiable(addedTags);
+    _afterSideRows = owner._ordinaryNoteSideRows(touchedTags: _addedTags);
+    _after = after;
+    verifyOwner();
+  }
+
+  void _verifyBeforeCommit(CollectionSqliteStorage owner, Note edited) {
+    _verifyOwner(owner);
+    if (!_attempted ||
+        owner._database.autocommit ||
+        _after == null ||
+        _afterCards == null ||
+        _afterSideRows == null ||
+        !owner._ordinaryNoteRaw(edited.id, edited.notetypeId).sameAs(_after!) ||
+        !owner._ordinaryCardHistory(edited.id).sameAs(_afterCards!) ||
+        !owner
+            ._ordinaryNoteSideRows(touchedTags: _addedTags)
+            .sameAs(_afterSideRows!)) {
+      throw StateError('Ordinary note changed before commit.');
+    }
+    verifyOwner();
+  }
+}
+
 /// A source read could not release its exclusive lock. This owner cannot
 /// issue or reuse template write capabilities until it has actually closed.
 final class SqliteTemplateSourceUnconfirmed implements Exception {
@@ -1291,6 +1584,18 @@ final class CollectionSqliteStorage
   final Map<String, CommonPreparedStatement> _statementCache = {};
   Future<void> _searchQueue = Future<void>.value();
   Future<void> _existingNoteUpdateQueue = Future<void>.value();
+  // Only notes actually opened by ordinary editors have active identity
+  // tokens. Conversion/removal/replay invalidates that note, not the journal.
+  final Map<Int64, Object> _ordinaryNoteIdentities = {};
+  bool _ordinaryNoteSourceUnconfirmed = false;
+
+  bool get ordinaryNoteSourceUsable =>
+      !_ordinaryNoteSourceUnconfirmed && templateEditorSourceUsable;
+
+  void _invalidateOrdinaryNoteIdentity(Int64 id) {
+    _ordinaryNoteIdentities.remove(id);
+  }
+
   final List<_CollectionUndoStep> _collectionUndoSteps = [];
   final List<_CollectionUndoStep> _collectionRedoSteps = [];
   int _noteUpdateUndoCounter = 0;
@@ -2584,9 +2889,791 @@ final class CollectionSqliteStorage
 
   /// Updates a note after its derived fields have been prepared.
   Future<void> updateNote(Note note) async {
-    await _withExternalCollectionMutation(() => _noteStorage.updateNote(note));
+    await _withExternalCollectionMutation(() {
+      if (_ordinaryNoteIdentities.containsKey(note.id)) {
+        final rows = _database.select(
+          'SELECT mid,guid FROM main.notes WHERE id=?',
+          [_toSqlInt64(note.id)],
+        );
+        if (rows.length != 1 ||
+            _readInt64(rows.single.columnAt(0)) != note.notetypeId ||
+            rows.single.columnAt(1) != note.guid) {
+          _invalidateOrdinaryNoteIdentity(note.id);
+        }
+      }
+      _noteStorage.updateNote(note);
+    });
     await _flushIfAutocommit();
   }
+
+  static const _ordinaryNoteColumns = [
+    'id',
+    'guid',
+    'mid',
+    'mod',
+    'usn',
+    'tags',
+    'flds',
+    'sfld',
+    'csum',
+    'flags',
+    'data',
+  ];
+
+  Int64 _ordinaryDataVersion() {
+    final rows = _database.select('PRAGMA main.data_version');
+    if (rows.length != 1 || rows.single.values.length != 1) {
+      throw StateError('SQLite data version is unavailable.');
+    }
+    final value = _readInt64(rows.single.columnAt(0));
+    if (value <= Int64.ZERO) {
+      throw StateError('SQLite data version is invalid.');
+    }
+    return value;
+  }
+
+  _OrdinaryNoteRaw _ordinaryNoteRaw(Int64 id, Int64 typeId) {
+    // The existing model SQL is not schema-qualified. Check the same fixed
+    // physical collection tables/shadows as the scoped template editor.
+    final typeRaw = _templateEditorRaw(
+      typeId,
+      unsupported: SqliteOrdinaryNoteSourceUnsupported.new,
+    );
+    final fieldSchema = _database.select('PRAGMA main.table_xinfo(fields)');
+    const fieldColumns = ['ntid', 'ord', 'name', 'config'];
+    if (fieldSchema.length != fieldColumns.length ||
+        jsonEncode(fieldSchema.map((row) => row['name']).toList()) !=
+            jsonEncode(fieldColumns) ||
+        fieldSchema.any(
+          (row) =>
+              row['hidden'] != 0 ||
+              row['notnull'] != 1 ||
+              (row['type'] as String).toLowerCase() !=
+                  const {
+                    'ntid': 'integer',
+                    'ord': 'integer',
+                    'name': 'text',
+                    'config': 'blob',
+                  }[row['name']] ||
+              row['pk'] !=
+                  (row['name'] == 'ntid'
+                      ? 1
+                      : row['name'] == 'ord'
+                      ? 2
+                      : 0),
+        )) {
+      throw SqliteOrdinaryNoteSourceUnsupported(
+        'Unsupported ordinary field schema.',
+      );
+    }
+    final rows = _ordinaryPhysicalRows('notes', _ordinaryNoteColumns, 'id=?', [
+      _toSqlInt64(id),
+    ], 'id');
+    if (rows.length != 1)
+      throw StateError('The original note no longer exists.');
+    final values = rows.single;
+    final typeConfig = typeRaw.rows['notetypes']!.single;
+    if (typeConfig[typeConfig.length - 2] != 'blob') {
+      throw SqliteOrdinaryNoteSourceUnsupported(
+        'Unsupported ordinary note type configuration.',
+      );
+    }
+    final kind = protoNotetype.Notetype_Config.fromBuffer(
+      _templateUnhex(typeConfig.last),
+    ).kind;
+    return _OrdinaryNoteRaw(
+      values,
+      typeRaw.rows['fields']!,
+      kind,
+      _ordinaryDataVersion(),
+    );
+  }
+
+  // Only fixed storage table/column/predicate strings supplied by the three
+  // callers below. REAL cells use their actual binary64 rather than a cast.
+
+  void _verifyOrdinaryPhysicalSchema(
+    String table,
+    List<String> columns,
+    String primaryKey,
+  ) {
+    final declarations = switch (table) {
+      'notes' => {
+        for (final name in columns)
+          name: const ['guid', 'tags', 'flds', 'data'].contains(name)
+              ? 'text'
+              : 'integer',
+      },
+      'cards' => {
+        for (final name in columns) name: name == 'data' ? 'text' : 'integer',
+      },
+      'revlog' => {for (final name in columns) name: 'integer'},
+      'col' => {
+        for (final name in columns)
+          name:
+              const ['conf', 'models', 'decks', 'dconf', 'tags'].contains(name)
+              ? 'text'
+              : 'integer',
+      },
+      'tags' => const {
+        'tag': 'text',
+        'usn': 'integer',
+        'collapsed': 'boolean',
+        'config': 'blob',
+      },
+      'config' => const {
+        'KEY': 'text',
+        'usn': 'integer',
+        'mtime_secs': 'integer',
+        'val': 'blob',
+      },
+      _ => throw StateError('Unknown ordinary note physical table.'),
+    };
+    final schema = _database.select('PRAGMA main.table_xinfo($table)');
+    final actual = schema.map((row) => row['name'] as String).toList();
+    final withoutRowid = table == 'tags' || table == 'config';
+    final tableRows = _database.select(
+      "SELECT type,wr,strict FROM pragma_table_list WHERE schema='main' AND name=?",
+      [table],
+    );
+    if (schema.length != columns.length ||
+        jsonEncode(actual) != jsonEncode(columns) ||
+        tableRows.length != 1 ||
+        tableRows.single['type'] != 'table' ||
+        tableRows.single['wr'] != (withoutRowid ? 1 : 0) ||
+        tableRows.single['strict'] != 0 ||
+        schema.any((row) {
+          final name = row['name'];
+          return row['hidden'] != 0 ||
+              row['pk'] != (name == primaryKey ? 1 : 0) ||
+              (row['type'] as String).toLowerCase() != declarations[name] ||
+              row['notnull'] !=
+                  ((name == 'id' && !withoutRowid) ||
+                          (table == 'tags' && name == 'config')
+                      ? 0
+                      : 1);
+        })) {
+      throw SqliteOrdinaryNoteSourceUnsupported(
+        'Unsupported ordinary note physical schema.',
+      );
+    }
+    final indices = _database.select(
+      "SELECT name FROM pragma_index_list(?, 'main') WHERE origin='pk'",
+      [table],
+    );
+    if (withoutRowid) {
+      if (indices.length != 1) {
+        throw SqliteOrdinaryNoteSourceUnsupported(
+          'Unsupported ordinary note primary key.',
+        );
+      }
+      final key = _database.select(
+        "SELECT name,coll,\"desc\" FROM pragma_index_xinfo(?, 'main') WHERE \"key\"=1",
+        [indices.single['name']],
+      );
+      if (key.length != 1 ||
+          key.single['name'] != primaryKey ||
+          (key.single['coll'] as String).toLowerCase() !=
+              (table == 'tags' ? 'unicase' : 'binary') ||
+          key.single['desc'] != 0) {
+        throw SqliteOrdinaryNoteSourceUnsupported(
+          'Unsupported ordinary note primary-key collation.',
+        );
+      }
+    } else if (indices.isNotEmpty) {
+      throw SqliteOrdinaryNoteSourceUnsupported(
+        'Unsupported ordinary note rowid primary key.',
+      );
+    }
+  }
+
+  List<List<String>> _ordinaryPhysicalRows(
+    String table,
+    List<String> expectedColumns,
+    String predicate,
+    List<Object?> parameters,
+    String order, {
+    String primaryKey = 'id',
+  }) {
+    _verifyOrdinaryPhysicalSchema(table, expectedColumns, primaryKey);
+    final projection = expectedColumns
+        .expand(
+          (column) => [
+            'typeof("$column")',
+            "CASE WHEN typeof(\"$column\")='real' THEN \"$column\" "
+                'ELSE hex(CAST("$column" AS BLOB)) END',
+          ],
+        )
+        .join(',');
+    final rows = _database.select(
+      'SELECT $projection FROM main.$table WHERE $predicate ORDER BY $order',
+      parameters,
+    );
+    return List.unmodifiable([
+      for (final row in rows)
+        List<String>.unmodifiable([
+          for (var index = 0; index < expectedColumns.length; index++)
+            ..._ordinaryPhysicalCell(
+              row.columnAt(index * 2),
+              row.columnAt(index * 2 + 1),
+            ),
+        ]),
+    ]);
+  }
+
+  List<String> _ordinaryPhysicalCell(Object? type, Object? value) {
+    if (type == 'real' && value is double && value.isFinite) {
+      final bytes = ByteData(8)..setFloat64(0, value, Endian.big);
+      return ['real', _templateHex(bytes.buffer.asUint8List())];
+    }
+    if (type is String &&
+        const ['null', 'integer', 'text', 'blob'].contains(type) &&
+        value is String) {
+      return [type, value];
+    }
+    throw SqliteOrdinaryNoteSourceUnsupported(
+      'Unsupported ordinary note storage class.',
+    );
+  }
+
+  static const _ordinaryTagColumns = ['tag', 'usn', 'collapsed', 'config'];
+  static const _ordinaryConfigColumns = ['KEY', 'usn', 'mtime_secs', 'val'];
+  static const _ordinaryColColumns = [
+    'id',
+    'crt',
+    'mod',
+    'scm',
+    'ver',
+    'dty',
+    'usn',
+    'ls',
+    'conf',
+    'models',
+    'decks',
+    'dconf',
+    'tags',
+  ];
+
+  _OrdinaryNoteSideRows _ordinaryNoteSideRows({
+    Iterable<String> touchedTags = const [],
+  }) {
+    _verifyOrdinaryPhysicalSchema('tags', _ordinaryTagColumns, 'tag');
+    final selected = touchedTags
+        .map((tag) => jsonEncode(_templateText(tag)))
+        .toSet();
+    final tags = <List<String>>[];
+    final fullSink = _OrdinaryDigestSink();
+    final otherSink = _OrdinaryDigestSink();
+    final full = sha256.startChunkedConversion(fullSink);
+    final other = sha256.startChunkedConversion(otherSink);
+    var tagCount = 0;
+    var otherCount = 0;
+    String? previousKey;
+    final projection = _ordinaryTagColumns
+        .expand(
+          (column) => [
+            'typeof("$column")',
+            "CASE WHEN typeof(\"$column\")='real' THEN \"$column\" "
+                'ELSE hex(CAST("$column" AS BLOB)) END',
+          ],
+        )
+        .join(',');
+    // One real cursor over a complete raw key order. No Dart list or
+    // retained history of unrelated tag rows, no LIMIT/truncation.
+    final stmt = _database.prepare(
+      'SELECT $projection FROM main.tags ORDER BY typeof(tag),hex(CAST(tag AS BLOB))',
+    );
+    try {
+      final cursor = stmt.selectCursor();
+      while (cursor.moveNext()) {
+        final row = cursor.current;
+        final values = [
+          for (var index = 0; index < _ordinaryTagColumns.length; index++)
+            ..._ordinaryPhysicalCell(
+              row.columnAt(index * 2),
+              row.columnAt(index * 2 + 1),
+            ),
+        ];
+        if (values.first == 'real') {
+          throw SqliteOrdinaryNoteSourceUnsupported(
+            'Unsupported real tag primary key.',
+          );
+        }
+        final key = '${values.first}:${values[1]}';
+        if (previousKey != null && previousKey.compareTo(key) >= 0) {
+          throw StateError('Duplicate or unordered ordinary note tag key.');
+        }
+        previousKey = key;
+        final bytes = utf8.encode(jsonEncode(values));
+        final prefix = utf8.encode('${bytes.length}:');
+        full
+          ..add(prefix)
+          ..add(bytes);
+        tagCount++;
+        if (selected.contains(jsonEncode(values.sublist(0, 2)))) {
+          tags.add(List.unmodifiable(values));
+        } else {
+          other
+            ..add(prefix)
+            ..add(bytes);
+          otherCount++;
+        }
+      }
+    } finally {
+      stmt.close();
+    }
+    full.close();
+    other.close();
+    final actualCount = _database
+        .select('SELECT count(*) FROM main.tags')
+        .single
+        .columnAt(0);
+    if (tagCount != actualCount || tagCount != otherCount + tags.length) {
+      throw StateError('Ordinary note tag scan was incomplete.');
+    }
+    final config = _ordinaryPhysicalRows(
+      'config',
+      _ordinaryConfigColumns,
+      'KEY=?',
+      ['nextPos'],
+      'KEY',
+      primaryKey: 'KEY',
+    );
+    final col = _ordinaryPhysicalRows(
+      'col',
+      _ordinaryColColumns,
+      '1=1',
+      [],
+      'id',
+    );
+    if (col.length != 1 || config.length > 1) {
+      throw StateError('Unsupported ordinary note side-table row identity.');
+    }
+    return _OrdinaryNoteSideRows(
+      List.unmodifiable(tags),
+      config,
+      col,
+      tagCount,
+      fullSink.result!.toString(),
+      otherCount,
+      otherSink.result!.toString(),
+    );
+  }
+
+  static const _ordinaryCardColumns = [
+    'id',
+    'nid',
+    'did',
+    'ord',
+    'mod',
+    'usn',
+    'type',
+    'queue',
+    'due',
+    'ivl',
+    'factor',
+    'reps',
+    'lapses',
+    'left',
+    'odue',
+    'odid',
+    'flags',
+    'data',
+  ];
+  static const _ordinaryRevlogColumns = [
+    'id',
+    'cid',
+    'usn',
+    'ease',
+    'ivl',
+    'lastIvl',
+    'factor',
+    'time',
+    'type',
+  ];
+
+  _OrdinaryCardHistory _ordinaryCardHistory(Int64 id) {
+    final sqlId = _toSqlInt64(id);
+    return _OrdinaryCardHistory(
+      _ordinaryPhysicalRows('cards', _ordinaryCardColumns, 'nid=?', [
+        sqlId,
+      ], 'id'),
+      _ordinaryPhysicalRows(
+        'revlog',
+        _ordinaryRevlogColumns,
+        'cid IN (SELECT id FROM main.cards WHERE nid=?)',
+        [sqlId],
+        'id',
+      ),
+    );
+  }
+
+  void _verifyOrdinaryCardHistory(
+    _OrdinaryCardHistory before,
+    _OrdinaryCardHistory after,
+    List<Card> added,
+  ) {
+    final old = {
+      for (final row in before.cards) jsonEncode(row.sublist(0, 2)): row,
+    };
+    final next = {
+      for (final row in after.cards) jsonEncode(row.sublist(0, 2)): row,
+    };
+    final expectedNewIds = {
+      for (final card in added) jsonEncode(_templateInteger(card.id)),
+    };
+    if (old.length != before.cards.length ||
+        next.length != after.cards.length ||
+        expectedNewIds.length != added.length ||
+        !old.entries.every(
+          (entry) => jsonEncode(next[entry.key]) == jsonEncode(entry.value),
+        ) ||
+        next.keys.toSet().difference(old.keys.toSet()).length !=
+            expectedNewIds.length ||
+        !next.keys
+            .toSet()
+            .difference(old.keys.toSet())
+            .containsAll(expectedNewIds) ||
+        jsonEncode(before.revlog) != jsonEncode(after.revlog)) {
+      throw StateError(
+        'Ordinary note save changed existing cards or review history.',
+      );
+    }
+  }
+
+  void _verifyOrdinaryNoteWriteSchema() {
+    // Stock collection tables have no triggers or foreign keys. The legacy
+    // ordinary save does not specify semantics for arbitrary collateral DDL.
+    if (_database
+        .select(
+          "SELECT name FROM main.sqlite_schema WHERE type='trigger' "
+          "UNION ALL SELECT name FROM temp.sqlite_schema WHERE type='trigger'",
+        )
+        .isNotEmpty) {
+      throw StateError('Unsupported trigger in ordinary note storage.');
+    }
+    if (_database.select('PRAGMA foreign_keys').single.columnAt(0) == 1) {
+      for (final row in _database.select(
+        "SELECT name FROM main.sqlite_schema WHERE type='table'",
+      )) {
+        if (_database.select(
+          "SELECT id FROM pragma_foreign_key_list(?, 'main')",
+          [row['name']],
+        ).isNotEmpty) {
+          throw StateError(
+            'Unsupported foreign-key side effects in ordinary note storage.',
+          );
+        }
+      }
+    }
+  }
+
+  List<String> _ordinaryCell(_OrdinaryNoteRaw raw, String column) {
+    final index = _ordinaryNoteColumns.indexOf(column) * 2;
+    return raw.row.sublist(index, index + 2);
+  }
+
+  bool _ordinaryCellEquals(
+    _OrdinaryNoteRaw raw,
+    String column,
+    List<String> expected,
+  ) => jsonEncode(_ordinaryCell(raw, column)) == jsonEncode(expected);
+
+  void _verifyOrdinaryNoteFieldShape(_OrdinaryNoteRaw raw, Notetype type) {
+    if (type.isImageOcclusion ||
+        raw.kind != type.config.kind ||
+        type.fields.isEmpty ||
+        type.fields.length != raw.fields.length ||
+        type.fields.any(
+          (field) => field.config.id == Int64.ZERO || field.name.isEmpty,
+        ) ||
+        type.fields.map((field) => field.config.id).toSet().length !=
+            type.fields.length ||
+        type.fields.map((field) => field.name).toSet().length !=
+            type.fields.length) {
+      throw SqliteOrdinaryNoteSourceUnsupported(
+        'The ordinary note field structure changed.',
+      );
+    }
+    for (final (ordinal, field) in type.fields.indexed) {
+      final actual = raw.fields[ordinal];
+      final expected = _templateFieldRow(type, field);
+      if (field.ord != ordinal ||
+          actual.length != expected.length ||
+          actual[actual.length - 2] != 'blob' ||
+          jsonEncode(actual.sublist(0, actual.length - 2)) !=
+              jsonEncode(expected.sublist(0, expected.length - 2)) ||
+          actual.last != expected.last) {
+        throw SqliteOrdinaryNoteSourceUnsupported(
+          'The stored note field identity changed.',
+        );
+      }
+    }
+  }
+
+  void _verifyOrdinaryNoteTyped(_OrdinaryNoteRaw raw, Note note) {
+    final expected = <String, List<String>>{
+      'id': _templateInteger(note.id),
+      'guid': _templateText(note.guid),
+      'mid': _templateInteger(note.notetypeId),
+      'mod': _templateInteger(note.mtimeSecs),
+      'usn': _templateInteger(note.usn),
+      'tags': _templateText(
+        note.tags.isEmpty ? '' : ' ${note.tags.join(' ')} ',
+      ),
+      'flds': _templateText(note.fields.join('\x1f')),
+      if (note.checksum != null) 'csum': _templateInteger(note.checksum!),
+    };
+    if (note.checksum == null ||
+        note.sortField == null ||
+        note.fields.length != raw.fields.length ||
+        !expected.entries.every(
+          (entry) => _ordinaryCellEquals(raw, entry.key, entry.value),
+        ) ||
+        !const [
+          'text',
+          'integer',
+          'real',
+        ].contains(_ordinaryCell(raw, 'sfld').first)) {
+      throw SqliteOrdinaryNoteSourceUnsupported(
+        'Unsupported or changed physical note source.',
+      );
+    }
+    // The existing note model projects numeric sfld as text. It is not
+    // authority for the original raw value: the captured fixed64/integer
+    // representation above is compared directly, including for stale saves.
+    if (_ordinaryCell(raw, 'sfld').first == 'text' &&
+        !_ordinaryCellEquals(raw, 'sfld', _templateText(note.sortField!))) {
+      throw SqliteOrdinaryNoteSourceUnsupported(
+        'The note sort field projection changed.',
+      );
+    }
+  }
+
+  void _verifyOrdinaryNotePost(
+    _OrdinaryNoteRaw before,
+    _OrdinaryNoteRaw after,
+    Note edited,
+  ) {
+    _verifyOrdinaryNoteTyped(after, edited);
+    if (before.version != after.version ||
+        !before.sameFields(after) ||
+        !const ['id', 'guid', 'mid', 'flags', 'data'].every(
+          (column) =>
+              _ordinaryCellEquals(after, column, _ordinaryCell(before, column)),
+        )) {
+      throw StateError('Ordinary note save changed unrelated physical values.');
+    }
+    // Compare the derived value using the actual SQLite column affinity.
+    // The resulting INTEGER/REAL/TEXT class and REAL bits are retained in
+    // the complete raw after-image and compared again at readback.
+    final derived = _database.select(
+      'SELECT sfld COLLATE BINARY = ? FROM main.notes WHERE id=? AND mid=?',
+      [
+        edited.sortField,
+        _toSqlInt64(edited.id),
+        _toSqlInt64(edited.notetypeId),
+      ],
+    );
+    if (derived.length != 1 || derived.single.columnAt(0) != 1) {
+      throw StateError('Ordinary note derived sort field changed.');
+    }
+  }
+
+  /// Captures the real row/field source on one physical connection while
+  /// holding the collection mutation lease and an exclusive read-only SQL
+  /// transaction. Never enter a transaction owned by another operation.
+  Future<SqliteOrdinaryNoteSource> captureOrdinaryNoteSource(
+    Int64 id, {
+    required void Function() verifyOwner,
+    bool includeWriteSideRows = false,
+    Iterable<String> writeSideTags = const [],
+  }) async {
+    final read = await _readOrdinaryNoteEditor(
+      id,
+      verifyOwner: verifyOwner,
+      includeEditorMetadata: false,
+      includeWriteSideRows: includeWriteSideRows,
+      writeSideTags: writeSideTags,
+    );
+    return read.source!;
+  }
+
+  /// This entry alone permits a known old/unsupported but readable note
+  /// or actual Image Occlusion note to open without ordinary write rights.
+  Future<SqliteOrdinaryNoteEditorRead> readOrdinaryNoteEditor(
+    Int64 id, {
+    required void Function() verifyOwner,
+  }) => _readOrdinaryNoteEditor(
+    id,
+    verifyOwner: verifyOwner,
+    includeEditorMetadata: true,
+  );
+
+  Future<SqliteOrdinaryNoteEditorRead> _readOrdinaryNoteEditor(
+    Int64 id, {
+    required void Function() verifyOwner,
+    required bool includeEditorMetadata,
+    bool includeWriteSideRows = false,
+    Iterable<String> writeSideTags = const [],
+  }) => _withExternalCollectionMutation(() async {
+    verifyOwner();
+    if (!ordinaryNoteSourceUsable || !_database.autocommit) {
+      throw StateError('Close and reopen the collection before editing notes.');
+    }
+    var entered = false;
+    (Object, StackTrace)? primary;
+    try {
+      await beginExclusive();
+      entered = !_database.autocommit;
+      if (!entered)
+        throw StateError('Ordinary note source lock was not acquired.');
+      void verifyReadableOwner() {
+        verifyOwner();
+        _verifyOrdinaryReadableTables();
+      }
+
+      verifyReadableOwner();
+      final note = await getNote(id);
+      verifyReadableOwner();
+      if (note == null) throw StateError('The original note no longer exists.');
+      final types = await getNotetypesByIds([NotetypeId(note.notetypeId)]);
+      verifyReadableOwner();
+      if (note.id != id ||
+          types.length != 1 ||
+          types.single.id.value != note.notetypeId) {
+        throw StateError('The note changed while being read.');
+      }
+      final type = types.single;
+      if (note.fields.length != type.fields.length) {
+        throw StateError('The typed note field count does not match its type.');
+      }
+      SqliteOrdinaryNoteSource? source;
+      // A known old physical representation can be readable without being
+      // an authority for ordinary writes. IO keeps its own existing editor.
+      // All model/owner/lock/shadow errors remain distinct.
+      if (!includeEditorMetadata || !type.isImageOcclusion) {
+        try {
+          final raw = _ordinaryNoteRaw(id, note.notetypeId);
+          _verifyOrdinaryNoteFieldShape(raw, type);
+          _verifyOrdinaryNoteTyped(raw, note);
+          final cards = _ordinaryCardHistory(id);
+          _verifyOrdinaryPhysicalSchema('tags', _ordinaryTagColumns, 'tag');
+          _verifyOrdinaryPhysicalSchema(
+            'config',
+            _ordinaryConfigColumns,
+            'KEY',
+          );
+          _verifyOrdinaryPhysicalSchema('col', _ordinaryColColumns, 'id');
+          final sideRows = includeWriteSideRows
+              ? _ordinaryNoteSideRows(touchedTags: writeSideTags)
+              : null;
+          source = SqliteOrdinaryNoteSource._(
+            this,
+            note,
+            type,
+            raw,
+            cards,
+            sideRows,
+            _ordinaryNoteIdentities.putIfAbsent(id, Object.new),
+          );
+        } on SqliteOrdinaryNoteSourceUnsupported {
+          if (!includeEditorMetadata) rethrow;
+        }
+      }
+      verifyReadableOwner();
+      if (source != null &&
+          (!_ordinaryNoteRaw(id, note.notetypeId).sameAs(source._raw) ||
+              !_ordinaryCardHistory(id).sameAs(source._cards) ||
+              (source._sideRows != null &&
+                  !_ordinaryNoteSideRows(
+                    touchedTags: writeSideTags,
+                  ).sameAs(source._sideRows)))) {
+        throw StateError('The note changed while being read.');
+      }
+      List<Notetype> selectable = const [];
+      List<String> availableTags = const [];
+      if (includeEditorMetadata) {
+        final ids = await getAllNotetypeIds();
+        verifyReadableOwner();
+        selectable = await getNotetypesByIds(ids);
+        verifyReadableOwner();
+        final currentType = selectable
+            .where((candidate) => candidate.id == type.id)
+            .toList();
+        if (currentType.length != 1 ||
+            !_sameBytes(
+              currentType.single.toProto().writeToBuffer(),
+              type.toProto().writeToBuffer(),
+            )) {
+          throw StateError(
+            'The selectable note type changed while being read.',
+          );
+        }
+        availableTags = tags.allTags().map((tag) => tag.name).toList();
+        verifyReadableOwner();
+        final actual = await getNote(id);
+        verifyReadableOwner();
+        final actualTypes = await getNotetypesByIds([
+          NotetypeId(note.notetypeId),
+        ]);
+        verifyReadableOwner();
+        if (actual == null ||
+            !_sameBytes(
+              actual.toProto().writeToBuffer(),
+              note.toProto().writeToBuffer(),
+            ) ||
+            actualTypes.length != 1 ||
+            !_sameBytes(
+              actualTypes.single.toProto().writeToBuffer(),
+              type.toProto().writeToBuffer(),
+            )) {
+          throw StateError('The note changed while being read.');
+        }
+        if (source != null &&
+            (!_ordinaryNoteRaw(id, note.notetypeId).sameAs(source._raw) ||
+                !_ordinaryCardHistory(id).sameAs(source._cards))) {
+          throw StateError('The note changed while being read.');
+        }
+      }
+      verifyReadableOwner();
+      return SqliteOrdinaryNoteEditorRead._(
+        note,
+        type,
+        selectable,
+        availableTags,
+        source,
+      );
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      try {
+        if (entered || !_database.autocommit) {
+          _executeCached('rollback');
+          if (!_database.autocommit) {
+            throw StateError(
+              'Ordinary note source read did not close its lock.',
+            );
+          }
+        }
+      } on Object catch (error, stack) {
+        _ordinaryNoteSourceUnconfirmed = true;
+        Error.throwWithStackTrace(
+          SqliteOrdinaryNoteUnconfirmed(
+            primary?.$1 ?? error,
+            primary?.$2 ?? stack,
+            releaseFailure: error,
+            releaseStack: stack,
+          ),
+          primary?.$2 ?? stack,
+        );
+      }
+      // Do not report a receipt after a stale owner transition while closing
+      // the read transaction. Keep the original primary if there was one.
+      if (primary == null) verifyOwner();
+    }
+  });
 
   /// Updates an existing note with Anki Core's editor-save behavior.
   ///
@@ -2600,11 +3687,34 @@ final class CollectionSqliteStorage
   Future<ExistingNoteUpdateResult> updateExistingNote(
     Note edited, {
     EditorMediaBeforeNoteWrite? prepareEditorMedia,
+    SqliteOrdinaryNoteSaveAdmission? ordinaryAdmission,
   }) => _serializeNoteUpdate(() async {
     final operationDone = await _acquireCollectionUndoOperation();
-    if (prepareEditorMedia == null) _collectionUndoStepCounter++;
+    if (ordinaryAdmission == null && prepareEditorMedia == null) {
+      _collectionUndoStepCounter++;
+    }
     Session? session;
+    var ownTransaction = false;
+    var checkedAutocommit = false;
+    var commitAttempted = false;
+    var rollbackAttempted = false;
+    (Object, StackTrace)? primaryFailure;
     try {
+      if (ordinaryAdmission != null) {
+        if (prepareEditorMedia != null || !_database.autocommit) {
+          throw StateError(
+            'Ordinary note admission requires its own transaction.',
+          );
+        }
+        ordinaryAdmission._verifyOwner(this);
+        checkedAutocommit = true;
+        await beginExclusive();
+        ownTransaction = !_database.autocommit;
+        if (!ownTransaction) {
+          throw StateError('Ordinary note transaction did not begin.');
+        }
+        ordinaryAdmission._verifyBeforeWrite(this, edited);
+      }
       session = _createCollectionUndoSession();
       final operationTimeMillis =
           _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
@@ -2615,14 +3725,14 @@ final class CollectionSqliteStorage
           edited,
           operationTimeMillis: operationTimeMillis,
           prepareEditorMedia: prepareEditorMedia,
+          ordinaryAdmission: ordinaryAdmission,
         ),
         zoneValues: {_collectionUndoOperationZoneKey: this},
       );
       if (result.changed) {
-        final typedChanges = _collectionUndoChangesFromChangeset(
-          session.changeset(),
-        );
-        _noteUpdateUndoCounter++;
+        final changeset = session.changeset();
+        final typedChanges = _collectionUndoChangesFromChangeset(changeset);
+        if (ordinaryAdmission == null) _noteUpdateUndoCounter++;
         final record = result.undoRecord!;
         final afterMillis = _readInt64(
           _database.select('SELECT mod FROM col').single['mod'],
@@ -2640,6 +3750,9 @@ final class CollectionSqliteStorage
         );
         if (_collectionUndoExternalMutationGeneration !=
             historyGenerationAtStart) {
+          if (ordinaryAdmission != null) {
+            throw StateError('Ordinary note history changed before commit.');
+          }
           return result;
         }
         final coalesceTimeSecs =
@@ -2648,34 +3761,135 @@ final class CollectionSqliteStorage
         final prior = _collectionUndoSteps.isEmpty
             ? null
             : _collectionUndoSteps.last;
-        _collectionRedoSteps.clear();
-        if (prior?.noteUpdate?.canCoalesceWith(
-              step,
-              coalesceTimeSecs: coalesceTimeSecs,
-            ) ??
-            false) {
-          final merged = prior!.noteUpdate!.coalesceAfter(step);
-          final mergedChanges = _mergeCollectionUndoChanges(
-            prior.changes.toList(),
-            typedChanges,
-          );
-          _collectionUndoSteps[_collectionUndoSteps.length -
-              1] = _noteUpdateJournalStep(
-            merged,
-            counter: prior.counter,
-            changes: mergedChanges,
-          );
+        if (ordinaryAdmission == null) {
+          // Keep the original unguarded journal behavior and ordering.
+          _collectionRedoSteps.clear();
+          if (prior?.actions.every(
+                    (action) => action.ordinaryNoteChangesets == null,
+                  ) ==
+                  true &&
+              (prior?.noteUpdate?.canCoalesceWith(
+                    step,
+                    coalesceTimeSecs: coalesceTimeSecs,
+                  ) ??
+                  false)) {
+            final merged = prior!.noteUpdate!.coalesceAfter(step);
+            final mergedChanges = _mergeCollectionUndoChanges(
+              prior.changes.toList(),
+              typedChanges,
+            );
+            _collectionUndoSteps[_collectionUndoSteps.length -
+                1] = _noteUpdateJournalStep(
+              merged,
+              counter: prior.counter,
+              changes: mergedChanges,
+            );
+          } else {
+            _collectionUndoSteps.add(
+              _noteUpdateJournalStep(step, changes: typedChanges),
+            );
+            if (_collectionUndoSteps.length > 30) {
+              _collectionUndoSteps.removeAt(0);
+            }
+          }
         } else {
-          _collectionUndoSteps.add(
-            _noteUpdateJournalStep(step, changes: typedChanges),
+          // Guarded history must never rebind a model's text projection of
+          // sfld, as that can lose physical REAL or imported numeric bits.
+          // Capture the actual SQL forward and inverse bytes before COMMIT.
+          _verifyOrdinaryNoteChangeset(
+            changeset,
+            result,
+            ordinaryAdmission,
+            step,
           );
-          if (_collectionUndoSteps.length > 30) {
-            _collectionUndoSteps.removeAt(0);
+          if (changeset.isEmpty) {
+            throw StateError('Ordinary note write has no exact inverse.');
+          }
+          final captured = _OrdinaryNoteReplayChange(
+            changeset,
+            -changeset,
+            ordinaryAdmission.source._raw,
+            ordinaryAdmission._after!,
+            ordinaryAdmission._beforeCards!,
+            ordinaryAdmission._afterCards!,
+            ordinaryAdmission._beforeSideRows!,
+            ordinaryAdmission._afterSideRows!,
+            step,
+          );
+          final priorExact = prior?.actions.length == 1
+              ? prior!.actions.single.ordinaryNoteChangesets
+              : null;
+          final canCoalesce =
+              priorExact != null &&
+              (prior?.noteUpdate?.canCoalesceWith(
+                    step,
+                    coalesceTimeSecs: coalesceTimeSecs,
+                  ) ??
+                  false);
+          final _CollectionUndoStep planned;
+          if (canCoalesce) {
+            final merged = prior!.noteUpdate!.coalesceAfter(step);
+            final mergedChanges = _mergeCollectionUndoChanges(
+              prior.changes.toList(),
+              typedChanges,
+            );
+            planned = _ordinaryNoteJournalStep(
+              merged,
+              counter: prior.counter,
+              changes: mergedChanges,
+              changesets: [...priorExact, captured],
+            );
+          } else {
+            planned = _ordinaryNoteJournalStep(
+              step,
+              counter: _collectionUndoStepCounter + 1,
+              changes: typedChanges,
+              changesets: [captured],
+            );
+          }
+          // No await or intervening action between final verification and
+          // COMMIT. The original synchronous note SAVEPOINT has released
+          // only its inner savepoint, not this outer write transaction.
+          ordinaryAdmission._verifyBeforeCommit(this, result.note);
+          commitAttempted = true;
+          _executeCached('commit');
+          if (!_database.autocommit) {
+            throw StateError('Ordinary note commit was not confirmed.');
+          }
+          ownTransaction = false;
+          ordinaryAdmission._committed = true;
+          _invalidateOrdinaryNoteIdentity(edited.id);
+          _collectionUndoStepCounter++;
+          _noteUpdateUndoCounter++;
+          _collectionRedoSteps.clear();
+          if (canCoalesce) {
+            _collectionUndoSteps[_collectionUndoSteps.length - 1] = planned;
+          } else {
+            _collectionUndoSteps.add(planned);
+            if (_collectionUndoSteps.length > 30) {
+              _collectionUndoSteps.removeAt(0);
+            }
           }
         }
         _collectionUndoGeneration++;
         _collectionUndoLastEntryGeneration = _collectionUndoGeneration;
         await _flushIfAutocommit(preserveNoteUpdateHistory: true);
+      } else if (ordinaryAdmission != null) {
+        // A guarded semantic no-op is a read-only admission. Preserve the
+        // current Undo/Redo stack and its actual generation/counter.
+        ordinaryAdmission._verifyBeforeWrite(this, edited);
+        if (ordinaryAdmission._beforeCards == null ||
+            !_ordinaryCardHistory(
+              edited.id,
+            ).sameAs(ordinaryAdmission._beforeCards!)) {
+          throw StateError('Ordinary note card history changed before no-op.');
+        }
+        rollbackAttempted = true;
+        _executeCached('rollback');
+        if (!_database.autocommit) {
+          throw StateError('Ordinary note no-op lock was not released.');
+        }
+        ownTransaction = false;
       } else if (prepareEditorMedia == null &&
           _collectionRedoSteps.isNotEmpty) {
         // Core starts a normal undoable step before it knows whether the
@@ -2685,9 +3899,80 @@ final class CollectionSqliteStorage
         _collectionUndoGeneration++;
       }
       return result;
+    } on Object catch (error, stack) {
+      primaryFailure = (error, stack);
+      if (ordinaryAdmission != null) {
+        var rollbackConfirmed = true;
+        var rolledBackOwn = false;
+        (Object, StackTrace)? release;
+        // Autocommit was observed true after acquiring our storage lock.
+        // If BEGIN threw after entering, it can only be our transaction.
+        if (ownTransaction || (checkedAutocommit && !_database.autocommit)) {
+          if (!_database.autocommit && !rollbackAttempted) {
+            try {
+              rollbackAttempted = true;
+              _executeCached('rollback');
+              if (!_database.autocommit) {
+                throw StateError('Ordinary note rollback was not confirmed.');
+              }
+              rolledBackOwn = true;
+            } on Object catch (failure, failureStack) {
+              rollbackConfirmed = false;
+              release = (failure, failureStack);
+              _ordinaryNoteSourceUnconfirmed = true;
+            }
+          } else if (!commitAttempted || !_database.autocommit) {
+            // We did not request COMMIT, or our one release failed. An unexpectedly lost lock cannot
+            // authorize another edit through this same owner.
+            rollbackConfirmed = false;
+            _ordinaryNoteSourceUnconfirmed = true;
+          }
+        }
+        if ((commitAttempted && !rolledBackOwn) ||
+            !rollbackConfirmed ||
+            ordinaryAdmission._committed) {
+          ordinaryAdmission._uncertain = true;
+          _invalidateOrdinaryNoteIdentity(edited.id);
+          Error.throwWithStackTrace(
+            SqliteOrdinaryNoteUnconfirmed(
+              error,
+              stack,
+              releaseFailure: release?.$1,
+              releaseStack: release?.$2,
+            ),
+            stack,
+          );
+        }
+      }
+      rethrow;
     } finally {
-      session?.delete();
-      _releaseCollectionUndoOperation(operationDone);
+      if (ordinaryAdmission == null) {
+        session?.delete();
+        _releaseCollectionUndoOperation(operationDone);
+      } else {
+        try {
+          session?.delete();
+        } on Object catch (error, stack) {
+          // Once a real committed write exists a failed session release is
+          // an uncertain result, never an invitation to repeat the Save.
+          if (ordinaryAdmission._committed || ordinaryAdmission._uncertain) {
+            ordinaryAdmission._uncertain = true;
+            _invalidateOrdinaryNoteIdentity(edited.id);
+          }
+          if (primaryFailure == null) {
+            if (ordinaryAdmission._uncertain) {
+              Error.throwWithStackTrace(
+                SqliteOrdinaryNoteUnconfirmed(error, stack),
+                stack,
+              );
+            }
+            Error.throwWithStackTrace(error, stack);
+          }
+          // Preserve the operation's original primary stack.
+        } finally {
+          _releaseCollectionUndoOperation(operationDone);
+        }
+      }
     }
   });
 
@@ -2719,6 +4004,257 @@ final class CollectionSqliteStorage
       ),
     ],
   );
+
+  _CollectionUndoStep _ordinaryNoteJournalStep(
+    _ExistingNoteUpdateUndoStep step, {
+    required int counter,
+    required List<CollectionUndoChange> changes,
+    required List<_OrdinaryNoteReplayChange> changesets,
+  }) => _CollectionUndoStep(
+    label: CollectionUndoOperation.updateNote.name,
+    counter: counter,
+    noteUpdate: step,
+    actions: [
+      _CollectionUndoAction(
+        ordinaryNoteChangesets: List.unmodifiable(changesets),
+        ordinaryNoteUpdate: step,
+        changes: List.unmodifiable(changes),
+      ),
+    ],
+  );
+
+  Map<String, List<String>> _ordinaryRowsByKey(List<List<String>> rows) {
+    final result = <String, List<String>>{};
+    for (final row in rows) {
+      final key = jsonEncode(row.sublist(0, 2));
+      if (result.containsKey(key))
+        throw StateError('Duplicate ordinary note history row identity.');
+      result[key] = row;
+    }
+    return result;
+  }
+
+  List<String> _ordinaryHistoryCell(Object? value) {
+    if (value == null) return ['null', ''];
+    if (value is int || value is BigInt || value is Int64) {
+      return _templateInteger(value is Int64 ? value : _readInt64(value));
+    }
+    if (value is String) return _templateText(value);
+    if (value is List<int>) return _templateBlob(value);
+    if (value is double && value.isFinite)
+      return _ordinaryPhysicalCell('real', value);
+    throw StateError('Ordinary note history has an unknown physical cell.');
+  }
+
+  void _verifyOrdinaryNoteChangeset(
+    Changeset changeset,
+    ExistingNoteUpdateResult result,
+    SqliteOrdinaryNoteSaveAdmission admission,
+    _ExistingNoteUpdateUndoStep step,
+  ) {
+    final beforeSides = admission._beforeSideRows!;
+    final afterSides = admission._afterSideRows!;
+    final afterTags = _ordinaryRowsByKey(afterSides.tags);
+    final newTagKeys = step.addedTags
+        .map((tag) => jsonEncode(_templateText(tag)))
+        .toSet();
+    // Before any SQL we streamed every actual tag. After SQL, excluding
+    // only the actual newly inserted names must reproduce that entire
+    // raw digest and count. No old tag with those keys can have existed,
+    // and no unrelated tag may have changed or disappeared.
+    if (beforeSides.tags.isNotEmpty ||
+        beforeSides.tagCount != beforeSides.otherTagCount ||
+        beforeSides.tagDigest != beforeSides.otherTagDigest ||
+        beforeSides.tagCount != afterSides.otherTagCount ||
+        beforeSides.tagDigest != afterSides.otherTagDigest ||
+        afterSides.tagCount != beforeSides.tagCount + newTagKeys.length ||
+        newTagKeys.length != step.addedTags.length ||
+        afterTags.length != newTagKeys.length ||
+        !afterTags.keys.toSet().containsAll(newTagKeys)) {
+      throw StateError('Ordinary note wrote unexpected physical tags.');
+    }
+    for (final tag in step.addedTags) {
+      final row = afterTags[jsonEncode(_templateText(tag))];
+      final expected = [
+        ..._templateText(tag),
+        ..._templateInteger(-1),
+        ..._templateInteger(1),
+        'null',
+        '',
+      ];
+      if (jsonEncode(row) != jsonEncode(expected)) {
+        throw StateError('Ordinary note added a noncanonical tag row.');
+      }
+    }
+    final expectedCol = [...beforeSides.col.single];
+    final modIndex = _ordinaryColColumns.indexOf('mod') * 2;
+    if (jsonEncode(expectedCol.sublist(modIndex, modIndex + 2)) !=
+        jsonEncode(_templateInteger(step.collectionMtimeBefore))) {
+      throw StateError('Ordinary note source collection stamp differs.');
+    }
+    expectedCol.replaceRange(
+      modIndex,
+      modIndex + 2,
+      _templateInteger(step.collectionMtimeAfter),
+    );
+    if (jsonEncode(expectedCol) != jsonEncode(afterSides.col.single)) {
+      throw StateError('Ordinary note wrote unexpected collection metadata.');
+    }
+    List<List<String>> configRows(ExistingNoteUpdateConfigSnapshot? value) =>
+        value == null
+        ? []
+        : [
+            [
+              ..._templateText(value.key),
+              ..._templateInteger(value.usn),
+              ..._templateInteger(value.mtimeSecs),
+              ..._templateBlob(value.value),
+            ],
+          ];
+    if (jsonEncode(beforeSides.config) !=
+            jsonEncode(configRows(step.nextCardPositionConfigBefore)) ||
+        jsonEncode(afterSides.config) !=
+            jsonEncode(configRows(step.nextCardPositionConfigAfter)) ||
+        (jsonEncode(beforeSides.config) != jsonEncode(afterSides.config) &&
+            result.addedCards.isEmpty)) {
+      throw StateError('Ordinary note wrote unexpected next-position data.');
+    }
+
+    final scopes =
+        <String, (List<String>, List<List<String>>, List<List<String>>)>{
+          'notes': (
+            _ordinaryNoteColumns,
+            [admission.source._raw.row],
+            [admission._after!.row],
+          ),
+          'cards': (
+            _ordinaryCardColumns,
+            admission._beforeCards!.cards,
+            admission._afterCards!.cards,
+          ),
+          'tags': (_ordinaryTagColumns, beforeSides.tags, afterSides.tags),
+          'config': (
+            _ordinaryConfigColumns,
+            beforeSides.config,
+            afterSides.config,
+          ),
+          'col': (_ordinaryColColumns, beforeSides.col, afterSides.col),
+        };
+    final expected =
+        <(String, String), (List<String>, List<String>?, List<String>?)>{};
+    for (final entry in scopes.entries) {
+      final (columns, before, after) = entry.value;
+      final old = _ordinaryRowsByKey(before);
+      final next = _ordinaryRowsByKey(after);
+      for (final key in {...old.keys, ...next.keys}) {
+        if (jsonEncode(old[key]) != jsonEncode(next[key])) {
+          expected[(entry.key, key)] = (columns, old[key], next[key]);
+        }
+      }
+    }
+    if (!expected.keys.any((key) => key.$1 == 'notes')) {
+      throw StateError(
+        'Ordinary note changed result has no physical note change.',
+      );
+    }
+    final iterator = changeset.iterator;
+    (Object, StackTrace)? primary;
+    try {
+      while (iterator.moveNext()) {
+        final change = iterator.current;
+        final columns = scopes[change.table]?.$1;
+        if (columns == null || change.columnCount != columns.length) {
+          throw StateError(
+            'Ordinary note history has an unknown table or schema.',
+          );
+        }
+        // The table is an already admitted, fixed physical table. Use actual
+        // main schema column positions for the raw SQLite operation, not the
+        // public history disclosure (which intentionally adds noteTags).
+        final schema = _database.select(
+          'PRAGMA main.table_info(${change.table})',
+        );
+        final actualSchema = schema
+            .map((row) => row['name'] as String)
+            .toList();
+        if (actualSchema.length != columns.length ||
+            jsonEncode(actualSchema) != jsonEncode(columns) ||
+            schema[actualSchema.indexOf(columns.first)]['pk'] != 1) {
+          throw StateError(
+            'Ordinary note history has an unknown table or schema.',
+          );
+        }
+        if ((change.oldValues != null &&
+                change.oldValues!.length != columns.length) ||
+            (change.newValues != null &&
+                change.newValues!.length != columns.length)) {
+          throw StateError('Ordinary note history row width changed.');
+        }
+        final pk = actualSchema.indexOf(columns.first);
+        final rawKey = change.oldValues?[pk] ?? change.newValues?[pk];
+        if (rawKey == null)
+          throw StateError('Ordinary note history omitted a primary key.');
+        final match = expected.remove((
+          change.table,
+          jsonEncode(_ordinaryHistoryCell(rawKey)),
+        ));
+        if (match == null)
+          throw StateError(
+            'Ordinary note history has an unexpected or duplicate row.',
+          );
+        final (actualColumns, before, after) = match;
+        final operation = before == null
+            ? SqliteUpdateKind.insert
+            : after == null
+            ? SqliteUpdateKind.delete
+            : SqliteUpdateKind.update;
+        if (change.operation != operation ||
+            (before == null) != (change.oldValues == null) ||
+            (after == null) != (change.newValues == null) ||
+            (change.oldValues != null &&
+                change.oldValues!.length != actualColumns.length) ||
+            (change.newValues != null &&
+                change.newValues!.length != actualColumns.length)) {
+          throw StateError(
+            'Ordinary note history has an incorrect row operation.',
+          );
+        }
+        for (final (index, column) in actualColumns.indexed) {
+          final actualIndex = actualSchema.indexOf(column);
+          final oldRaw = before?.sublist(index * 2, index * 2 + 2);
+          final newRaw = after?.sublist(index * 2, index * 2 + 2);
+          final changed = jsonEncode(oldRaw) != jsonEncode(newRaw);
+          bool matches(Object? value, List<String>? raw) {
+            if (raw == null) return value == null;
+            // The public iterator represents both omitted values and SQL
+            // NULL as null. Complete physical pre/post rows, not this sparse
+            // projection, determine actual presence and replay verification.
+            if (value == null && !changed) return true;
+            return jsonEncode(_ordinaryHistoryCell(value)) == jsonEncode(raw);
+          }
+
+          if (!matches(change.oldValues?[actualIndex], oldRaw) ||
+              !matches(change.newValues?[actualIndex], newRaw)) {
+            throw StateError(
+              'Ordinary note history omitted or projected a physical cell.',
+            );
+          }
+        }
+      }
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      try {
+        iterator.finalize();
+      } on Object catch (error, stack) {
+        if (primary == null) Error.throwWithStackTrace(error, stack);
+      }
+    }
+    if (expected.isNotEmpty) {
+      throw StateError('Ordinary note history omitted a physical row.');
+    }
+  }
 
   /// Invalidates the scoped history after direct substore writes or a caller
   /// transaction that changes collection state outside this adapter.
@@ -2970,12 +4506,14 @@ INSERT OR REPLACE INTO cards (
     Note edited, {
     required int operationTimeMillis,
     EditorMediaBeforeNoteWrite? prepareEditorMedia,
+    SqliteOrdinaryNoteSaveAdmission? ordinaryAdmission,
   }) async {
     if (_closing || _connectionClosed || _closed) {
       throw StateError('collection storage is closing');
     }
     final original = await getNote(edited.id);
     if (original == null) throw StateError('note not found: ${edited.id}');
+    ordinaryAdmission?._verifyOriginal(this, original);
 
     // Core's note_differs_from_db ignores stored derived values and trusts
     // the persisted mtime over a stale editor copy.
@@ -3043,6 +4581,7 @@ INSERT OR REPLACE INTO cards (
     // No await occurs inside this savepoint. The update queue prevents stale
     // concurrent editor saves, and synchronous row writes cannot interleave
     // with other storage calls before release.
+    ordinaryAdmission?._beginWrite(this, edited, notetype);
     _database.execute('SAVEPOINT core_update_existing_note');
     late final ExistingNoteUpdateResult result;
     try {
@@ -3086,6 +4625,12 @@ INSERT OR REPLACE INTO cards (
         }
       }
       _database.execute('UPDATE col SET mod = ?', [modifiedAtMillis]);
+      ordinaryAdmission?._captureAfterWrite(
+        this,
+        edited,
+        addedCards,
+        addedTags,
+      );
       _database.execute('RELEASE core_update_existing_note');
       result = ExistingNoteUpdateResult(
         changed: true,
@@ -3319,7 +4864,10 @@ INSERT OR REPLACE INTO cards (
 
   /// Inserts a new note, assigning its generated SQLite row ID to [note].
   Future<void> addNote(Note note) async {
-    await _withExternalCollectionMutation(() => _noteStorage.addNote(note));
+    await _withExternalCollectionMutation(() {
+      _noteStorage.addNote(note);
+      _invalidateOrdinaryNoteIdentity(note.id);
+    });
     await _flushIfAutocommit();
   }
 
@@ -3539,6 +5087,10 @@ INSERT OR REPLACE INTO cards (
     _canonifyEditedTags(note);
     note.prepareForUpdate(type, normalizeText: _normalizeNoteText);
     note.markModified(-1, mtimeSecs: now ~/ 1000);
+    // Both real single-note and bulk conversions enter this same path.
+    // Do not revive a previously captured note identity even if an Undo
+    // restores its original raw bytes later.
+    _invalidateOrdinaryNoteIdentity(note.id);
     _noteStorage.updateNote(note);
     await _mapEditorCards(note, type, cloze ? null : templates, now);
     if (advanceSchema) _advanceEditorSchema(now);
@@ -3732,7 +5284,56 @@ INSERT OR REPLACE INTO cards (
 
   bool get templateEditorSourceUsable => !_templateEditorSourceUnconfirmed;
 
-  _SqliteTemplateRawSnapshot _templateEditorRaw(Int64 id) {
+  static const _editorStorageTableNames = [
+    'notetypes',
+    'fields',
+    'templates',
+    'notes',
+    'cards',
+    'revlog',
+    'graves',
+    'col',
+    'config',
+    'decks',
+    'deck_config',
+    'tags',
+  ];
+
+  void _verifyTemplateSourceNoShadows() {
+    // Ordinary edit SQL is unqualified in the existing implementation. Never
+    // authorize it from main while a temporary table shadows those rows.
+
+    final shadows = _database.select(
+      'SELECT name FROM temp.sqlite_schema WHERE type IN (\'table\',\'view\')',
+    );
+    if (shadows.any(
+      (row) => _editorStorageTableNames.contains(
+        (row['name'] as String).toLowerCase(),
+      ),
+    )) {
+      throw StateError('Temporary collection table shadows template storage.');
+    }
+  }
+
+  void _verifyOrdinaryReadableTables() {
+    _verifyTemplateSourceNoShadows();
+    // Do not let an attached database or a view supply a missing main
+    // table to any of the existing unqualified typed reader methods.
+    final tables = _database
+        .select("SELECT name FROM main.sqlite_schema WHERE type='table'")
+        .map((row) => row['name'])
+        .toSet();
+    if (!_editorStorageTableNames.every(tables.contains)) {
+      throw StateError('The ordinary editor main collection tables changed.');
+    }
+  }
+
+  _SqliteTemplateRawSnapshot _templateEditorRaw(
+    Int64 id, {
+    StateError Function(String)? unsupported,
+  }) {
+    StateError unsupportedSource(String message) =>
+        unsupported?.call(message) ?? StateError(message);
     const tables = {
       'notetypes': (['id', 'name', 'mtime_secs', 'usn', 'config'], 'id', 'id'),
       'fields': (['ntid', 'ord', 'name', 'config'], 'ntid', 'ord'),
@@ -3743,30 +5344,7 @@ INSERT OR REPLACE INTO cards (
       ),
     };
     final raw = <String, List<List<String>>>{};
-    // Ordinary edit SQL is unqualified in the existing implementation. Never
-    // authorize it from main while a temporary table shadows those rows.
-    const affectedTables = [
-      'notetypes',
-      'fields',
-      'templates',
-      'notes',
-      'cards',
-      'revlog',
-      'graves',
-      'col',
-      'config',
-      'decks',
-      'deck_config',
-      'tags',
-    ];
-    final shadows = _database.select(
-      'SELECT name FROM temp.sqlite_schema WHERE type IN (\'table\',\'view\')',
-    );
-    if (shadows.any(
-      (row) => affectedTables.contains((row['name'] as String).toLowerCase()),
-    )) {
-      throw StateError('Temporary collection table shadows template storage.');
-    }
+    _verifyTemplateSourceNoShadows();
     for (final MapEntry(:key, :value) in tables.entries) {
       final (columns, idColumn, order) = value;
       final actualColumns = _database
@@ -3775,7 +5353,7 @@ INSERT OR REPLACE INTO cards (
           .toList();
       if (actualColumns.length != columns.length ||
           !actualColumns.toSet().containsAll(columns)) {
-        throw StateError('Unexpected template source schema.');
+        throw unsupportedSource('Unexpected template source schema.');
       }
       final projection = columns
           .expand((column) => ['typeof($column)', 'hex(CAST($column AS BLOB))'])
@@ -3798,7 +5376,9 @@ INSERT OR REPLACE INTO cards (
               hex is! String ||
               !const ['null', 'integer', 'text', 'blob'].contains(type)) {
             // REAL would need a fixed64 representation, not a string cast.
-            throw StateError('Unsupported template source storage class.');
+            throw unsupportedSource(
+              'Unsupported template source storage class.',
+            );
           }
           fields.addAll([type, hex]);
         }
@@ -4384,6 +5964,7 @@ INSERT OR REPLACE INTO cards (
         note.prepareForUpdate(notetype, normalizeText: normalizeText);
         note.markModified(-1, mtimeSecs: operationMillis ~/ 1000);
         _noteStorage.addNote(note);
+        _invalidateOrdinaryNoteIdentity(note.id);
 
         final lastDeckConfigKey = '_nt_${note.notetypeId}_lastDeck';
         final lastNotetypeConfigKey = '_deck_${deckId}_lastNotetype';
@@ -4890,26 +6471,30 @@ INSERT OR REPLACE INTO cards (
 
   /// Inserts [note] only when its ID is unused.
   Future<bool> addNoteIfUnique(Note note) async {
-    final inserted = await _withExternalCollectionMutation(
-      () => _noteStorage.addNoteIfUnique(note),
-    );
+    final inserted = await _withExternalCollectionMutation(() {
+      final inserted = _noteStorage.addNoteIfUnique(note);
+      if (inserted) _invalidateOrdinaryNoteIdentity(note.id);
+      return inserted;
+    });
     await _flushIfAutocommit();
     return inserted;
   }
 
   /// Inserts or replaces the row with [note]'s ID.
   Future<void> addOrUpdateNote(Note note) async {
-    await _withExternalCollectionMutation(
-      () => _noteStorage.addOrUpdateNote(note),
-    );
+    await _withExternalCollectionMutation(() {
+      _invalidateOrdinaryNoteIdentity(note.id);
+      _noteStorage.addOrUpdateNote(note);
+    });
     await _flushIfAutocommit();
   }
 
   /// Removes a note; a missing ID is a successful no-op.
   Future<void> removeNote(Int64 noteId) async {
-    await _withExternalCollectionMutation(
-      () => _noteStorage.removeNote(noteId),
-    );
+    await _withExternalCollectionMutation(() {
+      _invalidateOrdinaryNoteIdentity(noteId);
+      _noteStorage.removeNote(noteId);
+    });
     await _flushIfAutocommit();
   }
 
@@ -8043,10 +9628,14 @@ GROUP BY deck_id
           final step = receipt._step;
           final action = step.actions.single;
           final inverse = action.undoChangeset;
-          if (action.undo != null || action.redo != null || inverse == null) {
+          if (action.undo != null ||
+              action.redo != null ||
+              action.ordinaryNoteChangesets != null ||
+              inverse == null) {
             _executeCached('rollback');
             return false;
           }
+          _invalidateOrdinaryNoteReplayIdentities(action);
           inverse.applyTo(_database);
           _executeCached('commit');
           _collectionUndoSteps.removeLast();
@@ -8296,10 +9885,194 @@ GROUP BY deck_id
     }
   }
 
+  // Changed MID, insertion and deletion are identity changes. For SQLite
+  // UPDATE changesets an unchanged column is omitted (null on both sides);
+  // the old primary-key value is present even when the new one is omitted.
+  // Use actual typed changes from the journal, not a global history counter,
+  // and leave the existing callback/changeset replay semantics untouched.
+  void _invalidateOrdinaryNoteReplayIdentities(_CollectionUndoAction action) {
+    if (_ordinaryNoteIdentities.isEmpty) return;
+    for (final change in action.changes) {
+      if (change.table != 'notes' ||
+          change.kind != CollectionUndoChangeKind.note) {
+        continue;
+      }
+      final idIndex = change.columns.indexOf('id');
+      final midIndex = change.columns.indexOf('mid');
+      final guidIndex = change.columns.indexOf('guid');
+      Object? cell(List<Object?>? values, int index) =>
+          values != null && index >= 0 && index < values.length
+          ? values[index]
+          : null;
+      final changedIdentity =
+          change.operation != SqliteUpdateKind.update ||
+          midIndex < 0 ||
+          guidIndex < 0 ||
+          cell(change.before, midIndex) != cell(change.after, midIndex) ||
+          cell(change.before, guidIndex) != cell(change.after, guidIndex);
+      if (!changedIdentity) continue;
+      final id = cell(change.before, idIndex) ?? cell(change.after, idIndex);
+      if (id is int || id is BigInt || id is Int64) {
+        _invalidateOrdinaryNoteIdentity(id is Int64 ? id : _readInt64(id));
+      } else {
+        // An unidentifiable actual note identity change cannot authorize
+        // reuse of any old receipt. Do not synthesize IDs or alter history.
+        _ordinaryNoteIdentities.clear();
+      }
+    }
+  }
+
+  _OrdinaryNoteSideRows _verifyOrdinaryReplayBoundary(
+    Int64 id,
+    Int64 mid,
+    _OrdinaryNoteReplayChange pair, {
+    required bool undo,
+    required bool afterApply,
+    _OrdinaryNoteSideRows? prior,
+  }) {
+    final useBefore = undo == afterApply;
+    final expected = useBefore ? pair.before : pair.after;
+    final cards = useBefore ? pair.beforeCards : pair.afterCards;
+    final expectedSide = useBefore ? pair.beforeSideRows : pair.afterSideRows;
+    final current = _ordinaryNoteRaw(id, mid);
+    if (!current.sameFields(expected) ||
+        jsonEncode(current.row) != jsonEncode(expected.row) ||
+        !_ordinaryCardHistory(id).sameAs(cards)) {
+      throw StateError('Ordinary note history source or result changed.');
+    }
+    final side = _ordinaryNoteSideRows(touchedTags: pair.step.addedTags);
+    final colChanged =
+        jsonEncode(pair.beforeSideRows.col) !=
+        jsonEncode(pair.afterSideRows.col);
+    final configChanged =
+        jsonEncode(pair.beforeSideRows.config) !=
+        jsonEncode(pair.afterSideRows.config);
+    if (jsonEncode(side.tags) != jsonEncode(expectedSide.tags) ||
+        (colChanged && jsonEncode(side.col) != jsonEncode(expectedSide.col)) ||
+        (configChanged &&
+            jsonEncode(side.config) != jsonEncode(expectedSide.config))) {
+      throw StateError('Ordinary note history side-table row changed.');
+    }
+    if (prior != null &&
+        (prior.otherTagCount != side.otherTagCount ||
+            prior.otherTagDigest != side.otherTagDigest ||
+            (!colChanged && jsonEncode(prior.col) != jsonEncode(side.col)) ||
+            (!configChanged &&
+                jsonEncode(prior.config) != jsonEncode(side.config)))) {
+      throw StateError(
+        'Ordinary note replay changed unrelated side-table rows.',
+      );
+    }
+    return side;
+  }
+
   Future<void> _applyCollectionUndoAction(
     _CollectionUndoAction action, {
     required bool undo,
   }) async {
+    _invalidateOrdinaryNoteReplayIdentities(action);
+    final exact = action.ordinaryNoteChangesets;
+    if (exact != null) {
+      final update = action.ordinaryNoteUpdate;
+      if (update == null ||
+          exact.isEmpty ||
+          action.undo != null ||
+          action.redo != null ||
+          action.undoChangeset != null ||
+          action.redoChangeset != null ||
+          action.physicalBrowserGraves != null ||
+          _database.autocommit ||
+          _collectionUndoOperationDone == null ||
+          !identical(Zone.current[_collectionUndoOperationZoneKey], this)) {
+        throw StateError(
+          'Ordinary note replay requires its exact transaction.',
+        );
+      }
+      final id = update.before.id;
+      _verifyOrdinaryNoteWriteSchema();
+      _invalidateOrdinaryNoteIdentity(id);
+      final expected = undo ? exact.first.before : exact.last.after;
+      final expectedCards = undo
+          ? exact.first.beforeCards
+          : exact.last.afterCards;
+      final rawMid = _ordinaryCell(expected, 'mid');
+      if (rawMid.first != 'integer') {
+        throw StateError('Ordinary note replay has no type identity.');
+      }
+      final mid = Int64.parseInt(utf8.decode(_templateUnhex(rawMid.last)));
+      // Ensure the physical table shapes are still appropriate before
+      // letting SQLite apply its own exact changesets.
+      _ordinaryNoteRaw(id, mid);
+      _ordinaryCardHistory(id);
+      for (final pair in undo ? exact.reversed : exact) {
+        // package:sqlite3 3.9.1's applyTo returns void and does not surface
+        // every sqlite3changeset_apply result code. Check each physical
+        // touched value before and after the real attempt, not merely the
+        // overall chain. A failed or silently skipped pair must roll back
+        // the outer transaction including every earlier pair.
+        final sideBefore = _verifyOrdinaryReplayBoundary(
+          id,
+          mid,
+          pair,
+          undo: undo,
+          afterApply: false,
+        );
+        (undo ? pair.inverse : pair.forward).applyTo(_database);
+        _verifyOrdinaryReplayBoundary(
+          id,
+          mid,
+          pair,
+          undo: undo,
+          afterApply: true,
+          prior: sideBefore,
+        );
+      }
+      final observed = _ordinaryNoteRaw(id, mid);
+      final col = _database.select('SELECT mod FROM main.col');
+      final expectedMod = undo
+          ? update.collectionMtimeBefore
+          : update.collectionMtimeAfter;
+      final expectedConfig = undo
+          ? update.nextCardPositionConfigBefore
+          : update.nextCardPositionConfigAfter;
+      if (!observed.sameFields(expected) ||
+          jsonEncode(observed.row) != jsonEncode(expected.row) ||
+          !_ordinaryCardHistory(id).sameAs(expectedCards) ||
+          col.length != 1 ||
+          _readInt64(col.single.columnAt(0)) != expectedMod ||
+          !_sameExistingNoteUpdateConfigSnapshot(
+            _readExistingNoteUpdateConfigSnapshot('nextPos'),
+            expectedConfig,
+          )) {
+        throw StateError(
+          'Ordinary note replay did not restore its exact physical rows.',
+        );
+      }
+      for (final tag in update.addedTags) {
+        final rows = _database.select(
+          'SELECT typeof(tag),hex(CAST(tag AS BLOB)),typeof(usn),usn,'
+          'typeof(collapsed),collapsed FROM main.tags WHERE tag COLLATE BINARY=?',
+          [tag],
+        );
+        if (undo
+            ? rows.isNotEmpty
+            : rows.length != 1 ||
+                  jsonEncode(rows.single.values.toList()) !=
+                      jsonEncode([
+                        'text',
+                        _templateHex(utf8.encode(tag)),
+                        'integer',
+                        -1,
+                        'integer',
+                        1,
+                      ])) {
+          throw StateError(
+            'Ordinary note replay did not restore its exact added tags.',
+          );
+        }
+      }
+      return;
+    }
     final physicalGraves = action.physicalBrowserGraves;
     if (physicalGraves != null) {
       _validatePhysicalBrowserDeleteSchema();
@@ -8601,6 +10374,7 @@ GROUP BY deck_id
             await addOrUpdateCard(card);
           }
           for (final entry in deletedNoteRows.entries) {
+            _invalidateOrdinaryNoteIdentity(entry.key);
             _database.execute(
               'INSERT INTO notes ($noteColumnSql) VALUES ($noteValuesSql)',
               entry.value,
@@ -15728,6 +17502,9 @@ WHERE queue IN (-2, -3)
     // note-update history even when the caller's batch later fails.
     await _withExternalCollectionMutation(() {
       discardExistingNoteUpdateUndoHistory();
+      // The unrestricted SQL escape hatch may replace any note identity.
+      // Ordinary review and specific writes never use this broad fallback.
+      _ordinaryNoteIdentities.clear();
       _database.execute(sql);
     });
     if (_database.autocommit) await _flush();
@@ -16211,6 +17988,8 @@ final class _CollectionUndoAction {
     this.undoChangeset,
     this.redoChangeset,
     this.physicalBrowserGraves,
+    this.ordinaryNoteChangesets,
+    this.ordinaryNoteUpdate,
     this.changes = const [],
   });
 
@@ -16219,6 +17998,8 @@ final class _CollectionUndoAction {
   final Changeset? undoChangeset;
   final Changeset? redoChangeset;
   final List<CollectionUndoChange>? physicalBrowserGraves;
+  final List<_OrdinaryNoteReplayChange>? ordinaryNoteChangesets;
+  final _ExistingNoteUpdateUndoStep? ordinaryNoteUpdate;
   final List<CollectionUndoChange> changes;
 }
 

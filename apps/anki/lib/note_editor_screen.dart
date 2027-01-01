@@ -322,7 +322,9 @@ Future<void> awaitFieldEditorPickerRoute(
   }
   final secondary = route.secondaryAnimation;
   if (secondary == null ||
-      (secondary.status == AnimationStatus.dismissed && secondary.value == 0)) return;
+      (secondary.status == AnimationStatus.dismissed && secondary.value == 0)) {
+    return;
+  }
   if (secondary.status != AnimationStatus.reverse) {
     throw StateError('The editor picker is not closing.');
   }
@@ -451,7 +453,9 @@ final class FieldConversionDialogScope<T> {
               onPressed: () {
                 _observePopup();
                 if (!valid || !identical(_popup, child) || !child.isCurrent ||
-                    selected) return;
+                    selected) {
+                  return;
+                }
                 selected = true;
                 navigator.pop(option.$1);
               },
@@ -2626,7 +2630,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
         await _materializePendingMaskImage(fields);
         if (!mounted || generation != _generation) return;
         if (!admitOrdinarySave()) return;
-        final cardCount = scopedFieldSave && fieldPort != null
+        final cardCount = scopedFieldSave
             ? await fieldPort.saveNewNoteWithFieldReceipt(
                 draft: draft, fields: fields, tags: tags,
                 verifyRoute: verifyFieldRoute, media: media,
@@ -2658,7 +2662,7 @@ final class _NoteEditorScreenState extends State<NoteEditorScreen> {
       await _materializePendingMaskImage(fields);
       if (!mounted || generation != _generation) return;
       if (!admitOrdinarySave()) return;
-      if (media != null && scopedFieldSave && fieldPort != null) {
+      if (media != null && scopedFieldSave) {
         await fieldPort.saveExistingNoteWithFieldMediaReceipt(
           content: saveContent!, noteId: capturedNoteId!, media: media,
           fields: fields, tags: tags, verifyRoute: verifyFieldRoute,

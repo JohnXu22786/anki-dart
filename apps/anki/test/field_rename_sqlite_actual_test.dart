@@ -210,11 +210,12 @@ final class _FixtureFilePublisher
       );
     }
     final token = await addFilesIfAbsent(files);
-    if (token == null)
+    if (token == null) {
       return (
         outcome: CollectionEditorMediaPublication.nameTaken,
         version: null,
       );
+    }
     await commitFilesIfOwned(files.keys, token);
     return (
       outcome: CollectionEditorMediaPublication.published,
@@ -2352,8 +2353,9 @@ void main() {
         f.filePublisher!.afterActualCommit = () {
           actualCommissions++;
           expect(file.readAsBytesSync(), image.bytes);
-          if (loseCommit)
+          if (loseCommit) {
             throw StateError('actual file committed before response was lost');
+          }
         };
         void verify() {
           if (!loseCommit && actualCommissions != 0) {
@@ -3254,15 +3256,17 @@ void main() {
           () => entered.isCompleted || blockerDone,
           'actual held SQLite transaction',
         );
-        if (blockerError != null)
+        if (blockerError != null) {
           Error.throwWithStackTrace(blockerError!, blockerStack!);
+        }
         expect(entered.isCompleted, isTrue);
         expect(blockerDone, isFalse);
         expect(f.db.autocommit, isFalse);
         await tester.tap(apply.hitTestable());
         await until(() {
-          if (apply.evaluate().isNotEmpty || open.evaluate().length != 1)
+          if (apply.evaluate().isNotEmpty || open.evaluate().length != 1) {
             return false;
+          }
           final editorRoute = ModalRoute.of(tester.element(open));
           return editorRoute?.isCurrent == true &&
               (editorRoute?.secondaryAnimation == null ||
@@ -3302,8 +3306,9 @@ void main() {
           () => blockerDone && openReady(),
           'old operation refused after actual route ABA',
         );
-        if (blockerError != null)
+        if (blockerError != null) {
           Error.throwWithStackTrace(blockerError!, blockerStack!);
+        }
         expect(f.db.autocommit, isTrue);
         expect(_raw(f.db), before);
         // The read-only fixture operation itself advances the legacy step

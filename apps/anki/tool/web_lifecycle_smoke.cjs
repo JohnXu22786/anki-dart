@@ -2452,7 +2452,24 @@ async function verifyDraftImageMedia(page) {
     const restored = await physical();
     assertRenameScope(middle, restored, 'Question', 'Front', original);
     assert.deepEqual(await mediaSnapshot(), mediaBefore);
-    const back = button('Back');
+    const templateHeading = page.getByRole('heading', { name: 'Basic', exact: true });
+    const currentSort = page.getByRole('button', {
+      name: 'Sort field: Front', exact: true, disabled: false,
+    });
+    const dialogs = page.getByRole('alertdialog');
+    await templateHeading.waitFor({ state: 'visible', timeout: phaseTimeout });
+    await currentSort.waitFor({ state: 'visible', timeout: phaseTimeout });
+    await rename.waitFor({ state: 'visible', timeout: phaseTimeout });
+    await dialogs.waitFor({ state: 'hidden', timeout: phaseTimeout });
+    assert.equal(await templateHeading.count(), 1);
+    assert.equal(await currentSort.count(), 1);
+    assert.equal(await rename.count(), 1);
+    assert.equal(await dialogs.count(), 0);
+    // The actual template AppBar has both a semantic label and a tooltip.
+    // Chromium exposed "Back\\nBack"; other engines may expose "Back".
+    const back = page.getByRole('button', {
+      name: /^Back(?:\s+Back)?$/, disabled: false,
+    });
     await back.waitFor({ state: 'visible', timeout: phaseTimeout });
     assert.equal(await back.count(), 1);
     await back.click({ timeout: phaseTimeout });

@@ -10,6 +10,8 @@
 
 VERIFIED 5 · IMPLEMENTED 318 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
 
+[A10-09 / A10-25](areas/A10.md)：本地 parser24、SQL80、adapter662 与共享正则 JS861 项已实证；App 用户入口尚待真实 Flutter 和最终 App/Web 验证，两项仍 PARTIAL，状态计数不变。
+
 - [x] [A01 牌组列表、层级、菜单及管理](areas/A01.md)（14 项）
 - [x] [A02 牌组概览、学习入口及自定义学习](areas/A02.md)（15 项）
 - [x] [A03 牌组选项、预设及高级配置](areas/A03.md)（18 项）

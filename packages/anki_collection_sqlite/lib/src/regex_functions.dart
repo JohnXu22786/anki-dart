@@ -106,6 +106,30 @@ const _rustWordClass = '[$_rustWordClassContents]';
 const _rustAsciiWordClassContents = 'A-Za-z0-9_';
 const _rustAsciiWordClass = '[$_rustAsciiWordClassContents]';
 
+// A Unicode regexp engine may attempt a zero-width assertion between UTF-16
+// surrogate halves. Require a real scalar on each side, or a true end.
+const _scalarPosition = r'(?:^|(?<=[\s\S]))(?:$|(?=[\s\S]))';
+
+String _atScalarPosition(String boundary) => '(?:$_scalarPosition$boundary)';
+
+// regex-syntax 0.8.6 permits ASCII identity escapes except alphanumerics
+// and the directional boundary spellings \< and \>. Preserve ECMAScript's
+// already valid escaped syntax and literal backslash; encode the remaining
+// allowed ASCII as a final ECMAScript hex escape.
+String? _asciiLiteralEscape(String character) {
+  final code = character.codeUnitAt(0);
+  if (code > 0x7f ||
+      (code >= 0x30 && code <= 0x39) ||
+      (code >= 0x41 && code <= 0x5a) ||
+      (code >= 0x61 && code <= 0x7a) ||
+      character == '<' ||
+      character == '>' ||
+      r'\.^$|?*+()[]{}/'.contains(character)) {
+    return null;
+  }
+  return r'\x' + code.toRadixString(16).padLeft(2, '0');
+}
+
 String _translateRustPerlClasses(String pattern) {
   final output = StringBuffer();
   var inCharacterClass = false;
@@ -151,13 +175,17 @@ String _translateRustPerlClasses(String pattern) {
             output.write('(?!(?:$_rustWordClass))[\\s\\S]');
           case 'b':
             output.write(
-              '(?:(?<=$_rustWordClass)(?!$_rustWordClass)|'
-              '(?<!$_rustWordClass)(?=$_rustWordClass))',
+              _atScalarPosition(
+                '(?:(?<=$_rustWordClass)(?!$_rustWordClass)|'
+                '(?<!$_rustWordClass)(?=$_rustWordClass))',
+              ),
             );
           case 'B':
             output.write(
-              '(?:(?<=$_rustWordClass)(?=$_rustWordClass)|'
-              '(?<!$_rustWordClass)(?!$_rustWordClass))',
+              _atScalarPosition(
+                '(?:(?<=$_rustWordClass)(?=$_rustWordClass)|'
+                '(?<!$_rustWordClass)(?!$_rustWordClass))',
+              ),
             );
           case 'A':
             output.write('^');
@@ -180,7 +208,11 @@ String _translateRustPerlClasses(String pattern) {
       final end = _characterClassEnd(pattern, index);
       if (end != null) {
         final contents = pattern.substring(index + 1, end);
-        final translated = _translateCharacterClass(contents, pattern);
+        final translated = _translateCharacterClass(
+          contents,
+          pattern,
+          encodeAsciiLiteralEscapes: true,
+        );
         output.write(translated);
         index = end;
         continue;
@@ -195,15 +227,8 @@ String _translateRustPerlClasses(String pattern) {
 }
 
 String _translateRustRegexSyntax(String pattern) {
-  // Rust regex uses `\\b{start}` and `\\b{end}` for directional word
-  // boundaries. Dart's ECMAScript engine has no equivalent token.
   final withFlags = _translateInlineCaseFlags(pattern);
-  final withDirectionalBoundaries = withFlags
-      .replaceAll(r'\b{start-half}', '(?<!$_rustWordClass)')
-      .replaceAll(r'\b{end-half}', '(?!$_rustWordClass)')
-      .replaceAll(r'\b{start}', '(?<!$_rustWordClass)(?=$_rustWordClass)')
-      .replaceAll(r'\b{end}', '(?<=$_rustWordClass)(?!$_rustWordClass)');
-  var translated = _translateRustPerlClasses(withDirectionalBoundaries);
+  var translated = _translateRustPerlClasses(withFlags);
   translated = translated.replaceAllMapped(RegExp(r'\\([pP])\{([^}]+)\}'), (
     match,
   ) {
@@ -397,11 +422,31 @@ String _translateInlineCaseFlags(String pattern) {
       if (character == 'b' && pattern.startsWith('{', index + 1)) {
         final end = pattern.indexOf('}', index + 2);
         if (end >= 0) {
-          output.write(pattern.substring(index - 1, end + 1));
+          final wordClass = unicode ? _rustWordClass : _rustAsciiWordClass;
+          final boundary = inCharacterClass
+              ? null
+              : switch (pattern.substring(index + 2, end)) {
+                  'start' => '(?<!$wordClass)(?=$wordClass)',
+                  'end' => '(?<=$wordClass)(?!$wordClass)',
+                  'start-half' => '(?<!$wordClass)',
+                  'end-half' => '(?!$wordClass)',
+                  _ => null,
+                };
+          output.write(
+            boundary == null
+                ? pattern.substring(index - 1, end + 1)
+                : _atScalarPosition(boundary),
+          );
           index = end;
           escaped = false;
           continue;
         }
+      }
+      final literalEscape = _asciiLiteralEscape(character);
+      if (!inCharacterClass && literalEscape != null) {
+        output.write(literalEscape);
+        escaped = false;
+        continue;
       }
       if (!unicode && !inCharacterClass) {
         switch (character) {
@@ -419,13 +464,17 @@ String _translateInlineCaseFlags(String pattern) {
             output.write('(?!(?:$_rustAsciiWordClass))[\\s\\S]');
           case 'b':
             output.write(
-              '(?:(?<=$_rustAsciiWordClass)(?!$_rustAsciiWordClass)|'
-              '(?<!$_rustAsciiWordClass)(?=$_rustAsciiWordClass))',
+              _atScalarPosition(
+                '(?:(?<=$_rustAsciiWordClass)(?!$_rustAsciiWordClass)|'
+                '(?<!$_rustAsciiWordClass)(?=$_rustAsciiWordClass))',
+              ),
             );
           case 'B':
             output.write(
-              '(?:(?<=$_rustAsciiWordClass)(?=$_rustAsciiWordClass)|'
-              '(?<!$_rustAsciiWordClass)(?!$_rustAsciiWordClass))',
+              _atScalarPosition(
+                '(?:(?<=$_rustAsciiWordClass)(?=$_rustAsciiWordClass)|'
+                '(?<!$_rustAsciiWordClass)(?!$_rustAsciiWordClass))',
+              ),
             );
           default:
             output
@@ -436,17 +485,15 @@ String _translateInlineCaseFlags(String pattern) {
         continue;
       }
       if (character == 'x' && index + 1 < pattern.length) {
-        final hexEnd = pattern[index + 1] == '{'
-            ? pattern.indexOf('}', index + 2)
-            : index + 3;
+        final braced = pattern[index + 1] == '{';
+        final hexEnd = braced ? pattern.indexOf('}', index + 2) : index + 3;
         if (hexEnd > index) {
           final digits = pattern.substring(
-            pattern[index + 1] == '{' ? index + 2 : index + 1,
+            braced ? index + 2 : index + 1,
             hexEnd,
           );
           final codePoint = int.tryParse(digits, radix: 16);
-          if (codePoint != null &&
-              (pattern[index + 1] == '{' || digits.length == 2)) {
+          if (codePoint != null && (braced || digits.length == 2)) {
             if (codePoint > 0x10ffff ||
                 (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
               throw FormatException(
@@ -459,7 +506,7 @@ String _translateInlineCaseFlags(String pattern) {
                   ? _caseFoldClass(codePoint)
                   : String.fromCharCode(codePoint),
             );
-            index = hexEnd;
+            index = braced ? hexEnd : hexEnd - 1;
             escaped = false;
             continue;
           }
@@ -566,11 +613,15 @@ String _translateInlineCaseFlags(String pattern) {
     }
     if (!inCharacterClass && character == '^') {
       output.write(
-        multiLine ? (crlf ? r'(?:^|(?<=\n)|(?=\r\n))' : r'(?:^|(?<=\n))') : '^',
+        multiLine
+            ? (crlf ? r'(?:^|(?<=\n)|(?<=\r)(?!\n))' : r'(?:^|(?<=\n))')
+            : '^',
       );
     } else if (!inCharacterClass && character == r'$') {
       output.write(
-        multiLine ? (crlf ? r'(?:$|(?=\r\n))' : r'(?:$|(?=\n))') : r'$',
+        multiLine
+            ? (crlf ? r'(?:$|(?=\r)|(?<!\r)(?=\n))' : r'(?:$|(?=\n))')
+            : r'$',
       );
     } else if (!inCharacterClass && character == '.' && dotAll) {
       output.write(r'[\s\S]');
@@ -736,16 +787,14 @@ String _foldUnicodePropertyName(String property) {
     if (start + 1 >= source.length) return null;
     final escaped = source[start + 1];
     if (escaped == 'x' && start + 2 < source.length) {
-      final end = source[start + 2] == '{'
-          ? source.indexOf('}', start + 3)
-          : start + 4;
+      final braced = source[start + 2] == '{';
+      final end = braced ? source.indexOf('}', start + 3) : start + 4;
       if (end > start) {
-        final digits = source.substring(
-          source[start + 2] == '{' ? start + 3 : start + 2,
-          end,
-        );
+        final digits = source.substring(braced ? start + 3 : start + 2, end);
         final codePoint = int.tryParse(digits, radix: 16);
-        if (codePoint != null) return (codePoint: codePoint, end: end + 1);
+        if (codePoint != null) {
+          return (codePoint: codePoint, end: braced ? end + 1 : end);
+        }
       }
     }
     if ((escaped == 'p' || escaped == 'P') &&
@@ -933,12 +982,23 @@ String _translateCharacterClass(
   String contents,
   String source, {
   bool unicode = true,
+  bool encodeAsciiLiteralEscapes = false,
 }) {
   final (terms, operators) = _splitCharacterClassOperators(contents);
   if (operators.isNotEmpty) {
-    var expression = _classTermExpression(terms.first, source, unicode);
+    var expression = _classTermExpression(
+      terms.first,
+      source,
+      unicode,
+      encodeAsciiLiteralEscapes,
+    );
     for (var index = 0; index < operators.length; index++) {
-      final next = _classTermExpression(terms[index + 1], source, unicode);
+      final next = _classTermExpression(
+        terms[index + 1],
+        source,
+        unicode,
+        encodeAsciiLiteralEscapes,
+      );
       expression = switch (operators[index]) {
         '&&' => '(?=$expression)(?=$next)[\\s\\S]',
         '--' => '(?=$expression)(?!$next)[\\s\\S]',
@@ -952,13 +1012,22 @@ String _translateCharacterClass(
   }
   final negated = contents.startsWith('^');
   final body = negated ? contents.substring(1) : contents;
-  final nestedUnion = _translateNestedClassUnion(body, source, unicode);
+  final nestedUnion = _translateNestedClassUnion(
+    body,
+    source,
+    unicode,
+    encodeAsciiLiteralEscapes,
+  );
   if (nestedUnion != null) {
     return negated ? '(?!$nestedUnion)[\\s\\S]' : nestedUnion;
   }
   final complementEscapes = _findClassComplementEscapes(body, unicode);
   if (complementEscapes.isEmpty) {
-    final translated = _translateClassAtoms(body, unicode);
+    final translated = _translateClassAtoms(
+      body,
+      unicode,
+      encodeAsciiLiteralEscapes,
+    );
     return negated ? '[^$translated]' : '[$translated]';
   }
   final ordinary = StringBuffer();
@@ -971,7 +1040,7 @@ String _translateCharacterClass(
   final ordinaryValue = ordinary.toString();
   final ordinaryClass = ordinaryValue.isEmpty
       ? null
-      : '[${_translateClassAtoms(ordinaryValue, unicode)}]';
+      : '[${_translateClassAtoms(ordinaryValue, unicode, encodeAsciiLiteralEscapes)}]';
   final complements = complementEscapes.map((match) {
     final escape = match.$1;
     return switch (escape) {
@@ -1013,6 +1082,7 @@ String? _translateNestedClassUnion(
   String contents,
   String source,
   bool unicode,
+  bool encodeAsciiLiteralEscapes,
 ) {
   final alternatives = <String>[];
   final ordinary = StringBuffer();
@@ -1035,7 +1105,7 @@ String? _translateNestedClassUnion(
       if (end == null) return null;
       if (ordinary.length > 0) {
         alternatives.add(
-          '[${_translateClassAtoms(ordinary.toString(), unicode)}]',
+          '[${_translateClassAtoms(ordinary.toString(), unicode, encodeAsciiLiteralEscapes)}]',
         );
         ordinary.clear();
       }
@@ -1044,6 +1114,7 @@ String? _translateNestedClassUnion(
           contents.substring(index + 1, end),
           source,
           unicode: unicode,
+          encodeAsciiLiteralEscapes: encodeAsciiLiteralEscapes,
         ),
       );
       index = end;
@@ -1054,7 +1125,9 @@ String? _translateNestedClassUnion(
   if (escaped) ordinary.write(r'\');
   if (alternatives.isEmpty) return null;
   if (ordinary.length > 0) {
-    alternatives.add('[${_translateClassAtoms(ordinary.toString(), unicode)}]');
+    alternatives.add(
+      '[${_translateClassAtoms(ordinary.toString(), unicode, encodeAsciiLiteralEscapes)}]',
+    );
   }
   return alternatives.length == 1
       ? alternatives.single
@@ -1094,18 +1167,33 @@ String? _translateNestedClassUnion(
   return (terms, operators);
 }
 
-String _classTermExpression(String term, String source, bool unicode) {
+String _classTermExpression(
+  String term,
+  String source,
+  bool unicode,
+  bool encodeAsciiLiteralEscapes,
+) {
   if (term.startsWith('[') && term.endsWith(']')) {
     return _translateCharacterClass(
       term.substring(1, term.length - 1),
       source,
       unicode: unicode,
+      encodeAsciiLiteralEscapes: encodeAsciiLiteralEscapes,
     );
   }
-  return _translateCharacterClass(term, source, unicode: unicode);
+  return _translateCharacterClass(
+    term,
+    source,
+    unicode: unicode,
+    encodeAsciiLiteralEscapes: encodeAsciiLiteralEscapes,
+  );
 }
 
-String _translateClassAtoms(String contents, bool unicode) {
+String _translateClassAtoms(
+  String contents,
+  bool unicode,
+  bool encodeAsciiLiteralEscapes,
+) {
   final output = StringBuffer();
   var escaped = false;
   for (var index = 0; index < contents.length; index++) {
@@ -1137,9 +1225,16 @@ String _translateClassAtoms(String contents, bool unicode) {
             index = token.end - 1;
           }
         default:
-          output
-            ..write(r'\')
-            ..write(character);
+          final literalEscape = encodeAsciiLiteralEscapes
+              ? _asciiLiteralEscape(character)
+              : null;
+          if (literalEscape != null) {
+            output.write(literalEscape);
+          } else {
+            output
+              ..write(r'\')
+              ..write(character);
+          }
       }
       escaped = false;
     } else if (character == r'\') {

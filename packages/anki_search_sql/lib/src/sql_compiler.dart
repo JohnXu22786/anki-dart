@@ -78,7 +78,8 @@ final class RegexNotetypeSearchContext {
 /// Source-derived field visibility for unqualified regex searches.
 ///
 /// Pass `null` to [compileSearchSql] when no notetypes exclude fields from
-/// search. A non-null value emits one regex clause per context in list order.
+/// search. A non-null value emits one regex clause per nonempty context in list order.
+/// An explicitly empty scope has no matches.
 final class RegexFieldsByNotetype {
   const RegexFieldsByNotetype(this.contexts);
 
@@ -991,6 +992,27 @@ String _writeRegex(
   bool normalizeNoteText, {
   bool noCombining = false,
 }) {
+  final contexts = fieldsByNotetype?.contexts;
+  final searchable = <RegexNotetypeSearchContext>[];
+  if (contexts != null) {
+    for (final context in contexts) {
+      final total = context.totalFieldsInNote;
+      final seen = <int>{};
+      if (total < 0 ||
+          context.includedFieldIndices.any(
+            (index) => index < 0 || index >= total || !seen.add(index),
+          )) {
+        throw RangeError(
+          'Searchable regex field indices must be unique and within the note field count.',
+        );
+      }
+      if (seen.isNotEmpty) searchable.add(context);
+    }
+    // The two-argument regexp_fields() searches ALL fields. Never emit it
+    // (or an invalid trailing comma) for an explicitly empty field scope.
+    if (searchable.isEmpty) return 'false';
+  }
+
   var regex = normalizeNoteText ? unorm.nfc(pattern) : pattern;
   if (noCombining) regex = _withoutCombining(regex);
   arguments.add('(?i)$regex');
@@ -998,12 +1020,11 @@ String _writeRegex(
   final fieldsExpression = noCombining
       ? 'coalesce(process_text(n.flds, 1), n.flds)'
       : 'n.flds';
-  final contexts = fieldsByNotetype?.contexts;
   if (contexts == null) {
     return '$fieldsExpression regexp ?$argumentIndex';
   }
 
-  final clauses = contexts.map((context) {
+  final clauses = searchable.map((context) {
     final fieldClause =
         context.includedFieldIndices.length == context.totalFieldsInNote
         ? '$fieldsExpression regexp ?$argumentIndex'
@@ -1040,6 +1061,33 @@ String _writeUnqualified(
   bool stripClozes = false,
   bool normalizeNoteText = false,
 }) {
+  final fieldContexts = context?.fieldsByNotetype;
+  final searchable = <TextNotetypeSearchContext>[];
+  if (fieldContexts != null) {
+    for (final fieldContext in fieldContexts) {
+      final total = fieldContext.totalFieldsInNote;
+      if (total < 0) {
+        throw RangeError('Note field count must be non-negative.');
+      }
+      for (final range in fieldContext.fieldRangesToSearch) {
+        if (range.start < 0 || range.end <= range.start || range.end > total) {
+          throw RangeError(
+            'Searchable field ranges must be non-empty and within the note field count.',
+          );
+        }
+      }
+      if (total > 0 &&
+          (fieldContext.fieldRangesToSearch.isNotEmpty ||
+              !fieldContext.sortFieldExcluded)) {
+        searchable.add(fieldContext);
+      }
+    }
+    if (searchable.isEmpty) return 'false';
+  }
+  if (stripClozes && (context?.clozeNotetypeIds.isEmpty ?? true)) {
+    return 'false';
+  }
+
   var text = normalizeNoteText ? unorm.nfc(rawText) : rawText;
   text = _toSql(text);
   if (noCombining || context?.ignoreAccentsInSearch == true) {
@@ -1061,16 +1109,12 @@ String _writeUnqualified(
   final clozeClause = stripClozes
       ? '(${(context?.clozeNotetypeIds ?? const <BigInt>[]).map((id) => 'n.mid = $id').join(' or ')}) and '
       : '';
-  final fieldContexts = context?.fieldsByNotetype;
   final searchClause = fieldContexts == null
       ? "($sfldExpression like ?$argumentIndex escape '\\' or "
             "$fieldsExpression like ?$argumentIndex escape '\\')"
-      : '(${fieldContexts.map((fieldContext) {
+      : '(${searchable.map((fieldContext) {
           final fieldClause = <String>[];
           for (final range in fieldContext.fieldRangesToSearch) {
-            if (range.start < 0 || range.end <= range.start || range.end > fieldContext.totalFieldsInNote) {
-              throw RangeError('Searchable field ranges must be non-empty and within the note field count.');
-            }
             final pattern = _joinedFieldLikePattern(fieldContext.totalFieldsInNote, range, "' || ?$argumentIndex || '");
             fieldClause.add("$fieldsExpression like '$pattern' escape '\\'");
           }

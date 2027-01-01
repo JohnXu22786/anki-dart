@@ -5,21 +5,27 @@ import 'package:sqlite3/common.dart';
 /// Executes Anki search plans against an existing cross-platform SQLite
 /// connection. Preparation and result queries use the same database handle.
 final class CollectionSqliteSearchExecutor implements SearchSqlQueryExecutor {
-  const CollectionSqliteSearchExecutor(this.database);
+  const CollectionSqliteSearchExecutor(this.database, {this.requireCurrent});
 
   final CommonDatabase database;
+  final void Function()? requireCurrent;
 
   @override
   Future<void> executeBatch(String sql) async {
+    requireCurrent?.call();
     database.execute(sql);
+    requireCurrent?.call();
   }
 
   @override
   Future<List<BigInt>> queryIds(String sql, List<String> arguments) async {
+    requireCurrent?.call();
     final rows = database.select(sql, arguments);
-    return List<BigInt>.unmodifiable(
+    final ids = List<BigInt>.unmodifiable(
       rows.map((row) => _signedI64(row.columnAt(0))),
     );
+    requireCurrent?.call();
+    return ids;
   }
 }
 

@@ -1631,20 +1631,133 @@ final class CollectionSqliteStorage
 
   /// Executes a compiled Core-compatible search and sort plan against this
   /// collection. Sort preparation and the final ID query share this connection.
-  Future<List<BigInt>> executeSearchPlan(CompiledSearchSqlWithSort plan) {
+  Future<List<BigInt>> executeSearchPlan(
+    CompiledSearchSqlWithSort plan, {
+    void Function()? requireCurrent,
+  }) {
     if (_closing || _connectionClosed || _closed) {
       return Future.error(StateError('collection storage is closing'));
     }
-    final result = _searchQueue.then(
-      (_) =>
-          executeSearchSqlPlan(CollectionSqliteSearchExecutor(_database), plan),
-    );
+    void checkCurrent() {
+      if (_closing || _connectionClosed || _closed) {
+        throw StateError('collection storage is closing');
+      }
+      requireCurrent?.call();
+    }
+
+    if (requireCurrent != null) checkCurrent();
+    final result = _searchQueue.then((_) {
+      if (requireCurrent == null) {
+        return executeSearchSqlPlan(
+          CollectionSqliteSearchExecutor(_database),
+          plan,
+        );
+      }
+      // A search can have waited behind earlier sort preparation/ID queries.
+      // Check the admitted owner at the actual queue turn, not just enqueue.
+      checkCurrent();
+      return executeSearchSqlPlan(
+        CollectionSqliteSearchExecutor(_database, requireCurrent: checkCurrent),
+        plan,
+      ).then((ids) {
+        checkCurrent();
+        return ids;
+      });
+    });
     _searchQueue = result.then<void>(
       (_) {},
       onError: (Object error, StackTrace stackTrace) {},
     );
     return result;
   }
+
+  /// A parsed predicate whose meaning depends on the current collection's
+  /// search configuration or notetype catalog. Classify it before a caller
+  /// decides that an old snapshot is reusable.
+  static bool searchDependsOnCollectionContext(searchParser.Node node) =>
+      _searchNodes(node).any(
+        (value) =>
+            value is searchParser.TextSearch ||
+            value is searchParser.NoCombining ||
+            value is searchParser.StripClozes ||
+            value is searchParser.RegexSearch ||
+            value is searchParser.WordBoundary ||
+            value is searchParser.SingleFieldSearch ||
+            value is searchParser.Duplicates,
+      );
+
+  /// Resolves the collection's actual text-search mode context and executes
+  /// the parsed search with it. The existing Dart collection operation lock
+  /// serializes this read with same-storage guarded mutations, not with
+  /// arbitrary external SQLite connections. The caller's guard must be a
+  /// synchronous, side-effect-free owner/query identity check.
+  Future<List<BigInt>> executeSearchWithCollectionContext(
+    searchParser.Node node, {
+    required SearchResultType resultType,
+    required SearchSqlTiming timing,
+    String? currentDeckName,
+    Map<BigInt, List<BigInt>> deckIdsWithChildren = const {},
+    Map<String, List<BigInt>> deckIdsByPreset = const {},
+    SearchSqlSortOrder sortOrder = const SearchSqlSortOrder.none(),
+    required void Function() requireCurrent,
+  }) async {
+    void checkCurrent() {
+      if (_closing || _connectionClosed || _closed) {
+        throw StateError('collection storage is closing');
+      }
+      requireCurrent();
+    }
+
+    checkCurrent();
+    final capturedNode = _captureSearchNode(node);
+    final capturedChildren = Map<BigInt, List<BigInt>>.unmodifiable({
+      for (final entry in deckIdsWithChildren.entries)
+        entry.key: List<BigInt>.unmodifiable(entry.value),
+    });
+    final capturedPresets = Map<String, List<BigInt>>.unmodifiable({
+      for (final entry in deckIdsByPreset.entries)
+        entry.key: List<BigInt>.unmodifiable(entry.value),
+    });
+    final ids = await _withExternalCollectionMutation(() async {
+      checkCurrent();
+      final context = await _collectionSearchModeContext(
+        _searchNodes(capturedNode).toList(growable: false),
+        requireCurrent: checkCurrent,
+      );
+      checkCurrent();
+      final plan = compileSearchSqlWithSort(
+        capturedNode,
+        resultType: resultType,
+        timing: timing,
+        currentDeckName: currentDeckName,
+        deckIdsWithChildren: capturedChildren,
+        deckIdsByPreset: capturedPresets,
+        regexFieldsByNotetype: context.regexFieldsByNotetype,
+        normalizeNoteText: context.normalizeNoteText,
+        textSearchContext: context.textSearchContext,
+        fieldSearchContext: context.fieldSearchContext,
+        duplicatesContext: context.duplicatesContext,
+        sortOrder: sortOrder,
+      );
+      checkCurrent();
+      final ids = await executeSearchPlan(plan, requireCurrent: checkCurrent);
+      checkCurrent();
+      return ids;
+    });
+    checkCurrent();
+    return ids;
+  }
+
+  static searchParser.Node _captureSearchNode(searchParser.Node node) =>
+      switch (node) {
+        searchParser.GroupNode(:final nodes) => searchParser.GroupNode(
+          List<searchParser.Node>.unmodifiable(nodes.map(_captureSearchNode)),
+        ),
+        searchParser.NegatedNode(node: final child) => searchParser.NegatedNode(
+          _captureSearchNode(child),
+        ),
+        searchParser.Search() || searchParser.BooleanNode() => node,
+      };
 
   /// Use the same card search context as the simulator, preserving int64 IDs.
   Future<Map<Int64, ({int type, int queue, int interval})>> statisticsCards(
@@ -2309,6 +2422,33 @@ final class CollectionSqliteStorage
         ? _deckStorage.getDeck(_currentDeckIdForFsrsSimulator())?.name ??
               'Default'
         : 'Default';
+    final context = await _collectionSearchModeContext(searchNodes);
+    return (
+      deckIdsByPreset: deckIdsByPreset,
+      deckIdsWithChildren: deckIdsWithChildren,
+      currentDeckName: selectedDeckName.replaceAll('::', '\x1f'),
+      regexFieldsByNotetype: context.regexFieldsByNotetype,
+      normalizeNoteText: context.normalizeNoteText,
+      textSearchContext: context.textSearchContext,
+      fieldSearchContext: context.fieldSearchContext,
+      duplicatesContext: context.duplicatesContext,
+    );
+  }
+
+  Future<
+    ({
+      RegexFieldsByNotetype? regexFieldsByNotetype,
+      bool normalizeNoteText,
+      SearchSqlTextContext? textSearchContext,
+      SearchSqlFieldContext? fieldSearchContext,
+      SearchSqlDuplicatesContext? duplicatesContext,
+    })
+  >
+  _collectionSearchModeContext(
+    List<searchParser.SearchNode> searchNodes, {
+    void Function()? requireCurrent,
+  }) async {
+    requireCurrent?.call();
     final normalizeNoteText = _readSearchBooleanConfig(
       'normalize_note_text',
       defaultValue: true,
@@ -2326,9 +2466,16 @@ final class CollectionSqliteStorage
           node is searchParser.RegexSearch ||
           node is searchParser.WordBoundary,
     );
-    final notetypes = needsNotetypeFields
-        ? await getNotetypesByIds(await getAllNotetypeIds())
-        : const <Notetype>[];
+    final List<Notetype> notetypes;
+    if (needsNotetypeFields) {
+      requireCurrent?.call();
+      final ids = await getAllNotetypeIds();
+      requireCurrent?.call();
+      notetypes = await getNotetypesByIds(ids);
+      requireCurrent?.call();
+    } else {
+      notetypes = const <Notetype>[];
+    }
     final hasExcludedFields = notetypes.any(
       (notetype) =>
           notetype.fields.any((field) => field.config.excludeFromSearch),
@@ -2380,14 +2527,13 @@ final class CollectionSqliteStorage
           node is searchParser.RegexSearch ||
           node is searchParser.WordBoundary,
     );
+    requireCurrent?.call();
     final duplicatesContext = resolveDuplicateSearchContext(
       searchNodes.whereType<searchParser.Duplicates>(),
       normalizeNoteText: normalizeNoteText,
     );
+    requireCurrent?.call();
     return (
-      deckIdsByPreset: deckIdsByPreset,
-      deckIdsWithChildren: deckIdsWithChildren,
-      currentDeckName: selectedDeckName.replaceAll('::', '\x1f'),
       regexFieldsByNotetype: hasRegexOrTextSearch && hasExcludedFields
           ? RegexFieldsByNotetype(includedRegexContexts)
           : null,
@@ -2428,7 +2574,9 @@ final class CollectionSqliteStorage
       ),
   ]);
 
-  Iterable<searchParser.SearchNode> _searchNodes(searchParser.Node node) sync* {
+  static Iterable<searchParser.SearchNode> _searchNodes(
+    searchParser.Node node,
+  ) sync* {
     switch (node) {
       case searchParser.Search(:final value):
         yield value;

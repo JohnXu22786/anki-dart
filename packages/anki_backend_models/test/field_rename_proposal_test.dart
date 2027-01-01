@@ -525,7 +525,9 @@ void main() {
     String expectedHint(String text, String label) {
       if (text.trim().isEmpty) return text;
       final id = blake3.blake3Prefix64Hex('$text$label');
-      return '\n<a class=hint href="#"\n'
+      // The existing Dart triple-quoted literal omits its initial newline;
+      // the pinned Rust raw-string fixture includes that newline.
+      return '<a class=hint href="#"\n'
           'onclick="this.style.display=\'none\';\n'
           'document.getElementById(\'hint$id\').style.display=\'block\';\n'
           'return false;" draggable=false>\n'

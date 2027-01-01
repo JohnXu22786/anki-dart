@@ -2,6 +2,7 @@
  * Copyright (c) 2026 John Tsui <110079544+JohnXu22786@users.noreply.github.com>
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -28,6 +29,7 @@ import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -64,6 +66,93 @@ Map<String, Object> _physical(Database db) => {
         row.values.toList(),
     ],
 };
+
+// Typed physical comparison for the new context tests. The original exact-ID
+// fixture's historical HEX projection remains untouched, but these new tests
+// must not conflate distinct REAL values.
+Map<String, Object> _contextPhysical(Database db) {
+  final result = <String, Object>{};
+  for (final (table, order) in _tables) {
+    final names = db
+        .select('PRAGMA table_info($table)')
+        .map((row) => row['name'] as String)
+        .toList();
+    final columns = <String>[];
+    for (final name in names) {
+      final column = '"${name.replaceAll('"', '""')}"';
+      columns.add('typeof($column)');
+      columns.add(
+        "CASE WHEN typeof($column) IN ('text','blob') "
+        'THEN hex($column) ELSE $column END',
+      );
+    }
+    final rows = <Map<String, String>>[];
+    for (final row in db.select(
+      'SELECT ${columns.join(',')} FROM $table ORDER BY $order',
+    )) {
+      final cells = <String, String>{};
+      for (var i = 0; i < names.length; i++) {
+        final type = row.columnAt(i * 2);
+        final value = row.columnAt(i * 2 + 1);
+        final encoded = switch (type) {
+          'null' when value == null => '',
+          'integer' when value is int || value is BigInt => value.toString(),
+          'real' when value is double => base64Encode(
+            (ByteData(8)..setFloat64(0, value)).buffer.asUint8List(),
+          ),
+          'text' || 'blob' when value is String => value,
+          _ => throw StateError('Unexpected raw SQLite type $type in $table'),
+        };
+        cells[names[i]] = '$type:$encoded';
+      }
+      rows.add(cells);
+    }
+    result[table] = {'columns': names, 'rows': rows};
+  }
+  return result;
+}
+
+Map<String, Object> _contextCold(String path) {
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    registerUnicaseCollation(db);
+    expect(db.select('PRAGMA quick_check').single.columnAt(0), 'ok');
+    return _contextPhysical(db);
+  } finally {
+    db.close();
+  }
+}
+
+void _expectOnlyBrowserModeConfigChange(
+  Map<String, Object> before,
+  Map<String, Object> after,
+) {
+  for (final table in before.keys.where((name) => name != 'config')) {
+    // The actual writeCollectionConfig implementation writes only config.
+    expect(after[table], before[table], reason: table);
+  }
+  final oldConfig = before['config']! as Map<String, Object>;
+  final newConfig = after['config']! as Map<String, Object>;
+  expect(newConfig['columns'], oldConfig['columns']);
+  final keyHex = utf8
+      .encode('browserTableShowNotesMode')
+      .map((value) => value.toRadixString(16).padLeft(2, '0'))
+      .join()
+      .toUpperCase();
+  bool modeRow(Map<String, String> row) => row['KEY'] == 'text:$keyHex';
+  final prior = oldConfig['rows']! as List<Map<String, String>>;
+  final current = newConfig['rows']! as List<Map<String, String>>;
+  expect(
+    current.where((row) => !modeRow(row)).toList(),
+    prior.where((row) => !modeRow(row)).toList(),
+  );
+  final changed = current.singleWhere(modeRow);
+  expect(changed['val'], 'blob:74727565');
+  expect(changed['usn'], 'integer:-1');
+  expect(changed['mtime_secs'], matches(RegExp(r'^integer:[1-9][0-9]*$')));
+  final old = prior.where(modeRow).toList();
+  if (old.isNotEmpty) expect(old.single['val'], isNot(changed['val']));
+}
 
 Map<String, Object> _cold(String path) {
   final db = sqlite3.open(path, mode: OpenMode.readOnly);
@@ -150,6 +239,11 @@ final class _Fixture {
       );
     }
     expectSync(runtime.openProfileId, id);
+  }
+
+  Future<Map<String, Object>> contextLive() async {
+    if (native) throw StateError('This fixture is SQLite only');
+    return _contextPhysical(database!);
   }
 
   Future<Map<String, Object>> live() async {
@@ -437,7 +531,560 @@ Future<T> _real<T>(
   return value as T;
 }
 
+// Uses the existing actual native SQLite fixture, but creates identical
+// physical row IDs in two independent profiles with different contents.
+Future<void> _seedSameIdContextOwner(
+  _Fixture f,
+  ProfileId id,
+  String marker,
+) async {
+  f.media(id).createSync(recursive: true);
+  await f.open(id);
+  final storage = f.runtime.storage!;
+  final basic = (await storage.getNotetypesByIds(
+    await storage.getAllNotetypeIds(),
+  )).singleWhere((type) => type.name == 'Basic');
+  final note = models.Note(
+    notetypeId: basic.id.value,
+    guid: marker,
+    fields: [marker, 'owner answer'],
+    tags: const [],
+  );
+  expect((await storage.addNoteToDeck(note, Int64.ONE)).generatedCardCount, 1);
+  final card = (await storage.cardsOfNotes([note.id]))[note.id]!.single;
+  await f.runtime.flushPendingWrites();
+  await f.runtime.close();
+  final db = sqlite3.open(f.path(id));
+  try {
+    registerUnicaseCollation(db);
+    expect(db.select('SELECT count(*) FROM notes').single.columnAt(0), 1);
+    expect(db.select('SELECT count(*) FROM cards').single.columnAt(0), 1);
+    expect(db.select('SELECT count(*) FROM revlog').single.columnAt(0), 0);
+    expect(db.select('SELECT count(*) FROM graves').single.columnAt(0), 0);
+    // This is a fixture-only remap after the genuine owner closes. No
+    // external writer or ID-generator claim is made by the test.
+    db.execute('BEGIN');
+    db.execute('UPDATE notes SET id=? WHERE id=?', [
+      9007199254740992,
+      int.parse(note.id.toString()),
+    ]);
+    expect(db.updatedRows, 1);
+    db.execute('UPDATE cards SET nid=?,id=? WHERE id=? AND nid=?', [
+      9007199254740992,
+      9007199254741092,
+      int.parse(card.id.toString()),
+      int.parse(note.id.toString()),
+    ]);
+    expect(db.updatedRows, 1);
+    db.execute('COMMIT');
+    expect(db.select('PRAGMA quick_check').single.columnAt(0), 'ok');
+    expect(
+      db
+          .select('SELECT n.id,c.id FROM notes n JOIN cards c ON c.nid=n.id')
+          .single
+          .values,
+      [9007199254740992, 9007199254741092],
+    );
+  } finally {
+    db.close();
+  }
+  File('${f.media(id).path}/owner.bin')
+      .writeAsBytesSync([0, 255, id == f.a ? 1 : 2]);
+}
+
+final class _OwnerHistoryObservation {
+  bool armed = false;
+  int reads = 0;
+  int writes = 0;
+}
+
+final class _OwnerHistoryGate extends SharedPreferencesAsync {
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  final _observation = _OwnerHistoryObservation();
+  bool get armed => _observation.armed;
+  set armed(bool value) => _observation.armed = value;
+  int get reads => _observation.reads;
+  int get writes => _observation.writes;
+
+  @override
+  Future<String?> getString(String key) async {
+    final value = await super.getString(key);
+    if (armed && key == 'anki.browser.searchHistory') {
+      _observation.reads++;
+      if (!entered.isCompleted) {
+        entered.complete();
+        await release.future;
+      }
+    }
+    return value;
+  }
+
+  @override
+  Future<void> setString(String key, String value) async {
+    if (armed && key == 'anki.browser.searchHistory') _observation.writes++;
+    await super.setString(key, value);
+  }
+}
+
 void main() {
+  test('A10-09 queued history owner ABA before/after actual read never reaches new owner', () async {
+    final previous = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final root = await Directory.systemTemp.createTemp('anki-context-owner-');
+    final f = _Fixture(false, root);
+    final gated = _OwnerHistoryGate();
+    Object? primaryFailure;
+    try {
+      await _seedSameIdContextOwner(f, f.a, 'alphaneedle');
+      await _seedSameIdContextOwner(f, f.b, 'betaneedle');
+      final bBefore = _contextCold(f.path(f.b));
+      final aMedia = _media(f.media(f.a));
+      final bMedia = _media(f.media(f.b));
+      await f.open(f.a);
+      final controller = CollectionCardBrowserController(
+        f.runtime,
+        preferences: gated,
+      );
+      await controller.load();
+      await controller.selectBrowserDeck(null);
+      final aBefore = await f.contextLive();
+      final beforeHistory = await f.preferences.getString(
+        'anki.browser.searchHistory',
+      );
+      gated.armed = true;
+      final first = controller
+          .search('re:alphaneedle')
+          .then<Object>(
+            (snapshot) => snapshot,
+            onError: (Object e, StackTrace s) => e,
+          );
+      try {
+        await gated.entered.future.timeout(const Duration(seconds: 5));
+        final second = controller
+            .search('re:oldqueued')
+            .then<Object>(
+              (snapshot) => snapshot,
+              onError: (Object e, StackTrace s) => e,
+            );
+        await f.open(f.b);
+        expect(_contextCold(f.path(f.a)), aBefore);
+        await f.open(f.a);
+        expect(_contextCold(f.path(f.b)), bBefore);
+        gated.release.complete();
+        for (final receipt in [first, second]) {
+          expect(
+            await receipt.timeout(const Duration(seconds: 5)),
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'Browser search was superseded',
+            ),
+          );
+        }
+        // First actual read was held; second old queue turn must stop before
+        // reading. Neither history write was admitted on the replacement ABA.
+        expect(gated.reads, 1);
+        expect(gated.writes, 0);
+        expect(
+          await f.preferences.getString('anki.browser.searchHistory'),
+          beforeHistory,
+        );
+      } finally {
+        if (!gated.release.isCompleted) gated.release.complete();
+        await first.timeout(const Duration(seconds: 5));
+      }
+      final freshA = await controller.search('re:alphaneedle');
+      _ids(_rows(freshA), ['9007199254741092'], 'fresh exact A ID after ABA');
+      expect(_rows(await controller.search('re:betaneedle')), isEmpty);
+      expect(await f.contextLive(), aBefore);
+      await f.open(f.b);
+      expect(_contextCold(f.path(f.a)), aBefore);
+      final freshB = CollectionCardBrowserController(
+        f.runtime,
+        preferences: gated,
+      );
+      await freshB.load();
+      await freshB.selectBrowserDeck(null);
+      _ids(_rows(await freshB.search('re:betaneedle')), [
+        '9007199254741092',
+      ], 'fresh exact B ID');
+      expect(_rows(await freshB.search('re:alphaneedle')), isEmpty);
+      expect(await f.contextLive(), bBefore);
+      expect(_media(f.media(f.a)), aMedia);
+      expect(_media(f.media(f.b)), bMedia);
+    } catch (error) {
+      primaryFailure = error;
+      rethrow;
+    } finally {
+      if (!gated.release.isCompleted) gated.release.complete();
+      try {
+        await f.runtime.close().timeout(const Duration(seconds: 5));
+        if (primaryFailure == null) {
+          await root.delete(recursive: true);
+        } else {
+          debugPrint('Context owner failure fixture retained: ${root.path}');
+        }
+      } catch (cleanupError) {
+        debugPrint(
+          'Context owner fixture retained: ${root.path}: $cleanupError',
+        );
+        if (primaryFailure == null) rethrow;
+      } finally {
+        SharedPreferencesAsyncPlatform.instance = previous;
+      }
+    }
+  });
+
+  // The same genuine mounted CardBrowserScreen as the prior exact-ID
+  // fixture. The direct controller/owner regressions above remain separate.
+  for (final normalize in [false, true]) {
+    testWidgets('A10-09 actual mounted SQLite context modes NFC=$normalize', (
+      tester,
+    ) async {
+      final previous = SharedPreferencesAsyncPlatform.instance;
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final root = Directory.systemTemp.createTempSync('anki-context-widget-');
+      final f = _Fixture(false, root);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1100, 850);
+      Object? primaryFailure;
+      try {
+        final seed = await tester.runAsync(() async {
+          f.media(f.a).createSync(recursive: true);
+          await f.open(f.a);
+          final storage = f.runtime.storage!;
+          await storage.writeCollectionConfig('normalize_note_text', normalize);
+          await storage.writeCollectionConfig(
+            'ignoreAccentsInSearch',
+            !normalize,
+          );
+          final types = await storage.getNotetypesByIds(
+            await storage.getAllNotetypeIds(),
+          );
+          final basic = types.singleWhere((type) => type.name == 'Basic');
+          final cloze = types.singleWhere((type) => type.name == 'Cloze');
+          final ids = <String, String>{};
+          final nids = <String, String>{};
+          final cardCounts = <String, int>{};
+          for (final (key, type, front, back) in [
+            ('A', basic, 'Cafe\u0301', 'shadowonly'),
+            ('B', basic, 'Café', 'other'),
+            ('C', cloze, '{{c1::moon::secretHint}}', 'extra'),
+            ('D', basic, '{{c1::moon::secretHint}}', 'other'),
+          ]) {
+            final note = models.Note(
+              notetypeId: type.id.value,
+              guid: 'context-$key',
+              fields: [front, back],
+              tags: const [],
+            );
+            final added = await storage.addNoteToDeck(note, Int64.ONE);
+            cardCounts[key] = added.generatedCardCount;
+            final card = (await storage.cardsOfNotes([
+              note.id,
+            ]))[note.id]!.single;
+            ids[key] = card.id.toString();
+            nids[key] = note.id.toString();
+          }
+          final hidden = basic.fields[1];
+          final hiddenName = hidden.name;
+          final initiallyHidden = hidden.config.excludeFromSearch;
+          if (hiddenName != 'Back' || initiallyHidden) {
+            throw StateError('Unexpected closed field fixture preimage');
+          }
+          await f.runtime.flushPendingWrites();
+          await f.runtime.close();
+          // This is a fixture-only change to the closed, disposable database.
+          final db = sqlite3.open(f.path(f.a));
+          late final List<int> actualPreimage;
+          final expectedPreimage = hidden.config.writeToBuffer();
+          late final int updatedRows;
+          late final Object? quickCheck;
+          try {
+            registerUnicaseCollation(db);
+            final config = hidden.config.deepCopy()..excludeFromSearch = true;
+            final old = db
+                .select('SELECT config FROM fields WHERE ntid=? AND ord=?', [
+                  basic.id.value.toInt(),
+                  1,
+                ])
+                .single
+                .columnAt(0);
+            actualPreimage = List<int>.of(old as List<int>);
+            if (actualPreimage.length != expectedPreimage.length ||
+                actualPreimage.indexed.any(
+                  (entry) => entry.$2 != expectedPreimage[entry.$1],
+                )) {
+              throw StateError('Unexpected physical field config');
+            }
+            db.execute(
+              'UPDATE fields SET config=? WHERE ntid=? AND ord=? AND config=?',
+              [
+                config.writeToBuffer(),
+                basic.id.value.toInt(),
+                1,
+                hidden.config.writeToBuffer(),
+              ],
+            );
+            updatedRows = db.updatedRows;
+            quickCheck = db.select('PRAGMA quick_check').single.columnAt(0);
+            if (updatedRows != 1 || quickCheck != 'ok') {
+              throw StateError('Closed field fixture update not confirmed');
+            }
+          } finally {
+            db.close();
+          }
+          File('${f.media(f.a).path}/control.bin')
+              .writeAsBytesSync([0, 255, 7]);
+          await f.open(f.a);
+          final actual = (await f.runtime.storage!.getNotetypesByIds([
+            basic.id,
+          ])).single;
+          return (
+            ids: ids,
+            nids: nids,
+            cardCounts: cardCounts,
+            hiddenName: hiddenName,
+            initiallyHidden: initiallyHidden,
+            actualPreimage: actualPreimage,
+            expectedPreimage: expectedPreimage,
+            updatedRows: updatedRows,
+            quickCheck: quickCheck,
+            nowHidden: actual.fields[1].config.excludeFromSearch,
+          );
+        });
+        if (seed == null) {
+          throw tester.takeException() ?? StateError('seed did not finish');
+        }
+        expect(seed.cardCounts, {'A': 1, 'B': 1, 'C': 1, 'D': 1});
+        expect(seed.hiddenName, 'Back');
+        expect(seed.initiallyHidden, isFalse);
+        expect(seed.actualPreimage, seed.expectedPreimage);
+        expect(seed.updatedRows, 1);
+        expect(seed.quickCheck, 'ok');
+        expect(seed.nowHidden, isTrue);
+        final controller = CollectionCardBrowserController(
+          f.runtime,
+          preferences: f.preferences,
+        );
+        await _real(tester, 'initial Browser context load', () async {
+          await controller.load();
+          await controller.selectBrowserDeck(null);
+          return true;
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: CardBrowserScreen(controller: controller),
+          ),
+        );
+        final strings = AppLocalizationsEn();
+        final field = find.byKey(const ValueKey('browser-search'));
+        final progress = find.byKey(const ValueKey('browser-search-progress'));
+        final retry = find.byKey(const ValueKey('browser-search-retry'));
+        final arrow = find.descendant(
+          of: field,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is IconButton &&
+                widget.tooltip == strings.search &&
+                widget.onPressed != null,
+          ),
+        );
+        final rendered = find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('browser-row-'),
+        );
+        List<String> actualRows() => rendered
+            .evaluate()
+            .map(
+              (e) => (e.widget.key! as ValueKey<String>).value.substring(
+                'browser-row-'.length,
+              ),
+            )
+            .toList();
+        bool idle() => progress.evaluate().isEmpty;
+        await _until(
+          tester,
+          'initial actual four cards',
+          () =>
+              idle() &&
+              retry.evaluate().isEmpty &&
+              rendered.evaluate().length == 4,
+        );
+        var before = await _real(
+          tester,
+          'physical raw12 before queries',
+          f.contextLive,
+        );
+        final media = _media(f.media(f.a));
+        Future<void> submit(String query) async {
+          await _until(
+            tester,
+            'current idle search field',
+            () => idle() && field.hitTestable().evaluate().length == 1,
+          );
+          await tester.tap(field.hitTestable());
+          await _until(
+            tester,
+            'current text focus',
+            () => tester.widget<TextField>(field).focusNode!.hasFocus,
+          );
+          await tester.enterText(field, query);
+          expect(tester.widget<TextField>(field).controller!.text, query);
+          await _until(
+            tester,
+            'actual enabled search arrow',
+            () => arrow.hitTestable().evaluate().length == 1,
+          );
+          await tester.tap(arrow.hitTestable());
+          await tester.pump();
+        }
+
+        for (final noteMode in [false, true]) {
+          if (noteMode) {
+            final mode = find.byTooltip(strings.browserMode);
+            await _until(
+              tester,
+              'actual mode control',
+              () => mode.hitTestable().evaluate().length == 1,
+            );
+            await tester.tap(mode.hitTestable());
+            await tester.pump();
+            final notesMode = find.text(strings.browserModeNotes).hitTestable();
+            await _until(
+              tester,
+              'actual notes mode menu item',
+              () => notesMode.evaluate().length == 1,
+            );
+            expect(notesMode, findsOneWidget);
+            await tester.tap(notesMode);
+            await tester.pump();
+            await _until(
+              tester,
+              'notes mode settled',
+              () => idle() && retry.evaluate().isEmpty,
+            );
+            final afterMode = await _real(
+              tester,
+              'exact mode config receipt',
+              f.contextLive,
+            );
+            _expectOnlyBrowserModeConfigChange(before, afterMode);
+            before = afterMode;
+          }
+          final byKey = noteMode ? seed.nids : seed.ids;
+          for (final (query, keys) in <(String, List<String>)>[
+            ('re:Cafe\u0301', normalize ? ['A', 'B'] : ['A']),
+            ('re:shadowonly', []),
+            ('Back:re:shadowonly', ['A']),
+            ('sc:moon', ['C']),
+            ('nc:cafe', ['A', 'B']),
+            ('re:secretHint', ['C', 'D']),
+            ('w:cafe', normalize ? [] : ['A', 'B']),
+            ('sc:secretHint', []),
+          ]) {
+            await submit(query);
+            final expected = keys.map((key) => byKey[key]!).toList();
+            await _until(
+              tester,
+              'actual $noteMode $query result',
+              () =>
+                  idle() &&
+                  retry.evaluate().isEmpty &&
+                  actualRows().length == expected.length &&
+                  actualRows().toSet().containsAll(expected),
+            );
+            _ids(actualRows(), expected, query);
+          }
+          await submit('re:[');
+          await _until(
+            tester,
+            'actual invalid regex visible Retry',
+            () => idle() && retry.hitTestable().evaluate().length == 1,
+          );
+          await submit('*:re:shadowonly');
+          await _until(
+            tester,
+            'actual current legal query after invalid',
+            () =>
+                idle() &&
+                retry.evaluate().isEmpty &&
+                actualRows().length == 1 &&
+                actualRows().single == byKey['A'],
+          );
+          _ids(actualRows(), [byKey['A']!], 'current legal query');
+          final afterQueries = await _real(
+            tester,
+            'exact raw12 after search mode',
+            f.contextLive,
+          );
+          expect(afterQueries, before);
+          expect(_media(f.media(f.a)), media);
+        }
+        final after = await _real(
+          tester,
+          'physical raw12 after queries',
+          f.contextLive,
+        );
+        expect(after, before);
+        expect(_media(f.media(f.a)), media);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        await _real(tester, 'actual close', f.runtime.close);
+        expect(_contextCold(f.path(f.a)), after);
+        expect(_media(f.media(f.a)), media);
+      } catch (error) {
+        primaryFailure = error;
+        rethrow;
+      } finally {
+        try {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump();
+          await _real(tester, 'context fixture close', f.runtime.close);
+          if (primaryFailure == null) {
+            root.deleteSync(recursive: true);
+          } else {
+            debugPrint('Context failure fixture retained: ${root.path}');
+          }
+        } catch (cleanupError) {
+          debugPrint('Context fixture retained: ${root.path}: $cleanupError');
+          if (primaryFailure == null) {
+            primaryFailure = cleanupError;
+            rethrow;
+          }
+        } finally {
+          Object? resetFailure;
+          StackTrace? resetStack;
+          void reset(void Function() action) {
+            try {
+              action();
+            } catch (error, stack) {
+              debugPrint('Context fixture secondary reset: $error');
+              if (primaryFailure == null && resetFailure == null) {
+                resetFailure = error;
+                resetStack = stack;
+              }
+            }
+          }
+
+          reset(() => SharedPreferencesAsyncPlatform.instance = previous);
+          reset(tester.view.resetPhysicalSize);
+          reset(tester.view.resetDevicePixelRatio);
+          if (resetFailure != null) {
+            Error.throwWithStackTrace(resetFailure!, resetStack!);
+          }
+        }
+      }
+    });
+  }
+
   for (final native in [false, true]) {
     testWidgets(
       'A10-15 actual ${native ? 'Native Core' : 'SQLite'} exact ID/custom-data and duplicate Browser selection',

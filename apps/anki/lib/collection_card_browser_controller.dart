@@ -900,22 +900,74 @@ final class CollectionCardBrowserController
     BrowserSearchRequest request,
   ) async {
     final generation = ++_searchGeneration;
+    // Capture SQLite ownership before any history queue or preference await.
+    final sqliteOwner = collections.coreOwnsCollection
+        ? null
+        : _captureBrowserOwner();
+    // Earlier legitimate sort/mode/deck changes may already be queued.
+    // Capture those values only on our own actual queue turn.
+    BrowserColumnMode? admittedMode;
+    BrowserSortType? admittedSort;
+    Int64? admittedSelector;
+    void requireHistoryOwner() {
+      if (sqliteOwner != null && !sqliteOwner()) {
+        throw StateError('Browser search was superseded');
+      }
+    }
+
+    void requireIssuedSqliteSearch() {
+      if (sqliteOwner == null) return;
+      requireHistoryOwner();
+      if (generation != _searchGeneration ||
+          admittedMode == null ||
+          admittedSort == null ||
+          admittedSelector == null ||
+          _mode != admittedMode ||
+          _sortType != admittedSort ||
+          _selectedBrowserDeckId != admittedSelector ||
+          _activeRequest != request) {
+        throw StateError('Browser search was superseded');
+      }
+    }
+
     await _serializeBrowserChange(() async {
-      _cachedRequest = null;
-      _query = request.query;
-      _activeRequest = request;
+      requireHistoryOwner();
+      // Same-owner submissions remain in history in their original queue
+      // order, even when their rows have since been superseded. Only the
+      // current SQLite request may update the visible request/Retry state.
+      if (sqliteOwner == null || generation == _searchGeneration) {
+        if (sqliteOwner != null) {
+          admittedMode = _mode;
+          admittedSort = _sortType;
+          admittedSelector = _selectedBrowserDeckId;
+        }
+        _cachedRequest = null;
+        _query = request.query;
+        _activeRequest = request;
+      }
       final history = BrowserSearchHistoryModel(entries: await _readHistory());
+      requireHistoryOwner();
       final effects = browserSubmitCurrentSearchEffects(
         request,
         history: history,
       );
       final historyEffect = effects.first as BrowserSearchHistoryLoadingEffect;
+      requireHistoryOwner();
       await _preferences.setString(
         _searchHistoryKey,
         BrowserSearchHistoryJsonCodec.encode(historyEffect.history.input),
       );
+      // A dispatched preferences write cannot be reversed safely.
+      requireHistoryOwner();
     });
-    return _searchRequest(request, issued: generation);
+    requireIssuedSqliteSearch();
+    return _searchRequest(
+      request,
+      issued: generation,
+      requireIssuedSqliteSearch: sqliteOwner == null
+          ? null
+          : requireIssuedSqliteSearch,
+    );
   }
 
   Future<T> _serializeBrowserChange<T>(Future<T> Function() change) {
@@ -1563,7 +1615,9 @@ final class CollectionCardBrowserController
   Future<CardBrowserSnapshot> _searchRequest(
     BrowserSearchRequest request, {
     int? issued,
+    void Function()? requireIssuedSqliteSearch,
   }) async {
+    requireIssuedSqliteSearch?.call();
     final snapshotOwner = _captureBrowserOwner();
     final savedSearchOwner = _captureSavedSearchOwner();
     final generation = issued ?? ++_searchGeneration;
@@ -1575,6 +1629,7 @@ final class CollectionCardBrowserController
     if (issued == null) _cachedRequest = null;
     // Direct refreshes must observe sort writes already in flight.
     await _browserWriteTail;
+    requireIssuedSqliteSearch?.call();
     if (generation != _searchGeneration || !snapshotOwner()) {
       throw StateError('Browser search was superseded');
     }
@@ -1625,14 +1680,18 @@ final class CollectionCardBrowserController
     final presetDecks = storage.resolveDeckPresetSearchIds(
       _collectionCardBrowserPresetNames(root),
     );
-    final duplicatesContext = storage.resolveDuplicateSearchContext(
-      _collectionCardBrowserDuplicateSearches(root),
-    );
-    final needsFieldCatalog = _collectionCardBrowserNeedsFieldCatalog(root);
-    void requireCurrentFieldSearch() {
+    // Determine dependence before awaiting storage and cache only results
+    // whose meaning does not depend on collection configuration/catalog.
+    final dependsOnContext =
+        CollectionSqliteStorage.searchDependsOnCollectionContext(root);
+    void requireCurrentSqliteSearch() {
+      requireIssuedSqliteSearch?.call();
       if (generation != _searchGeneration ||
           _mode != mode ||
           _sortType != sortType ||
+          _selectedBrowserDeckId != selector ||
+          _activeRequest != request ||
+          !snapshotOwner() ||
           !identical(localStorage, storage) ||
           !identical(collections.storage, storage) ||
           localProfile == null ||
@@ -1643,56 +1702,68 @@ final class CollectionCardBrowserController
       }
     }
 
-    SearchSqlFieldContext? fieldSearchContext;
-    if (needsFieldCatalog) {
-      requireCurrentFieldSearch();
+    final sortOrder = _compileSortOrder(sortType);
+    final resultType = mode == BrowserColumnMode.cards
+        ? SearchResultType.cards
+        : SearchResultType.notes;
+    final searchTiming = SearchSqlTiming(
+      daysElapsed: timing.daysElapsed,
+      now: BigInt.from(timing.now),
+      learnAheadSecs: learnAheadSecs is int ? learnAheadSecs : 1200,
+      nextDayAt: BigInt.from(timing.nextDayAt),
+    );
+    final deckIdsByPreset = {
+      for (final entry in presetDecks.entries)
+        if (entry.value.isNotEmpty) entry.key: entry.value,
+    };
+    final List<BigInt> ids;
+    if (dependsOnContext) {
+      requireCurrentSqliteSearch();
       try {
-        fieldSearchContext = await storage.resolveFieldSearchContext();
+        ids = await storage.executeSearchWithCollectionContext(
+          root,
+          resultType: resultType,
+          timing: searchTiming,
+          currentDeckName: currentDeckName,
+          deckIdsWithChildren: deckIdsWithChildren,
+          deckIdsByPreset: deckIdsByPreset,
+          sortOrder: sortOrder,
+          requireCurrent: requireCurrentSqliteSearch,
+        );
       } catch (_) {
-        // If the owner closed during the catalog read, reject as superseded
-        // rather than exposing a closed-connection error.
-        requireCurrentFieldSearch();
+        requireCurrentSqliteSearch();
         rethrow;
       }
-      requireCurrentFieldSearch();
+      requireCurrentSqliteSearch();
+    } else {
+      final plan = compileSearchSqlWithSort(
+        root,
+        resultType: resultType,
+        timing: searchTiming,
+        currentDeckName: currentDeckName,
+        deckIdsWithChildren: deckIdsWithChildren,
+        deckIdsByPreset: deckIdsByPreset,
+        sortOrder: sortOrder,
+      );
+      ids = await storage.executeSearchPlan(plan);
     }
-    final sortOrder = _compileSortOrder(sortType);
-    final plan = compileSearchSqlWithSort(
-      root,
-      resultType: mode == BrowserColumnMode.cards
-          ? SearchResultType.cards
-          : SearchResultType.notes,
-      timing: SearchSqlTiming(
-        daysElapsed: timing.daysElapsed,
-        now: BigInt.from(timing.now),
-        learnAheadSecs: learnAheadSecs is int ? learnAheadSecs : 1200,
-        nextDayAt: BigInt.from(timing.nextDayAt),
-      ),
-      currentDeckName: currentDeckName,
-      duplicatesContext: duplicatesContext,
-      fieldSearchContext: fieldSearchContext,
-      deckIdsWithChildren: deckIdsWithChildren,
-      deckIdsByPreset: {
-        for (final entry in presetDecks.entries)
-          if (entry.value.isNotEmpty) entry.key: entry.value,
-      },
-      sortOrder: sortOrder,
-    );
-    final ids = await storage.executeSearchPlan(plan);
     final cards = mode == BrowserColumnMode.cards
         ? await storage.getCardsByIds(
             ids.map((id) => Int64.parseInt(id.toString())),
           )
         : const <models.Card>[];
+    if (dependsOnContext) requireCurrentSqliteSearch();
     final cardsById = {for (final card in cards) card.id.toString(): card};
     final noteIds = mode == BrowserColumnMode.notes
         ? ids.map((id) => Int64.parseInt(id.toString()))
         : cards.map((card) => card.noteId);
     final notes = await storage.getNotesByIds(noteIds.toSet());
+    if (dependsOnContext) requireCurrentSqliteSearch();
     final notesById = {for (final note in notes) note.id.toString(): note};
     final notetypes = await storage.getNotetypesByIds(
       notes.map((note) => models.NotetypeId(note.notetypeId)),
     );
+    if (dependsOnContext) requireCurrentSqliteSearch();
     final notetypesById = {
       for (final notetype in notetypes) notetype.id.toString(): notetype,
     };
@@ -1700,10 +1771,12 @@ final class CollectionCardBrowserController
     final cardsByNoteId = mode == BrowserColumnMode.notes
         ? await storage.cardsOfNotes(notes.map((note) => note.id))
         : const <Int64, List<models.Card>>{};
+    if (dependsOnContext) requireCurrentSqliteSearch();
     final configuredColumns = BrowserColumnCollection.load(
       preferenceValue: await _preferences.getString(_columnsKeyFor(mode)),
       defaultColumnKeys: _defaultColumnsFor(mode),
     );
+    if (dependsOnContext) requireCurrentSqliteSearch();
     final rows = <CardBrowserRow>[];
     for (final id in ids) {
       final models.Card? card = mode == BrowserColumnMode.cards
@@ -1792,18 +1865,16 @@ final class CollectionCardBrowserController
         _sortType != sortType) {
       throw StateError('Browser search was superseded');
     }
-    if (needsFieldCatalog) requireCurrentFieldSearch();
+    if (dependsOnContext) requireCurrentSqliteSearch();
+    requireIssuedSqliteSearch?.call();
     if (!snapshotOwner()) throw StateError('Browser search was superseded');
     _lastSnapshot = snapshot;
     _lastSnapshotOwnerCurrent = snapshotOwner;
     _lastSavedSearchOwnerCurrent = savedSearchOwner() ? savedSearchOwner : null;
     _cachedDeck = selector;
-    // Current deck, duplicate first fields and named-field catalogs can
-    // change outside this controller. Keep these local searches fresh.
-    _cachedRequest =
-        usesCurrentDeck || duplicatesContext != null || needsFieldCatalog
-        ? null
-        : request;
+    // Current deck and the real search configuration/catalog can change
+    // outside this controller. Do not reuse those results.
+    _cachedRequest = usesCurrentDeck || dependsOnContext ? null : request;
     return snapshot;
   }
 
@@ -8539,34 +8610,6 @@ bool _collectionCardBrowserUsesCurrentDeck(Node node) => switch (node) {
   Search(value: Deck(name: 'current')) => true,
   _ => false,
 };
-
-bool _collectionCardBrowserNeedsFieldCatalog(Node node) => switch (node) {
-  GroupNode(:final nodes) => nodes.any(_collectionCardBrowserNeedsFieldCatalog),
-  NegatedNode(node: final child) => _collectionCardBrowserNeedsFieldCatalog(
-    child,
-  ),
-  Search(value: SingleFieldSearch(:final field)) => !(const {
-    '*',
-    '_*',
-    '*_',
-  }).contains(field),
-  _ => false,
-};
-
-Iterable<Duplicates> _collectionCardBrowserDuplicateSearches(Node node) sync* {
-  switch (node) {
-    case GroupNode(:final nodes):
-      for (final child in nodes) {
-        yield* _collectionCardBrowserDuplicateSearches(child);
-      }
-    case NegatedNode(node: final child):
-      yield* _collectionCardBrowserDuplicateSearches(child);
-    case Search(value: final Duplicates duplicate):
-      yield duplicate;
-    default:
-      break;
-  }
-}
 
 Iterable<String> _collectionCardBrowserPresetNames(Node node) sync* {
   switch (node) {

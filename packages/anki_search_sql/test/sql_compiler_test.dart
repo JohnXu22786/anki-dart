@@ -583,8 +583,9 @@ void main() {
         explicit.sql,
         'select c.id from cards c, notes n where c.nid=n.id and '
         '(((n.mid = 9007199254740993 and n.flds regexp ?1) or '
-        '(n.mid = 7 and regexp_fields(?1, n.flds, 3,1)) or '
-        '(n.mid = 8 and regexp_fields(?1, n.flds, ))))',
+        // Omit the empty scope rather than emitting malformed SQL or
+        // invoking the all-fields, two-argument regexp_fields variant.
+        '(n.mid = 7 and regexp_fields(?1, n.flds, 3,1))))',
       );
       expect(explicit.arguments, [r'(?i)\w+']);
     },
@@ -744,11 +745,9 @@ void main() {
       resultType: SearchResultType.notes,
       textSearchContext: const SearchSqlTextContext(),
     );
-    expect(
-      noClozeNoteTypes.sql,
-      'select n.id from notes n where '
-      "(() and (coalesce(process_text(cast(n.sfld as text), 2), n.sfld) like ?1 escape '\\' or coalesce(process_text(n.flds, 2), n.flds) like ?1 escape '\\'))",
-    );
+    // No cloze types: reject every row, not malformed empty parentheses.
+    expect(noClozeNoteTypes.sql, 'select n.id from notes n where (false)');
+    expect(noClozeNoteTypes.arguments, isEmpty);
 
     expect(
       () => compileSearchSql(GroupNode([Search(const StripClozes('x'))])),

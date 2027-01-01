@@ -464,6 +464,249 @@ void main() {
   });
 
   test(
+    'same owner context submissions both persist, only latest rows publish',
+    () async {
+      final storage = runtime.storage!;
+      final basic = (await storage.getNotetypesByIds(
+        await storage.getAllNotetypeIds(),
+      )).singleWhere((type) => type.name == 'Basic');
+      final ids = <BigInt>[];
+      for (final marker in ['firstneedle', 'secondneedle']) {
+        final note = Note(
+          notetypeId: basic.id.value,
+          guid: marker,
+          fields: [marker, 'answer'],
+          tags: const [],
+        );
+        expect(
+          (await storage.addNoteToDeck(note, Int64.ONE)).generatedCardCount,
+          1,
+        );
+        final card = (await storage.cardsOfNotes([note.id]))[note.id]!.single;
+        ids.add(BigInt.parse(card.id.toString()));
+      }
+      final gated = _ScopedBrowserPreferenceGate(
+        keyName: 'anki.browser.searchHistory',
+        operation: 'getString',
+      );
+      final controller = CollectionCardBrowserController(
+        runtime,
+        preferences: gated,
+      );
+      await controller.load();
+      await controller.selectBrowserDeck(null);
+      gated.arm();
+      final first = controller
+          .search('re:firstneedle')
+          .then<Object>(
+            (snapshot) => snapshot,
+            onError: (Object e, StackTrace s) => e,
+          );
+      try {
+        await gated.entered.future.timeout(const Duration(seconds: 5));
+        final second = controller
+            .search('re:secondneedle')
+            .then<Object>(
+              (snapshot) => snapshot,
+              onError: (Object e, StackTrace s) => e,
+            );
+        gated.release.complete();
+        expect(
+          await first.timeout(const Duration(seconds: 5)),
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            'Browser search was superseded',
+          ),
+        );
+        final actual = await second.timeout(const Duration(seconds: 5));
+        expect(actual, isA<CardBrowserSnapshot>());
+        expect(
+          (actual as CardBrowserSnapshot).rows.map((row) => row.id.bigValue),
+          [ids[1]],
+        );
+        expect(
+          (await controller.loadSearchHistory()).map((entry) => entry.query),
+          ['re:secondneedle', 're:firstneedle'],
+        );
+      } finally {
+        if (!gated.release.isCompleted) gated.release.complete();
+        await first.timeout(const Duration(seconds: 5));
+      }
+    },
+  );
+
+  for (final earlier in ['sort', 'mode', 'deck']) {
+    test(
+      'context request waits for already ordered $earlier admission',
+      () async {
+        final storage = runtime.storage!;
+        final basic = (await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        )).singleWhere((type) => type.name == 'Basic');
+        final outside = (await storage.getOrCreateNormalDeck('Search outside'))
+            .id;
+        final ids = <BigInt>[];
+        final nids = <BigInt>[];
+        for (final (deck, marker) in [
+          (Int64.ONE, 'first'),
+          (outside, 'second'),
+        ]) {
+          final note = Note(
+            notetypeId: basic.id.value,
+            guid: 'ordered-$marker',
+            fields: ['needle $marker', 'answer'],
+            tags: const [],
+          );
+          final result = await storage.addNoteToDeck(note, deck);
+          expect(result.generatedCardCount, 1);
+          nids.add(BigInt.parse(note.id.toString()));
+          final card = (await storage.cardsOfNotes([note.id]))[note.id]!.single;
+          ids.add(BigInt.parse(card.id.toString()));
+        }
+        final gated = _ScopedBrowserPreferenceGate(
+          keyName: earlier == 'deck'
+              ? 'anki.browser.lastDeckId'
+              : 'anki.browser.noSorting',
+          operation: switch (earlier) {
+            'mode' => 'getBool',
+            'deck' => 'setString',
+            _ => 'setBool',
+          },
+        );
+        final controller = CollectionCardBrowserController(
+          runtime,
+          preferences: gated,
+        );
+        await controller.load();
+        await controller.selectBrowserDeck(null);
+        gated.arm();
+        final earlierWrite = switch (earlier) {
+          'mode' => controller.updateMode(BrowserColumnMode.notes),
+          'deck' => controller.selectBrowserDeck(outside),
+          _ => controller.updateSort(
+            const BrowserSortCollectionOrdering(key: 'deck', reverse: true),
+          ),
+        };
+        // Attach both outcomes before releasing the real preferences gate.
+        final prior = earlierWrite.then<Object>(
+          (snapshot) => snapshot,
+          onError: (Object e, StackTrace s) => e,
+        );
+        try {
+          await gated.entered.future.timeout(const Duration(seconds: 5));
+          final newest = controller.search('re:needle');
+          final receipt = newest.then<Object>(
+            (snapshot) => snapshot,
+            onError: (Object e, StackTrace s) => e,
+          );
+          gated.release.complete();
+          expect(
+            await prior.timeout(const Duration(seconds: 5)),
+            isA<StateError>(),
+          );
+          final latest = await receipt.timeout(const Duration(seconds: 5));
+          expect(latest, isA<CardBrowserSnapshot>());
+          final snapshot = latest as CardBrowserSnapshot;
+          final rowIds = snapshot.rows.map((row) => row.id.bigValue);
+          if (earlier == 'sort') {
+            // Descending deck name: Search outside, then Default.
+            expect(rowIds, orderedEquals([ids[1], ids[0]]));
+          } else {
+            expect(
+              rowIds,
+              unorderedEquals(earlier == 'mode' ? nids : [ids[1]]),
+            );
+          }
+          expect(
+            snapshot.mode,
+            earlier == 'mode'
+                ? BrowserColumnMode.notes
+                : BrowserColumnMode.cards,
+          );
+          if (earlier == 'sort') {
+            expect(
+              snapshot.sortType,
+              const BrowserSortCollectionOrdering(key: 'deck', reverse: true),
+            );
+          }
+          if (earlier == 'deck') {
+            expect(await controller.loadSelectedBrowserDeck(), outside);
+          }
+        } finally {
+          if (!gated.release.isCompleted) gated.release.complete();
+          await prior.timeout(const Duration(seconds: 5));
+        }
+      },
+    );
+  }
+
+  for (final failure in ['getString', 'setString']) {
+    test(
+      'current history $failure failure preserves submitted context for Retry',
+      () async {
+        final storage = runtime.storage!;
+        final basic = (await storage.getNotetypesByIds(
+          await storage.getAllNotetypeIds(),
+        )).singleWhere((type) => type.name == 'Basic');
+        final note = Note(
+          notetypeId: basic.id.value,
+          guid: 'history-retry',
+          fields: ['retryneedle', 'answer'],
+          tags: const [],
+        );
+        final result = await storage.addNoteToDeck(note, Int64.ONE);
+        expect(result.generatedCardCount, 1);
+        final card = (await storage.cardsOfNotes([note.id]))[note.id]!.single;
+        final gated = _ScopedBrowserPreferenceGate(
+          keyName: 'anki.browser.searchHistory',
+          operation: failure,
+          fail: true,
+        );
+        final controller = CollectionCardBrowserController(
+          runtime,
+          preferences: gated,
+        );
+        await controller.load();
+        await controller.selectBrowserDeck(null);
+        final oldHistory = await preferences.getString(
+          'anki.browser.searchHistory',
+        );
+        gated.arm();
+        final failed = controller
+            .search('re:retryneedle')
+            .then<Object>(
+              (snapshot) => snapshot,
+              onError: (Object e, StackTrace s) => e,
+            );
+        try {
+          await gated.entered.future.timeout(const Duration(seconds: 5));
+          gated.release.complete();
+          expect(
+            await failed.timeout(const Duration(seconds: 5)),
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'test history failure',
+            ),
+          );
+          expect(
+            await preferences.getString('anki.browser.searchHistory'),
+            oldHistory,
+          );
+          final retried = await controller.refresh();
+          expect(retried.rows.map((row) => row.id.bigValue), [
+            BigInt.parse(card.id.toString()),
+          ]);
+        } finally {
+          if (!gated.release.isCompleted) gated.release.complete();
+          await failed.timeout(const Duration(seconds: 5));
+        }
+      },
+    );
+  }
+
+  test(
     'mode defaults to cards and loads the active collection setting',
     () async {
       final controller = CollectionCardBrowserController(
@@ -1222,5 +1465,63 @@ final class _FirstSearchHistoryReadGate extends InMemorySharedPreferencesAsync {
       await releaseFirstHistoryRead.future;
     }
     return value;
+  }
+}
+
+final class _ScopedBrowserPreferenceObservation {
+  bool armed = false;
+}
+
+final class _ScopedBrowserPreferenceGate extends SharedPreferencesAsync {
+  _ScopedBrowserPreferenceGate({
+    required this.keyName,
+    required this.operation,
+    this.fail = false,
+  });
+  final String keyName;
+  final String operation;
+  final bool fail;
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  final _observation = _ScopedBrowserPreferenceObservation();
+
+  void arm() => _observation.armed = true;
+
+  Future<void> _gate(String key, String action) async {
+    if (!_observation.armed ||
+        entered.isCompleted ||
+        key != keyName ||
+        action != operation) {
+      return;
+    }
+    entered.complete();
+    await release.future;
+    if (fail) throw StateError('test history failure');
+  }
+
+  @override
+  Future<String?> getString(String key) async {
+    final result = await super.getString(key);
+    await _gate(key, 'getString');
+    return result;
+  }
+
+  @override
+  Future<bool?> getBool(String key) async {
+    final result = await super.getBool(key);
+    await _gate(key, 'getBool');
+    return result;
+  }
+
+  @override
+  Future<void> setString(String key, String value) async {
+    await _gate(key, 'setString');
+    await super.setString(key, value);
+  }
+
+  @override
+  Future<void> setBool(String key, bool value) async {
+    await _gate(key, 'setBool');
+    await super.setBool(key, value);
   }
 }

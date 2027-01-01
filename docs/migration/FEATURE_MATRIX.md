@@ -6,9 +6,9 @@
 
 [B 阶段执行清单](PHASE_B.md) · [待办](REMAINING_GAPS.md) · [平台](PLATFORM_MATRIX.md) · [验证](VERIFICATION.md) · [排除](EXCLUSIONS.md)
 
-## 已对账 24 / 24 个领域，共 453 个行为条目
+## 已对账 24 / 24 个领域，共 455 个行为条目
 
-VERIFIED 6 · IMPLEMENTED 317 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 7 · IMPLEMENTED 316 · PARTIAL 120 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
 
 [A10-09 / A10-25](areas/A10.md)：本地 parser24、SQL80、adapter662 与共享正则 JS861 项已实证；App 用户入口尚待真实 Flutter 和最终 App/Web 验证，两项仍 PARTIAL，状态计数不变。
 
@@ -28,7 +28,7 @@ VERIFIED 6 · IMPLEMENTED 317 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 - [x] [A14 模板渲染、过滤器、CSS 和 JavaScript](areas/A14.md)（23 项）
 - [x] [A15 图片遮挡编辑及兼容性](areas/A15.md)（15 项）
 - [x] [A16 统计图表、报表与卡片信息](areas/A16.md)（22 项）
-- [x] [A17 APKG、COLPKG 导入导出](areas/A17.md)（16 项）
+- [x] [A17 APKG、COLPKG 导入导出](areas/A17.md)（18 项）
 - [x] [A18 CSV、TSV、TXT 导入导出](areas/A18.md)（18 项）
 - [x] [A19 媒体管理、检查与回收站](areas/A19.md)（17 项）
 - [x] [A20 数据库维护、检查、修复及撤销](areas/A20.md)（18 项）
@@ -363,11 +363,13 @@ VERIFIED 6 · IMPLEMENTED 317 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A17-09](areas/A17.md) | COLPKG内调度、复习历史、配置与媒体恢复 | PARTIAL |
 | [A17-10](areas/A17.md) | 选择导出格式、范围和格式相关选项 | IMPLEMENTED |
 | [A17-11](areas/A17.md) | APKG导出牌组并选择调度、牌组配置、媒体及旧格式 | IMPLEMENTED |
-| [A17-12](areas/A17.md) | APKG导出按牌组范围限制内容 | IMPLEMENTED |
+| [A17-12](areas/A17.md) | APKG导出按牌组范围限制内容 | VERIFIED |
 | [A17-13](areas/A17.md) | 导出COLPKG并配置是否含媒体及旧格式 | PARTIAL |
 | [A17-14](areas/A17.md) | 文件导出交付和取消 | PARTIAL |
 | [A17-15](areas/A17.md) | 导入导出异常后恢复集合服务并刷新页面状态 | IMPLEMENTED |
 | [A17-16](areas/A17.md) | Web 从备份历史下载或恢复 COLPKG | IMPLEMENTED |
+| [A17-17](areas/A17.md) | APKG最小集合Default结构与空范围包可读性 | PARTIAL |
+| [A17-18](areas/A17.md) | APKG过期/不存在牌组目标的失败合同 | PARTIAL |
 | [A18-01](areas/A18.md) | 从牌组页选择 CSV、TSV、TXT 并进入导入 | IMPLEMENTED |
 | [A18-02](areas/A18.md) | 推断分隔符、解析记录及引号转义 | IMPLEMENTED |
 | [A18-03](areas/A18.md) | 指令或用户选项指定 delimiter | IMPLEMENTED |

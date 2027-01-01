@@ -33,6 +33,7 @@ final class CollectionSqliteMigrationCallbacks
       case 'upgradeConfigTo14':
         _upgradeConfigTo14();
       case 'upgradeNotetypesTo15':
+        storage._fieldStructureIdentities.clear();
         _upgradeNotetypesTo15();
       case 'upgradeDecksTo15':
         _upgradeDecksTo15(serverMode: serverMode);
@@ -47,6 +48,7 @@ final class CollectionSqliteMigrationCallbacks
       case 'downgradeDecksFrom15':
         _downgradeDecksFrom15();
       case 'downgradeNotetypesFrom15':
+        storage._fieldStructureIdentities.clear();
         _downgradeNotetypesFrom15();
       case 'downgradeConfigFrom14':
         _downgradeConfigFrom14();

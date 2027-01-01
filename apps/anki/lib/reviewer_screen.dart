@@ -3109,7 +3109,7 @@ String revealReviewHints(String source, int count) {
   return fragment.outerHtml;
 }
 
-final class _ReviewEditor implements NoteEditorPort {
+final class _ReviewEditor implements NoteEditorPort, NoteEditorOrdinarySavePort {
   _ReviewEditor(this.delegate, this.current, this.flush);
   final NoteEditorPort delegate;
   final Future<void> Function(Int64) flush;
@@ -3125,6 +3125,34 @@ final class _ReviewEditor implements NoteEditorPort {
   }
 
   final bool Function() current;
+
+  @override
+  bool get requiresOrdinaryNoteSaveReceipt {
+    final Object actual = delegate;
+    return actual is NoteEditorOrdinarySavePort && actual.requiresOrdinaryNoteSaveReceipt;
+  }
+
+  @override
+  Future<NoteEditorContent> loadOrdinaryNote(Int64 id) async {
+    final Object actual = delegate;
+    if (!current() || actual is! NoteEditorOrdinarySavePort ||
+        !actual.requiresOrdinaryNoteSaveReceipt) {
+      throw StateError('Review profile changed');
+    }
+    final content = await actual.loadOrdinaryNote(id);
+    if (!current()) throw StateError('Review profile changed');
+    final receipt = content.ordinarySave;
+    return NoteEditorContent(
+      owner: content.owner, labels: content.labels, values: content.values,
+      fieldInputLocales: content.fieldInputLocales, fieldInputIds: content.fieldInputIds,
+      fieldInputLifecycle: content.fieldInputLifecycle, duplicateProvenance: content.duplicateProvenance,
+      ordinarySave: receipt == null ? null : _ReviewOrdinaryReceipt(this, id, receipt),
+      fieldStructure: content.fieldStructure, tags: content.tags,
+      availableTags: content.availableTags, notetypeId: content.notetypeId,
+      isCloze: content.isCloze, isImageOcclusion: content.isImageOcclusion,
+      imageFieldIndex: content.imageFieldIndex, noteTypes: content.noteTypes,
+    );
+  }
 
   @override
   Future<NoteEditorContent> loadNote(Int64 id) async {
@@ -3150,13 +3178,105 @@ final class _ReviewEditor implements NoteEditorPort {
   }
 }
 
+final class _ReviewOrdinaryReceipt implements NoteEditorOrdinarySaveReceipt {
+  _ReviewOrdinaryReceipt(this.editor, this.id, this.delegate);
+  final _ReviewEditor editor;
+  final Int64 id;
+  final NoteEditorOrdinarySaveReceipt delegate;
+
+  @override
+  Future<void> save(List<String> fields, List<String> tags, void Function() verifyRoute) async {
+    void verify() {
+      verifyRoute();
+      if (!editor.current()) throw StateError('Review profile changed');
+    }
+    verify();
+    await editor.retryFlush();
+    verify();
+    try {
+      await delegate.save(fields, tags, verify);
+      editor.attemptedSave = true;
+      editor._pendingNote = null;
+    } on NoteEditorOrdinarySaveUnconfirmed {
+      editor.attemptedSave = true;
+      editor._pendingNote = id;
+      rethrow;
+    }
+  }
+}
+
 final class _ReviewNewNoteEditor
     implements
         NewNoteEditorPort,
         NoteEditorMediaPort,
+        NoteEditorFieldGuardedPort,
         LocalNoteEditorDraftMediaPort,
         MaskPort,
         MaskOwnerGuard {
+  @override
+  bool get requiresNoteEditorFieldReceipt => delegate.requiresNoteEditorFieldReceipt;
+
+  void Function() _fieldRoute(void Function() verifyRoute) => () {
+    _checkCurrent();
+    verifyRoute();
+  };
+
+  @override
+  Future<int> saveNewNoteWithFieldReceipt({
+    required NewNoteEditorDraft draft,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+    NoteEditorDraftMedia? media,
+  }) => delegate.saveNewNoteWithFieldReceipt(
+    draft: draft, fields: fields, tags: tags, media: media,
+    verifyRoute: _fieldRoute(verifyRoute),
+  );
+
+  @override
+  Future<void> saveExistingNoteWithFieldMediaReceipt({
+    required NoteEditorContent content,
+    required Int64 noteId,
+    required NoteEditorDraftMedia media,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+  }) => delegate.saveExistingNoteWithFieldMediaReceipt(
+    content: content, noteId: noteId, media: media, fields: fields, tags: tags,
+    verifyRoute: _fieldRoute(verifyRoute),
+  );
+
+  @override
+  Future<NewNoteEditorDraft> changeNewNoteTypeWithFieldReceipt({
+    required NewNoteEditorDraft draft,
+    required Int64 notetypeId,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+    NoteEditorDraftMedia? media,
+  }) => delegate.changeNewNoteTypeWithFieldReceipt(
+    draft: draft, notetypeId: notetypeId, fields: fields, tags: tags, media: media,
+    verifyRoute: _fieldRoute(verifyRoute),
+  );
+
+  @override
+  Future<String> addImageWithFieldReceipt({
+    required NoteEditorContent content,
+    required PickedNoteImage image,
+    required void Function() verifyRoute,
+  }) => delegate.addImageWithFieldReceipt(
+    content: content, image: image, verifyRoute: _fieldRoute(verifyRoute),
+  );
+
+  @override
+  void acknowledgeImmediateImage({
+    required NoteEditorContent content,
+    required String filename,
+    required void Function() verifyRoute,
+  }) => delegate.acknowledgeImmediateImage(
+    content: content, filename: filename, verifyRoute: _fieldRoute(verifyRoute),
+  );
+
   @override
   bool canStageNoteEditorMedia(Object? owner) =>
       current() && delegate.canStageNoteEditorMedia(owner);

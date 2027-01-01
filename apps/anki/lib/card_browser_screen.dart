@@ -162,6 +162,53 @@ abstract interface class BrowserConversionController {
   );
 }
 
+abstract interface class BrowserFieldConversionController {
+  bool get requiresBrowserFieldConversionReceipt;
+  Future<BrowserBatchPlan> previewFieldConversion(
+    List<BrowserRowId> rows, String target, ChooseMapping choose,
+    void Function() verifyRoute,
+  );
+}
+
+final class _BrowserConversionRouteWitness {
+  _BrowserConversionRouteWitness(this.route)
+      : _animation = route.animation, _secondary = route.secondaryAnimation {
+    _animation?.addStatusListener(_status);
+    _secondary?.addStatusListener(_status);
+    _secondary?.addListener(_observe);
+    _observe();
+  }
+  final ModalRoute<dynamic> route;
+  final Animation<double>? _animation, _secondary;
+  bool _valid = true;
+  bool _disposed = false;
+
+  void _status(AnimationStatus _) => _observe();
+  void _observe() {
+    if (_disposed || !_valid) return;
+    final animation = _animation;
+    final secondary = _secondary;
+    if (!route.isCurrent ||
+        (animation != null && animation.status != AnimationStatus.completed) ||
+        (secondary != null &&
+            (secondary.status != AnimationStatus.dismissed || secondary.value != 0))) {
+      _valid = false;
+    }
+  }
+  bool get current {
+    _observe();
+    return _valid && !_disposed;
+  }
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _valid = false;
+    _animation?.removeStatusListener(_status);
+    _secondary?.removeStatusListener(_status);
+    _secondary?.removeListener(_observe);
+  }
+}
+
 abstract interface class BrowserBatchController {
   bool supportsBatch(BrowserBatchKind kind);
   Future<void> checkBatchSelection(
@@ -2526,11 +2573,29 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     final controller = widget.controller as BrowserBatchController;
     final selected = List<BrowserRowId>.unmodifiable(_selectedRows);
     final snapshot = _snapshot;
+    final route = ModalRoute.of(context);
+    final requestGeneration = _requestGeneration;
+    final selectionRevision = _deleteSelectionRevision;
+    final originalQuery = _searchController.text;
+    _BrowserConversionRouteWitness? conversionWitness;
+    final Object conversionCandidate = controller;
+    final fieldController = kind == BrowserBatchKind.convert &&
+        conversionCandidate is BrowserFieldConversionController &&
+        conversionCandidate.requiresBrowserFieldConversionReceipt
+        ? conversionCandidate : null;
     bool current() =>
         identical(widget.controller, controller) &&
         identical(_snapshot, snapshot) &&
         _selectedRows.length == selected.length &&
-        _selectedRows.containsAll(selected);
+        _selectedRows.containsAll(selected) &&
+        (fieldController == null || (_requestGeneration == requestGeneration &&
+            _deleteSelectionRevision == selectionRevision && _searchController.text == originalQuery));
+    void verifyConversionRoute() {
+      if (!mounted || !current() || route?.isCurrent != true ||
+          conversionWitness?.current != true) {
+        throw StateError('The conversion selection or editor changed.');
+      }
+    }
     final s = AppLocalizations.of(context)!;
     final replace = kind == BrowserBatchKind.replace;
     final grade = kind == BrowserBatchKind.grade;
@@ -2541,6 +2606,12 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     }
     _batchPending = true;
     try {
+      if (fieldController != null) {
+        if (route == null) return;
+        await awaitFieldEditorPickerRoute(route, () => mounted && current());
+        conversionWitness = _BrowserConversionRouteWitness(route);
+        verifyConversionRoute();
+      }
       await controller.checkBatchSelection(selected, kind);
       if (!mounted || !current()) return;
       final convert = kind == BrowserBatchKind.convert;
@@ -2588,12 +2659,8 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           ? 'reset'
           : '';
       var replacement = '';
-      final proceed =
-          reset ||
-          export ||
-          (await showDialog<bool>(
-                context: context,
-                builder: (context) => StatefulBuilder(
+      Widget chooseTarget(BuildContext context, FieldConversionDialogScope<bool>? scope) =>
+          StatefulBuilder(
                   builder: (context, refresh) {
                     final days = int.tryParse(input);
                     final valid = move
@@ -2612,20 +2679,29 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (move)
-                            DropdownButtonFormField<String>(
-                              isExpanded: true,
-                              items: [
-                                for (final deck in decks)
-                                  DropdownMenuItem(
-                                    value: deck.id.toString(),
-                                    child: Text(
-                                      deck.name,
-                                      overflow: TextOverflow.ellipsis,
+                            if (scope != null)
+                              scope.choice<String>(
+                                key: const Key('field-conversion-browser-target'),
+                                label: title,
+                                value: input.isEmpty ? null : input,
+                                options: [
+                                  for (final deck in decks)
+                                    (deck.id.toString(), deck.name),
+                                ],
+                                onChanged: (v) => refresh(() => input = v),
+                              )
+                            else
+                              DropdownButtonFormField<String>(
+                                isExpanded: true,
+                                items: [
+                                  for (final deck in decks)
+                                    DropdownMenuItem(
+                                      value: deck.id.toString(),
+                                      child: Text(deck.name, overflow: TextOverflow.ellipsis),
                                     ),
-                                  ),
-                              ],
-                              onChanged: (v) => refresh(() => input = v ?? ''),
-                            )
+                                ],
+                                onChanged: (v) => refresh(() => input = v ?? ''),
+                              )
                           else if (grade) ...[
                             Text(s.batchHistory),
                             for (final (i, rating) in ratings.indexed)
@@ -2669,20 +2745,59 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
                         ),
                         FilledButton(
                           onPressed: valid
-                              ? () => Navigator.pop(context, true)
+                              ? () {
+                                  if (scope != null) {
+                                    scope.accept(true);
+                                  } else {
+                                    Navigator.pop(context, true);
+                                  }
+                                }
                               : null,
                           child: Text(s.batchReview),
                         ),
                       ],
                     );
                   },
-                ),
-              )) ==
-              true;
+                );
+      final bool proceed;
+      if (fieldController != null) {
+        verifyConversionRoute();
+        conversionWitness?.dispose();
+        conversionWitness = null;
+        proceed = await showFieldConversionDialog<bool>(
+          context, sourceCurrent: () => mounted && current(),
+          builder: (context, scope) => chooseTarget(context, scope),
+        ) == true;
+        if (!mounted || !proceed || !current() || route == null) return;
+        conversionWitness = _BrowserConversionRouteWitness(route);
+        verifyConversionRoute();
+      } else {
+        proceed = reset || export ||
+            await showDialog<bool>(context: context,
+                builder: (context) => chooseTarget(context, null)) == true;
+      }
       if (!mounted || proceed != true || !current()) {
         return;
       }
-      final plan = convert
+      final plan = fieldController != null
+          ? await fieldController.previewFieldConversion(
+              selected, input,
+              (info) async {
+                verifyConversionRoute();
+                conversionWitness?.dispose();
+                conversionWitness = null;
+                final mapping = await showConversionMapping(context, info,
+                  waitForRouteCompletion: true,
+                  isCurrentSelection: () => mounted && current(),
+                );
+                if (mapping == null || !mounted || !current() || route == null) return null;
+                conversionWitness = _BrowserConversionRouteWitness(route);
+                verifyConversionRoute();
+                return mapping;
+              },
+              verifyConversionRoute,
+            )
+          : convert
           ? await (controller as BrowserConversionController).previewConversion(
               selected,
               input,
@@ -2707,9 +2822,8 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
           : replace
           ? '$input → $replacement'
           : '+$input';
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
+      Widget confirmation(BuildContext context, FieldConversionDialogScope<bool>? scope) =>
+        AlertDialog(
           scrollable: true,
           title: Text(title),
           content: Text(
@@ -2721,15 +2835,37 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
               child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
             ),
             FilledButton(
-              onPressed: plan.notes == 0
-                  ? null
-                  : () => Navigator.pop(context, true),
+              onPressed: plan.notes == 0 ? null : () {
+                if (scope != null) {
+                  scope.accept(true);
+                } else {
+                  Navigator.pop(context, true);
+                }
+              },
               child: Text(export ? s.batchExport : s.batchCommit),
             ),
           ],
-        ),
-      );
+        );
+      final bool? confirmed;
+      if (fieldController != null) {
+        verifyConversionRoute();
+        conversionWitness?.dispose();
+        conversionWitness = null;
+        confirmed = await showFieldConversionDialog<bool>(
+          context, sourceCurrent: () => mounted && current(),
+          builder: (context, scope) => confirmation(context, scope),
+        );
+      } else {
+        confirmed = await showDialog<bool>(
+          context: context, builder: (context) => confirmation(context, null),
+        );
+      }
       if (mounted && confirmed == true && current()) {
+        if (fieldController != null) {
+          if (route == null) return;
+          conversionWitness = _BrowserConversionRouteWitness(route);
+          verifyConversionRoute();
+        }
         if (export) {
           await plan.apply();
         } else {
@@ -2744,6 +2880,7 @@ final class _CardBrowserScreenState extends State<CardBrowserScreen> {
     } catch (e) {
       _showActionError(e);
     } finally {
+      conversionWitness?.dispose();
       _batchPending = false;
     }
   }

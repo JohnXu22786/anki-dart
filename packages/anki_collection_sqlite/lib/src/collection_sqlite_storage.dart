@@ -73,6 +73,254 @@ final class _SqliteTemplateRawSnapshot {
   bool sameAs(_SqliteTemplateRawSnapshot other) => encoded == other.encoded;
 }
 
+/// Exact field-structure authority issued by the physical owning SQLite
+/// connection. It is separate from note content and template format history.
+final class SqliteFieldStructureSource {
+  SqliteFieldStructureSource._(
+    this._owner,
+    this.id,
+    List<List<String>> fields,
+    this._kind,
+    this._version,
+    this._identity,
+  ) : _fields = List.unmodifiable(
+        fields.map((row) => List<String>.unmodifiable(row)),
+      );
+
+  final CollectionSqliteStorage _owner;
+  final Int64 id;
+  final List<List<String>> _fields;
+  final protoNotetype.Notetype_Config_Kind _kind;
+  final Int64 _version;
+  final Object _identity;
+
+  /// Advisory in-memory check only. The real write must recheck raw fields and
+  /// the actual data_version while holding its own transaction.
+  bool get isCurrent =>
+      _owner.ordinaryNoteSourceUsable &&
+      !_owner._closing &&
+      !_owner._connectionClosed &&
+      !_owner._closed &&
+      identical(_owner._fieldStructureIdentities[id], _identity);
+
+  bool sameSourceAs(SqliteFieldStructureSource other) =>
+      identical(_owner, other._owner) &&
+      id == other.id &&
+      identical(_identity, other._identity) &&
+      _version == other._version &&
+      _kind == other._kind &&
+      jsonEncode(_fields) == jsonEncode(other._fields);
+}
+
+/// The non-staging media fallback may already have published this exact
+/// candidate. Its outcome is not permission to resend or delete the file.
+final class SqliteEditorImageUnconfirmed implements Exception {
+  const SqliteEditorImageUnconfirmed(
+    this.filename,
+    this.publishedKnown,
+    this.cause,
+    this.stack,
+  );
+  final String filename;
+  final bool publishedKnown;
+  final Object cause;
+  final StackTrace stack;
+  @override
+  String toString() => 'The editor image publication requires inspection.';
+}
+
+/// A guarded editor operation may have committed or failed to release its
+/// SQL transaction. A confirmed committed note ID is never added again.
+final class SqliteEditorFieldMutationUnconfirmed implements Exception {
+  const SqliteEditorFieldMutationUnconfirmed(
+    this.cause,
+    this.stack, {
+    required this.sqlCommitted,
+    this.releaseFailure,
+    this.releaseStack,
+  });
+  final Object cause;
+  final StackTrace stack;
+  final bool sqlCommitted;
+  final Object? releaseFailure;
+  final StackTrace? releaseStack;
+  @override
+  String toString() => 'The editor operation is unconfirmed. $cause';
+}
+
+/// Exact original readable editor note identity for conversion only. It
+/// authorizes no ordinary note save or media write.
+final class SqliteEditorNoteIdentitySource {
+  SqliteEditorNoteIdentitySource._(
+    this._owner,
+    Note note,
+    this._raw,
+    this._cards,
+    this._identity,
+    this.fieldStructure,
+  ) : _note = copyNote(note);
+  final CollectionSqliteStorage _owner;
+  final Note _note;
+  final _OrdinaryNoteRaw _raw;
+  final _OrdinaryCardHistory _cards;
+  final Object _identity;
+  final SqliteFieldStructureSource fieldStructure;
+
+  void _verifyLocked(CollectionSqliteStorage owner, Int64 id) {
+    if (!identical(_owner, owner) ||
+        id != _note.id ||
+        !identical(owner._ordinaryNoteIdentities[id], _identity)) {
+      throw StateError('The original editor note identity changed.');
+    }
+    owner._verifyFieldStructureLocked(fieldStructure);
+    if (!owner._ordinaryNoteRaw(id, _note.notetypeId).sameAs(_raw) ||
+        !owner._ordinaryCardHistory(id).sameAs(_cards)) {
+      throw StateError('The original editor note or card history changed.');
+    }
+  }
+}
+
+/// True SQL-committed original Add identity. Recovery verifies this exact
+/// row and card history; an ID alone can never authorize a second write.
+final class SqliteGuardedAddReceipt {
+  SqliteGuardedAddReceipt._(
+    this._owner,
+    Note note,
+    this._raw,
+    this._cards,
+    this._identity,
+    this.fieldStructure,
+    this.cardCount,
+  ) : _note = copyNote(note);
+  final CollectionSqliteStorage _owner;
+  final Note _note;
+  final _OrdinaryNoteRaw _raw;
+  final _OrdinaryCardHistory _cards;
+  final Object _identity;
+  final SqliteFieldStructureSource fieldStructure;
+  final int cardCount;
+  Int64 get noteId => _note.id;
+
+  void _verifyLocked(CollectionSqliteStorage owner) {
+    if (!identical(owner, _owner) ||
+        !identical(owner._ordinaryNoteIdentities[noteId], _identity)) {
+      throw StateError('The original committed draft note changed.');
+    }
+    owner._verifyFieldStructureLocked(fieldStructure);
+    if (!owner._ordinaryNoteRaw(noteId, _note.notetypeId).sameAs(_raw) ||
+        !owner._ordinaryCardHistory(noteId).sameAs(_cards)) {
+      throw StateError('The original committed draft rows changed.');
+    }
+  }
+}
+
+/// Exact source/target field and template identities, and the actual selected
+/// note/card preimages of one user-confirmed conversion.
+final class SqliteFieldConversionSource {
+  SqliteFieldConversionSource._(
+    this._owner,
+    this.sourceType,
+    this.targetType,
+    this.schema,
+    Map<Int64, (Note, _OrdinaryNoteRaw, _OrdinaryCardHistory, Object)> notes,
+  ) : _notes = Map.unmodifiable(notes);
+
+  final CollectionSqliteStorage _owner;
+  final SqliteTemplateEditorSource sourceType;
+  final SqliteTemplateEditorSource targetType;
+  final Int64 schema;
+  final Map<Int64, (Note, _OrdinaryNoteRaw, _OrdinaryCardHistory, Object)>
+  _notes;
+
+  List<Note> get notes =>
+      List.unmodifiable(_notes.values.map((row) => copyNote(row.$1)));
+
+  void _verifyTypes(
+    CollectionSqliteStorage owner,
+    void Function() verifyOwner,
+  ) {
+    owner._verifyFieldCallback(verifyOwner);
+    if (!identical(owner, _owner)) {
+      throw StateError('The conversion source or target owner changed.');
+    }
+    void verifyType(SqliteTemplateEditorSource expected) {
+      owner._verifyFieldStructureLocked(expected.fieldStructure);
+      final actual = owner._templateEditorRaw(expected.id);
+      // Mapping binds the ordered names/ordinals and stable template IDs,
+      // not unrelated CSS, format or modification-clock editing.
+      List<Object> identities(_SqliteTemplateRawSnapshot source) => [
+        for (final row in source.rows['templates']!)
+          (() {
+            if (row[row.length - 2] != 'blob') {
+              throw StateError(
+                'The conversion template identity storage changed.',
+              );
+            }
+            final config = protoNotetype.Notetype_Template_Config.fromBuffer(
+              owner._templateUnhex(row.last),
+            );
+            return [...row.sublist(0, 6), config.hasId(), config.id.toString()];
+          })(),
+      ];
+      if (jsonEncode(identities(expected._raw)) !=
+          jsonEncode(identities(actual))) {
+        throw StateError('The conversion template identity changed.');
+      }
+    }
+
+    verifyType(sourceType);
+    verifyType(targetType);
+  }
+
+  void _verifyNote(
+    CollectionSqliteStorage owner,
+    Note expected,
+    void Function() verifyOwner,
+  ) {
+    _verifyTypes(owner, verifyOwner);
+    final before = _notes[expected.id];
+    if (before == null ||
+        !identical(owner._ordinaryNoteIdentities[expected.id], before.$4) ||
+        !owner._sameBytes(
+          before.$1.toProto().writeToBuffer(),
+          expected.toProto().writeToBuffer(),
+        ) ||
+        !owner
+            ._ordinaryNoteRaw(expected.id, expected.notetypeId)
+            .sameAs(before.$2) ||
+        !owner._ordinaryCardHistory(expected.id).sameAs(before.$3) ||
+        owner.editorSchema != schema) {
+      throw StateError('The selected conversion note or card history changed.');
+    }
+  }
+}
+
+/// Field-identity authority for an existing user-facing editor action. The
+/// private captured sources cannot be manufactured from current labels.
+final class SqliteEditorFieldAdmission {
+  SqliteEditorFieldAdmission({
+    required Iterable<SqliteFieldStructureSource> sources,
+    required this.verifyOwner,
+  }) : _sources = List.unmodifiable(sources);
+
+  final List<SqliteFieldStructureSource> _sources;
+  final void Function() verifyOwner;
+
+  void _verify(CollectionSqliteStorage owner, Iterable<Int64> requiredIds) {
+    owner._verifyFieldCallback(verifyOwner);
+    final actual = _sources.map((source) => source.id).toSet();
+    final expected = requiredIds.toSet();
+    if (actual.length != _sources.length ||
+        actual.length != expected.length ||
+        !actual.containsAll(expected)) {
+      throw StateError('The editor field sources do not match the action.');
+    }
+    for (final source in _sources) {
+      owner._verifyFieldStructureLocked(source);
+    }
+  }
+}
+
 /// Immutable source of one ordinary existing-note editor. The physical row,
 /// ordered field configuration, observed connection version and identity token
 /// are captured on the owning storage; caller-supplied models are not receipts.
@@ -85,6 +333,7 @@ final class SqliteOrdinaryNoteSource {
     this._cards,
     this._sideRows,
     this._identity,
+    this.fieldStructure,
   ) : _note = copyNote(note),
       _type = Notetype.fromProto(type.toProto().deepCopy());
 
@@ -95,6 +344,7 @@ final class SqliteOrdinaryNoteSource {
   final _OrdinaryCardHistory _cards;
   final _OrdinaryNoteSideRows? _sideRows;
   final Object _identity;
+  final SqliteFieldStructureSource fieldStructure;
 
   Note get note => copyNote(_note);
   Notetype get notetype => Notetype.fromProto(_type.toProto().deepCopy());
@@ -109,6 +359,8 @@ final class SqliteOrdinaryNoteEditorRead {
     Iterable<Notetype> types,
     Iterable<String> availableTags,
     this.source,
+    this.fieldStructure,
+    this.noteIdentity,
   ) : _note = copyNote(note),
       _type = Notetype.fromProto(type.toProto().deepCopy()),
       _types = List.unmodifiable(
@@ -120,6 +372,8 @@ final class SqliteOrdinaryNoteEditorRead {
   final List<protoNotetype.Notetype> _types;
   final List<String> availableTags;
   final SqliteOrdinaryNoteSource? source;
+  final SqliteFieldStructureSource? fieldStructure;
+  final SqliteEditorNoteIdentitySource? noteIdentity;
 
   Note get note => copyNote(_note);
   Notetype get notetype => Notetype.fromProto(_type.toProto().deepCopy());
@@ -245,10 +499,12 @@ final class SqliteOrdinaryNoteSaveAdmission {
   SqliteOrdinaryNoteSaveAdmission({
     required this.source,
     required this.verifyOwner,
+    this.allowEditorMedia = false,
   });
 
   final SqliteOrdinaryNoteSource source;
   final void Function() verifyOwner;
+  final bool allowEditorMedia;
   bool _attempted = false;
   bool _committed = false;
   bool _uncertain = false;
@@ -271,6 +527,7 @@ final class SqliteOrdinaryNoteSaveAdmission {
         actual._identity,
       ) &&
       actual._owner.ordinaryNoteSourceUsable &&
+      source.fieldStructure.sameSourceAs(actual.fieldStructure) &&
       (_afterCards ?? _beforeCards)?.sameAs(actual._cards) == true &&
       (_afterSideRows == null ||
           (actual._sideRows != null &&
@@ -279,6 +536,7 @@ final class SqliteOrdinaryNoteSaveAdmission {
   void _verifyOwner(CollectionSqliteStorage owner) {
     verifyOwner();
     if (!owner.ordinaryNoteSourceUsable ||
+        !source.fieldStructure.isCurrent ||
         !identical(source._owner, owner) ||
         !identical(
           owner._ordinaryNoteIdentities[source._note.id],
@@ -290,6 +548,7 @@ final class SqliteOrdinaryNoteSaveAdmission {
 
   void _verifyBeforeWrite(CollectionSqliteStorage owner, Note edited) {
     _verifyOwner(owner);
+    owner._verifyFieldStructureLocked(source.fieldStructure);
     if (owner._database.autocommit ||
         edited.id != source._note.id ||
         edited.guid != source._note.guid ||
@@ -387,13 +646,19 @@ final class SqliteTemplateSourceUnconfirmed implements Exception {
 /// The immutable physical and typed source captured by this SQLite owner.
 /// Its constructor and raw bytes are private to the collection adapter.
 final class SqliteTemplateEditorSource {
-  SqliteTemplateEditorSource._(this._owner, this.id, List<int> wire, this._raw)
-    : _wire = List<int>.unmodifiable(wire);
+  SqliteTemplateEditorSource._(
+    this._owner,
+    this.id,
+    List<int> wire,
+    this._raw,
+    this.fieldStructure,
+  ) : _wire = List<int>.unmodifiable(wire);
 
   final CollectionSqliteStorage _owner;
   final Int64 id;
   final List<int> _wire;
   final _SqliteTemplateRawSnapshot _raw;
+  final SqliteFieldStructureSource fieldStructure;
 
   Notetype get notetype =>
       Notetype.fromProto(protoNotetype.Notetype.fromBuffer(_wire));
@@ -401,8 +666,51 @@ final class SqliteTemplateEditorSource {
   bool sameSourceAs(SqliteTemplateEditorSource other) =>
       identical(_owner, other._owner) &&
       id == other.id &&
+      fieldStructure.sameSourceAs(other.fieldStructure) &&
       _raw.sameAs(other._raw) &&
       _owner._sameBytes(_wire, other._wire);
+}
+
+/// A field rename may have committed or its actual transaction could not
+/// be confirmed released. The old owner must not issue another write receipt.
+final class SqliteFieldRenameUnconfirmed implements Exception {
+  const SqliteFieldRenameUnconfirmed(
+    this.cause,
+    this.stack, {
+    this.releaseFailure,
+    this.releaseStack,
+  });
+  final Object cause;
+  final StackTrace stack;
+  final Object? releaseFailure;
+  final StackTrace? releaseStack;
+  @override
+  String toString() =>
+      'The field rename is unconfirmed. Close and reopen the collection. $cause';
+}
+
+final class _FieldRenameReplay {
+  _FieldRenameReplay({
+    required this.id,
+    required this.before,
+    required this.after,
+    required List<List<String>> colBefore,
+    required List<List<String>> colAfter,
+    required this.forward,
+    required this.inverse,
+    required Set<String> changedKeys,
+  }) : colBefore = List.unmodifiable(colBefore.map(List<String>.unmodifiable)),
+       colAfter = List.unmodifiable(colAfter.map(List<String>.unmodifiable)),
+       changedKeys = Set.unmodifiable(changedKeys);
+
+  final Int64 id;
+  final _SqliteTemplateRawSnapshot before;
+  final _SqliteTemplateRawSnapshot after;
+  final List<List<String>> colBefore;
+  final List<List<String>> colAfter;
+  final Changeset forward;
+  final Changeset inverse;
+  final Set<String> changedKeys;
 }
 
 /// A specialized ordinary template mutation admission. The source cannot be
@@ -423,6 +731,7 @@ final class SqliteTemplateSaveAdmission {
   bool matchesCommittedReadback(SqliteTemplateEditorSource actual) =>
       identical(source._owner, actual._owner) &&
       source.id == actual.id &&
+      source.fieldStructure.sameSourceAs(actual.fieldStructure) &&
       _mutationAttempted &&
       _afterRaw != null &&
       _afterRaw!.sameAs(actual._raw);
@@ -430,6 +739,7 @@ final class SqliteTemplateSaveAdmission {
   void _checkSource(CollectionSqliteStorage owner, Notetype expected) {
     verifyOwner();
     if (!owner.templateEditorSourceUsable ||
+        !source.fieldStructure.isCurrent ||
         !identical(source._owner, owner) ||
         source.id != expected.id.value ||
         !owner._sameBytes(source._wire, expected.toProto().writeToBuffer())) {
@@ -439,6 +749,7 @@ final class SqliteTemplateSaveAdmission {
 
   void _verifyBeforeWrite(CollectionSqliteStorage owner, Notetype expected) {
     _checkSource(owner, expected);
+    owner._verifyFieldStructureLocked(source.fieldStructure);
     if (owner._database.autocommit ||
         !owner._templateEditorRaw(source.id).sameAs(source._raw)) {
       throw StateError('The note type changed; reload before saving.');
@@ -497,6 +808,7 @@ final class SqliteTemplateSaveAdmission {
 
   void _verifyBeforeCommit(CollectionSqliteStorage owner) {
     verifyOwner();
+    owner._verifyFieldStructureLocked(source.fieldStructure);
     if (owner._database.autocommit ||
         !_mutationAttempted ||
         _afterRaw == null ||
@@ -1587,6 +1899,52 @@ final class CollectionSqliteStorage
   // Only notes actually opened by ordinary editors have active identity
   // tokens. Conversion/removal/replay invalidates that note, not the journal.
   final Map<Int64, Object> _ordinaryNoteIdentities = {};
+  final Map<Int64, Object> _fieldStructureIdentities = {};
+
+  void _invalidateFieldStructureIdentity(Int64 id) {
+    _fieldStructureIdentities.remove(id);
+  }
+
+  SqliteFieldStructureSource _captureFieldStructureLocked(
+    Int64 id,
+    List<List<String>> fields,
+    protoNotetype.Notetype_Config_Kind kind,
+    Int64 version,
+  ) {
+    if (_database.autocommit || !templateEditorSourceUsable) {
+      throw StateError('Field source capture requires its owning transaction.');
+    }
+    return SqliteFieldStructureSource._(
+      this,
+      id,
+      fields,
+      kind,
+      version,
+      _fieldStructureIdentities.putIfAbsent(id, Object.new),
+    );
+  }
+
+  void _verifyFieldStructureLocked(SqliteFieldStructureSource source) {
+    if (!identical(source._owner, this) ||
+        !source.isCurrent ||
+        _database.autocommit ||
+        _ordinaryDataVersion() != source._version) {
+      throw StateError('The note type fields changed; reopen the editor.');
+    }
+    final actual = _templateEditorRaw(source.id);
+    final config = actual.rows['notetypes']!.single;
+    if (config[config.length - 2] != 'blob') {
+      throw StateError('The stored note type config changed.');
+    }
+    final kind = protoNotetype.Notetype_Config.fromBuffer(
+      _templateUnhex(config.last),
+    ).kind;
+    if (kind != source._kind ||
+        jsonEncode(actual.rows['fields']) != jsonEncode(source._fields)) {
+      throw StateError('The note type fields changed; reopen the editor.');
+    }
+  }
+
   bool _ordinaryNoteSourceUnconfirmed = false;
 
   bool get ordinaryNoteSourceUsable =>
@@ -2848,15 +3206,30 @@ final class CollectionSqliteStorage
     Int64 notetypeId, {
     required void Function() beforeEditorWrite,
     required Deck Function(Deck) withNotetypeDefault,
+    SqliteEditorFieldAdmission? fieldAdmission,
+    Int64? originalTypeId,
   }) async {
-    final notetype = await _withExternalCollectionMutation(() async {
+    if ((fieldAdmission == null) != (originalTypeId == null)) {
+      throw StateError('Invalid draft type-selection source.');
+    }
+    Future<Notetype> mutate() async {
+      final ids = [if (originalTypeId != null) originalTypeId, notetypeId];
+      fieldAdmission?._verify(this, ids);
       final values = await getNotetypesByIds([NotetypeId(notetypeId)]);
       if (values.length != 1 || _closing || _connectionClosed || _closed) {
         throw StateError('The editor collection or target note type changed.');
       }
       final deck = _deckStorage.getDeck(currentDeckId);
-      final updated = deck == null ? null : withNotetypeDefault(deck);
-      beforeEditorWrite();
+      final updated = deck == null
+          ? null
+          : fieldAdmission == null
+          ? withNotetypeDefault(deck)
+          : _verifyFieldCallback(() => withNotetypeDefault(deck));
+      if (fieldAdmission == null) {
+        beforeEditorWrite();
+      } else {
+        fieldAdmission._verify(this, ids);
+      }
       _database.execute('SAVEPOINT scoped_editor_type_defaults');
       try {
         _writeConfigValueSync('curModel', notetypeId.toString());
@@ -2871,9 +3244,17 @@ final class CollectionSqliteStorage
         }
         Error.throwWithStackTrace(error, trace);
       }
-      discardExistingNoteUpdateUndoHistory();
+      if (fieldAdmission == null) discardExistingNoteUpdateUndoHistory();
       return values.single;
-    });
+    }
+
+    if (fieldAdmission != null) {
+      return _withGuardedEditorFieldMutation(fieldAdmission, [
+        originalTypeId!,
+        notetypeId,
+      ], mutate);
+    }
+    final notetype = await _withExternalCollectionMutation(mutate);
     await _flushIfAutocommit();
     return notetype;
   }
@@ -3576,6 +3957,12 @@ final class CollectionSqliteStorage
             cards,
             sideRows,
             _ordinaryNoteIdentities.putIfAbsent(id, Object.new),
+            _captureFieldStructureLocked(
+              note.notetypeId,
+              raw.fields,
+              raw.kind,
+              raw.version,
+            ),
           );
         } on SqliteOrdinaryNoteSourceUnsupported {
           if (!includeEditorMetadata) rethrow;
@@ -3637,12 +4024,68 @@ final class CollectionSqliteStorage
         }
       }
       verifyReadableOwner();
+      var fieldStructure = source?.fieldStructure;
+      if (fieldStructure == null) {
+        // A readable note may be ineligible for exact ordinary-note save
+        // (for example, legacy physical note metadata). Field identity is
+        // separately capturable without authorizing that ordinary write.
+        try {
+          final rawType = _templateEditorRaw(
+            note.notetypeId,
+            unsupported: SqliteOrdinaryNoteSourceUnsupported.new,
+          );
+          fieldStructure = _captureFieldStructureLocked(
+            note.notetypeId,
+            rawType.rows['fields']!,
+            type.config.kind,
+            _ordinaryDataVersion(),
+          );
+        } on SqliteOrdinaryNoteSourceUnsupported {
+          // Retain the strictly read-only viewer; do not invent a receipt.
+        }
+      }
+      verifyReadableOwner();
+      SqliteEditorNoteIdentitySource? noteIdentity;
+      if (fieldStructure != null) {
+        _verifyFieldStructureLocked(fieldStructure);
+        if (source != null) {
+          noteIdentity = SqliteEditorNoteIdentitySource._(
+            this,
+            note,
+            source._raw,
+            source._cards,
+            source._identity,
+            fieldStructure,
+          );
+        } else if (type.isImageOcclusion) {
+          // IO keeps its specialized Save, but a real conversion must still
+          // bind the actual original note and fields seen by its editor.
+          try {
+            final raw = _ordinaryNoteRaw(id, note.notetypeId);
+            _verifyOrdinaryNoteTyped(raw, note);
+            noteIdentity = SqliteEditorNoteIdentitySource._(
+              this,
+              note,
+              raw,
+              _ordinaryCardHistory(id),
+              _ordinaryNoteIdentities.putIfAbsent(id, Object.new),
+              fieldStructure,
+            );
+          } on SqliteOrdinaryNoteSourceUnsupported {
+            // Preserve the original IO reader; unsafe conversion has no receipt.
+          }
+        }
+      }
+      verifyReadableOwner();
+      noteIdentity?._verifyLocked(this, id);
       return SqliteOrdinaryNoteEditorRead._(
         note,
         type,
         selectable,
         availableTags,
         source,
+        fieldStructure,
+        noteIdentity,
       );
     } on Object catch (error, stack) {
       primary = (error, stack);
@@ -3701,7 +4144,9 @@ final class CollectionSqliteStorage
     (Object, StackTrace)? primaryFailure;
     try {
       if (ordinaryAdmission != null) {
-        if (prepareEditorMedia != null || !_database.autocommit) {
+        if ((prepareEditorMedia != null &&
+                !ordinaryAdmission.allowEditorMedia) ||
+            !_database.autocommit) {
           throw StateError(
             'Ordinary note admission requires its own transaction.',
           );
@@ -4553,14 +4998,24 @@ INSERT OR REPLACE INTO cards (
     final existingCards = await allCardsOfNote(edited.id);
     final normalizeText = editorNormalizeText ?? _normalizeNoteText;
     if (prepareEditorMedia != null) {
+      // The real ordinary source is still held under the actual outer
+      // transaction before any driver publication or draft status change.
+      ordinaryAdmission?._verifyBeforeWrite(this, original);
       if (original.notetypeId != edited.notetypeId) {
         throw StateError('The original editor note type changed.');
       }
+      final mediaStamp = ordinaryAdmission == null
+          ? null
+          : _fieldCallbackStamp();
       await _runEditorMediaBeforeNoteWrite(
         notetype,
         prepareEditorMedia,
         normalizeText,
       );
+      if (mediaStamp != null && _fieldCallbackStamp() != mediaStamp) {
+        throw StateError('Editor media preparation changed database state.');
+      }
+      ordinaryAdmission?._verifyBeforeWrite(this, original);
       if (unchanged) {
         return ExistingNoteUpdateResult(
           changed: false,
@@ -4568,7 +5023,7 @@ INSERT OR REPLACE INTO cards (
           addedCards: const [],
         );
       }
-      _collectionUndoStepCounter++;
+      if (ordinaryAdmission == null) _collectionUndoStepCounter++;
     }
     final nextPositionConfigBefore = _readExistingNoteUpdateConfigSnapshot(
       'nextPos',
@@ -4960,6 +5415,115 @@ INSERT OR REPLACE INTO cards (
   Int64 get editorSchema =>
       _readInt64(_database.select('SELECT scm FROM col').single['scm']);
 
+  Future<SqliteFieldConversionSource> captureFieldConversionSource({
+    required List<Int64> noteIds,
+    required Int64 sourceTypeId,
+    required Int64 targetTypeId,
+    required void Function() verifyOwner,
+    SqliteEditorNoteIdentitySource? originalEditor,
+  }) => _withExternalCollectionMutation(() async {
+    verifyOwner();
+    if (!templateEditorSourceUsable ||
+        !_database.autocommit ||
+        noteIds.isEmpty ||
+        noteIds.toSet().length != noteIds.length ||
+        sourceTypeId == targetTypeId ||
+        (originalEditor != null && noteIds.length != 1)) {
+      throw StateError('Invalid field conversion source.');
+    }
+    var entered = false;
+    (Object, StackTrace)? primary;
+    try {
+      await beginExclusive();
+      entered = !_database.autocommit;
+      if (!entered) throw StateError('Conversion source lock failed.');
+      _verifyFieldCallback(verifyOwner);
+      _verifyOrdinaryReadableTables();
+      originalEditor?._verifyLocked(this, noteIds.single);
+      final version = _ordinaryDataVersion(), schema = editorSchema;
+      Future<SqliteTemplateEditorSource> type(Int64 id) async {
+        _verifyFieldCallback(verifyOwner);
+        final raw = _templateEditorRaw(id);
+        final loaded = await getNotetypesByIds([NotetypeId(id)]);
+        _verifyFieldCallback(verifyOwner);
+        if (loaded.length != 1 ||
+            loaded.single.id.value != id ||
+            !_templateEditorRaw(id).sameAs(raw)) {
+          throw StateError('The conversion type changed while being read.');
+        }
+        _verifyTemplateRawTyped(raw, loaded.single, canonicalRewrite: false);
+        return SqliteTemplateEditorSource._(
+          this,
+          id,
+          loaded.single.toProto().writeToBuffer(),
+          raw,
+          _captureFieldStructureLocked(
+            id,
+            raw.rows['fields']!,
+            loaded.single.config.kind,
+            version,
+          ),
+        );
+      }
+
+      final old = await type(sourceTypeId);
+      final target = await type(targetTypeId);
+      final rows =
+          <Int64, (Note, _OrdinaryNoteRaw, _OrdinaryCardHistory, Object)>{};
+      for (final id in noteIds) {
+        _verifyFieldCallback(verifyOwner);
+        final note = await getNote(id);
+        _verifyFieldCallback(verifyOwner);
+        if (note == null ||
+            note.id != id ||
+            note.notetypeId != sourceTypeId ||
+            note.fields.length != old.notetype.fields.length) {
+          throw StateError('The selected conversion note changed.');
+        }
+        final raw = _ordinaryNoteRaw(id, sourceTypeId);
+        _verifyOrdinaryNoteTyped(raw, note);
+        rows[id] = (
+          copyNote(note),
+          raw,
+          _ordinaryCardHistory(id),
+          _ordinaryNoteIdentities.putIfAbsent(id, Object.new),
+        );
+      }
+      final result = SqliteFieldConversionSource._(
+        this,
+        old,
+        target,
+        schema,
+        rows,
+      );
+      for (final note in result.notes) {
+        result._verifyNote(this, note, verifyOwner);
+      }
+      if (originalEditor != null) {
+        originalEditor._verifyLocked(this, noteIds.single);
+      }
+      return result;
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      try {
+        if (entered || !_database.autocommit) {
+          _executeCached('rollback');
+          if (!_database.autocommit)
+            throw StateError('Conversion source lock release failed.');
+        }
+      } on Object catch (error, stack) {
+        _templateEditorSourceUnconfirmed = true;
+        Error.throwWithStackTrace(
+          SqliteTemplateSourceUnconfirmed(primary?.$1, error, stack),
+          primary?.$2 ?? stack,
+        );
+      }
+      if (primary == null) verifyOwner();
+    }
+  });
+
   Future<void> convertEditorNote({
     required Note expected,
     required Int64 schema,
@@ -4969,12 +5533,26 @@ INSERT OR REPLACE INTO cards (
     required List<int> fieldMap,
     required List<int> templateMap,
     void Function()? beforeEditorWrite,
+    SqliteFieldConversionSource? fieldSource,
+    void Function()? verifyFieldOwner,
   }) async {
+    if ((fieldSource == null) != (verifyFieldOwner == null) ||
+        (fieldSource != null &&
+            (fieldSource.schema != schema ||
+                fieldSource.sourceType.id != expected.notetypeId ||
+                fieldSource.targetType.id != targetId ||
+                fieldSource._notes.length != 1))) {
+      throw StateError('Invalid field conversion receipt.');
+    }
     final snapshot = List.of(fields), savedTags = List.of(tags);
     final sources = List.of(fieldMap), templates = List.of(templateMap);
     await runUndoableCollectionOperation(
       label: 'Change note type',
       operation: CollectionUndoOperation.custom,
+      advanceCounterOnCommitOnly: fieldSource != null,
+      verifyScopedTemplateBeforeCapture: fieldSource == null
+          ? null
+          : () => fieldSource._verifyTypes(this, verifyFieldOwner!),
       apply: () => _applyEditorNoteConversion(
         expected: expected,
         schema: schema,
@@ -4984,6 +5562,8 @@ INSERT OR REPLACE INTO cards (
         fieldMap: sources,
         templateMap: templates,
         beforeEditorWrite: beforeEditorWrite,
+        fieldSource: fieldSource,
+        verifyFieldOwner: verifyFieldOwner,
       ),
     );
   }
@@ -4995,7 +5575,19 @@ INSERT OR REPLACE INTO cards (
     required Int64 targetId,
     required List<int> fieldMap,
     required List<int> templateMap,
+    SqliteFieldConversionSource? fieldSource,
+    void Function()? verifyFieldOwner,
   }) async {
+    if ((fieldSource == null) != (verifyFieldOwner == null) ||
+        (fieldSource != null &&
+            (fieldSource.schema != schema ||
+                fieldSource.targetType.id != targetId ||
+                fieldSource._notes.length != expected.length ||
+                expected.any(
+                  (note) => note.notetypeId != fieldSource.sourceType.id,
+                )))) {
+      throw StateError('Invalid batch field conversion receipt.');
+    }
     final snapshots = expected
         .map((note) => Note.fromProto(note.toProto()))
         .toList();
@@ -5004,7 +5596,16 @@ INSERT OR REPLACE INTO cards (
     await runUndoableCollectionOperation(
       label: 'Change note type',
       operation: CollectionUndoOperation.custom,
+      advanceCounterOnCommitOnly: fieldSource != null,
+      verifyScopedTemplateBeforeCapture: fieldSource == null
+          ? null
+          : () => fieldSource._verifyTypes(this, verifyFieldOwner!),
       apply: () async {
+        if (fieldSource != null) {
+          for (final note in snapshots) {
+            fieldSource._verifyNote(this, note, verifyFieldOwner!);
+          }
+        }
         if (schema != editorSchema) {
           throw StateError('Stale note type mapping');
         }
@@ -5027,6 +5628,8 @@ INSERT OR REPLACE INTO cards (
             fieldMap: sources,
             templateMap: templates,
             advanceSchema: false,
+            fieldSource: fieldSource,
+            verifyFieldOwner: verifyFieldOwner,
           );
         }
         _advanceEditorSchema(
@@ -5046,6 +5649,8 @@ INSERT OR REPLACE INTO cards (
     required List<int> templateMap,
     bool advanceSchema = true,
     void Function()? beforeEditorWrite,
+    SqliteFieldConversionSource? fieldSource,
+    void Function()? verifyFieldOwner,
   }) async {
     final snapshot = List.of(fields), savedTags = List.of(tags);
     final sources = List.of(fieldMap), templates = List.of(templateMap);
@@ -5082,7 +5687,14 @@ INSERT OR REPLACE INTO cards (
       if (_closing || _connectionClosed || _closed) {
         throw StateError('collection storage is closing');
       }
-      beforeEditorWrite();
+      if (fieldSource == null) {
+        beforeEditorWrite();
+      } else {
+        _verifyFieldCallback(beforeEditorWrite);
+      }
+    }
+    if (fieldSource != null) {
+      fieldSource._verifyNote(this, expected, verifyFieldOwner!);
     }
     _canonifyEditedTags(note);
     note.prepareForUpdate(type, normalizeText: _normalizeNoteText);
@@ -5113,16 +5725,35 @@ INSERT OR REPLACE INTO cards (
     required Notetype expected,
     required int newOrdinal,
     required void Function() verifyOwner,
+    SqliteFieldStructureSource? fieldStructure,
   }) async {
+    void verifyScopedOwner() {
+      if (fieldStructure != null && !_database.autocommit) {
+        _verifyFieldCallback(verifyOwner);
+      } else {
+        verifyOwner();
+      }
+    }
+
+    void verifyLocked() {
+      verifyScopedOwner();
+      if (fieldStructure != null) {
+        if (fieldStructure.id != expected.id.value) {
+          throw StateError('The sort field source has a different type.');
+        }
+        _verifyFieldStructureLocked(fieldStructure);
+      }
+    }
+
     final expectedBytes = List<int>.unmodifiable(
       expected.toProto().writeToBuffer(),
     );
     final id = expected.id;
     final sqlId = _toSqlInt64(id.value);
     Future<Notetype> loadCurrent() async {
-      verifyOwner();
+      verifyScopedOwner();
       final types = await getNotetypesByIds([id]);
-      verifyOwner();
+      verifyScopedOwner();
       if (types.length != 1) throw StateError('Note type no longer exists');
       return types.single;
     }
@@ -5197,13 +5828,29 @@ INSERT OR REPLACE INTO cards (
       }
     }
 
-    final original = await loadCurrent();
+    final Notetype original;
+    if (fieldStructure == null) {
+      original = await loadCurrent();
+    } else {
+      final source = await captureTemplateEditorSource(
+        expected.id.value,
+        verifyOwner: verifyScopedOwner,
+      );
+      if (!source.fieldStructure.sameSourceAs(fieldStructure)) {
+        throw StateError('The note type fields changed; reopen the editor.');
+      }
+      verifyScopedOwner();
+      if (!fieldStructure.isCurrent) {
+        throw StateError('The note type fields changed; reopen the editor.');
+      }
+      original = source.notetype;
+    }
     validate(original);
     // A valid same-ordinal request is read-only and must not enter the
     // journal, which normally increments a step and invalidates Redo.
     if (newOrdinal == original.config.sortFieldIdx) return original;
     noteInputs(original.fields.length);
-    verifyOwner();
+    verifyScopedOwner();
 
     late Notetype updated;
     late List<({Int64 id, String fields, String sortText})> inputs;
@@ -5214,8 +5861,10 @@ INSERT OR REPLACE INTO cards (
       operation: CollectionUndoOperation.custom,
       advanceCounterOnCommitOnly: true,
       apply: () async {
+        if (fieldStructure != null) verifyLocked();
         final live = await loadCurrent();
         validate(live);
+        if (fieldStructure != null) verifyLocked();
         // Revalidate every raw input before any write under BEGIN EXCLUSIVE.
         inputs = noteInputs(live.fields.length);
         final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
@@ -5231,7 +5880,7 @@ INSERT OR REPLACE INTO cards (
           templates: live.templates,
           config: config,
         );
-        verifyOwner();
+        verifyLocked();
         _database.execute(
           'UPDATE notetypes SET mtime_secs=?,usn=-1,config=? WHERE id=?',
           [nowSecs, Uint8List.fromList(config.writeToBuffer()), sqlId],
@@ -5257,7 +5906,10 @@ INSERT OR REPLACE INTO cards (
         }
         verifyNoteInputs(inputs, nowSecs);
       },
-      verifyBeforeCommit: verifyOwner,
+      verifyBeforeCommit: fieldStructure == null ? verifyOwner : null,
+      verifyScopedTemplateBeforeCapture: fieldStructure == null
+          ? null
+          : verifyLocked,
       onPersistenceUnconfirmed: () => persistenceUnconfirmed = true,
     );
     if (persistenceUnconfirmed) {
@@ -5273,7 +5925,7 @@ INSERT OR REPLACE INTO cards (
       throw StateError('Saved sort field could not be confirmed');
     }
     verifyNoteInputs(inputs, nowSecs);
-    verifyOwner();
+    verifyScopedOwner();
     return saved;
   }
 
@@ -5546,6 +6198,12 @@ INSERT OR REPLACE INTO cards (
         id,
         types.single.toProto().writeToBuffer(),
         raw,
+        _captureFieldStructureLocked(
+          id,
+          raw.rows['fields']!,
+          types.single.config.kind,
+          _ordinaryDataVersion(),
+        ),
       );
     } on Object catch (error, stack) {
       primary = (error, stack);
@@ -5568,6 +6226,797 @@ INSERT OR REPLACE INTO cards (
       }
     }
   });
+
+  // Only the fixed schema-18 tables/columns can enter a field rename Session.
+  // All twelve have a real non-null primary key: the rowid aliases or declared
+  // NOT NULL composite/without-rowid keys. No arbitrary table scan is needed.
+  static const _renameTableSpecs = <String, (List<String>, List<String>, bool)>{
+    'col': (_ordinaryColColumns, ['id'], false),
+    'notes': (_ordinaryNoteColumns, ['id'], false),
+    'cards': (_ordinaryCardColumns, ['id'], false),
+    'revlog': (_ordinaryRevlogColumns, ['id'], false),
+    'graves': (['oid', 'type', 'usn'], ['oid', 'type'], true),
+    'config': (_ordinaryConfigColumns, ['KEY'], true),
+    'tags': (_ordinaryTagColumns, ['tag'], true),
+    'notetypes': (['id', 'name', 'mtime_secs', 'usn', 'config'], ['id'], false),
+    'fields': (['ntid', 'ord', 'name', 'config'], ['ntid', 'ord'], true),
+    'templates': (
+      ['ntid', 'ord', 'name', 'mtime_secs', 'usn', 'config'],
+      ['ntid', 'ord'],
+      true,
+    ),
+    'decks': (
+      ['id', 'name', 'mtime_secs', 'usn', 'common', 'kind'],
+      ['id'],
+      false,
+    ),
+    'deck_config': (
+      ['id', 'name', 'mtime_secs', 'usn', 'config'],
+      ['id'],
+      false,
+    ),
+  };
+
+  // Actual pinned schema11/15 DDL of the only four writable tables. Refuse
+  // unknown CHECK/generated expressions, collation, keys or indexes rather
+  // than discovering a collateral behavior after a mutation.
+  static const _renameWrittenDdl = <String, String>{
+    'col':
+        'CREATE TABLE col (id integer PRIMARY KEY, crt integer NOT NULL, '
+        'mod integer NOT NULL, scm integer NOT NULL, ver integer NOT NULL, '
+        'dty integer NOT NULL, usn integer NOT NULL, ls integer NOT NULL, '
+        'conf text NOT NULL, models text NOT NULL, decks text NOT NULL, '
+        'dconf text NOT NULL, tags text NOT NULL)',
+    'notetypes':
+        'CREATE TABLE notetypes (id integer NOT NULL PRIMARY KEY, '
+        'name text NOT NULL COLLATE unicase, mtime_secs integer NOT NULL, '
+        'usn integer NOT NULL, config blob NOT NULL)',
+    'fields':
+        'CREATE TABLE fields (ntid integer NOT NULL, ord integer NOT NULL, '
+        'name text NOT NULL COLLATE unicase, config blob NOT NULL, '
+        'PRIMARY KEY (ntid, ord)) without rowid',
+    'templates':
+        'CREATE TABLE templates (ntid integer NOT NULL, '
+        'ord integer NOT NULL, name text NOT NULL COLLATE unicase, '
+        'mtime_secs integer NOT NULL, usn integer NOT NULL, config blob NOT NULL, '
+        'PRIMARY KEY (ntid, ord)) without rowid',
+  };
+  static const _renameWrittenIndexes = <String, String>{
+    'idx_fields_name_ntid':
+        'CREATE UNIQUE INDEX idx_fields_name_ntid ON fields (name, ntid)',
+    'idx_templates_name_ntid':
+        'CREATE UNIQUE INDEX idx_templates_name_ntid ON templates (name, ntid)',
+    'idx_templates_usn': 'CREATE INDEX idx_templates_usn ON templates (usn)',
+    'idx_notetypes_name':
+        'CREATE UNIQUE INDEX idx_notetypes_name ON notetypes (name)',
+    'idx_notetypes_usn': 'CREATE INDEX idx_notetypes_usn ON notetypes (usn)',
+  };
+
+  String _renameDdlTokens(String sql) =>
+      sql.replaceAll(RegExp(r'[\t\n\r ]+'), '').toLowerCase();
+
+  String _renameDeclaration(String table, String name) {
+    if (table == 'tags' && name == 'collapsed') return 'boolean';
+    if (const ['config', 'val', 'common', 'kind'].contains(name) &&
+        table != 'col') {
+      return 'blob';
+    }
+    if (const [
+      'guid',
+      'tags',
+      'flds',
+      'data',
+      'conf',
+      'models',
+      'decks',
+      'dconf',
+      'tag',
+      'KEY',
+      'name',
+    ].contains(name)) {
+      return 'text';
+    }
+    return 'integer';
+  }
+
+  void _verifyFieldRenameSchema() {
+    if (!templateEditorSourceUsable || _database.autocommit) {
+      throw StateError('Field rename requires an owned SQLite transaction.');
+    }
+    _verifyTemplateSourceNoShadows();
+    final objects = _database.select(
+      "SELECT name,type,sql,tbl_name FROM main.sqlite_schema "
+      "WHERE type IN ('table','index','trigger')",
+    );
+    final tables = {
+      for (final row in objects)
+        if (row['type'] == 'table' &&
+            !(row['name'] as String).startsWith('sqlite_'))
+          row['name'] as String: row,
+    };
+    if (tables.keys
+            .toSet()
+            .difference(_renameTableSpecs.keys.toSet())
+            .isNotEmpty ||
+        !_renameTableSpecs.keys.every(tables.containsKey) ||
+        objects.any((row) => row['type'] == 'trigger') ||
+        _database
+            .select("SELECT name FROM temp.sqlite_schema WHERE type='trigger'")
+            .isNotEmpty) {
+      throw StateError('Unsupported collection schema for field rename.');
+    }
+    for (final MapEntry(:key, :value) in _renameTableSpecs.entries) {
+      final (columns, keys, withoutRowid) = value;
+      final table = _database.select(
+        "SELECT type,wr,strict FROM pragma_table_list WHERE schema='main' AND name=?",
+        [key],
+      );
+      final actual = _database.select('PRAGMA main.table_xinfo($key)');
+      if (table.length != 1 ||
+          table.single['type'] != 'table' ||
+          table.single['wr'] != (withoutRowid ? 1 : 0) ||
+          table.single['strict'] != 0 ||
+          actual.length != columns.length ||
+          !actual.indexed.every((entry) {
+            final (index, row) = entry;
+            final name = columns[index];
+            final pk = keys.indexOf(name) + 1;
+            // An INTEGER PRIMARY KEY rowid alias cannot contain SQL NULL,
+            // even on older stock DDL with no explicit NOT NULL.
+            return row['name'] == name &&
+                row['hidden'] == 0 &&
+                row['pk'] == pk &&
+                (row['type'] as String).toLowerCase() ==
+                    _renameDeclaration(key, name) &&
+                (pk == 0 || (!withoutRowid && pk == 1) || row['notnull'] == 1);
+          }) ||
+          _database.select(
+            "SELECT id FROM pragma_foreign_key_list(?, 'main')",
+            [key],
+          ).isNotEmpty) {
+        throw StateError('Unsupported field rename table identity: $key.');
+      }
+      final primary = _database.select(
+        "SELECT name FROM pragma_index_list(?, 'main') WHERE origin='pk'",
+        [key],
+      );
+      if ((!withoutRowid && primary.isNotEmpty) ||
+          (withoutRowid && primary.length != 1)) {
+        throw StateError('Unsupported field rename primary key: $key.');
+      }
+      if (withoutRowid) {
+        final pk = _database.select(
+          'SELECT name,coll,"desc" FROM pragma_index_xinfo(?, \'main\') '
+          'WHERE "key"=1 ORDER BY seqno',
+          [primary.single['name']],
+        );
+        if (pk.length != keys.length ||
+            !pk.indexed.every((entry) {
+              final (index, row) = entry;
+              return row['name'] == keys[index] &&
+                  row['desc'] == 0 &&
+                  (row['coll'] as String).toLowerCase() ==
+                      (key == 'tags' ? 'unicase' : 'binary');
+            })) {
+          throw StateError(
+            'Unsupported field rename primary-key collation: $key.',
+          );
+        }
+      }
+      final expected = _renameWrittenDdl[key];
+      if (expected != null &&
+          _renameDdlTokens(tables[key]!['sql'] as String) !=
+              _renameDdlTokens(expected)) {
+        throw StateError('Unsupported written field rename table DDL: $key.');
+      }
+    }
+    final explicit = {
+      for (final row in objects)
+        if (row['type'] == 'index' &&
+            row['sql'] != null &&
+            _renameWrittenDdl.containsKey(row['tbl_name']))
+          row['name'] as String: row['sql'] as String,
+    };
+    if (explicit.length != _renameWrittenIndexes.length ||
+        !_renameWrittenIndexes.entries.every(
+          (entry) =>
+              explicit.containsKey(entry.key) &&
+              _renameDdlTokens(explicit[entry.key]!) ==
+                  _renameDdlTokens(entry.value),
+        )) {
+      throw StateError('Unsupported written field rename indices.');
+    }
+    final cols = _database.select('SELECT id,ver FROM main.col');
+    if (cols.length != 1 ||
+        _readInt64(cols.single['id']) != Int64.ONE ||
+        _readInt64(cols.single['ver']) != Int64(18)) {
+      throw StateError('Unsupported field rename collection metadata.');
+    }
+  }
+
+  Session _createFieldRenameSession() {
+    _verifyFieldRenameSchema();
+    final session = Session(_database);
+    try {
+      for (final table in _renameTableSpecs.keys) {
+        session.attach(table);
+      }
+      return session;
+    } on Object {
+      session.delete();
+      rethrow;
+    }
+  }
+
+  bool _sameFieldRenamePlan(FieldRenameProposal a, FieldRenameProposal b) {
+    if (a.notetypeId != b.notetypeId ||
+        a.fieldOrdinal != b.fieldOrdinal ||
+        a.fieldId != b.fieldId ||
+        a.oldName != b.oldName ||
+        a.newName != b.newName ||
+        a.sides.length != b.sides.length) {
+      return false;
+    }
+    for (var i = 0; i < a.sides.length; i++) {
+      final x = a.sides[i];
+      final y = b.sides[i];
+      if (x.templateOrdinal != y.templateOrdinal ||
+          x.templateId != y.templateId ||
+          x.templateName != y.templateName ||
+          x.side != y.side ||
+          x.before != y.before ||
+          x.after != y.after ||
+          x.edits.length != y.edits.length) {
+        return false;
+      }
+      for (var j = 0; j < x.edits.length; j++) {
+        final left = x.edits[j];
+        final right = y.edits[j];
+        if (left.start != right.start ||
+            left.end != right.end ||
+            left.before != right.before ||
+            left.after != right.after) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  List<List<String>> _fieldRenameCol() =>
+      _ordinaryPhysicalRows('col', _ordinaryColColumns, '1=1', [], 'id');
+
+  Map<String, (String, List<String>, List<String>)> _fieldRenameExpectedChanges(
+    _SqliteTemplateRawSnapshot before,
+    _SqliteTemplateRawSnapshot after,
+    List<List<String>> colBefore,
+    List<List<String>> colAfter,
+  ) {
+    final rows = <String, (String, List<String>, List<String>)>{};
+    void add(String table, List<List<String>> old, List<List<String>> next) {
+      final keys = _renameTableSpecs[table]!.$2.length * 2;
+      if (old.length != next.length)
+        throw StateError('Field rename row count changed.');
+      for (var i = 0; i < old.length; i++) {
+        final a = old[i];
+        final b = next[i];
+        if (a.length != b.length ||
+            jsonEncode(a.sublist(0, keys)) != jsonEncode(b.sublist(0, keys))) {
+          throw StateError('Field rename physical key changed.');
+        }
+        if (jsonEncode(a) == jsonEncode(b)) continue;
+        final key = jsonEncode([table, ...a.sublist(0, keys)]);
+        if (rows.containsKey(key))
+          throw StateError('Duplicate field rename key.');
+        rows[key] = (table, a, b);
+      }
+    }
+
+    for (final key in ['notetypes', 'fields', 'templates']) {
+      add(key, before.rows[key]!, after.rows[key]!);
+    }
+    add('col', colBefore, colAfter);
+    return rows;
+  }
+
+  List<String> _fieldRenameChangeCell(Object value) => switch (value) {
+    Int64 v => _templateInteger(v),
+    int v => _templateInteger(v),
+    BigInt v => _templateInteger(v),
+    String v => _templateText(v),
+    Uint8List v => _templateBlob(v),
+    _ => throw StateError('Unsupported field rename changed cell.'),
+  };
+
+  // The pinned native iterator owns a SQLite changeset cursor; close it
+  // even on an early mismatch, without replacing a primary verification error.
+  void _visitFieldRenameChangeset(
+    Changeset changeset,
+    void Function(ChangesetOperation change) visit,
+  ) {
+    final iterator = changeset.iterator;
+    (Object, StackTrace)? primary;
+    try {
+      while (iterator.moveNext()) {
+        visit(iterator.current);
+      }
+    } on Object catch (error, stack) {
+      primary = (error, stack);
+      rethrow;
+    } finally {
+      try {
+        iterator.finalize();
+      } on Object catch (error, stack) {
+        if (primary == null) Error.throwWithStackTrace(error, stack);
+      }
+    }
+  }
+
+  void _verifyFieldRenameGuardWithoutWrites(void Function() guard) {
+    _verifyFieldRenameSchema();
+    final session = _createFieldRenameSession();
+    try {
+      guard();
+      _verifyFieldRenameSchema();
+      _visitFieldRenameChangeset(session.changeset(), (_) {
+        throw StateError('Field rename replay owner guard changed a row.');
+      });
+    } finally {
+      session.delete();
+    }
+  }
+
+  Set<String> _verifyFieldRenameChangeset(
+    Changeset changeset,
+    _SqliteTemplateRawSnapshot before,
+    _SqliteTemplateRawSnapshot after,
+    List<List<String>> colBefore,
+    List<List<String>> colAfter,
+  ) {
+    final expected = _fieldRenameExpectedChanges(
+      before,
+      after,
+      colBefore,
+      colAfter,
+    );
+    final keys = expected.keys.toSet();
+    if (expected.isEmpty) {
+      throw StateError('Missing actual field rename changeset.');
+    }
+    _visitFieldRenameChangeset(changeset, (change) {
+      final table = change.table;
+      final spec = _renameTableSpecs[table];
+      final old = change.oldValues;
+      final next = change.newValues;
+      if (spec == null ||
+          !_renameWrittenDdl.containsKey(table) ||
+          change.operation != SqliteUpdateKind.update ||
+          old == null ||
+          next == null ||
+          old.length != spec.$1.length ||
+          next.length != old.length) {
+        throw StateError('Unexpected actual field rename operation.');
+      }
+      final keyParts = <String>[];
+      for (var i = 0; i < spec.$2.length; i++) {
+        final primary = old[i];
+        if (primary == null)
+          throw StateError('Missing field rename change key.');
+        keyParts.addAll(_fieldRenameChangeCell(primary));
+      }
+      final key = jsonEncode([table, ...keyParts]);
+      final row = expected.remove(key);
+      if (row == null || table != row.$1) {
+        throw StateError('Missing, duplicate or unexpected field rename key.');
+      }
+      for (var i = 0; i < old.length; i++) {
+        final a = row.$2.sublist(i * 2, i * 2 + 2);
+        final b = row.$3.sublist(i * 2, i * 2 + 2);
+        bool matches(Object? value, List<String> wanted) =>
+            value != null &&
+            jsonEncode(_fieldRenameChangeCell(value)) == jsonEncode(wanted);
+        if (i < spec.$2.length) {
+          if (!matches(old[i], a) ||
+              (next[i] != null && !matches(next[i], b))) {
+            throw StateError('Unexpected field rename primary-key value.');
+          }
+        } else if (jsonEncode(a) == jsonEncode(b)) {
+          // SQLite UPDATE omits unchanged columns. All permitted changed
+          // cells in this operation are non-null, so absence is unambiguous.
+          if (old[i] != null || next[i] != null) {
+            throw StateError('Unexpected unchanged field rename cell.');
+          }
+        } else if (!matches(old[i], a) || !matches(next[i], b)) {
+          throw StateError('Field rename changeset cell mismatch.');
+        }
+      }
+    });
+    // Even an iterator that terminates early cannot hide a missing actual
+    // expected change.
+    if (expected.isNotEmpty)
+      throw StateError('Incomplete actual field rename changeset.');
+    return keys;
+  }
+
+  /// Dedicated name/ref-only change. Never invokes the general format writer
+  /// or card generation. The passed plan is a preview, not write authority.
+  Future<SqliteTemplateEditorSource> renameEditorField({
+    required SqliteTemplateEditorSource source,
+    required FieldRenameProposal confirmed,
+    required void Function() verifyOwner,
+    required void Function() onMutationAttempted,
+  }) async {
+    verifyOwner();
+    if (!identical(source._owner, this) ||
+        source.id != confirmed.notetypeId.value ||
+        !source.fieldStructure.isCurrent) {
+      throw StateError('The note type field source changed.');
+    }
+    FieldRenameProposal plan(Notetype current) => planFieldRename(
+      notetype: current,
+      fieldOrdinal: confirmed.fieldOrdinal,
+      fieldId: confirmed.fieldId,
+      newName: confirmed.newName,
+    );
+    if (confirmed.isNoop) {
+      final observed = await captureTemplateEditorSource(
+        source.id,
+        verifyOwner: verifyOwner,
+      );
+      verifyOwner();
+      if (!source.sameSourceAs(observed) ||
+          !_sameFieldRenamePlan(confirmed, plan(observed.notetype))) {
+        throw StateError('The note type field source changed.');
+      }
+      return observed;
+    }
+
+    final operationDone = await _acquireCollectionUndoOperation();
+    var commitAttempted = false;
+    var committed = false;
+    var entered = false;
+    var beginAllowed = false;
+    try {
+      verifyOwner();
+      if (!templateEditorSourceUsable || !_database.autocommit) {
+        throw StateError('Field rename cannot enter this transaction.');
+      }
+      beginAllowed = true;
+      await beginExclusive();
+      entered = !_database.autocommit;
+      if (!entered) throw StateError('Field rename lock was not acquired.');
+      final externalGeneration = _collectionUndoExternalMutationGeneration;
+      final result = await runZoned(() async {
+        verifyOwner();
+        _verifyFieldRenameSchema();
+        _verifyFieldStructureLocked(source.fieldStructure);
+        final before = _templateEditorRaw(source.id);
+        final loaded = await getNotetypesByIds([NotetypeId(source.id)]);
+        verifyOwner();
+        _verifyFieldStructureLocked(source.fieldStructure);
+        if (!before.sameAs(source._raw) ||
+            !_templateEditorRaw(source.id).sameAs(before) ||
+            loaded.length != 1 ||
+            !_sameBytes(
+              loaded.single.toProto().writeToBuffer(),
+              source._wire,
+            )) {
+          throw StateError('The field rename source changed.');
+        }
+        final old = loaded.single;
+        _verifyTemplateRawTyped(before, old, canonicalRewrite: false);
+        final actualPlan = plan(old);
+        if (!_sameFieldRenamePlan(confirmed, actualPlan) || actualPlan.isNoop) {
+          throw StateError('The confirmed field rename changed.');
+        }
+        final colBefore = _fieldRenameCol();
+        if (colBefore.length != 1) {
+          throw StateError('Invalid field rename collection row.');
+        }
+        final now = _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+        final nowSecs = now ~/ 1000;
+        final oldClock = Int64.parseInt(
+          utf8.decode(_templateUnhex(colBefore.single[5])),
+        );
+        if (colBefore.single[4] != 'integer' ||
+            Int64(now) < oldClock ||
+            Int64(nowSecs) < old.mtimeSecs) {
+          throw StateError(
+            'The clock precedes existing collection modifications.',
+          );
+        }
+        final updatedWire = old.toProto().deepCopy()
+          ..mtimeSecs = Int64(nowSecs)
+          ..usn = -1;
+        updatedWire.fields[confirmed.fieldOrdinal].name = confirmed.newName;
+        final changedTemplates = <int>{};
+        for (final side in actualPlan.sides) {
+          if (side.edits.isEmpty) continue;
+          final ordinal = side.templateOrdinal;
+          final template = updatedWire.templates[ordinal];
+          if (changedTemplates.add(ordinal)) {
+            final original = old.templates[ordinal];
+            // Only affected template configs are rewritten. Their exact
+            // original protobuf BLOB must already round-trip canonically.
+            if (before.rows['templates']![ordinal].last !=
+                    _templateHex(original.config.writeToBuffer()) ||
+                Int64(nowSecs) < original.mtimeSecs) {
+              throw StateError(
+                'Unsupported template config or modification clock.',
+              );
+            }
+            template
+              ..mtimeSecs = Int64(nowSecs)
+              ..usn = -1;
+          }
+          final config = template.config;
+          switch (side.side) {
+            case FieldRenameTemplateSide.question:
+              config.qFormat = side.after;
+            case FieldRenameTemplateSide.answer:
+              config.aFormat = side.after;
+            case FieldRenameTemplateSide.browserQuestion:
+              config.qFormatBrowser = side.after;
+            case FieldRenameTemplateSide.browserAnswer:
+              config.aFormatBrowser = side.after;
+          }
+        }
+        final updated = Notetype.fromProto(updatedWire);
+        if (old.isCloze &&
+            (old.clozeFields.length != updated.clozeFields.length ||
+                !old.clozeFields.containsAll(updated.clozeFields))) {
+          throw StateError('The field rename changed Cloze field eligibility.');
+        }
+        final typeRow = List<String>.of(before.rows['notetypes']!.single)
+          ..setRange(4, 6, _templateInteger(nowSecs))
+          ..setRange(6, 8, _templateInteger(-1));
+        final fieldRows = [
+          for (final row in before.rows['fields']!) List<String>.of(row),
+        ];
+        fieldRows[confirmed.fieldOrdinal].setRange(
+          4,
+          6,
+          _templateText(confirmed.newName),
+        );
+        final templateRows = [
+          for (final (ordinal, row) in before.rows['templates']!.indexed)
+            if (changedTemplates.contains(ordinal))
+              _templateCardRow(updated, updated.templates[ordinal])
+            else
+              List<String>.of(row),
+        ];
+        final after = _SqliteTemplateRawSnapshot({
+          'notetypes': [typeRow],
+          'fields': fieldRows,
+          'templates': templateRows,
+        });
+        final colAfter = [
+          List<String>.of(colBefore.single)
+            ..setRange(4, 6, _templateInteger(now)),
+        ];
+        final session = _createFieldRenameSession();
+        late final _FieldRenameReplay replay;
+        late final _CollectionUndoStep step;
+        try {
+          verifyOwner();
+          _verifyFieldStructureLocked(source.fieldStructure);
+          if (!_templateEditorRaw(source.id).sameAs(before) ||
+              jsonEncode(_fieldRenameCol()) != jsonEncode(colBefore) ||
+              externalGeneration != _collectionUndoExternalMutationGeneration) {
+            throw StateError('Field rename source changed before dispatch.');
+          }
+          onMutationAttempted();
+          verifyOwner();
+          _verifyFieldStructureLocked(source.fieldStructure);
+          // The old epoch is consumed only for this exact type. From here
+          // the operation checks its private expected after-image, never the
+          // intentionally invalidated old receipt.
+          _invalidateFieldStructureIdentity(source.id);
+          void write(String sql, List<Object?> args) {
+            _database.execute(sql, args);
+            if (_database.updatedRows != 1) {
+              throw StateError('Field rename did not update one exact row.');
+            }
+          }
+
+          final sqlId = _toSqlInt64(source.id);
+          write(
+            'UPDATE main.fields SET name=? WHERE ntid=? AND ord=? AND name COLLATE BINARY=?',
+            [
+              confirmed.newName,
+              sqlId,
+              confirmed.fieldOrdinal,
+              confirmed.oldName,
+            ],
+          );
+          write('UPDATE main.notetypes SET mtime_secs=?,usn=-1 WHERE id=?', [
+            nowSecs,
+            sqlId,
+          ]);
+          for (final ordinal in changedTemplates) {
+            final template = updated.templates[ordinal];
+            write(
+              'UPDATE main.templates SET mtime_secs=?,usn=-1,config=? '
+              'WHERE ntid=? AND ord=? AND name COLLATE BINARY=?',
+              [
+                nowSecs,
+                Uint8List.fromList(template.config.writeToBuffer()),
+                sqlId,
+                ordinal,
+                template.name,
+              ],
+            );
+          }
+          write('UPDATE main.col SET mod=? WHERE id=1', [now]);
+          final readback = await getNotetypesByIds([NotetypeId(source.id)]);
+          verifyOwner();
+          _verifyFieldRenameSchema();
+          final rawAfter = _templateEditorRaw(source.id);
+          if (readback.length != 1 ||
+              !rawAfter.sameAs(after) ||
+              jsonEncode(_fieldRenameCol()) != jsonEncode(colAfter) ||
+              !_sameBytes(
+                readback.single.toProto().writeToBuffer(),
+                updated.toProto().writeToBuffer(),
+              )) {
+            throw StateError(
+              'Field rename did not match the exact planned rows.',
+            );
+          }
+          _verifyTemplateRawTyped(
+            rawAfter,
+            readback.single,
+            canonicalRewrite: false,
+          );
+          verifyOwner();
+          _verifyFieldRenameSchema();
+          if (!_templateEditorRaw(source.id).sameAs(after) ||
+              jsonEncode(_fieldRenameCol()) != jsonEncode(colAfter) ||
+              externalGeneration != _collectionUndoExternalMutationGeneration) {
+            throw StateError('Field rename rows changed before commit.');
+          }
+          // The final caller guard is still covered by Session. No caller
+          // callback or await is permitted between capture and commit.
+          final forward = session.changeset();
+          final keys = _verifyFieldRenameChangeset(
+            forward,
+            before,
+            after,
+            colBefore,
+            colAfter,
+          );
+          final inverse = -forward;
+          _verifyFieldRenameChangeset(
+            inverse,
+            after,
+            before,
+            colAfter,
+            colBefore,
+          );
+          replay = _FieldRenameReplay(
+            id: source.id,
+            before: before,
+            after: after,
+            colBefore: colBefore,
+            colAfter: colAfter,
+            forward: forward,
+            inverse: inverse,
+            changedKeys: keys,
+          );
+          step = _CollectionUndoStep(
+            label: 'Rename field',
+            counter: _collectionUndoStepCounter + 1,
+            isCustom: true,
+            actions: [
+              _CollectionUndoAction(
+                fieldRename: replay,
+                changes: List.unmodifiable(
+                  _collectionUndoChangesFromChangeset(
+                    forward,
+                    exactFieldRename: true,
+                  ),
+                ),
+              ),
+            ],
+          );
+        } finally {
+          session.delete();
+        }
+        // Final checks and captured history above precede synchronous commit.
+        commitAttempted = true;
+        _executeCached('commit');
+        if (!_database.autocommit) {
+          throw StateError('Field rename commit could not be confirmed.');
+        }
+        entered = false;
+        beginAllowed = false;
+        committed = true;
+        _collectionUndoStepCounter++;
+        _collectionRedoSteps.clear();
+        _collectionUndoSteps.add(step);
+        if (_collectionUndoSteps.length > 30) _collectionUndoSteps.removeAt(0);
+        _collectionUndoGeneration++;
+        _collectionUndoLastEntryGeneration = _collectionUndoGeneration;
+        return (after: after, col: colAfter, updated: updated);
+      }, zoneValues: {_collectionUndoOperationZoneKey: this});
+      await _flush();
+      verifyOwner();
+
+      // The mutation and persistent driver flush have completed. Hold the
+      // same storage mutation lease for a new read-only data-lock capture.
+      if (!_database.autocommit)
+        throw StateError('Field rename readback is not autocommit.');
+      beginAllowed = true;
+      await beginExclusive();
+      entered = !_database.autocommit;
+      if (!entered)
+        throw StateError('Field rename readback lock was not acquired.');
+      verifyOwner();
+      _verifyFieldRenameSchema();
+      final actual = _templateEditorRaw(source.id);
+      final types = await getNotetypesByIds([NotetypeId(source.id)]);
+      verifyOwner();
+      if (!actual.sameAs(result.after) ||
+          !_templateEditorRaw(source.id).sameAs(result.after) ||
+          jsonEncode(_fieldRenameCol()) != jsonEncode(result.col) ||
+          types.length != 1 ||
+          !_sameBytes(
+            types.single.toProto().writeToBuffer(),
+            result.updated.toProto().writeToBuffer(),
+          )) {
+        throw StateError('Saved field rename could not be confirmed.');
+      }
+      final confirmedSource = SqliteTemplateEditorSource._(
+        this,
+        source.id,
+        types.single.toProto().writeToBuffer(),
+        actual,
+        _captureFieldStructureLocked(
+          source.id,
+          actual.rows['fields']!,
+          types.single.config.kind,
+          _ordinaryDataVersion(),
+        ),
+      );
+      _executeCached('rollback');
+      if (!_database.autocommit) {
+        throw StateError('Field rename readback lock could not be released.');
+      }
+      entered = false;
+      beginAllowed = false;
+      verifyOwner();
+      return confirmedSource;
+    } on Object catch (error, stack) {
+      Object? releaseFailure;
+      StackTrace? releaseStack;
+      if (beginAllowed && (entered || !_database.autocommit)) {
+        try {
+          _executeCached('rollback');
+          if (!_database.autocommit)
+            throw StateError('Field rename rollback was not confirmed.');
+        } on Object catch (release, trace) {
+          releaseFailure = release;
+          releaseStack = trace;
+        }
+      }
+      if (commitAttempted || committed || releaseFailure != null) {
+        _templateEditorSourceUnconfirmed = true;
+        _invalidateFieldStructureIdentity(source.id);
+        Error.throwWithStackTrace(
+          SqliteFieldRenameUnconfirmed(
+            error,
+            stack,
+            releaseFailure: releaseFailure,
+            releaseStack: releaseStack,
+          ),
+          stack,
+        );
+      }
+      Error.throwWithStackTrace(error, stack);
+    } finally {
+      _releaseCollectionUndoOperation(operationDone);
+    }
+  }
 
   Future<void> restructureEditorTemplates(
     Notetype expected,
@@ -5840,27 +7289,131 @@ INSERT OR REPLACE INTO cards (
         .publishEditorMediaIfAbsent(files, expectedVersion: expectedVersion);
   }
 
-  Future<String> addEditorImage(String name, List<int> bytes) async {
-    validateAnkiMediaFilename(name);
-    final store = _driver.mediaStorage;
-    if (store is! CollectionMediaImportStorage)
-      throw const PortableIoUnsupported('media insertion');
-    final writer = store as CollectionMediaImportStorage;
-    _validateEditorImage(name, bytes);
-    final occupied = (await listMedia()).toSet();
-    for (final candidate in _editorImageNames(name)) {
-      if (occupied.contains(candidate)) continue;
-      final token = await writer.addFilesIfAbsent({candidate: bytes});
-      if (token == null) continue;
-      try {
-        await writer.commitFilesIfOwned([candidate], token);
-        return candidate;
-      } catch (_) {
-        await writer.removeFilesIfOwned([candidate], token);
-        rethrow;
-      }
+  Future<String> addEditorImage(
+    String name,
+    List<int> bytes, {
+    SqliteEditorFieldAdmission? fieldAdmission,
+    Int64? fieldTypeId,
+  }) async {
+    if ((fieldAdmission == null) != (fieldTypeId == null)) {
+      throw StateError('Invalid editor media field identity.');
     }
-    throw StateError('Too many files with the same name');
+    String? candidateAttempt;
+    var knownPublished = false;
+    void verifyFields() {
+      if (fieldAdmission != null) fieldAdmission._verify(this, [fieldTypeId!]);
+    }
+
+    Future<String> publish() async {
+      verifyFields();
+      validateAnkiMediaFilename(name);
+      final store = _driver.mediaStorage;
+      if (store is! CollectionMediaImportStorage)
+        throw const PortableIoUnsupported('media insertion');
+      final writer = store as CollectionMediaImportStorage;
+      _validateEditorImage(name, bytes);
+      final occupied = (await listMedia()).toSet();
+      verifyFields();
+      for (final candidate in _editorImageNames(name)) {
+        verifyFields();
+        if (occupied.contains(candidate)) continue;
+        if (fieldAdmission != null) candidateAttempt = candidate;
+        final token = await writer.addFilesIfAbsent({candidate: bytes});
+        if (token == null) {
+          candidateAttempt = null;
+          continue;
+        }
+        try {
+          verifyFields();
+          await writer.commitFilesIfOwned([candidate], token);
+          if (fieldAdmission != null) knownPublished = true;
+        } on Object catch (error, stack) {
+          if (fieldAdmission == null) {
+            await writer.removeFilesIfOwned([candidate], token);
+            rethrow;
+          }
+          try {
+            // Ownership may already have ended if the publication response
+            // was lost. Only the driver's own exact token can compensate.
+            await writer.removeFilesIfOwned([candidate], token);
+          } on Object {
+            // Preserve the original publication/route failure; the outer
+            // guard reports an unconfirmed candidate and requires inspection.
+          }
+          Error.throwWithStackTrace(error, stack);
+        }
+        // After a genuine media commit, a stale route is not proof that
+        // this file is still owned by this invocation or safe to remove.
+        verifyFields();
+        return candidate;
+      }
+      throw StateError('Too many files with the same name');
+    }
+
+    if (fieldAdmission == null) return publish();
+    return _withExternalCollectionMutation(() async {
+      fieldAdmission.verifyOwner();
+      if (!_database.autocommit || !templateEditorSourceUsable) {
+        throw StateError('The editor media field lock cannot be entered.');
+      }
+      var entered = false;
+      (Object, StackTrace)? primary;
+      try {
+        await beginExclusive();
+        entered = !_database.autocommit;
+        if (!entered) throw StateError('The editor media field lock failed.');
+        final result = await publish();
+        verifyFields();
+        return result;
+      } on Object catch (error, stack) {
+        primary = (error, stack);
+        final candidate = candidateAttempt;
+        if (candidate != null) {
+          Error.throwWithStackTrace(
+            SqliteEditorImageUnconfirmed(
+              candidate,
+              knownPublished,
+              error,
+              stack,
+            ),
+            stack,
+          );
+        }
+        rethrow;
+      } finally {
+        try {
+          if (entered || !_database.autocommit) {
+            _executeCached('rollback');
+            if (!_database.autocommit)
+              throw StateError('The media field lock release failed.');
+          }
+        } on Object catch (error, stack) {
+          _templateEditorSourceUnconfirmed = true;
+          final candidate = candidateAttempt;
+          if (candidate != null) {
+            Error.throwWithStackTrace(
+              SqliteEditorImageUnconfirmed(
+                candidate,
+                knownPublished,
+                primary?.$1 ?? error,
+                primary?.$2 ?? stack,
+              ),
+              primary?.$2 ?? stack,
+            );
+          }
+          Error.throwWithStackTrace(
+            SqliteEditorFieldMutationUnconfirmed(
+              primary?.$1 ?? error,
+              primary?.$2 ?? stack,
+              sqlCommitted: false,
+              releaseFailure: error,
+              releaseStack: stack,
+            ),
+            primary?.$2 ?? stack,
+          );
+        }
+      }
+    });
   }
 
   /// Reads a named media object. Names are validated before reaching the host.
@@ -5914,15 +7467,126 @@ INSERT OR REPLACE INTO cards (
     }
   }
 
+  // A route/owner/default callback is a read-only witness, not a SQL
+  // mutation capability. Check the connection's actual 64-bit total changes
+  // (including trigger and rolled-back changes) and schema boundaries around
+  // it while the real write transaction is held. The selected storage
+  // methods issue their own fixed SQL only after this check.
+  (Int64, Object?, Object?, bool) _fieldCallbackStamp() => (
+    _readInt64(_database.select('SELECT total_changes()').single.columnAt(0)),
+    _database.select('PRAGMA main.schema_version').single.columnAt(0),
+    _database.select('PRAGMA temp.schema_version').single.columnAt(0),
+    _database.autocommit,
+  );
+
+  T _verifyFieldCallback<T>(T Function() callback) {
+    final before = _fieldCallbackStamp();
+    final result = callback();
+    if (_fieldCallbackStamp() != before) {
+      throw StateError('The editor field callback changed database state.');
+    }
+    return result;
+  }
+
+  Future<T> _withGuardedEditorFieldMutation<T>(
+    SqliteEditorFieldAdmission admission,
+    List<Int64> ids,
+    Future<T> Function() mutate, {
+    void Function()? onConfirmedRollback,
+    void Function()? verifyCapturedResult,
+    void Function()? onSqlCommitted,
+  }) => _withExternalCollectionMutation(() async {
+    admission.verifyOwner();
+    if (!templateEditorSourceUsable || !_database.autocommit) {
+      throw StateError(
+        'The editor field mutation cannot enter this transaction.',
+      );
+    }
+    var commitAttempted = false;
+    var entered = false;
+    var committed = false;
+    try {
+      await beginExclusive();
+      entered = !_database.autocommit;
+      if (!entered)
+        throw StateError('Editor field mutation lock was not acquired.');
+      admission._verify(this, ids);
+      final result = await runZoned(
+        mutate,
+        zoneValues: {_collectionUndoOperationZoneKey: this},
+      );
+      admission._verify(this, ids);
+      verifyCapturedResult?.call();
+      commitAttempted = true;
+      _executeCached('commit');
+      if (!_database.autocommit) {
+        throw StateError('Editor field mutation commit was not confirmed.');
+      }
+      entered = false;
+      committed = true;
+      // These existing add/default operations are not journal entries. Only
+      // their actual successful commit invalidates the prior undo history.
+      discardExistingNoteUpdateUndoHistory();
+      onSqlCommitted?.call();
+      await _flush();
+      admission.verifyOwner();
+      return result;
+    } on Object catch (error, stack) {
+      (Object, StackTrace)? release;
+      if (entered || !_database.autocommit) {
+        try {
+          if (_database.autocommit) {
+            throw StateError('Editor field mutation lost its transaction.');
+          }
+          _executeCached('rollback');
+          if (!_database.autocommit) {
+            throw StateError(
+              'Editor field mutation rollback was not confirmed.',
+            );
+          }
+        } on Object catch (failure, failureStack) {
+          release = (failure, failureStack);
+        }
+      }
+      if (commitAttempted || committed || release != null) {
+        if (!committed || release != null)
+          _templateEditorSourceUnconfirmed = true;
+        Error.throwWithStackTrace(
+          SqliteEditorFieldMutationUnconfirmed(
+            error,
+            stack,
+            sqlCommitted: committed,
+            releaseFailure: release?.$1,
+            releaseStack: release?.$2,
+          ),
+          stack,
+        );
+      }
+      onConfirmedRollback?.call();
+      Error.throwWithStackTrace(error, stack);
+    }
+  });
+
   Future<AddNoteResult> addNoteToDeck(
     Note note,
     Int64 deckId, {
     EditorMediaBeforeNoteWrite? prepareEditorMedia,
+    SqliteEditorFieldAdmission? fieldAdmission,
+    void Function(SqliteGuardedAddReceipt)? onCommittedFieldAdd,
   }) async {
-    final operationResult = await _withExternalCollectionMutation(() async {
+    if (onCommittedFieldAdd != null && fieldAdmission == null) {
+      throw StateError(
+        'An original field Add receipt requires field admission.',
+      );
+    }
+    SqliteGuardedAddReceipt? capturedAdd;
+    var startedOwnAdd = false;
+    Future<AddNoteResult> mutate() async {
+      void verifyFields() => fieldAdmission?._verify(this, [note.notetypeId]);
       if (_closing || _connectionClosed || _closed) {
         throw StateError('collection storage is closing');
       }
+      verifyFields();
       if (note.id != Int64.ZERO) {
         throw StateError('note ID must be zero before it can be added');
       }
@@ -5935,17 +7599,23 @@ INSERT OR REPLACE INTO cards (
       if (note.id != Int64.ZERO) {
         throw StateError('note ID must be zero before it can be added');
       }
+      verifyFields();
       final notetype = notetypes.single;
       final normalizeText = _normalizeNoteText;
       if (prepareEditorMedia != null) {
         if (_deckStorage.getDeck(deckId)?.configId == null) {
           throw StateError('The selected note deck no longer exists.');
         }
+        final stamp = fieldAdmission == null ? null : _fieldCallbackStamp();
         await _runEditorMediaBeforeNoteWrite(
           notetype,
           prepareEditorMedia,
           normalizeText,
         );
+        if (stamp != null && _fieldCallbackStamp() != stamp) {
+          throw StateError('Editor media preparation changed database state.');
+        }
+        verifyFields();
         if (note.id != Int64.ZERO ||
             note.notetypeId != notetype.id.value ||
             _deckStorage.getDeck(deckId)?.configId == null) {
@@ -5956,8 +7626,10 @@ INSERT OR REPLACE INTO cards (
       }
       final operationMillis =
           _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch;
+      verifyFields();
       final originalId = note.id;
       _database.execute('SAVEPOINT core_add_note');
+      startedOwnAdd = true;
       late final AddNoteResult result;
       try {
         final addedTags = _canonifyEditedTags(note);
@@ -6039,11 +7711,127 @@ INSERT OR REPLACE INTO cards (
         note.id = originalId;
         Error.throwWithStackTrace(error, stackTrace);
       }
+      if (onCommittedFieldAdd != null) {
+        verifyFields();
+        final actual = await getNote(note.id);
+        verifyFields();
+        if (actual == null ||
+            actual.id != note.id ||
+            actual.guid != note.guid ||
+            actual.notetypeId != note.notetypeId ||
+            jsonEncode(actual.fields) != jsonEncode(note.fields) ||
+            jsonEncode(actual.tags) != jsonEncode(note.tags)) {
+          throw StateError('The actual newly inserted note did not match.');
+        }
+        final raw = _ordinaryNoteRaw(note.id, note.notetypeId);
+        _verifyOrdinaryNoteTyped(raw, actual);
+        final cards = _ordinaryCardHistory(note.id);
+        if (cards.cards.length != result.generatedCardCount) {
+          throw StateError('The actual new note cards did not match.');
+        }
+        capturedAdd = SqliteGuardedAddReceipt._(
+          this,
+          actual,
+          raw,
+          cards,
+          _ordinaryNoteIdentities.putIfAbsent(note.id, Object.new),
+          fieldAdmission!._sources.single,
+          result.generatedCardCount,
+        );
+      }
       return result;
-    });
+    }
+
+    if (fieldAdmission != null) {
+      return _withGuardedEditorFieldMutation(
+        fieldAdmission,
+        [note.notetypeId],
+        mutate,
+        onConfirmedRollback: () {
+          if (startedOwnAdd) note.id = Int64.ZERO;
+        },
+        verifyCapturedResult: onCommittedFieldAdd == null
+            ? null
+            : () => capturedAdd!._verifyLocked(this),
+        onSqlCommitted: onCommittedFieldAdd == null
+            ? null
+            : () => onCommittedFieldAdd(capturedAdd!),
+      );
+    }
+    final operationResult = await _withExternalCollectionMutation(mutate);
     await _flushIfAutocommit();
     return operationResult;
   }
+
+  /// Confirm the original committed Add and retry only the driver's flush.
+  /// No note/card/config SQL write, no history entry or fresh write receipt.
+  Future<int> recoverGuardedFieldAdd(
+    SqliteGuardedAddReceipt receipt, {
+    required void Function() verifyOwner,
+    Future<void> Function()? verifyPublishedMedia,
+  }) => _withExternalCollectionMutation(() async {
+    verifyOwner();
+    if (!ordinaryNoteSourceUsable ||
+        !_database.autocommit ||
+        !identical(receipt._owner, this)) {
+      throw StateError(
+        'Reopen the original collection to inspect the committed note.',
+      );
+    }
+    Future<void> read() async {
+      var entered = false;
+      (Object, StackTrace)? primary;
+      try {
+        await beginExclusive();
+        entered = !_database.autocommit;
+        if (!entered) throw StateError('The committed note read lock failed.');
+        _verifyFieldCallback(verifyOwner);
+        receipt._verifyLocked(this);
+        if (verifyPublishedMedia != null) {
+          final stamp = _fieldCallbackStamp();
+          await verifyPublishedMedia();
+          if (_fieldCallbackStamp() != stamp) {
+            throw StateError(
+              'The media recovery check changed database state.',
+            );
+          }
+        }
+        _verifyFieldCallback(verifyOwner);
+        receipt._verifyLocked(this);
+      } on Object catch (error, stack) {
+        primary = (error, stack);
+        rethrow;
+      } finally {
+        try {
+          if (entered || !_database.autocommit) {
+            _executeCached('rollback');
+            if (!_database.autocommit)
+              throw StateError('The committed note read lock release failed.');
+          }
+        } on Object catch (error, stack) {
+          _templateEditorSourceUnconfirmed = true;
+          Error.throwWithStackTrace(
+            SqliteEditorFieldMutationUnconfirmed(
+              primary?.$1 ?? error,
+              primary?.$2 ?? stack,
+              sqlCommitted: true,
+              releaseFailure: error,
+              releaseStack: stack,
+            ),
+            primary?.$2 ?? stack,
+          );
+        }
+      }
+      verifyOwner();
+    }
+
+    await read();
+    // No _flushIfAutocommit/history invalidation: this is only durability of
+    // the actual previously committed data, never a new edit or Add.
+    await _flush();
+    await read();
+    return receipt.cardCount;
+  });
 
   Map<String, Int64> get csvDecks => {
     for (final deck in _deckStorage.getAllDecks())
@@ -9066,11 +10854,26 @@ GROUP BY deck_id
     void Function(int generation)? onCommitted,
     void Function(CollectionUndoReceipt receipt)? onReceipt,
     void Function()? verifyBeforeCommit,
+    void Function()? verifyScopedTemplateBeforeCapture,
     void Function()? onPersistenceUnconfirmed,
     bool advanceCounterOnCommitOnly = false,
     bool physicalBrowserDeletion = false,
     CustomStudyTransactionReceipt? customStudyReceipt,
   }) async {
+    if (verifyScopedTemplateBeforeCapture != null &&
+        (operation != CollectionUndoOperation.custom ||
+            (label != 'Change sort field' &&
+                label != 'Update card templates' &&
+                label != 'Change note type') ||
+            !captureSqlChanges ||
+            !advanceCounterOnCommitOnly ||
+            verifyBeforeCommit != null ||
+            customStudyReceipt != null ||
+            physicalBrowserDeletion ||
+            undo != null ||
+            redo != null)) {
+      throw ArgumentError('Invalid scoped template commit boundary.');
+    }
     if (customStudyReceipt != null &&
         (operation != CollectionUndoOperation.buildFilteredDeck &&
                 operation != CollectionUndoOperation.extendStudyLimits ||
@@ -9092,7 +10895,50 @@ GROUP BY deck_id
     }
     final operationDone = await _acquireCollectionUndoOperation();
     if (!advanceCounterOnCommitOnly) _collectionUndoStepCounter++;
+    final scoped = verifyScopedTemplateBeforeCapture != null;
+    var scopedEntered = false;
+    var scopedCommitAttempted = false;
+    var scopedCommitted = false;
+    (Object, StackTrace)? scopedPrimary;
+    Never releaseScoped(Object error, StackTrace stack) {
+      (Object, StackTrace)? release;
+      var rolledBack = false;
+      try {
+        if (!_database.autocommit) {
+          _executeCached('rollback');
+          if (!_database.autocommit) {
+            throw StateError(
+              'Scoped field transaction rollback was not confirmed.',
+            );
+          }
+          rolledBack = true;
+        } else if (scopedEntered && !scopedCommitted) {
+          throw StateError('Scoped field commit result is unconfirmed.');
+        }
+      } on Object catch (failure, failureStack) {
+        release = (failure, failureStack);
+      }
+      if (release != null ||
+          (scopedCommitAttempted && !scopedCommitted && !rolledBack)) {
+        _templateEditorSourceUnconfirmed = true;
+        Error.throwWithStackTrace(
+          SqliteEditorFieldMutationUnconfirmed(
+            error,
+            stack,
+            sqlCommitted: scopedCommitted,
+            releaseFailure: release?.$1,
+            releaseStack: release?.$2,
+          ),
+          stack,
+        );
+      }
+      Error.throwWithStackTrace(error, stack);
+    }
+
     try {
+      if (verifyScopedTemplateBeforeCapture != null && !_database.autocommit) {
+        throw StateError('Scoped template cannot enter a foreign transaction.');
+      }
       if (customStudyReceipt != null) {
         if (!_database.autocommit) {
           throw StateError('Custom Study cannot enter a foreign transaction');
@@ -9101,11 +10947,17 @@ GROUP BY deck_id
       }
       try {
         await beginExclusive();
-      } on Object {
+      } on Object catch (error, stack) {
+        if (scoped) releaseScoped(error, stack);
         if (customStudyReceipt != null && _database.autocommit) {
           customStudyReceipt._state = CustomStudyTransactionState.notEntered;
         }
         rethrow;
+      }
+      if (scoped) {
+        scopedEntered = !_database.autocommit;
+        if (!scopedEntered)
+          throw StateError('Scoped field transaction did not begin.');
       }
       if (customStudyReceipt != null) {
         if (_database.autocommit) {
@@ -9118,7 +10970,8 @@ GROUP BY deck_id
       final Session? session;
       try {
         session = captureSqlChanges ? _createCollectionUndoSession() : null;
-      } on Object {
+      } on Object catch (error, stack) {
+        if (scoped) releaseScoped(error, stack);
         // Only this guarded operation observes its own confirmed BEGIN.
         if (customStudyReceipt != null) {
           try {
@@ -9151,6 +11004,10 @@ GROUP BY deck_id
             return false;
           }
           await apply();
+          // Only the actual scoped local Sort/Cloze editor uses this earlier
+          // boundary. Its final synchronous owner guard is captured in the
+          // original Session before commit. All legacy hooks remain below.
+          verifyScopedTemplateBeforeCapture?.call();
           changeset = session?.changeset();
           if (physicalBrowserDeletion) {
             if (changeset == null ||
@@ -9189,7 +11046,14 @@ GROUP BY deck_id
           if (customStudyReceipt != null) {
             customStudyReceipt._state = CustomStudyTransactionState.uncertain;
           }
+          if (scoped) scopedCommitAttempted = true;
           _executeCached('commit');
+          if (scoped) {
+            if (!_database.autocommit) {
+              throw StateError('Scoped field commit was not confirmed.');
+            }
+            scopedCommitted = true;
+          }
           if (customStudyReceipt != null && _database.autocommit) {
             customStudyReceipt._state =
                 CustomStudyTransactionState.sqlCommitted;
@@ -9197,6 +11061,10 @@ GROUP BY deck_id
           return true;
         }, zoneValues: {_collectionUndoOperationZoneKey: this});
       } catch (error, stackTrace) {
+        if (scoped) {
+          scopedPrimary = (error, stackTrace);
+          releaseScoped(error, stackTrace);
+        }
         try {
           _executeCached('rollback');
           if (customStudyReceipt != null && _database.autocommit) {
@@ -9210,7 +11078,25 @@ GROUP BY deck_id
         }
         Error.throwWithStackTrace(error, stackTrace);
       } finally {
-        session?.delete();
+        if (!scoped) {
+          session?.delete();
+        } else {
+          try {
+            session?.delete();
+          } on Object catch (error, stack) {
+            if (scopedPrimary == null) {
+              _templateEditorSourceUnconfirmed = true;
+              Error.throwWithStackTrace(
+                SqliteEditorFieldMutationUnconfirmed(
+                  error,
+                  stack,
+                  sqlCommitted: scopedCommitted,
+                ),
+                stack,
+              );
+            }
+          }
+        }
       }
       if (!prepared) {
         if (_collectionRedoSteps.isNotEmpty) {
@@ -9332,10 +11218,11 @@ GROUP BY deck_id
   }
 
   List<CollectionUndoChange> _collectionUndoChangesFromChangeset(
-    Changeset changeset,
-  ) {
+    Changeset changeset, {
+    bool exactFieldRename = false,
+  }) {
     final changes = <CollectionUndoChange>[];
-    for (final change in changeset) {
+    void disclose(ChangesetOperation change) {
       final table = change.table;
       final kind = switch (table) {
         'cards' => CollectionUndoChangeKind.card,
@@ -9413,6 +11300,14 @@ GROUP BY deck_id
             after: after,
           ),
         );
+      }
+    }
+
+    if (exactFieldRename) {
+      _visitFieldRenameChangeset(changeset, disclose);
+    } else {
+      for (final change in changeset) {
+        disclose(change);
       }
     }
     return List.unmodifiable(changes);
@@ -9631,11 +11526,13 @@ GROUP BY deck_id
           if (action.undo != null ||
               action.redo != null ||
               action.ordinaryNoteChangesets != null ||
+              action.fieldRename != null ||
               inverse == null) {
             _executeCached('rollback');
             return false;
           }
           _invalidateOrdinaryNoteReplayIdentities(action);
+          _invalidateFieldStructureReplayIdentities(action);
           inverse.applyTo(_database);
           _executeCached('commit');
           _collectionUndoSteps.removeLast();
@@ -9687,6 +11584,51 @@ GROUP BY deck_id
   }) async {
     final operationDone = await _acquireCollectionUndoOperation();
     try {
+      if (guard._step.actions.any((action) => action.fieldRename != null)) {
+        final from = guard._redo ? _collectionRedoSteps : _collectionUndoSteps;
+        final to = guard._redo ? _collectionUndoSteps : _collectionRedoSteps;
+        final externalGeneration = _collectionUndoExternalMutationGeneration;
+        bool current() =>
+            ownerIsCurrent() &&
+            _collectionUndoGeneration == guard._generation &&
+            _collectionUndoExternalMutationGeneration == externalGeneration &&
+            from.isNotEmpty &&
+            identical(from.last, guard._step) &&
+            guard._step.counter == guard._counter;
+        await _replayFieldRenameCollectionOperation(
+          () async {
+            _verifyFieldRenameGuardWithoutWrites(() {
+              if (!current()) throw StateError('Collection history changed');
+            });
+            final actions = guard._redo
+                ? guard._step.actions
+                : guard._step.actions.reversed;
+            for (final action in actions) {
+              await _applyCollectionUndoAction(action, undo: !guard._redo);
+            }
+          },
+          finalGuard: () {
+            if (!current()) throw StateError('Collection history changed');
+          },
+        );
+        final step = from.removeLast();
+        step.counter = ++_collectionUndoStepCounter;
+        if (step.noteUpdate != null) _noteUpdateUndoCounter++;
+        to.add(step);
+        _collectionUndoGeneration++;
+        final next = CollectionReplayGuard._(
+          step,
+          _collectionUndoGeneration,
+          step.counter,
+          !guard._redo,
+        );
+        try {
+          await _flushFieldRenameReplay();
+        } on Object {
+          return (next: null, persistenceConfirmed: false);
+        }
+        return (next: next, persistenceConfirmed: true);
+      }
       await beginExclusive();
       final from = guard._redo ? _collectionRedoSteps : _collectionUndoSteps;
       final to = guard._redo ? _collectionUndoSteps : _collectionRedoSteps;
@@ -9747,14 +11689,17 @@ GROUP BY deck_id
       final externalMutationGeneration =
           _collectionUndoExternalMutationGeneration;
       final step = _collectionUndoSteps.removeLast();
-      _collectionUndoStepCounter++;
-      if (step.noteUpdate != null) _noteUpdateUndoCounter++;
+      final rename = step.actions.any((action) => action.fieldRename != null);
+      if (!rename) {
+        _collectionUndoStepCounter++;
+        if (step.noteUpdate != null) _noteUpdateUndoCounter++;
+      }
       try {
         await _replayCollectionOperation(() async {
           for (final action in step.actions.reversed) {
             await _applyCollectionUndoAction(action, undo: true);
           }
-        });
+        }, exactFieldRename: rename);
       } catch (_) {
         if (externalMutationGeneration ==
             _collectionUndoExternalMutationGeneration) {
@@ -9762,21 +11707,101 @@ GROUP BY deck_id
         }
         rethrow;
       }
+      if (rename) {
+        _collectionUndoStepCounter++;
+        if (step.noteUpdate != null) _noteUpdateUndoCounter++;
+      }
       if (externalMutationGeneration ==
           _collectionUndoExternalMutationGeneration) {
         step.counter = _collectionUndoStepCounter;
         _collectionRedoSteps.add(step);
       }
       _collectionUndoGeneration++;
-      await _flushAfterCommittedUndoRedo();
+      if (rename) {
+        await _flushFieldRenameReplay();
+      } else {
+        await _flushAfterCommittedUndoRedo();
+      }
     } finally {
       _releaseCollectionUndoOperation(operationDone);
     }
   }
 
+  Future<void> _replayFieldRenameCollectionOperation(
+    Future<void> Function() action, {
+    void Function()? finalGuard,
+  }) async {
+    if (!templateEditorSourceUsable || !_database.autocommit) {
+      throw StateError(
+        'Field rename replay cannot enter a foreign transaction.',
+      );
+    }
+    var commitAttempted = false;
+    // Proven autocommit under the actual held undo operation. Only this own
+    // BEGIN may be released, even if its response itself throws.
+    try {
+      await beginExclusive();
+      if (_database.autocommit)
+        throw StateError('Field rename replay lock was not acquired.');
+      await runZoned(() async {
+        await action();
+        if (finalGuard != null) {
+          _verifyFieldRenameGuardWithoutWrites(finalGuard);
+        }
+        commitAttempted = true;
+        _executeCached('commit');
+        if (!_database.autocommit)
+          throw StateError('Field rename replay commit unconfirmed.');
+      }, zoneValues: {_collectionUndoOperationZoneKey: this});
+    } on Object catch (error, stack) {
+      Object? releaseFailure;
+      StackTrace? releaseStack;
+      if (!_database.autocommit) {
+        try {
+          _executeCached('rollback');
+          if (!_database.autocommit)
+            throw StateError('Field rename replay rollback unconfirmed.');
+        } on Object catch (release, trace) {
+          releaseFailure = release;
+          releaseStack = trace;
+        }
+      }
+      if (commitAttempted || releaseFailure != null) {
+        _templateEditorSourceUnconfirmed = true;
+        Error.throwWithStackTrace(
+          SqliteFieldRenameUnconfirmed(
+            error,
+            stack,
+            releaseFailure: releaseFailure,
+            releaseStack: releaseStack,
+          ),
+          stack,
+        );
+      }
+      Error.throwWithStackTrace(error, stack);
+    }
+  }
+
+  Future<void> _flushFieldRenameReplay() async {
+    try {
+      await _flushAfterCommittedUndoRedo(surfaceFailure: true);
+    } on Object catch (error, stack) {
+      _templateEditorSourceUnconfirmed = true;
+      Error.throwWithStackTrace(
+        SqliteFieldRenameUnconfirmed(error, stack),
+        stack,
+      );
+    }
+  }
+
   Future<void> _replayCollectionOperation(
-    Future<void> Function() action,
-  ) async {
+    Future<void> Function() action, {
+    bool exactFieldRename = false,
+  }) async {
+    if (exactFieldRename) {
+      await _replayFieldRenameCollectionOperation(action);
+      return;
+    }
     await beginExclusive();
     try {
       await runZoned(() async {
@@ -9801,14 +11826,17 @@ GROUP BY deck_id
       final externalMutationGeneration =
           _collectionUndoExternalMutationGeneration;
       final step = _collectionRedoSteps.removeLast();
-      _collectionUndoStepCounter++;
-      if (step.noteUpdate != null) _noteUpdateUndoCounter++;
+      final rename = step.actions.any((action) => action.fieldRename != null);
+      if (!rename) {
+        _collectionUndoStepCounter++;
+        if (step.noteUpdate != null) _noteUpdateUndoCounter++;
+      }
       try {
         await _replayCollectionOperation(() async {
           for (final action in step.actions) {
             await _applyCollectionUndoAction(action, undo: false);
           }
-        });
+        }, exactFieldRename: rename);
       } catch (_) {
         if (externalMutationGeneration ==
             _collectionUndoExternalMutationGeneration) {
@@ -9816,13 +11844,21 @@ GROUP BY deck_id
         }
         rethrow;
       }
+      if (rename) {
+        _collectionUndoStepCounter++;
+        if (step.noteUpdate != null) _noteUpdateUndoCounter++;
+      }
       if (externalMutationGeneration ==
           _collectionUndoExternalMutationGeneration) {
         step.counter = _collectionUndoStepCounter;
         _collectionUndoSteps.add(step);
       }
       _collectionUndoGeneration++;
-      await _flushAfterCommittedUndoRedo();
+      if (rename) {
+        await _flushFieldRenameReplay();
+      } else {
+        await _flushAfterCommittedUndoRedo();
+      }
     } finally {
       _releaseCollectionUndoOperation(operationDone);
     }
@@ -9890,6 +11926,66 @@ GROUP BY deck_id
   // the old primary-key value is present even when the new one is omitted.
   // Use actual typed changes from the journal, not a global history counter,
   // and leave the existing callback/changeset replay semantics untouched.
+  // Actual field-table operations and type insert/remove/kind changes
+  // invalidate only the corresponding stored type token. Use the raw SQLite
+  // operation iterator rather than derived user-facing disclosure rows.
+  void _invalidateFieldStructureReplayIdentities(_CollectionUndoAction action) {
+    if (_fieldStructureIdentities.isEmpty) return;
+    final changeset = action.redoChangeset ?? action.undoChangeset;
+    if (changeset == null) return;
+    try {
+      _visitFieldRenameChangeset(changeset, (change) {
+        if (change.table != 'fields' && change.table != 'notetypes') return;
+        final table = change.table;
+        final columns = _database.select('PRAGMA main.table_xinfo($table)');
+        final id = table == 'fields' ? 'ntid' : 'id';
+        final expected = columns.indexWhere((column) => column['name'] == id);
+        if (expected < 0 || columns[expected]['pk'] != 1) {
+          throw StateError('Unidentifiable field history primary key.');
+        }
+        Object? at(List<Object?>? values, int index) =>
+            values != null && index >= 0 && index < values.length
+            ? values[index]
+            : null;
+        if (table == 'notetypes' &&
+            change.operation == SqliteUpdateKind.update) {
+          final index = columns.indexWhere(
+            (column) => column['name'] == 'config',
+          );
+          if (index < 0) throw StateError('Missing type history config.');
+          final old = at(change.oldValues, index);
+          final fresh = at(change.newValues, index);
+          if (old == null && fresh == null) return;
+          if (old is Uint8List &&
+              fresh is Uint8List &&
+              protoNotetype.Notetype_Config.fromBuffer(old).kind ==
+                  protoNotetype.Notetype_Config.fromBuffer(fresh).kind) {
+            return;
+          }
+        }
+        final keys = [
+          at(change.oldValues, expected),
+          at(change.newValues, expected),
+        ].where((value) => value != null).toList();
+        if (keys.isEmpty ||
+            keys.any(
+              (value) => value is! int && value is! BigInt && value is! Int64,
+            )) {
+          throw StateError('Unidentifiable field history type ID.');
+        }
+        for (final key in keys) {
+          _invalidateFieldStructureIdentity(
+            key is Int64 ? key : _readInt64(key),
+          );
+        }
+      });
+    } on Object {
+      // Iterator and finalize failures also invalidate uncertain identity.
+      // Preserve the existing history replay semantics.
+      _fieldStructureIdentities.clear();
+    }
+  }
+
   void _invalidateOrdinaryNoteReplayIdentities(_CollectionUndoAction action) {
     if (_ordinaryNoteIdentities.isEmpty) return;
     for (final change in action.changes) {
@@ -9966,11 +12062,74 @@ GROUP BY deck_id
     return side;
   }
 
+  void _replayExactFieldRename(
+    _FieldRenameReplay change, {
+    required bool undo,
+  }) {
+    _verifyFieldRenameSchema();
+    final before = undo ? change.after : change.before;
+    final after = undo ? change.before : change.after;
+    final colBefore = undo ? change.colAfter : change.colBefore;
+    final colAfter = undo ? change.colBefore : change.colAfter;
+    if (!_templateEditorRaw(change.id).sameAs(before) ||
+        jsonEncode(_fieldRenameCol()) != jsonEncode(colBefore)) {
+      throw StateError('The field rename history no longer matches its rows.');
+    }
+    final session = _createFieldRenameSession();
+    try {
+      _invalidateFieldStructureIdentity(change.id);
+      // sqlite3.applyTo does not expose every return code. The actual
+      // physical postimage and a fresh all-twelve-table Session prove its
+      // actual effect, including omitted/extra/partial operations.
+      (undo ? change.inverse : change.forward).applyTo(_database);
+      if (!_templateEditorRaw(change.id).sameAs(after) ||
+          jsonEncode(_fieldRenameCol()) != jsonEncode(colAfter)) {
+        throw StateError('Field rename replay did not restore the exact rows.');
+      }
+      final actual = session.changeset();
+      final keys = _verifyFieldRenameChangeset(
+        actual,
+        before,
+        after,
+        colBefore,
+        colAfter,
+      );
+      if (keys.length != change.changedKeys.length ||
+          !keys.containsAll(change.changedKeys)) {
+        throw StateError(
+          'Field rename replay changed unexpected row identities.',
+        );
+      }
+    } finally {
+      session.delete();
+    }
+  }
+
   Future<void> _applyCollectionUndoAction(
     _CollectionUndoAction action, {
     required bool undo,
   }) async {
     _invalidateOrdinaryNoteReplayIdentities(action);
+    _invalidateFieldStructureReplayIdentities(action);
+    final rename = action.fieldRename;
+    if (rename != null) {
+      if (_database.autocommit ||
+          _collectionUndoOperationDone == null ||
+          !identical(Zone.current[_collectionUndoOperationZoneKey], this) ||
+          action.undo != null ||
+          action.redo != null ||
+          action.undoChangeset != null ||
+          action.redoChangeset != null ||
+          action.ordinaryNoteChangesets != null ||
+          action.ordinaryNoteUpdate != null ||
+          action.physicalBrowserGraves != null) {
+        throw StateError(
+          'Field rename replay requires its own captured transaction.',
+        );
+      }
+      _replayExactFieldRename(rename, undo: undo);
+      return;
+    }
     final exact = action.ordinaryNoteChangesets;
     if (exact != null) {
       final update = action.ordinaryNoteUpdate;
@@ -17198,7 +19357,23 @@ WHERE queue IN (-2, -3)
     required Notetype expected,
     required Notetype edited,
     SqliteTemplateSaveAdmission? admission,
+    SqliteFieldStructureSource? fieldStructure,
+    void Function()? verifyFieldOwner,
   }) async {
+    if ((fieldStructure == null) != (verifyFieldOwner == null) ||
+        (fieldStructure != null &&
+            (fieldStructure.id != expected.id.value ||
+                admission != null ||
+                !expected.isCloze ||
+                expected.isImageOcclusion))) {
+      throw StateError('Invalid template field source.');
+    }
+    void verifyFieldLocked() {
+      if (fieldStructure == null) return;
+      _verifyFieldCallback(verifyFieldOwner!);
+      _verifyFieldStructureLocked(fieldStructure);
+    }
+
     admission?._checkSource(this, expected);
     late Notetype current;
     void validateAgainstCurrent(Notetype candidate) {
@@ -17262,7 +19437,31 @@ WHERE queue IN (-2, -3)
     }
 
     if (admission == null) {
-      current = await loadCurrent();
+      if (fieldStructure == null) {
+        current = await loadCurrent();
+      } else {
+        final fieldOwner =
+            verifyFieldOwner ??
+            (throw StateError('The template field owner is missing.'));
+        final observed = await captureTemplateEditorSource(
+          expected.id.value,
+          verifyOwner: () {
+            if (_database.autocommit) {
+              fieldOwner();
+            } else {
+              _verifyFieldCallback(fieldOwner);
+            }
+          },
+        );
+        if (!observed.fieldStructure.sameSourceAs(fieldStructure)) {
+          throw StateError('The note type fields changed; reopen the editor.');
+        }
+        fieldOwner();
+        if (!fieldStructure.isCurrent) {
+          throw StateError('The note type fields changed; reopen the editor.');
+        }
+        current = observed.notetype;
+      }
     } else {
       final observed = await captureTemplateEditorSource(
         expected.id.value,
@@ -17303,13 +19502,18 @@ WHERE queue IN (-2, -3)
       committed = await runUndoableCollectionOperation(
         label: 'Update card templates',
         operation: CollectionUndoOperation.custom,
-        advanceCounterOnCommitOnly: admission != null,
+        advanceCounterOnCommitOnly: admission != null || fieldStructure != null,
         verifyBeforeCommit: admission == null
             ? null
             : () => admission._verifyBeforeCommit(this),
+        verifyScopedTemplateBeforeCapture: fieldStructure == null
+            ? null
+            : verifyFieldLocked,
         prepare: () async {
+          verifyFieldLocked();
           admission?._verifyBeforeWrite(this, expected);
           current = await loadCurrent();
+          verifyFieldLocked();
           admission?._verifyBeforeWrite(this, expected);
           if (!_sameBytes(
             current.toProto().writeToBuffer(),
@@ -17323,6 +19527,7 @@ WHERE queue IN (-2, -3)
           return true;
         },
         apply: () async {
+          verifyFieldLocked();
           admission?._beginWrite(this, expected);
           final config = current.config.deepCopy()..css = css;
           config.reqs
@@ -17477,6 +19682,7 @@ WHERE queue IN (-2, -3)
       // The unrestricted SQL escape hatch may replace any note identity.
       // Ordinary review and specific writes never use this broad fallback.
       _ordinaryNoteIdentities.clear();
+      _fieldStructureIdentities.clear();
       _database.execute(sql);
     });
     if (_database.autocommit) await _flush();
@@ -17582,6 +19788,7 @@ WHERE queue IN (-2, -3)
             .columnAt(0),
       );
       final config = notetype.config;
+      _invalidateFieldStructureIdentity(id);
       _database.execute(
         'INSERT INTO notetypes (id, name, mtime_secs, usn, config) VALUES (?, ?, ?, ?, ?)',
         [
@@ -17962,6 +20169,7 @@ final class _CollectionUndoAction {
     this.physicalBrowserGraves,
     this.ordinaryNoteChangesets,
     this.ordinaryNoteUpdate,
+    this.fieldRename,
     this.changes = const [],
   });
 
@@ -17972,6 +20180,7 @@ final class _CollectionUndoAction {
   final List<CollectionUndoChange>? physicalBrowserGraves;
   final List<_OrdinaryNoteReplayChange>? ordinaryNoteChangesets;
   final _ExistingNoteUpdateUndoStep? ordinaryNoteUpdate;
+  final _FieldRenameReplay? fieldRename;
   final List<CollectionUndoChange> changes;
 }
 

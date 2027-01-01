@@ -87,12 +87,15 @@ final class CollectionCardBrowserController
         CardBrowserSavedSearchController,
         BrowserBatchController,
         BrowserConversionController,
+        BrowserFieldConversionController,
         DuplicateDraftPort,
         CardBrowserCardInfoController,
         CardBrowserCapturedCardInfoController,
         CardBrowserCardInfoAvailability,
         CardBrowserNoteEditorController,
         NoteEditorOrdinarySavePort,
+        NoteEditorFieldGuardedPort,
+        NoteEditorFieldConversionPort,
         ExistingNoteTypeChangePort,
         NoteTypeManagementPort,
         CoreNoteTypeCopyPort,
@@ -2425,12 +2428,23 @@ final class CollectionCardBrowserController
     ChooseMapping choose,
   ) => previewBatch(rows, BrowserBatchKind.convert, target, '', choose: choose);
   @override
+  bool get requiresBrowserFieldConversionReceipt => !collections.coreOwnsCollection;
+
+  @override
+  Future<BrowserBatchPlan> previewFieldConversion(
+    List<BrowserRowId> rows, String target, ChooseMapping choose,
+    void Function() verifyRoute,
+  ) => previewBatch(rows, BrowserBatchKind.convert, target, '',
+    choose: choose, verifyFieldRoute: verifyRoute);
+
+  @override
   Future<BrowserBatchPlan> previewBatch(
     List<BrowserRowId> selected,
     BrowserBatchKind kind,
     String input,
     String replacement, {
     ChooseMapping? choose,
+    void Function()? verifyFieldRoute,
   }) async {
     final rows = List<BrowserRowId>.unmodifiable(selected);
     final replace = kind == BrowserBatchKind.replace;
@@ -2464,7 +2478,22 @@ final class CollectionCardBrowserController
     final mode = _mode;
     final core = collections.coreOwnsCollection;
     final owner = core ? collections.coreBackend : collections.storage;
+    final profile = collections.openProfileId;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final viewEpoch = collections.sqliteViewEpoch;
+    final scopedConversion = !core && kind == BrowserBatchKind.convert &&
+        verifyFieldRoute != null;
     void check() {
+      if (!core && kind == BrowserBatchKind.convert && verifyFieldRoute != null) {
+        verifyFieldRoute();
+        if (profile == null || collections.openProfileId != profile ||
+            collections.coreOwnsCollection ||
+            !identical(lifecycle, collections.pendingCollectionLifecycle) ||
+            !identical(viewEpoch, collections.sqliteViewEpoch) ||
+            !collections.sqliteViewReady || collections.sqliteViewTransitionPending) {
+          throw StateError('Conversion collection changed.');
+        }
+      }
       if (mode != _mode ||
           owner == null ||
           !identical(
@@ -2530,17 +2559,36 @@ final class CollectionCardBrowserController
     check();
     notetypes_proto.ChangeNotetypeRequest? conversion;
     notetypes_proto.ChangeNotetypeInfo? original;
+    SqliteFieldConversionSource? fieldSource;
     if (kind == BrowserBatchKind.convert) {
       final types = notes.values.map((n) => n.notetypeId).toSet();
       if (types.length != 1 || types.single.toString() == input) {
         throw IncompatibleNoteTypes();
       }
-      original = core
-          ? await _core.getChangeNotetypeInfo(
-              oldNotetypeId: types.single,
-              newNotetypeId: Int64.parseInt(input),
-            )
-          : await _localMapping(_storage, local.first, Int64.parseInt(input));
+      if (scopedConversion) {
+        final storage = owner as CollectionSqliteStorage;
+        if (profile == null) throw StateError('Missing conversion collection.');
+        final captured = await collections.withCapturedSqliteCollection(profile, storage, (actual) =>
+          actual.captureFieldConversionSource(
+            noteIds: local.map((note) => note.id).toList(),
+            sourceTypeId: types.single, targetTypeId: Int64.parseInt(input),
+            verifyOwner: check,
+          ));
+        check();
+        final byId = {for (final note in captured.notes) note.id: note};
+        if (local.any((note) => byId[note.id]?.toProto() != note.toProto())) {
+          throw StateError('The selected conversion notes changed.');
+        }
+        fieldSource = captured;
+        original = _fieldMapping(captured.sourceType.notetype, captured.targetType.notetype, captured.schema);
+      } else {
+        original = core
+            ? await _core.getChangeNotetypeInfo(
+                oldNotetypeId: types.single,
+                newNotetypeId: Int64.parseInt(input),
+              )
+            : await _localMapping(_storage, local.first, Int64.parseInt(input));
+      }
       check();
       final mapping = await choose!(
         notetypes_proto.ChangeNotetypeInfo.fromBuffer(original.writeToBuffer()),
@@ -2773,14 +2821,31 @@ final class CollectionCardBrowserController
             return;
           }
           if (kind == BrowserBatchKind.convert) {
-            await _storage.convertEditorNotes(
-              expected: local,
-              expectedCards: cards.map(models.Card.fromProto).toList(),
-              schema: conversion!.currentSchema,
-              targetId: conversion.newNotetypeId,
-              fieldMap: conversion.newFields,
-              templateMap: conversion.newTemplates,
-            );
+            final mapping = conversion!;
+            final captured = fieldSource;
+            if (scopedConversion) {
+              if (captured == null || profile == null) {
+                throw StateError('The original conversion receipt is missing.');
+              }
+              final storage = owner as CollectionSqliteStorage;
+              await collections.withCapturedSqliteCollection(profile, storage, (actual) async {
+                check();
+                await actual.convertEditorNotes(
+                  expected: local, expectedCards: cards.map(models.Card.fromProto).toList(),
+                  schema: mapping.currentSchema, targetId: mapping.newNotetypeId,
+                  fieldMap: mapping.newFields, templateMap: mapping.newTemplates,
+                  fieldSource: captured, verifyFieldOwner: check,
+                );
+                check();
+              });
+            } else {
+              await _storage.convertEditorNotes(
+                expected: local,
+                expectedCards: cards.map(models.Card.fromProto).toList(),
+                schema: mapping.currentSchema, targetId: mapping.newNotetypeId,
+                fieldMap: mapping.newFields, templateMap: mapping.newTemplates,
+              );
+            }
             _lastBulkActionChanged = true;
             return;
           }
@@ -3331,33 +3396,161 @@ final class CollectionCardBrowserController
         noteId, verifyOwner: verifyOwner,
       );
       verifyOwner();
-      final note = read.note;
-      final notetype = read.notetype;
-      final source = read.source;
-      final receipt = source == null ? null : _SqliteOrdinaryNoteReceipt(
-        issuer: this,
-        source: source,
-        owner: storage,
-        profile: profile,
-        currentOwner: currentOwner,
+      return _sqliteContentForRead(read, storage, profile, currentOwner,
+        duplicateCapture?.call(read.notetype)?.provenance);
+    });
+  }
+
+  NoteEditorContent _sqliteContentForRead(
+    SqliteOrdinaryNoteEditorRead read, CollectionSqliteStorage storage,
+    ProfileId profile, bool Function() currentOwner,
+    NoteDuplicateProvenance? provenance,
+  ) {
+    final note = read.note;
+    final notetype = read.notetype;
+    final source = read.source;
+    final receipt = source == null ? null : _SqliteOrdinaryNoteReceipt(
+      issuer: this,
+      source: source,
+      owner: storage,
+      profile: profile,
+      currentOwner: currentOwner,
+    );
+    final fieldSource = read.fieldStructure;
+    return NoteEditorContent(
+      ordinarySave: receipt,
+      fieldStructure: fieldSource == null ? null : _SqliteEditorFieldReceipt(
+        issuer: this, source: fieldSource, owner: storage, profile: profile,
+        currentOwner: currentOwner, noteIdentity: read.noteIdentity,
+      ),
+      owner: storage,
+      notetypeId: note.notetypeId,
+      noteTypes: _sortedNewNoteTypes(read.notetypes),
+      isCloze: notetype.isCloze,
+      isImageOcclusion: notetype.isImageOcclusion,
+      imageFieldIndex: _imageIndex(notetype),
+      labels: notetype.fields.map((field) => field.name).toList(growable: false),
+      fieldInputLocales: [
+        for (final field in notetype.fields) noteFieldInputLocale(field.config.other),
+      ],
+      duplicateProvenance: provenance,
+      values: note.fields,
+      tags: note.tags,
+      availableTags: read.availableTags,
+    );
+  }
+
+  @override
+  Future<NoteEditorDraftConversion> prepareFieldConversion({
+    required NoteEditorContent original,
+    required Int64 noteId,
+    required Int64 target,
+    required void Function() verifyRoute,
+  }) {
+    final originalType = original.notetypeId;
+    if (originalType == null) throw StateError('The original note type is missing.');
+    final field = _requireFieldReceipt(original.fieldStructure, originalType);
+    final identity = field.noteIdentity;
+    final originalSave = original.ordinarySave;
+    if (identity == null ||
+        (!original.isImageOcclusion &&
+            (originalSave is! _SqliteOrdinaryNoteReceipt ||
+                !identical(originalSave.issuer, this) || originalSave._expired ||
+                originalSave.source.note.id != noteId ||
+                !originalSave.source.fieldStructure.sameSourceAs(field.source)))) {
+      throw UnsupportedError('Reopen a safely readable original note before changing its type.');
+    }
+    void verify() {
+      verifyRoute();
+      if (!field.isCurrent) throw StateError('The original fields changed.');
+    }
+    verify();
+    return collections.withCapturedSqliteCollection(field.profile, field.owner, (storage) async {
+      final source = await storage.captureFieldConversionSource(
+        noteIds: [noteId], sourceTypeId: originalType, targetTypeId: target,
+        verifyOwner: verify, originalEditor: identity,
       );
-      return NoteEditorContent(
-        ordinarySave: receipt,
-        owner: storage,
-        notetypeId: note.notetypeId,
-        noteTypes: _sortedNewNoteTypes(read.notetypes),
-        isCloze: notetype.isCloze,
-        isImageOcclusion: notetype.isImageOcclusion,
-        imageFieldIndex: _imageIndex(notetype),
-        labels: notetype.fields.map((field) => field.name).toList(growable: false),
-        fieldInputLocales: [
-          for (final field in notetype.fields) noteFieldInputLocale(field.config.other),
-        ],
-        duplicateProvenance: duplicateCapture?.call(notetype)?.provenance,
-        values: note.fields,
-        tags: note.tags,
-        availableTags: read.availableTags,
+      verify();
+      final note = source.notes.single;
+      if (!source.sourceType.fieldStructure.sameSourceAs(field.source) ||
+          !listEquals(original.values, note.fields) ||
+          !listEquals(original.tags, note.tags) ||
+          !listEquals(original.labels, source.sourceType.notetype.fields.map((f) => f.name).toList())) {
+        throw StateError('The original editor note changed.');
+      }
+      final info = _fieldMapping(source.sourceType.notetype, source.targetType.notetype, source.schema);
+      return NoteEditorDraftConversion(info.deepCopy(),
+        _SqlitePreparedFieldConversion(this, field, source, info));
+    });
+  }
+
+  @override
+  Future<NoteEditorContent> convertNoteWithFieldReceipt({
+    required NoteEditorDraftConversion prepared,
+    required notetypes_proto.ChangeNotetypeRequest mapping,
+    required Int64 noteId,
+    required Int64 target,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+    NoteEditorDraftMedia? media,
+  }) async {
+    final receipt = prepared.snapshot;
+    final confirmed = mapping.deepCopy();
+    if (receipt is! _SqlitePreparedFieldConversion ||
+        !identical(receipt.issuer, this) || receipt.consumed ||
+        receipt.source.notes.single.id != noteId ||
+        receipt.source.targetType.id != target) {
+      throw StateError('Invalid or consumed field conversion receipt.');
+    }
+    final old = receipt.field;
+    final info = receipt.info;
+    if (confirmed.oldNotetypeId != info.input.oldNotetypeId ||
+        confirmed.newNotetypeId != info.input.newNotetypeId ||
+        confirmed.currentSchema != info.input.currentSchema ||
+        confirmed.isCloze != info.input.isCloze ||
+        !validMapping(confirmed.newFields, info.oldFieldNames.length, info.newFieldNames.length) ||
+        confirmed.newFields.isEmpty || confirmed.newFields.first < 0 ||
+        !validMapping(confirmed.newTemplates, info.oldTemplateNames.length,
+          info.input.isCloze ? 0 : info.newTemplateNames.length)) {
+      throw StateError('The confirmed conversion mapping changed.');
+    }
+    void verify() {
+      verifyRoute();
+      if (!old.isCurrent || !receipt.source.targetType.fieldStructure.isCurrent ||
+          (media != null && !identical(media.owner, old.owner))) {
+        throw StateError('The original or target fields changed.');
+      }
+    }
+    verify();
+    receipt.consumed = true;
+    final desiredFields = List<String>.unmodifiable(fields);
+    final desiredTags = List<String>.unmodifiable(tags);
+    final duplicateCapture = _captureSqliteDuplicateCheck();
+    return collections.withCapturedSqliteCollection(old.profile, old.owner, (storage) async {
+      verify();
+      await storage.convertEditorNote(
+        expected: receipt.source.notes.single,
+        schema: confirmed.currentSchema, targetId: target,
+        fields: desiredFields, tags: desiredTags,
+        fieldMap: confirmed.newFields, templateMap: confirmed.newTemplates,
+        fieldSource: receipt.source, verifyFieldOwner: verify,
+        beforeEditorWrite: () {
+          verify();
+          if (media != null) _checkNoDraftImagesForConversion(storage, media, desiredFields);
+        },
       );
+      verify();
+      final read = await storage.readOrdinaryNoteEditor(noteId, verifyOwner: verify);
+      verify();
+      final actual = _sqliteContentForRead(read, old.owner, old.profile, old.currentOwner,
+        duplicateCapture?.call(read.notetype)?.provenance);
+      final fresh = _requireFieldReceipt(actual.fieldStructure, target);
+      if (!fresh.source.sameSourceAs(receipt.source.targetType.fieldStructure) ||
+          actual.notetypeId != target) {
+        throw StateError('The converted note could not be confirmed.');
+      }
+      return actual;
     });
   }
 
@@ -3393,6 +3586,12 @@ final class CollectionCardBrowserController
     ])).single;
     final next = (await storage.getNotetypesByIds([models.NotetypeId(target)]))
         .single;
+    return _fieldMapping(old, next, schema);
+  }
+
+  notetypes_proto.ChangeNotetypeInfo _fieldMapping(
+    models.Notetype old, models.Notetype next, Int64 schema,
+  ) {
     final cloze = old.isCloze || next.isCloze;
     List<int> match(List<String> from, List<String> to) {
       final indices = to.map(from.indexOf).toList();
@@ -3418,8 +3617,8 @@ final class CollectionCardBrowserController
       oldNotetypeName: old.name,
       input: notetypes_proto.ChangeNotetypeRequest(
         oldNotetypeName: old.name,
-        oldNotetypeId: note.notetypeId,
-        newNotetypeId: target,
+        oldNotetypeId: old.id.value,
+        newNotetypeId: next.id.value,
         currentSchema: schema,
         isCloze: cloze,
         newFields: match(a, b),
@@ -3591,6 +3790,64 @@ final class CollectionCardBrowserController
   bool get canInsertImages =>
       collections.coreOwnsCollection ||
       collections.storage?.canWriteMedia == true;
+
+  @override
+  Future<String> addImageWithFieldReceipt({
+    required NoteEditorContent content,
+    required PickedNoteImage image,
+    required void Function() verifyRoute,
+  }) async {
+    final typeId = content.notetypeId;
+    if (typeId == null || content.isImageOcclusion) {
+      throw StateError('Invalid ordinary editor media source.');
+    }
+    final receipt = _requireFieldReceipt(content.fieldStructure, typeId);
+    void verify() {
+      verifyRoute();
+      if (!receipt.isCurrent) throw StateError('The media field identity changed.');
+    }
+    verify();
+    final pending = _immediateImageReceipts[receipt];
+    if (pending != null) throw pending;
+    try {
+      return await collections.withCapturedSqliteCollection(receipt.profile, receipt.owner, (owner) async {
+        verify();
+        final filename = await owner.addEditorImage(
+        validateNoteEditorMediaBasename(image.name), image.bytes,
+        fieldAdmission: SqliteEditorFieldAdmission(sources: [receipt.source], verifyOwner: verify),
+        fieldTypeId: typeId,
+        );
+        _immediateImageReceipts[receipt] = NoteEditorImmediateMediaUnconfirmed(filename, true);
+        verify();
+        return filename;
+      });
+    } on SqliteEditorImageUnconfirmed catch (error) {
+      final pending = NoteEditorImmediateMediaUnconfirmed(error.filename, error.publishedKnown);
+      _immediateImageReceipts[receipt] = pending;
+      throw pending;
+    } catch (_) {
+      final pending = _immediateImageReceipts[receipt];
+      if (pending != null) throw pending;
+      rethrow;
+    }
+  }
+
+  @override
+  void acknowledgeImmediateImage({
+    required NoteEditorContent content,
+    required String filename,
+    required void Function() verifyRoute,
+  }) {
+    final typeId = content.notetypeId;
+    if (typeId == null) throw StateError('The original media type is missing.');
+    final receipt = _requireFieldReceipt(content.fieldStructure, typeId);
+    verifyRoute();
+    final pending = _immediateImageReceipts[receipt];
+    if (pending == null || pending.filename != filename || !pending.publishedKnown) {
+      throw StateError('The immediate image receipt is not confirmed.');
+    }
+    _immediateImageReceipts[receipt] = null;
+  }
 
   @override
   Future<String> addImage(
@@ -3838,6 +4095,18 @@ final class CollectionCardBrowserController
     required bool Function() isCurrent,
   }) => _withDraftMediaOwner(media, (storage) async {
     _checkDraftMediaRoute(isCurrent);
+    final desiredFields = List<String>.unmodifiable(fields);
+    final desiredTags = List<String>.unmodifiable(tags);
+    final fieldReceipt = draft.content.fieldStructure == null ? null :
+        _requireFieldReceipt(draft.content.fieldStructure, draft.notetypeId);
+    void verify() {
+      _checkDraftMediaRoute(isCurrent);
+      if (fieldReceipt != null &&
+          (!fieldReceipt.isCurrent || !identical(fieldReceipt.owner, storage))) {
+        throw StateError('The draft note fields changed.');
+      }
+    }
+    verify();
     final note = draft.note;
     if (!identical(draft.owner, media.owner) ||
         note == null ||
@@ -3848,6 +4117,10 @@ final class CollectionCardBrowserController
     }
     if (note.id != Int64.ZERO) {
       // A post-commit failure must never reissue Add for this note.
+      if (fieldReceipt != null) {
+        return _recoverFieldAdd(storage, note, fieldReceipt,
+          desiredFields, desiredTags, verify, media: media);
+      }
       await storage.flushPendingWrites();
       _checkDraftMediaRoute(isCurrent);
       final persisted = await storage.getNote(note.id);
@@ -3867,25 +4140,49 @@ final class CollectionCardBrowserController
     }
     note.fieldsMut()
       ..clear()
-      ..addAll(fields);
+      ..addAll(desiredFields);
     note.tags
       ..clear()
-      ..addAll(tags);
+      ..addAll(desiredTags);
     try {
       final result = await storage.addNoteToDeck(
         note,
         draft.deckId,
+        fieldAdmission: fieldReceipt == null ? null : SqliteEditorFieldAdmission(
+          sources: [fieldReceipt.source], verifyOwner: verify,
+        ),
+        onCommittedFieldAdd: fieldReceipt == null ? null : (actual) {
+          final images = <String, (List<int>, String)>{};
+          for (final name in noteEditorDraftImageReferences(
+            desiredFields, normalizeText: storage.editorNormalizesNoteText,
+          )) {
+            final image = media.images[name];
+            if (image == null) continue;
+            final version = image.publicationVersion;
+            if (image.publication != NoteEditorDraftImagePublication.published || version == null) {
+              throw StateError('The actual staged media result was not published.');
+            }
+            images[name] = (image.bytes, version);
+          }
+          _committedFieldAdds[note] = _CommittedFieldDraftAdd(receipt: actual,
+            fields: desiredFields, tags: desiredTags, media: media, images: images);
+        },
         prepareEditorMedia: _prepareDraftMedia(
           storage: storage,
           media: media,
           expectedType: draft.notetypeId,
           expectedLabels: fieldLabels,
-          fields: fields,
-          isCurrent: isCurrent,
+          fields: desiredFields,
+          isCurrent: () { verify(); return true; },
           validateNew: true,
         ),
       );
       return result.generatedCardCount;
+    } on SqliteEditorFieldMutationUnconfirmed catch (error) {
+      if (!error.sqlCommitted) {
+        throw NoteEditorOrdinarySaveUnconfirmed(error, requiresCollectionReopen: true);
+      }
+      throw const NoteEditorDraftMediaException(NoteEditorDraftMediaError.noteNotSaved);
     } on NoteEditorDraftMediaException {
       rethrow;
     } catch (_) {
@@ -3897,6 +4194,31 @@ final class CollectionCardBrowserController
       rethrow;
     }
   });
+
+  @override
+  Future<void> saveExistingNoteWithFieldMediaReceipt({
+    required NoteEditorContent content,
+    required Int64 noteId,
+    required NoteEditorDraftMedia media,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+  }) async {
+    final typeId = content.notetypeId;
+    if (typeId == null || content.isImageOcclusion) throw StateError('Invalid ordinary note.');
+    final field = _requireFieldReceipt(content.fieldStructure, typeId);
+    final receipt = content.ordinarySave;
+    if (receipt is! _SqliteOrdinaryNoteReceipt ||
+        !identical(receipt.issuer, this) ||
+        !identical(receipt.owner, field.owner) ||
+        receipt.source.note.id != noteId ||
+        !receipt.source.fieldStructure.sameSourceAs(field.source) ||
+        !identical(media.owner, field.owner)) {
+      throw UnsupportedError('This readable note has no exact safe media-save source. Copy the draft or reopen the note before saving.');
+    }
+    verifyRoute();
+    await receipt._save(fields, tags, verifyRoute, media: media);
+  }
 
   @override
   Future<void> saveNoteWithDraftMedia({
@@ -4854,6 +5176,23 @@ final class CollectionCardBrowserController
       );
     }
     final storage = _storage;
+    final profile = collections.openProfileId;
+    final lifecycle = collections.pendingCollectionLifecycle;
+    final epoch = collections.sqliteViewEpoch;
+    bool currentOwner() =>
+        profile != null && collections.openProfileId == profile &&
+        !collections.coreOwnsCollection &&
+        identical(collections.storage, storage) &&
+        identical(collections.pendingCollectionLifecycle, lifecycle) &&
+        identical(collections.sqliteViewEpoch, epoch) &&
+        collections.sqliteViewReady && !collections.sqliteViewTransitionPending;
+    void verifyOwner() {
+      if (!currentOwner()) throw StateError('The note collection changed.');
+    }
+    verifyOwner();
+    if (profile == null) throw StateError('The note collection changed.');
+    return collections.withCapturedSqliteCollection(profile, storage, (ownerStorage) async {
+    verifyOwner();
     final allTypes = await storage.getNotetypesByIds(
       await storage.getAllNotetypeIds(),
     );
@@ -4873,7 +5212,7 @@ final class CollectionCardBrowserController
     if (sourceType != null && !typeById.containsKey(sourceType)) {
       throw StateError("Missing source type");
     }
-    final notetype =
+    final selectedType =
         typeById[sourceType ?? configuredTypeId] ??
         typeById[Int64.ONE] ??
         (List<models.Notetype>.of(allTypes)..sort(
@@ -4882,6 +5221,16 @@ final class CollectionCardBrowserController
             ))
             .first;
     final sortedTypes = _sortedNewNoteTypes(allTypes);
+    verifyOwner();
+    final captured = await ownerStorage.captureTemplateEditorSource(
+      selectedType.id.value, verifyOwner: verifyOwner,
+    );
+    verifyOwner();
+    final notetype = captured.notetype;
+    final fieldReceipt = _SqliteEditorFieldReceipt(
+      issuer: this, source: captured.fieldStructure, owner: storage,
+      profile: profile, currentOwner: currentOwner,
+    );
 
     final useCurrentDeck = storage.readCollectionConfig('addToCur') != false;
     final rememberedDeck = storage.readCollectionConfigInt64(
@@ -4908,6 +5257,8 @@ final class CollectionCardBrowserController
             BigInt.from(random.nextInt(0x100000000));
       },
     );
+    verifyOwner();
+    if (!fieldReceipt.isCurrent) throw StateError('The note fields changed.');
     _checkDraftOwner(owner);
     final advisory = duplicateCheck?.call(notetype);
     return NewNoteEditorDraft(
@@ -4923,6 +5274,9 @@ final class CollectionCardBrowserController
       note: note,
       noteTypes: sortedTypes,
       content: NoteEditorContent(
+        owner: owner,
+        notetypeId: notetype.id.value,
+        fieldStructure: fieldReceipt,
         isCloze: notetype.isCloze,
         isImageOcclusion: notetype.isImageOcclusion,
         imageFieldIndex: _imageIndex(notetype),
@@ -4938,6 +5292,7 @@ final class CollectionCardBrowserController
         availableTags: storage.tags.allTags().map((tag) => tag.name).toList(),
       ),
     );
+    });
   }
 
   @override
@@ -5009,7 +5364,8 @@ final class CollectionCardBrowserController
         profile: profile!,
         currentOwner: currentOwner,
         current: () =>
-            currentOwner() && identical(generations[source.id], generation),
+            currentOwner() && source.fieldStructure.isCurrent &&
+            identical(generations[source.id], generation),
         documentFor: documentFor,
       );
       final expectedBytes = List<int>.unmodifiable(
@@ -5028,11 +5384,14 @@ final class CollectionCardBrowserController
                 for (final (index, field) in notetype.fields.indexed)
                   (ordinal: index, name: field.name),
               ],
-              current: currentOwner,
+              current: () => currentOwner() && source.fieldStructure.isCurrent,
               change: (newOrdinal, verifyRoute) async {
                 void verify() {
                   verifyRoute();
                   requireOwner();
+                  if (!source.fieldStructure.isCurrent) {
+                    throw StateError('The note type fields changed; reopen the editor.');
+                  }
                 }
 
                 verify();
@@ -5047,6 +5406,7 @@ final class CollectionCardBrowserController
                       ),
                       newOrdinal: newOrdinal,
                       verifyOwner: verify,
+                      fieldStructure: source.fieldStructure,
                     );
                     verify();
                     final actual = await owner.captureTemplateEditorSource(
@@ -5163,11 +5523,14 @@ final class CollectionCardBrowserController
 
       clozeFormat = validCloze
           ? _SqliteClozeFormatPort(
-              current: currentOwner,
+              current: () => currentOwner() && source.fieldStructure.isCurrent,
               save: (edited, verifyRoute) async {
                 void verify() {
                   verifyRoute();
                   requireOwner();
+                  if (!source.fieldStructure.isCurrent) {
+                    throw StateError('The note type fields changed; reopen the editor.');
+                  }
                 }
 
                 verify();
@@ -5185,6 +5548,8 @@ final class CollectionCardBrowserController
                       await owner.updateNotetypeTemplateFormats(
                         expected: expectedType(),
                         edited: updated,
+                        fieldStructure: source.fieldStructure,
+                        verifyFieldOwner: verify,
                       );
                       verify();
                       final saved = await owner.getNotetypesByIds([
@@ -5243,6 +5608,9 @@ final class CollectionCardBrowserController
                 void verify() {
                   verifyRoute();
                   requireOwner();
+                  if (!source.fieldStructure.isCurrent) {
+                    throw StateError('The note type fields changed; reopen the editor.');
+                  }
                 }
 
                 verify();
@@ -5274,6 +5642,10 @@ final class CollectionCardBrowserController
         fieldNames: notetype.fields.map((field) => field.name).toList(),
         sortField: sortField,
         sqliteSave: saveReceipt,
+        fieldRename: validFields && !notetype.isImageOcclusion &&
+            source.notetype.fields.every((field) => field.config.id != Int64.ZERO) &&
+            source.notetype.fields.map((field) => field.config.id).toSet().length == notetype.fields.length
+            ? _SqliteTemplateFieldRenamePort(saveReceipt) : null,
         canInsertClozeFields: validCloze,
         clozeFormat: clozeFormat,
         canManageTemplates: !notetype.isCloze,
@@ -5342,6 +5714,89 @@ final class CollectionCardBrowserController
       throw StateError('The note type must be loaded before it can be saved.');
     }
     await receipt.save(edited, () {});
+  }
+
+  Future<CardTemplateEditorDocument> _renameCapturedSqliteField(
+    _SqliteTemplateSaveReceipt receipt,
+    models.FieldRenameProposal confirmed,
+    VoidCallback verifyRoute,
+  ) async {
+    // The field token is intentionally invalidated by this operation at the
+    // first actual write. Old source authorization is checked only before
+    // dispatch; subsequent checks bind the actual owner and pure UI route.
+    void verifyOwnerAndRoute() {
+      verifyRoute();
+      if (!identical(receipt.issuer, this) || !receipt.currentOwner()) {
+        throw StateError('The note type collection changed.');
+      }
+    }
+    void verifyInitialSource() {
+      verifyOwnerAndRoute();
+      if (!receipt.isCurrent || confirmed.notetypeId.value != receipt.source.id) {
+        throw StateError('The field source changed; reload before renaming.');
+      }
+    }
+
+    verifyInitialSource();
+    var attempted = false;
+    var confirmedCommit = false;
+    void invalidate() {
+      _sqliteTemplateGenerationsFor(receipt.owner)[receipt.source.id] = Object();
+      receipt.invalidated = true;
+      if (receipt.currentOwner()) {
+        _sqliteTemplateNotetypeSnapshots.remove(receipt.source.id);
+        ++_searchGeneration;
+        _cachedRequest = null;
+      }
+    }
+    try {
+      return await collections.withCapturedSqliteCollection(
+        receipt.profile, receipt.owner, (owner) async {
+          verifyInitialSource();
+          final result = await owner.renameEditorField(
+            source: receipt.source,
+            confirmed: confirmed,
+            verifyOwner: verifyOwnerAndRoute,
+            onMutationAttempted: () {
+              verifyInitialSource();
+              attempted = true;
+            },
+          );
+          confirmedCommit = attempted;
+          verifyOwnerAndRoute();
+          if (result.id != receipt.source.id ||
+              !result.fieldStructure.isCurrent ||
+              result.notetype.fields[confirmed.fieldOrdinal].config.id != confirmed.fieldId ||
+              result.notetype.fields[confirmed.fieldOrdinal].name != confirmed.newName) {
+            throw const CardTemplateFieldRenameUnconfirmed(
+              'The actual field rename readback did not match.',
+            );
+          }
+          if (attempted) invalidate();
+          _sqliteTemplateNotetypeSnapshots[result.id] =
+              models.Notetype.fromProto(result.notetype.toProto().deepCopy());
+          return receipt.documentFor(result);
+        },
+      );
+    } on SqliteFieldRenameUnconfirmed catch (error) {
+      invalidate();
+      throw CardTemplateFieldRenameUnconfirmed(error);
+    } on CardTemplateFieldRenameUnconfirmed {
+      invalidate();
+      rethrow;
+    } on Object catch (error) {
+      if (confirmedCommit) {
+        invalidate();
+        throw CardTemplateFieldRenameUnconfirmed(error);
+      }
+      // Storage distinguishes a known real rollback from an unconfirmed
+      // commit. A caller/route failure after storage already returned a
+      // committed result is handled above when validating readback.
+      if (attempted && !receipt.source.fieldStructure.isCurrent) {
+        invalidate();
+      }
+      rethrow;
+    }
   }
 
   bool _sameSqliteTemplateEditorValues(
@@ -6193,6 +6648,46 @@ final class CollectionCardBrowserController
   }
 
   @override
+  Future<NewNoteEditorDraft> changeNewNoteTypeWithFieldReceipt({
+    required NewNoteEditorDraft draft,
+    required Int64 notetypeId,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+    NoteEditorDraftMedia? media,
+  }) async {
+    final old = _requireFieldReceipt(draft.content.fieldStructure, draft.notetypeId);
+    void verify() {
+      verifyRoute();
+      if (!old.isCurrent || !identical(old.owner, draft.owner) ||
+          (media != null && !identical(media.owner, old.owner))) {
+        throw StateError('The draft field identity changed.');
+      }
+    }
+    verify();
+    if (notetypeId == draft.notetypeId) return draft;
+    return collections.withCapturedSqliteCollection(old.profile, old.owner, (storage) async {
+      verify();
+      final target = await storage.captureTemplateEditorSource(notetypeId, verifyOwner: verify);
+      verify();
+      final next = _SqliteEditorFieldReceipt(
+        issuer: this, source: target.fieldStructure, owner: old.owner,
+        profile: old.profile, currentOwner: old.currentOwner,
+      );
+      void checkBoth() {
+        verify();
+        if (!next.isCurrent) throw StateError('The target fields changed.');
+        if (media != null) _checkNoDraftImagesForConversion(storage, media, fields);
+      }
+      return _changeSqliteNewNoteType(
+        storage: storage, owner: old.owner, draft: draft, notetypeId: notetypeId,
+        fields: fields, tags: tags, beforeEditorDefaults: checkBoth,
+        originalFieldReceipt: old, targetFieldReceipt: next,
+      );
+    });
+  }
+
+  @override
   Future<NewNoteEditorDraft> changeNewNoteType({
     required NewNoteEditorDraft draft,
     required Int64 notetypeId,
@@ -6278,8 +6773,13 @@ final class CollectionCardBrowserController
     required List<String> fields,
     required List<String> tags,
     void Function()? beforeEditorDefaults,
+    _SqliteEditorFieldReceipt? originalFieldReceipt,
+    _SqliteEditorFieldReceipt? targetFieldReceipt,
   }) async {
     if (notetypeId == draft.notetypeId) return draft;
+    if ((originalFieldReceipt == null) != (targetFieldReceipt == null)) {
+      throw StateError('Incomplete draft field identity.');
+    }
     final duplicateCheck = _captureSqliteDuplicateCheck(prior: draft);
     final fieldInputLifecycle = _captureFieldInputLifecycle();
     models.Deck withDefault(models.Deck deck) {
@@ -6317,6 +6817,11 @@ final class CollectionCardBrowserController
         notetypeId,
         beforeEditorWrite: beforeEditorDefaults,
         withNotetypeDefault: withDefault,
+        originalTypeId: originalFieldReceipt?.source.id,
+        fieldAdmission: originalFieldReceipt == null ? null : SqliteEditorFieldAdmission(
+          sources: [originalFieldReceipt.source, targetFieldReceipt!.source],
+          verifyOwner: beforeEditorDefaults,
+        ),
       );
       beforeEditorDefaults();
     }
@@ -6349,6 +6854,11 @@ final class CollectionCardBrowserController
       ..clear()
       ..addAll(tags);
     _checkDraftOwner(owner);
+    final types = _sortedNewNoteTypes(
+      await storage.getNotetypesByIds(await storage.getAllNotetypeIds()),
+    );
+    beforeEditorDefaults?.call();
+    _checkDraftOwner(owner);
     final advisory = duplicateCheck?.call(notetype);
     return NewNoteEditorDraft(
       owner: owner,
@@ -6361,10 +6871,11 @@ final class CollectionCardBrowserController
       deckId: deckId,
       deckName: storage.decks.getDeck(deckId)?.name ?? draft.deckName,
       note: note,
-      noteTypes: _sortedNewNoteTypes(
-        await storage.getNotetypesByIds(await storage.getAllNotetypeIds()),
-      ),
+      noteTypes: types,
       content: NoteEditorContent(
+        owner: owner,
+        notetypeId: notetype.id.value,
+        fieldStructure: targetFieldReceipt,
         isCloze: notetype.isCloze,
         isImageOcclusion: notetype.isImageOcclusion,
         imageFieldIndex: _imageIndex(notetype),
@@ -6579,6 +7090,139 @@ final class CollectionCardBrowserController
       NoteFieldsCheckStatus.fieldNotCloze,
     _ => NoteFieldsCheckStatus.unrecognized,
   };
+
+  @override
+  bool get requiresNoteEditorFieldReceipt => !collections.coreOwnsCollection;
+
+  _SqliteEditorFieldReceipt _requireFieldReceipt(
+    NoteEditorFieldReceipt? receipt,
+    Int64 typeId,
+  ) {
+    if (receipt is! _SqliteEditorFieldReceipt ||
+        !identical(receipt.issuer, this) ||
+        receipt.source.id != typeId ||
+        !receipt.isCurrent) {
+      throw StateError('The note type fields changed; reopen the editor.');
+    }
+    return receipt;
+  }
+
+  Future<int> _recoverFieldAdd(
+    CollectionSqliteStorage storage, models.Note note, _SqliteEditorFieldReceipt field,
+    List<String> fields, List<String> tags, void Function() verify, {
+    NoteEditorDraftMedia? media,
+  }) {
+    verify();
+    final committed = _committedFieldAdds[note];
+    if (committed == null || committed.receipt.noteId != note.id ||
+        !committed.receipt.fieldStructure.sameSourceAs(field.source) ||
+        !identical(committed.media, media) ||
+        !listEquals(committed.fields, fields) || !listEquals(committed.tags, tags)) {
+      throw UnsupportedError('This note may already be saved. Copy changed text, then reopen the actual note to edit it.');
+    }
+    Future<void> verifyMedia() async {
+      verify();
+      String? version;
+      for (final entry in committed.images.entries) {
+        final image = media?.images[entry.key];
+        if (image == null || image.publication != NoteEditorDraftImagePublication.published ||
+            image.publicationVersion != entry.value.$2 ||
+            !listEquals(image.bytes, entry.value.$1) ||
+            (version != null && version != entry.value.$2)) {
+          throw StateError('The original published media receipt changed.');
+        }
+        version = entry.value.$2;
+        final stream = await storage.readMedia(entry.key);
+        verify();
+        if (stream == null) throw StateError('The original published media is missing.');
+        var offset = 0;
+        await for (final bytes in stream) {
+          verify();
+          for (final byte in bytes) {
+            if (offset >= entry.value.$1.length || entry.value.$1[offset++] != byte) {
+              throw StateError('The original published media bytes changed.');
+            }
+          }
+        }
+        if (offset != entry.value.$1.length) throw StateError('The original published media size changed.');
+      }
+      if (version != null) {
+        // Production media drivers check an empty batch against the exact
+        // observed version without adding a file or advancing the version.
+        final result = await storage.publishEditorMediaIfAbsent(const {}, expectedVersion: version);
+        verify();
+        if (result.outcome != CollectionEditorMediaPublication.published || result.version != version) {
+          throw StateError('The original published media generation changed.');
+        }
+      }
+    }
+    return storage.recoverGuardedFieldAdd(committed.receipt, verifyOwner: verify,
+      verifyPublishedMedia: media == null ? null : verifyMedia);
+  }
+
+  @override
+  Future<int> saveNewNoteWithFieldReceipt({
+    required NewNoteEditorDraft draft,
+    required List<String> fields,
+    required List<String> tags,
+    required void Function() verifyRoute,
+    NoteEditorDraftMedia? media,
+  }) async {
+    if (!requiresNoteEditorFieldReceipt || draft.content.isImageOcclusion) {
+      throw StateError('This is not a scoped ordinary SQLite draft.');
+    }
+    final receipt = _requireFieldReceipt(draft.content.fieldStructure, draft.notetypeId);
+    final desiredFields = List<String>.unmodifiable(fields);
+    final desiredTags = List<String>.unmodifiable(tags);
+    final storage = receipt.owner;
+    void verify() {
+      verifyRoute();
+      if (!receipt.isCurrent || !identical(draft.owner, storage)) {
+        throw StateError('The note type fields changed; reopen the editor.');
+      }
+    }
+    verify();
+    if (media != null) {
+      return saveNewNoteWithDraftMedia(
+        draft: draft, media: media, fieldLabels: draft.content.labels,
+        fields: desiredFields, tags: desiredTags, isCurrent: () { verify(); return true; },
+      );
+    }
+    return collections.withCapturedSqliteCollection(receipt.profile, storage, (owner) async {
+      verify();
+      final note = draft.note;
+      if (note == null || note.notetypeId != draft.notetypeId ||
+          fields.length != draft.content.labels.length) {
+        throw StateError('The new-note draft changed.');
+      }
+      if (note.id != Int64.ZERO) {
+        return _recoverFieldAdd(owner, note, receipt, desiredFields, desiredTags, verify);
+      }
+      if (draft.deckId == Int64.ZERO ||
+          owner.decks.getDeck(draft.deckId)?.configId == null) {
+        throw StateError('The selected note deck no longer exists.');
+      }
+      note.fieldsMut().setAll(0, desiredFields);
+      note.tags..clear()..addAll(desiredTags);
+      try {
+        final result = await owner.addNoteToDeck(
+          note, draft.deckId,
+          fieldAdmission: SqliteEditorFieldAdmission(sources: [receipt.source], verifyOwner: verify),
+          onCommittedFieldAdd: (actual) => _committedFieldAdds[note] =
+              _CommittedFieldDraftAdd(receipt: actual,
+                fields: desiredFields, tags: desiredTags, media: null, images: const {}),
+        );
+        verify();
+        return result.generatedCardCount;
+      } on SqliteEditorFieldMutationUnconfirmed catch (error) {
+        if (!error.sqlCommitted) {
+          throw NoteEditorOrdinarySaveUnconfirmed(error, requiresCollectionReopen: true);
+        }
+        // Actual committed ID is retained for the original recover/flush path.
+        rethrow;
+      }
+    });
+  }
 
   @override
   Future<int> saveNewNote({
@@ -8767,6 +9411,62 @@ Map<Int64, Object> _sqliteTemplateGenerationsFor(CollectionSqliteStorage owner) 
     _sqliteTemplateSaveGenerations[owner] ??= {};
 
 
+final class _CommittedFieldDraftAdd {
+  _CommittedFieldDraftAdd({
+    required this.receipt, required List<String> fields, required List<String> tags,
+    required this.media, required Map<String, (List<int>, String)> images,
+  }) : fields = List.unmodifiable(fields), tags = List.unmodifiable(tags),
+       images = Map.unmodifiable({
+         for (final entry in images.entries)
+           entry.key: (List<int>.unmodifiable(entry.value.$1), entry.value.$2),
+       });
+
+  final SqliteGuardedAddReceipt receipt;
+  final List<String> fields, tags;
+  final NoteEditorDraftMedia? media;
+  final Map<String, (List<int>, String)> images;
+}
+
+final class _SqlitePreparedFieldConversion {
+  _SqlitePreparedFieldConversion(this.issuer, this.field, this.source,
+      notetypes_proto.ChangeNotetypeInfo info) : info = info.deepCopy();
+  final CollectionCardBrowserController issuer;
+  final _SqliteEditorFieldReceipt field;
+  final SqliteFieldConversionSource source;
+  final notetypes_proto.ChangeNotetypeInfo info;
+  bool consumed = false;
+}
+
+final class _SqliteEditorFieldReceipt implements NoteEditorFieldReceipt {
+  _SqliteEditorFieldReceipt({
+    required this.issuer,
+    required this.source,
+    required this.owner,
+    required this.profile,
+    required this.currentOwner,
+    this.noteIdentity,
+  });
+
+  final CollectionCardBrowserController issuer;
+  final SqliteFieldStructureSource source;
+  final CollectionSqliteStorage owner;
+  final ProfileId profile;
+  final bool Function() currentOwner;
+  final SqliteEditorNoteIdentitySource? noteIdentity;
+
+  @override
+  bool get isCurrent => currentOwner() && source.isCurrent;
+
+  @override
+  bool sameSourceAs(NoteEditorFieldReceipt other) =>
+      other is _SqliteEditorFieldReceipt &&
+      identical(other.issuer, issuer) &&
+      identical(other.owner, owner) &&
+      other.profile == profile &&
+      other.isCurrent && isCurrent &&
+      source.sameSourceAs(other.source);
+}
+
 final class _SqliteOrdinaryNoteReceipt implements NoteEditorOrdinarySaveReceipt {
   _SqliteOrdinaryNoteReceipt({
     required this.issuer,
@@ -8786,12 +9486,19 @@ final class _SqliteOrdinaryNoteReceipt implements NoteEditorOrdinarySaveReceipt 
   @override
   Future<void> save(
     List<String> fields, List<String> tags, void Function() verifyRoute,
-  ) async {
+  ) => _save(fields, tags, verifyRoute);
+
+  Future<void> _save(
+    List<String> fields, List<String> tags, void Function() verifyRoute, {
+    NoteEditorDraftMedia? media,
+    bool alreadyHeld = false,
+  }) async {
     final desiredFields = List<String>.unmodifiable(fields);
     final desiredTags = List<String>.unmodifiable(tags);
     void verify() {
       verifyRoute();
-      if (_expired || !currentOwner()) {
+      if (_expired || !currentOwner() ||
+          (media != null && !identical(media.owner, owner))) {
         throw StateError('The ordinary note editor changed; reopen before saving.');
       }
       if (!owner.ordinaryNoteSourceUsable) {
@@ -8806,8 +9513,8 @@ final class _SqliteOrdinaryNoteReceipt implements NoteEditorOrdinarySaveReceipt 
     verify();
     SqliteOrdinaryNoteSaveAdmission? admission;
     try {
-      final changed = await issuer.collections.withCapturedSqliteCollection(
-        profile, owner, (actual) async {
+      Future<bool> write(CollectionSqliteStorage actual) async {
+          if (!identical(actual, owner)) throw StateError('Wrong note storage.');
           verify();
           final edited = source.note;
           if (desiredFields.length != edited.fields.length) {
@@ -8819,10 +9526,16 @@ final class _SqliteOrdinaryNoteReceipt implements NoteEditorOrdinarySaveReceipt 
             ..addAll(desiredTags);
           final request = SqliteOrdinaryNoteSaveAdmission(
             source: source, verifyOwner: verify,
+            allowEditorMedia: media != null,
           );
           admission = request;
           final saved = await actual.updateExistingNote(
             edited, ordinaryAdmission: request,
+            prepareEditorMedia: media == null ? null : issuer._prepareDraftMedia(
+              storage: actual, media: media, expectedType: edited.notetypeId,
+              expectedLabels: source.notetype.fields.map((field) => field.name).toList(),
+              fields: desiredFields, isCurrent: () { verify(); return true; },
+            ),
           );
           verify();
           final readback = await actual.captureOrdinaryNoteSource(
@@ -8831,17 +9544,19 @@ final class _SqliteOrdinaryNoteReceipt implements NoteEditorOrdinarySaveReceipt 
           );
           verify();
           final note = readback.note;
+          final expectedNote = media != null && !saved.changed ? source.note : saved.note;
           if (!request.matchesReadback(readback) ||
-              note.id != saved.note.id ||
-              note.guid != saved.note.guid ||
-              note.notetypeId != saved.note.notetypeId ||
-              !listEquals(note.fields, saved.note.fields) ||
-              !listEquals(note.tags, saved.note.tags)) {
+              note.id != expectedNote.id ||
+              note.guid != expectedNote.guid ||
+              note.notetypeId != expectedNote.notetypeId ||
+              !listEquals(note.fields, expectedNote.fields) ||
+              !listEquals(note.tags, expectedNote.tags)) {
             throw StateError('The ordinary note save did not match its readback.');
           }
           return saved.changed;
-        },
-      );
+      }
+      final changed = alreadyHeld ? await write(owner) :
+          await issuer.collections.withCapturedSqliteCollection(profile, owner, write);
       verify();
       if (changed) _expired = true;
     } on Object catch (error, stack) {
@@ -8891,6 +9606,38 @@ final class _SqliteTemplateSaveReceipt implements CardTemplateSqliteSavePort {
   @override
   Future<CardTemplateEditorDocument> restoreStock(VoidCallback verifyRoute) =>
       issuer._restoreCapturedSqliteStock(this, verifyRoute);
+}
+
+final class _SqliteTemplateFieldRenamePort implements CardTemplateFieldRenamePort {
+  _SqliteTemplateFieldRenamePort(this.receipt)
+      : fields = List.unmodifiable([
+          for (final (ordinal, field) in receipt.source.notetype.fields.indexed)
+            (ordinal: ordinal, id: field.config.id, name: field.name),
+        ]);
+
+  final _SqliteTemplateSaveReceipt receipt;
+  @override
+  final List<({int ordinal, Int64 id, String name})> fields;
+
+  @override
+  bool get isCurrent => receipt.isCurrent && receipt.source.fieldStructure.isCurrent;
+
+  @override
+  models.FieldRenameProposal plan(int ordinal, Int64 id, String newName) {
+    if (!isCurrent) throw StateError('The field source changed; reload first.');
+    return models.planFieldRename(
+      notetype: receipt.source.notetype,
+      fieldOrdinal: ordinal,
+      fieldId: id,
+      newName: newName,
+    );
+  }
+
+  @override
+  Future<CardTemplateEditorDocument> apply(
+    models.FieldRenameProposal confirmed,
+    VoidCallback verifyRoute,
+  ) => receipt.issuer._renameCapturedSqliteField(receipt, confirmed, verifyRoute);
 }
 
 final class _SqliteTemplateSortFieldPort implements CardTemplateSortFieldPort {
@@ -8958,4 +9705,8 @@ void _checkSample(CardTemplateEditorDocument edited, int index, int ordinal) {
       reviewerFrontSideContent(question, css: css, ordinal: ordinal),
     ),
   );
-}
+}  final Expando<NoteEditorImmediateMediaUnconfirmed> _immediateImageReceipts =
+      Expando<NoteEditorImmediateMediaUnconfirmed>('owned immediate image receipt');
+  final Expando<_CommittedFieldDraftAdd> _committedFieldAdds =
+      Expando<_CommittedFieldDraftAdd>('original field draft Add');
+

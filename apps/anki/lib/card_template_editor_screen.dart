@@ -11,6 +11,9 @@ import 'package:html/parser.dart' as parser;
 
 import 'template_issue.dart';
 
+import 'package:anki_backend_models/anki_backend_models.dart'
+    show FieldRenameProposal, FieldRenameSideProposal, FieldRenameTemplateSide,
+        FieldRenameUnsupported;
 import 'package:anki_dart/anki_dart.dart'
     show CardTemplateEditorEditTab, flipCardTemplateQA, newCardName;
 import 'package:fixnum/fixnum.dart';
@@ -124,6 +127,30 @@ final class CardTemplateCoreSortUnconfirmed implements Exception {
       'The sort field update could not be confirmed. Reload before retrying.';
 }
 
+/// A separate, owner-bound field-structure operation. Ordinary template
+/// Save cannot authorize this mutation. The plan is held from the actual
+/// captured source and must be checked again under the storage write lock.
+abstract interface class CardTemplateFieldRenamePort {
+  List<({int ordinal, Int64 id, String name})> get fields;
+  bool get isCurrent;
+  FieldRenameProposal plan(int ordinal, Int64 id, String newName);
+  Future<CardTemplateEditorDocument> apply(
+    FieldRenameProposal confirmed,
+    VoidCallback verifyRoute,
+  );
+}
+
+/// A committed or potentially committed rename without verified readback.
+/// Only a fresh explicit read is safe; never repeat a previous confirmation.
+final class CardTemplateFieldRenameUnconfirmed implements Exception {
+  const CardTemplateFieldRenameUnconfirmed(this.cause);
+  final Object cause;
+
+  @override
+  String toString() =>
+      'The field rename could not be confirmed. Reload before retrying. $cause';
+}
+
 /// Immutable Core source receipt carried by the editor and its draft copies.
 /// Successful saves return the confirmed document from the same open owner.
 abstract interface class CardTemplateCoreSavePort {
@@ -195,6 +222,7 @@ final class CardTemplateEditorDocument {
     required List<CardTemplateEditorTemplate> templates,
     List<String> fieldNames = const [],
     this.sortField,
+    this.fieldRename,
     this.coreSave,
     this.sqliteSave,
     this.canInsertClozeFields = false,
@@ -211,6 +239,7 @@ final class CardTemplateEditorDocument {
   final List<CardTemplateEditorTemplate> templates;
   final List<String> fieldNames;
   final CardTemplateSortFieldPort? sortField;
+  final CardTemplateFieldRenamePort? fieldRename;
   final CardTemplateCoreSavePort? coreSave;
   final CardTemplateSqliteSavePort? sqliteSave;
   final bool canInsertClozeFields;
@@ -235,6 +264,7 @@ final class CardTemplateEditorDocument {
     canRestoreStock: canRestoreStock ?? this.canRestoreStock,
     fieldNames: fieldNames ?? this.fieldNames,
     sortField: sortField,
+    fieldRename: fieldRename,
     coreSave: coreSave,
     sqliteSave: sqliteSave,
     canInsertClozeFields: canInsertClozeFields,
@@ -418,6 +448,8 @@ final class _CardTemplateEditorScreenState
   Object? _coreSaveOperation;
   Object? _sqliteSaveOperation;
   _CoreSortRouteWitness? _sqliteSaveWitness;
+  Object? _fieldRenameOperation;
+  _CoreSortRouteWitness? _fieldRenameWitness;
   Object? _coreSortOperation;
   _CoreSortRouteWitness? _coreSortWitness;
   bool _coreSortCancelled = false;
@@ -468,6 +500,9 @@ final class _CardTemplateEditorScreenState
   @override
   void didChangeDependencies(){
     super.didChangeDependencies();
+    _fieldRenameWitness?.dependencyChanged(
+      ModalRoute.of(context), ModalRoute.isCurrentOf(context),
+    );
     final sqliteWitness = _sqliteSaveWitness;
     if (sqliteWitness != null) {
       sqliteWitness.dependencyChanged(
@@ -484,6 +519,8 @@ final class _CardTemplateEditorScreenState
   void dispose() {
     _sqliteSaveWitness?.dispose();
     _sqliteSaveWitness = null;
+    _fieldRenameWitness?.dispose();
+    _fieldRenameWitness = null;
     _coreSortWitness?.dispose();
     _coreSortWitness=null;
     _focus.dispose();
@@ -496,6 +533,9 @@ final class _CardTemplateEditorScreenState
     _sqliteSaveWitness?.dispose();
     _sqliteSaveWitness = null;
     _coreSaveOperation = null;
+    _fieldRenameOperation = null;
+    _fieldRenameWitness?.dispose();
+    _fieldRenameWitness = null;
     _coreSortOperation = null;
     _coreSortWitness?.dispose();
     _coreSortWitness=null;
@@ -1622,6 +1662,381 @@ final class _CardTemplateEditorScreenState
     _updateText(updated);
   }
 
+  bool _canRenameField(CardTemplateEditorDocument document) =>
+      !_saving &&
+      !_loading &&
+      !_dirty &&
+      !_saveReadbackFailed &&
+      !_targetChangePending &&
+      _activePort.canSave &&
+      _original?.fieldRename != null &&
+      identical(_original?.fieldRename, document.fieldRename) &&
+      identical(_edited?.fieldRename, document.fieldRename) &&
+      identical(widget.port, _activePort) &&
+      widget.notetypeId == _activeNotetypeId &&
+      document.sqliteSave?.isCurrent == true &&
+      document.fieldRename?.isCurrent == true;
+
+  bool _matchesRenamedTemplateDocument(
+    CardTemplateEditorDocument original,
+    CardTemplateEditorDocument refreshed,
+    FieldRenameProposal proposal,
+  ) {
+    if (refreshed.notetypeId != original.notetypeId ||
+        refreshed.notetypeName != original.notetypeName ||
+        refreshed.styling != original.styling ||
+        refreshed.isCloze != original.isCloze ||
+        refreshed.sortField?.currentOrdinal != original.sortField?.currentOrdinal ||
+        refreshed.templates.length != original.templates.length ||
+        proposal.sides.length != original.templates.length * 4) {
+      return false;
+    }
+    String? format(CardTemplateEditorTemplate template, FieldRenameTemplateSide side) =>
+        switch (side) {
+          FieldRenameTemplateSide.question => template.question,
+          FieldRenameTemplateSide.answer => template.answer,
+          FieldRenameTemplateSide.browserQuestion => template.browserQ,
+          FieldRenameTemplateSide.browserAnswer => template.browserA,
+        };
+    for (var ordinal = 0; ordinal < original.templates.length; ordinal++) {
+      final old = original.templates[ordinal];
+      final actual = refreshed.templates[ordinal];
+      if (actual.name != old.name ||
+          actual.deck != old.deck ||
+          actual.sourceOrdinal != old.sourceOrdinal) {
+        return false;
+      }
+      final sides = proposal.sides.sublist(ordinal * 4, ordinal * 4 + 4);
+      if (sides.any((side) => side.templateOrdinal != ordinal) ||
+          sides.map((side) => side.side).toSet().length != 4) {
+        return false;
+      }
+      for (final side in sides) {
+        if (side.templateName != old.name ||
+            format(old, side.side) != side.before ||
+            format(actual, side.side) != side.after) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  bool _sameFieldRenameProposal(
+    FieldRenameProposal before,
+    FieldRenameProposal after,
+  ) {
+    if (before.notetypeId != after.notetypeId ||
+        before.fieldOrdinal != after.fieldOrdinal ||
+        before.fieldId != after.fieldId ||
+        before.oldName != after.oldName ||
+        before.newName != after.newName ||
+        before.sides.length != after.sides.length) {
+      return false;
+    }
+    for (var i = 0; i < before.sides.length; i++) {
+      final a = before.sides[i];
+      final b = after.sides[i];
+      if (a.templateOrdinal != b.templateOrdinal ||
+          a.templateId != b.templateId ||
+          a.templateName != b.templateName ||
+          a.side != b.side ||
+          a.before != b.before ||
+          a.after != b.after ||
+          a.edits.length != b.edits.length) {
+        return false;
+      }
+      for (var j = 0; j < a.edits.length; j++) {
+        final x = a.edits[j];
+        final y = b.edits[j];
+        if (x.start != y.start || x.end != y.end ||
+            x.before != y.before || x.after != y.after) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  Future<void> _renameField(AppLocalizations strings) async {
+    final document = _original;
+    final access = document?.fieldRename;
+    if (document == null ||
+        access == null ||
+        access.fields.isEmpty ||
+        access.fields.length != document.fieldNames.length ||
+        !access.fields.indexed.every((entry) =>
+            entry.$2.ordinal == entry.$1 &&
+            entry.$2.name == document.fieldNames[entry.$1]) ||
+        !_canRenameField(document)) {
+      return;
+    }
+    final edited = _edited;
+    final route = ModalRoute.of(context);
+    final port = _activePort;
+    final id = _activeNotetypeId;
+    final generation = _loadGeneration;
+    final operation = Object();
+    _CoreSortRouteWitness? witness;
+    bool sameOperation() =>
+        mounted &&
+        identical(_fieldRenameOperation, operation) &&
+        generation == _loadGeneration &&
+        identical(_activePort, port) &&
+        identical(widget.port, port) &&
+        _activeNotetypeId == id &&
+        widget.notetypeId == id &&
+        identical(_original, document) &&
+        identical(_edited, edited) &&
+        !_targetChangePending &&
+        !_dirty;
+    bool routeCurrent() =>
+        sameOperation() &&
+        identical(route, ModalRoute.of(context)) &&
+        route?.isCurrent == true &&
+        (witness?.current ?? true);
+    // This callback remains valid through the operation's own intentional
+    // field epoch invalidation. The storage checks the old source only before
+    // admission, then checks its private operation and expected after-image.
+    void verifyRoute() {
+      if (!routeCurrent()) {
+        throw StateError('The field editor changed; reload before renaming.');
+      }
+    }
+    void verifySource() {
+      verifyRoute();
+      if (!access.isCurrent || document.sqliteSave?.isCurrent != true) {
+        throw StateError('The field editor source changed; reload before renaming.');
+      }
+    }
+
+    _fieldRenameOperation = operation;
+    setState(() {
+      _saving = true;
+      _error = null;
+      _savedMessage = null;
+    });
+    final fields = List.of(access.fields);
+    var selected = fields.first;
+    final name = TextEditingController(text: selected.name);
+    String? confirmationError;
+    var dialogConsumed = false;
+    try {
+      verifySource();
+      final dialog = DialogRoute<FieldRenameProposal>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, update) {
+            FieldRenameProposal? proposal;
+            String? error = confirmationError;
+            if (!access.isCurrent ||
+                document.sqliteSave?.isCurrent != true ||
+                !sameOperation()) {
+              error = 'The field editor changed. Cancel and reload.';
+            } else {
+              try {
+                proposal = access.plan(selected.ordinal, selected.id, name.text);
+              } on FieldRenameUnsupported catch (e) {
+                error = 'This field rename is not supported: ${e.reason}';
+              }
+            }
+            final confirmed = proposal;
+            final affected = confirmed?.sides
+                    .where((side) => side.edits.isNotEmpty).toList() ??
+                const <FieldRenameSideProposal>[];
+            return AlertDialog(
+              scrollable: true,
+              title: const Text('Rename field'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Rename the selected field and its template references. '
+                    'Note values, field positions and existing cards are preserved.',
+                  ),
+                  DropdownButtonFormField<int>(
+                    key: const Key('card-template-rename-field-ordinal'),
+                    isExpanded: true,
+                    initialValue: selected.ordinal,
+                    items: [
+                      for (final field in fields)
+                        DropdownMenuItem(
+                          value: field.ordinal,
+                          child: Text('${field.ordinal + 1}. ${field.name}'),
+                        ),
+                    ],
+                    onChanged: (ordinal) {
+                      if (ordinal == null) return;
+                      update(() {
+                        confirmationError = null;
+                        selected = fields.singleWhere(
+                          (field) => field.ordinal == ordinal,
+                        );
+                        name.text = selected.name;
+                      });
+                    },
+                  ),
+                  TextField(
+                    key: const Key('card-template-rename-field-name'),
+                    controller: name,
+                    decoration: const InputDecoration(labelText: 'Field name'),
+                    onChanged: (_) => update(() => confirmationError = null),
+                  ),
+                  if (error != null)
+                    Text(
+                      error,
+                      key: const Key('card-template-rename-field-error'),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    )
+                  else if (confirmed != null) ...[
+                    Text(
+                      '${confirmed.oldName} → ${confirmed.newName}',
+                      key: const Key('card-template-rename-field-confirmation'),
+                    ),
+                    Text(
+                      confirmed.isNoop
+                          ? 'No changes'
+                          : '${affected.map((side) => side.templateOrdinal).toSet().length} '
+                              'templates, ${affected.length} sides affected',
+                    ),
+                    for (final side in affected)
+                      Text('${side.templateName}: ${side.side.name}'),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(strings.cancel),
+                ),
+                FilledButton(
+                  key: const Key('card-template-rename-field-apply'),
+                  onPressed: confirmed == null || error != null
+                      ? null
+                      : () {
+                          if (dialogConsumed || !dialogContext.mounted ||
+                              ModalRoute.of(dialogContext)?.isCurrent != true) {
+                            return;
+                          }
+                          if (!sameOperation() ||
+                              !access.isCurrent ||
+                              document.sqliteSave?.isCurrent != true) {
+                            update(() {
+                              confirmationError =
+                                  'The field editor changed. Cancel and reload.';
+                            });
+                            return;
+                          }
+                          final FieldRenameProposal current;
+                          try {
+                            current = access.plan(
+                              selected.ordinal, selected.id, name.text,
+                            );
+                          } on FieldRenameUnsupported catch (e) {
+                            update(() {
+                              confirmationError =
+                                  'This field rename is not supported: ${e.reason}';
+                            });
+                            return;
+                          }
+                          if (!_sameFieldRenameProposal(confirmed, current)) {
+                            // Rebuild the visible summary; a stale callback
+                            // cannot authorize a different field or name.
+                            update(() => confirmationError = null);
+                            return;
+                          }
+                          dialogConsumed = true;
+                          Navigator.pop(dialogContext, current);
+                        },
+                  child: Text(strings.rename),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      final proposal = await Navigator.of(context).push(dialog);
+      // Only a completed real confirmation route may authorize a write.
+      await dialog.completed;
+      if (proposal == null || !sameOperation() || proposal.isNoop) return;
+      verifySource();
+      if (!mounted) return;
+      final confirmedRoute = ModalRoute.of(context);
+      if (confirmedRoute == null ||
+          !identical(confirmedRoute, route) ||
+          ModalRoute.isCurrentOf(context) != true) {
+        return;
+      }
+      final routeWitness = _CoreSortRouteWitness(confirmedRoute);
+      witness = routeWitness;
+      _fieldRenameWitness = routeWitness;
+      verifySource();
+      final refreshed = await access.apply(proposal, verifyRoute);
+      if (!routeCurrent()) {
+        if (sameOperation()) {
+          setState(() {
+            _saveReadbackFailed = true;
+            _error = 'Field rename finished while the editor changed. Reload.';
+          });
+        }
+        return;
+      }
+      final returned = refreshed.fieldRename;
+      if (refreshed.notetypeId != id ||
+          !_matchesRenamedTemplateDocument(document, refreshed, proposal) ||
+          refreshed.sqliteSave?.isCurrent != true ||
+          identical(refreshed.sqliteSave, document.sqliteSave) ||
+          returned == null ||
+          identical(returned, access) ||
+          !returned.isCurrent ||
+          returned.fields.length != fields.length ||
+          refreshed.fieldNames.length != fields.length ||
+          !returned.fields.indexed.every((entry) {
+            final (index, field) = entry;
+            final previous = fields[index];
+            final expected = previous.ordinal == proposal.fieldOrdinal
+                ? proposal.newName
+                : previous.name;
+            return field.ordinal == previous.ordinal &&
+                field.id == previous.id &&
+                field.name == expected &&
+                refreshed.fieldNames[index] == expected;
+          })) {
+        throw const CardTemplateFieldRenameUnconfirmed(
+          'The returned field identity did not match the confirmed change.',
+        );
+      }
+      setState(() {
+        _original = refreshed;
+        _edited = refreshed;
+        _syncText(preserveUnchanged: true);
+        _savedMessage = 'Field renamed';
+      });
+    } on Object catch (error) {
+      if (!sameOperation()) return;
+      final uncertain = error is CardTemplateFieldRenameUnconfirmed;
+      if (routeCurrent() || uncertain) {
+        setState(() {
+          _saveReadbackFailed = uncertain || !access.isCurrent;
+          _error = error.toString();
+        });
+      }
+    } finally {
+      name.dispose();
+      witness?.dispose();
+      if (identical(_fieldRenameWitness, witness)) {
+        _fieldRenameWitness = null;
+      }
+      if (mounted && identical(_fieldRenameOperation, operation)) {
+        _fieldRenameOperation = null;
+        setState(() => _saving = false);
+      }
+    }
+  }
+
   Future<void> _changeSortField(AppLocalizations strings) async {
     final document = _original;
     final port = _activePort;
@@ -2311,6 +2726,24 @@ final class _CardTemplateEditorScreenState
                       ),
                     ),
                   ),
+                ],
+                if (document.fieldRename != null) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('card-template-rename-field'),
+                      onPressed: _canRenameField(document)
+                          ? () => _renameField(strings)
+                          : null,
+                      icon: const Icon(Icons.drive_file_rename_outline),
+                      label: const Text('Rename field'),
+                    ),
+                  ),
+                  if (document.fieldRename?.isCurrent != true)
+                    const Text(
+                      'The field structure changed. Reload the editor before renaming.',
+                      key: Key('card-template-rename-field-stale'),
+                    ),
                 ],
                 if (document.templates.isNotEmpty) ...[
                   Column(

@@ -154,10 +154,10 @@ DisplayImport inspectDisplayPreferences(String source) {
 // The generic imported XML API above and below still accepts its historical
 // legacy percentages. Only a newly reviewed normal preview uses the current
 // pinned native input domain for the hidden answer-button alias.
-const displayImportReadKeys = {
+final Set<String> displayImportReadKeys = Set<String>.unmodifiable({
   ...ReviewerDisplayPreferences.preferenceKeys,
   ...ReviewerDisplayPreferences.legacyPreferenceKeys,
-};
+});
 
 const _targetOrder = [
   ReviewerDisplayPreferences.browserFontKey,

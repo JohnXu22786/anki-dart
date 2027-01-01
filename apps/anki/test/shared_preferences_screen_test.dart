@@ -55,13 +55,21 @@ class _A22DuringWriteStore extends SharedPreferencesAsync {
   }
 }
 
+class _A22PartialWriteObservation {
+  bool failed = false;
+  bool readbackReleased = false;
+  int recoveredReads = 0;
+}
+
 class _A22PartialWriteStore extends SharedPreferencesAsync {
   _A22PartialWriteStore({required this.unknown});
   final bool unknown;
   final attempts = <(String, int)>[];
-  bool failed = false;
-  bool readbackReleased = false;
-  int recoveredReads = 0;
+  final _observation = _A22PartialWriteObservation();
+  bool get failed => _observation.failed;
+  bool get readbackReleased => _observation.readbackReleased;
+  set readbackReleased(bool value) => _observation.readbackReleased = value;
+  int get recoveredReads => _observation.recoveredReads;
 
   @override
   Future<void> setInt(String key, int value) async {
@@ -70,7 +78,7 @@ class _A22PartialWriteStore extends SharedPreferencesAsync {
     }
     if (key == 'imported_reviewer_image_zoom') {
       if (unknown) await super.setInt(key, value);
-      failed = true;
+      _observation.failed = true;
       throw StateError('PRIVATE_SYNTHETIC_WRITE_FAILURE');
     }
     await super.setInt(key, value);
@@ -82,7 +90,7 @@ class _A22PartialWriteStore extends SharedPreferencesAsync {
       throw StateError('PRIVATE_SYNTHETIC_READBACK_FAILURE');
     }
     final values = await super.getAll(allowList: allowList);
-    if (failed && readbackReleased) recoveredReads++;
+    if (failed && readbackReleased) _observation.recoveredReads++;
     return values;
   }
 
@@ -95,8 +103,31 @@ class _A22PartialWriteStore extends SharedPreferencesAsync {
       throw StateError('PRIVATE_SYNTHETIC_READBACK_FAILURE');
     }
     final value = await super.getInt(key);
-    if (failed && readbackReleased) recoveredReads++;
+    if (failed && readbackReleased) _observation.recoveredReads++;
     return value;
+  }
+}
+
+class _A22HeldReviewObservation {
+  bool holdReview = false;
+}
+
+class _A22HeldReviewStore extends _A22PartialWriteStore {
+  _A22HeldReviewStore() : super(unknown: true);
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  final _reviewObservation = _A22HeldReviewObservation();
+  bool get holdReview => _reviewObservation.holdReview;
+  set holdReview(bool value) => _reviewObservation.holdReview = value;
+
+  @override
+  Future<Map<String, Object?>> getAll({Set<String>? allowList}) async {
+    final values = await super.getAll(allowList: allowList);
+    if (holdReview && !entered.isCompleted) {
+      entered.complete();
+      await release.future;
+    }
+    return values;
   }
 }
 
@@ -1836,6 +1867,302 @@ void main() {
     },
   );
 
+  testWidgets('A22-08 actual fullscreen host cover revokes held picker', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = SharedPreferencesAsync();
+    await store.setString('unrelated', 'untouched');
+    final before = await store.getAll();
+    final entered = Completer<void>();
+    final held = Completer<DisplayImport?>();
+    const xml = '<map><int name="cardZoom" value="199"/></map>';
+    var picks = 0;
+    try {
+      await tester.pumpWidget(
+        _app(
+          GlobalPreferencesScreen(
+            preferences: store,
+            displayPicker: () {
+              picks++;
+              if (picks == 1) {
+                entered.complete();
+                return held.future;
+              }
+              return Future.value(inspectDisplayPreferences(xml));
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final settings = find.byType(GlobalPreferencesScreen);
+      final oldState = tester.state(settings);
+      final heading = find.text('Reading and display');
+      await tester.scrollUntilVisible(
+        heading,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(heading.hitTestable(), findsOneWidget);
+      await tester.tap(heading);
+      await tester.pumpAndSettle();
+      final picker = find.textContaining('(XML)');
+      await tester.ensureVisible(picker);
+      await tester.pumpAndSettle();
+      expect(picker.hitTestable(), findsOneWidget);
+      await tester.tap(picker);
+      await tester.pump();
+      expect(entered.isCompleted, isTrue);
+      expect(held.isCompleted, isFalse);
+      expect(find.byType(AlertDialog), findsNothing);
+      await _a22CoverAndReturn(tester, settings);
+      expect(tester.state(settings), same(oldState));
+      held.complete(inspectDisplayPreferences(xml));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(await SharedPreferencesAsync().getAll(), before);
+      expect(tester.takeException(), isNull);
+      await _a22PickCurrentPreview(tester);
+      expect(picks, 2);
+      await _a22ConfirmPreview(tester);
+      expect(tester.state(settings), same(oldState));
+      expect(await SharedPreferencesAsync().getAll(), {
+        ...before,
+        'imported_reviewer_card_zoom': 199,
+      });
+      expect(tester.takeException(), isNull);
+    } finally {
+      if (!held.isCompleted) held.complete(null);
+    }
+  });
+
+  testWidgets(
+    'A22-08 actual fullscreen host cover stops held committed response before later slot',
+    (tester) async {
+      final writer = _A22HeldCommittedStore();
+      final other = SharedPreferencesAsync();
+      await other.setString('unrelated', 'untouched');
+      final before = await other.getAll();
+      const xml =
+          '<map><int name="cardZoom" value="99"/>'
+          '<int name="imageZoom" value="151"/></map>';
+      try {
+        await _a22OpenPreview(tester, writer, xml);
+        final settings = find.byType(GlobalPreferencesScreen);
+        final oldState = tester.state(settings);
+        final confirm = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(FilledButton),
+        );
+        expect(confirm.hitTestable(), findsOneWidget);
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+        await tester.tap(confirm);
+        for (
+          var frame = 0;
+          frame < 100 && !writer.entered.isCompleted;
+          frame++
+        ) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(writer.entered.isCompleted, isTrue);
+        expect(writer.attempts, [('imported_reviewer_card_zoom', 99)]);
+        final first = {...before, 'imported_reviewer_card_zoom': 99};
+        expect(await other.getAll(), first);
+        expect(find.byType(AlertDialog), findsNothing);
+        await _a22CoverAndReturn(tester, settings);
+        expect(tester.state(settings), same(oldState));
+        writer.release.complete();
+        await tester.pumpAndSettle();
+        expect(await SharedPreferencesAsync().getAll(), first);
+        expect(writer.attempts, [('imported_reviewer_card_zoom', 99)]);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
+        expect(tester.takeException(), isNull);
+        await _a22PickCurrentPreview(tester);
+        final strings = AppLocalizations.of(tester.element(settings))!;
+        await _a22PreviewEntry(
+          tester,
+          '#1 cardZoom · ${strings.displayImportKeep}',
+        );
+        await _a22ConfirmPreview(tester);
+        expect(tester.state(settings), same(oldState));
+        expect(writer.attempts, [
+          ('imported_reviewer_card_zoom', 99),
+          ('imported_reviewer_image_zoom', 151),
+        ]);
+        expect(await SharedPreferencesAsync().getAll(), {
+          ...first,
+          'imported_reviewer_image_zoom': 151,
+        });
+        expect(tester.takeException(), isNull);
+      } finally {
+        if (!writer.release.isCompleted) writer.release.complete();
+      }
+    },
+  );
+
+  testWidgets('A22-08 actual result cover revokes pending read-only Review', (
+    tester,
+  ) async {
+    final writer = _A22HeldReviewStore();
+    final other = SharedPreferencesAsync();
+    await other.setString('unrelated', 'untouched');
+    final before = await other.getAll();
+    const xml =
+        '<map><int name="cardZoom" value="99"/>'
+        '<int name="imageZoom" value="151"/>'
+        '<int name="answerButtonSize" value="199"/></map>';
+    try {
+      await _a22OpenPreview(tester, writer, xml);
+      await _a22ConfirmPreview(tester);
+      final status = find.byKey(
+        const ValueKey('display-import-result-summary'),
+      );
+      final imageCurrent = find.byKey(
+        const ValueKey('display-import-result-current:reviewer_image_zoom'),
+      );
+      final review = find.byKey(const ValueKey('display-import-result-review'));
+      expect(status, findsOneWidget);
+      expect(imageCurrent, findsOneWidget);
+      final oldImageText = tester.widget<Text>(imageCurrent).data;
+      expect(oldImageText, isNotNull);
+      expect(oldImageText, isNot(contains('151')));
+      final exact = {
+        ...before,
+        'imported_reviewer_card_zoom': 99,
+        'imported_reviewer_image_zoom': 151,
+      };
+      expect(await other.getAll(), exact);
+      expect(writer.attempts, [
+        ('imported_reviewer_card_zoom', 99),
+        ('imported_reviewer_image_zoom', 151),
+      ]);
+      writer.readbackReleased = true;
+      writer.holdReview = true;
+      await tester.ensureVisible(review);
+      await tester.pumpAndSettle();
+      expect(review.hitTestable(), findsOneWidget);
+      expect(tester.widget<TextButton>(review).onPressed, isNotNull);
+      await tester.tap(review);
+      for (var frame = 0; frame < 100 && !writer.entered.isCompleted; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(writer.entered.isCompleted, isTrue);
+      expect(tester.widget<TextButton>(review).onPressed, isNull);
+      await _a22CoverAndReturn(tester, status);
+      writer.release.complete();
+      await tester.pumpAndSettle();
+      expect(status, findsOneWidget);
+      expect(tester.widget<Text>(imageCurrent).data, oldImageText);
+      expect(await other.getAll(), exact);
+      expect(writer.attempts, hasLength(2));
+      expect(tester.takeException(), isNull);
+      // Explicit fresh current read on the actual result; never retry writes.
+      expect(tester.widget<TextButton>(review).onPressed, isNotNull);
+      final reads = writer.recoveredReads;
+      await tester.ensureVisible(review);
+      await tester.pumpAndSettle();
+      expect(review.hitTestable(), findsOneWidget);
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      expect(writer.recoveredReads, greaterThan(reads));
+      expect(tester.widget<Text>(imageCurrent).data, contains('151'));
+      expect(await other.getAll(), exact);
+      expect(writer.attempts, hasLength(2));
+      expect(tester.takeException(), isNull);
+    } finally {
+      if (!writer.release.isCompleted) writer.release.complete();
+    }
+  });
+
+  testWidgets(
+    'A22-08 preview keeps actual nested dialog theme and barrier; Cancel is read only',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = SharedPreferencesAsync();
+      await store.setString('unrelated', 'untouched');
+      final before = await store.getAll();
+      const background = Color(0xffd9ebe1);
+      const barrier = Color(0x448855aa);
+      await tester.pumpWidget(
+        _app(
+          Theme(
+            data: ThemeData(
+              dialogTheme: const DialogThemeData(
+                backgroundColor: background,
+                barrierColor: barrier,
+              ),
+            ),
+            child: GlobalPreferencesScreen(
+              preferences: store,
+              displayPicker: () async => inspectDisplayPreferences(
+                '<map><int name="cardZoom" value="199"/></map>',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _a22PickCurrentPreview(tester);
+      final dialog = find.byType(AlertDialog);
+      expect(dialog, findsOneWidget);
+      final context = tester.element(dialog);
+      expect(Theme.of(context).dialogTheme.backgroundColor, background);
+      expect(ModalRoute.of(context)?.barrierColor, barrier);
+      final material = find.descendant(
+        of: dialog,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.color == background,
+        ),
+      );
+      expect(material, findsOneWidget);
+      final cancel = find.descendant(
+        of: dialog,
+        matching: find.byType(TextButton),
+      );
+      expect(cancel.hitTestable(), findsOneWidget);
+      expect(tester.widget<TextButton>(cancel).onPressed, isNotNull);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(await SharedPreferencesAsync().getAll(), before);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+Future<void> _a22CoverAndReturn(WidgetTester tester, Finder owner) async {
+  expect(owner, findsOneWidget);
+  final context = tester.element(owner);
+  final route = ModalRoute.of(context)!;
+  expect(route.isCurrent, isTrue);
+  final navigator = Navigator.of(context);
+  const key = Key('a22-held-fullscreen-cover');
+  final returned = navigator.push<void>(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) =>
+          const Scaffold(body: Text('Actual fullscreen route cover', key: key)),
+    ),
+  );
+  await tester.pumpAndSettle();
+  expect(find.byKey(key), findsOneWidget);
+  expect(ModalRoute.of(tester.element(find.byKey(key)))?.isCurrent, isTrue);
+  expect(route.isCurrent, isFalse);
+  expect(route.secondaryAnimation?.status, AnimationStatus.dismissed);
+  navigator.pop();
+  await tester.pumpAndSettle();
+  await returned;
+  expect(find.byKey(key), findsNothing);
+  expect(route.isCurrent, isTrue);
+  expect(ModalRoute.of(tester.element(owner)), same(route));
 }
 
 Future<void> _a22OpenPreview(

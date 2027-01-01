@@ -51,7 +51,12 @@ final class GlobalPreferencesScreen extends StatefulWidget {
 // Existing localized preview decisions, setting names, cancel/confirm and
 // complete-import strings continue to use AppLocalizations.
 final class _DisplayPreviewRoute extends DialogRoute<bool> {
-  _DisplayPreviewRoute({required super.context, required super.builder});
+  _DisplayPreviewRoute({
+    required super.context,
+    required super.builder,
+    super.themes,
+    super.barrierColor,
+  });
 
   bool everCovered = false;
 
@@ -262,6 +267,11 @@ final class _GlobalPreferencesScreenState
       late final _DisplayPreviewRoute preview;
       preview = _DisplayPreviewRoute(
         context: context,
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+        barrierColor:
+            DialogTheme.of(context).barrierColor ??
+            Theme.of(context).dialogTheme.barrierColor ??
+            Colors.black54,
         builder: (dialog) => AlertDialog(
           semanticLabel: strings.displayHeading,
           insetPadding: const EdgeInsets.all(16),

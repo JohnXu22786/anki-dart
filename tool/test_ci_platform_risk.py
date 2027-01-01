@@ -68,15 +68,18 @@ class PlatformRiskSelectionTest(unittest.TestCase):
         self.assertIn('    - cron: "0 21 * * *"', trigger_block)
         self.assertIn("  workflow_dispatch:\n", trigger_block)
         self.assertNotIn("  push:\n", trigger_block)
-        self.assertRegex(
-            workflow,
-            r"(?s)name: Check out repository\n\s+uses: actions/checkout@v4\n\s+with:\n\s+fetch-depth: 0\n\s+- name: Select platform lanes",
-        )
         dart_job = re.search(r"(?ms)^  dart:\n(.*?)(?=^  anki-backend-storage:)", workflow)
         flutter_job = re.search(r"(?ms)^  flutter-test:\n(.*?)(?=^  flutter-web:)", workflow)
         self.assertIsNotNone(dart_job)
         self.assertIsNotNone(flutter_job)
-        self.assertNotIn("fetch-depth: 0", dart_job.group(1))
+        self.assertRegex(
+            dart_job.group(1),
+            r"(?s)uses: actions/checkout@v4\n\s+with:\n\s+fetch-depth: 0",
+        )
+        self.assertRegex(
+            flutter_job.group(1),
+            r"(?s)name: Check out repository\n\s+uses: actions/checkout@v4\n\s+with:\n\s+fetch-depth: 0\n\s+- name: Select platform lanes",
+        )
         self.assertEqual(flutter_job.group(1).count("uses: actions/checkout@v4"), 1)
         for platform in ("web", "android", "linux", "windows", "macos", "ios"):
             self.assertIn(f"if: ${{{{ !cancelled() && needs.flutter-test.outputs.{platform} == 'true' }}}}", workflow)

@@ -386,10 +386,25 @@ List<Note> localCsvNotesFromDocument(
     throw ArgumentError('Map at least one CSV column to a note field.');
   }
   final random = Random.secure();
-  String nextGuid() => List.generate(
-    10,
-    (_) => String.fromCharCode(97 + random.nextInt(26)),
-  ).join();
+  // The storage API identifies supplied GUIDs by their exact value. A
+  // generated source GUID must not accidentally acquire that authority,
+  // or repeat an earlier generated value in the same parsed batch.
+  final reservedGuids = <String>{
+    ...localCsvGuidValuesToMatch(document, metadata),
+  };
+  String nextGuid() {
+    for (var attempt = 0; attempt < 16; attempt++) {
+      final guid = List.generate(
+        10,
+        (_) => String.fromCharCode(97 + random.nextInt(26)),
+      ).join();
+      if (reservedGuids.add(guid)) return guid;
+    }
+    throw const FormatException(
+      'Could not allocate a fresh generated CSV GUID.',
+    );
+  }
+
   return [
     for (final row in document.rows)
       Note(

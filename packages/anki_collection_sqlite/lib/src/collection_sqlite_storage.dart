@@ -6227,6 +6227,7 @@ INSERT OR REPLACE INTO cards (
     guidValuesToMatch: guidValuesToMatch,
     dupeResolution: dupeResolution,
     matchScope: matchScope,
+    csvIdentityPolicy: true,
   );
 
   Future<CollectionCsvImportResult> _importNotesAtomically(
@@ -6245,6 +6246,9 @@ INSERT OR REPLACE INTO cards (
     void Function()? beforeCommit,
     FutureOr<void> Function()? validateBeforeWrite,
     bool requireAllAdded = false,
+    // Only the public CSV entry selects global GUID and original-deck
+    // semantics. Private APKG import retains its existing receipt policy.
+    bool csvIdentityPolicy = false,
   }) async {
     if (notes.length > 100000) {
       throw ArgumentError.value(notes.length, 'notes', 'exceeds import limit');
@@ -6261,6 +6265,11 @@ INSERT OR REPLACE INTO cards (
     final expectedDeckNames = expectedCsvDeckNames == null
         ? null
         : List<String>.unmodifiable(expectedCsvDeckNames);
+    // The CSV confirmation's explicit GUID set is an authority input.
+    // Freeze just that public path before waiting for the mutation lock.
+    final approvedCsvGuidValues = csvIdentityPolicy && guidValuesToMatch != null
+        ? Set<String>.unmodifiable(guidValuesToMatch)
+        : null;
     return _withExternalCollectionMutation(() async {
       if (_closing || _connectionClosed || _closed) {
         throw StateError('collection storage is closing');
@@ -6290,7 +6299,45 @@ INSERT OR REPLACE INTO cards (
           throw StateError('imported note ID must be zero');
         }
       }
+      if (csvIdentityPolicy && notes.length > 100000) {
+        throw ArgumentError.value(
+          notes.length,
+          'notes',
+          'exceeds import limit',
+        );
+      }
       final originalStates = notes.map(_CsvImportNoteState.capture).toList();
+      // Freeze identity authority under the acquired mutation lock, before its
+      // single global GUID lookup. Do not let later async note loaders
+      // rebind the row to a key outside that lookup.
+      final csvRows = csvIdentityPolicy
+          ? [
+              for (final note in notes)
+                (
+                  note: note,
+                  guid: note.guid,
+                  mid: note.notetypeId,
+                  supplied:
+                      note.guid.isNotEmpty &&
+                      (approvedCsvGuidValues == null ||
+                          approvedCsvGuidValues.contains(note.guid)),
+                ),
+            ]
+          : null;
+
+      void verifyCsvRow(int index) {
+        if (csvRows == null) return;
+        if (notes.length != csvRows.length) {
+          throw StateError('CSV note identity changed during import.');
+        }
+        final row = csvRows[index];
+        if (!identical(notes[index], row.note) ||
+            row.note.guid != row.guid ||
+            row.note.notetypeId != row.mid) {
+          throw StateError('CSV note identity changed during import.');
+        }
+      }
+
       final result = await runZoned(() async {
         await beginExclusive();
         var added = 0;
@@ -6336,8 +6383,39 @@ INSERT OR REPLACE INTO cards (
               );
             }
           }
+          if (csvRows != null) {
+            if (notes.length != csvRows.length) {
+              throw StateError('CSV note identity changed during import.');
+            }
+            for (var index = 0; index < csvRows.length; index++) {
+              verifyCsvRow(index);
+            }
+          }
+          final csvRandom = csvIdentityPolicy ? Random.secure() : null;
+          final reservedCsvGuids = {
+            if (csvRows != null)
+              for (final row in csvRows) row.guid,
+          };
+          final csvRequestKeys = <String>{};
+          final csvInsertKeys = <String>[];
+          if (csvRows != null) {
+            for (final row in csvRows) {
+              final key =
+                  !row.supplied &&
+                      dupeResolution ==
+                          protoImport.CsvMetadata_DupeResolution.DUPLICATE
+                  ? _newCsvCopyGuid(csvRandom!, reservedCsvGuids)
+                  : row.guid;
+              csvInsertKeys.add(key);
+              if (key.isNotEmpty) csvRequestKeys.add(key);
+            }
+          }
+          final globalCsvGuidMatches = csvIdentityPolicy
+              ? _globalCsvGuidMatches(csvRequestKeys)
+              : const <String, (int, Int64?, Int64?)>{};
           final guidMatches =
-              dupeResolution !=
+              !csvIdentityPolicy &&
+                  dupeResolution !=
                       protoImport.CsvMetadata_DupeResolution.DUPLICATE &&
                   notes.any(
                     (note) =>
@@ -6348,8 +6426,9 @@ INSERT OR REPLACE INTO cards (
               ? _csvGuidMatches(notes, guidValuesToMatch: guidValuesToMatch)
               : const <String, List<NoteChecksumMatch>>{};
           final notetypeCache = <String, Notetype>{};
-          final random = Random.secure();
+          final random = csvRandom ?? Random.secure();
           for (final (index, note) in notes.indexed) {
+            verifyCsvRow(index);
             final targetDeck = destinations?[index] ?? deckId;
             final notetypeKey = note.notetypeId.toString();
             var notetype = notetypeCache[notetypeKey];
@@ -6374,31 +6453,48 @@ INSERT OR REPLACE INTO cards (
                 _deckStorage.getDeck(targetDeck)!.name.replaceAll('\x1f', '::'),
               );
             }
+            verifyCsvRow(index);
             note.prepareForUpdate(notetype, normalizeText: _normalizeNoteText);
-            final duplicate =
-                dupeResolution ==
-                    protoImport.CsvMetadata_DupeResolution.DUPLICATE
+            final hasSuppliedGuid = csvIdentityPolicy
+                ? csvRows![index].supplied
+                : note.guid.isNotEmpty &&
+                      (guidValuesToMatch == null ||
+                          guidValuesToMatch.contains(note.guid));
+            final duplicateId = csvIdentityPolicy && hasSuppliedGuid
+                ? _globalCsvDuplicateId(
+                    note,
+                    targetDeck,
+                    matchScope,
+                    globalCsvGuidMatches,
+                  )
+                : dupeResolution ==
+                      protoImport.CsvMetadata_DupeResolution.DUPLICATE
                 ? null
                 : _csvDuplicateForNote(
                     note,
                     deckId: targetDeck,
                     matchScope: matchScope,
-                    hasSuppliedGuid:
-                        note.guid.isNotEmpty &&
-                        (guidValuesToMatch == null ||
-                            guidValuesToMatch.contains(note.guid)),
+                    hasSuppliedGuid: hasSuppliedGuid,
                     guidMatches: guidMatches,
-                  );
-            if (duplicate != null &&
-                dupeResolution ==
-                    protoImport.CsvMetadata_DupeResolution.PRESERVE) {
+                    originalDeckScope: csvIdentityPolicy,
+                  )?.noteId;
+            if (duplicateId != null &&
+                (dupeResolution ==
+                        protoImport.CsvMetadata_DupeResolution.PRESERVE ||
+                    (csvIdentityPolicy &&
+                        hasSuppliedGuid &&
+                        dupeResolution ==
+                            protoImport
+                                .CsvMetadata_DupeResolution
+                                .DUPLICATE))) {
               preserved++;
               continue;
             }
-            if (duplicate != null &&
+            if (duplicateId != null &&
                 dupeResolution ==
                     protoImport.CsvMetadata_DupeResolution.UPDATE) {
-              final existing = await getNote(duplicate.noteId);
+              final existing = await getNote(duplicateId);
+              verifyCsvRow(index);
               if (existing == null) {
                 throw StateError(
                   'duplicate note disappeared during CSV import',
@@ -6426,6 +6522,7 @@ INSERT OR REPLACE INTO cards (
                 operationTimeMillis:
                     _nowMillis?.call() ?? DateTime.now().millisecondsSinceEpoch,
               );
+              verifyCsvRow(index);
               if (result.changed) {
                 updated++;
               } else {
@@ -6433,26 +6530,56 @@ INSERT OR REPLACE INTO cards (
               }
               continue;
             }
+            final insertionKey = csvIdentityPolicy ? csvInsertKeys[index] : '';
+            if (csvIdentityPolicy &&
+                (insertionKey.isEmpty ||
+                    globalCsvGuidMatches.containsKey(insertionKey))) {
+              throw StateError(
+                'The generated CSV GUID is not a fresh note identity.',
+              );
+            }
+            Note inserted = note;
             if (dupeResolution ==
-                protoImport.CsvMetadata_DupeResolution.DUPLICATE) {
-              // An intentional copy is a new identity, even if the input
-              // carries a GUID used by a previous import.
+                    protoImport.CsvMetadata_DupeResolution.DUPLICATE &&
+                (!csvIdentityPolicy || !hasSuppliedGuid)) {
+              // The private APKG path keeps its old copy policy. A public
+              // CSV copy without a supplied GUID gets a distinct identity.
               final copy = Note(
                 notetypeId: note.notetypeId,
-                guid: base64Url.encode(
-                  List.generate(12, (_) => random.nextInt(256)),
-                ),
+                guid: csvIdentityPolicy
+                    ? insertionKey
+                    : base64Url.encode(
+                        List.generate(12, (_) => random.nextInt(256)),
+                      ),
                 fields: note.fields,
                 tags: note.tags,
               );
-              await addNoteToDeck(copy, targetDeck);
+              inserted = copy;
               // The input retains its source GUID and must not acquire the
               // database identity of a different, independently editable note.
-            } else {
-              await addNoteToDeck(note, targetDeck);
             }
+            await addNoteToDeck(inserted, targetDeck);
             added++;
-            if ((guidValuesToMatch == null ||
+            if (csvIdentityPolicy) {
+              verifyCsvRow(index);
+              // Check the actual inserted identity by primary key, not a
+              // second GUID scan. All legitimate inserts use a planned key.
+              final stored = _database.select(
+                'SELECT id, mid, guid FROM main.notes WHERE id = ?',
+                [_toSqlInt64(inserted.id)],
+              ).single;
+              final storedId = _readInt64(stored['id']);
+              final storedMid = _readInt64(stored['mid']);
+              if (stored['guid'] != insertionKey ||
+                  storedMid != csvRows![index].mid ||
+                  storedId == Int64.ZERO ||
+                  globalCsvGuidMatches.containsKey(insertionKey)) {
+                throw StateError('CSV note identity changed during import.');
+              }
+              // Include copies and other non-supplied inserts as well as
+              // explicit GUIDs in the transaction's live key map.
+              globalCsvGuidMatches[insertionKey] = (1, storedId, storedMid);
+            } else if ((guidValuesToMatch == null ||
                     guidValuesToMatch.contains(note.guid)) &&
                 dupeResolution !=
                     protoImport.CsvMetadata_DupeResolution.DUPLICATE &&
@@ -6465,6 +6592,14 @@ INSERT OR REPLACE INTO cards (
                       firstField: note.fields.firstOrNull ?? '',
                     ),
                   );
+            }
+          }
+          if (csvRows != null) {
+            if (notes.length != csvRows.length) {
+              throw StateError('CSV note identity changed during import.');
+            }
+            for (var index = 0; index < csvRows.length; index++) {
+              verifyCsvRow(index);
             }
           }
           if (requireAllAdded &&
@@ -6515,12 +6650,116 @@ INSERT OR REPLACE INTO cards (
     });
   }
 
+  // The CSV GUID key is binary-exact and global, not type/deck-qualified.
+  // A bounded request-local TEMP table permits one notes scan and indexed
+  // key lookups, without selecting the complete note payload or scanning
+  // notes once per GUID. Aggregation bounds the result to one row per key,
+  // even for a malformed collection with many identical GUIDs.
+  Map<String, (int, Int64?, Int64?)> _globalCsvGuidMatches(
+    Set<String> requestGuids,
+  ) {
+    if (requestGuids.isEmpty) return {};
+    _database.execute('''
+      CREATE TEMP TABLE csv_import_global_guid_keys (
+        guid TEXT NOT NULL COLLATE BINARY PRIMARY KEY
+      ) WITHOUT ROWID
+    ''');
+    Object? primaryError;
+    try {
+      for (final guid in requestGuids) {
+        _database.execute(
+          'INSERT INTO temp.csv_import_global_guid_keys (guid) VALUES (?)',
+          [guid],
+        );
+      }
+      final matches = <String, (int, Int64?, Int64?)>{};
+      for (final row in _database.select('''
+        SELECT g.guid, count(*) AS match_count,
+          CASE WHEN count(*) = 1 THEN min(n.id) END AS id,
+          CASE WHEN count(*) = 1 THEN min(n.mid) END AS mid
+        FROM main.notes AS n
+        CROSS JOIN temp.csv_import_global_guid_keys AS g
+        ON n.guid COLLATE BINARY = g.guid COLLATE BINARY
+        GROUP BY g.guid COLLATE BINARY
+      ''')) {
+        final count = row['match_count'] as int;
+        matches[row['guid'] as String] = (
+          count,
+          count == 1 ? _readInt64(row['id']) : null,
+          count == 1 ? _readInt64(row['mid']) : null,
+        );
+      }
+      return matches;
+    } catch (error, stackTrace) {
+      primaryError = error;
+      Error.throwWithStackTrace(error, stackTrace);
+    } finally {
+      try {
+        _database.execute('DROP TABLE temp.csv_import_global_guid_keys');
+      } catch (_) {
+        // The outer import rollback cleans the owned temporary table.
+        // Preserve any primary lookup failure instead of masking it.
+        if (primaryError == null) rethrow;
+      }
+    }
+  }
+
+  bool _csvNoteInOriginalDeck(Int64 noteId, Int64 deckId) => _database
+      .select(
+        '''
+        SELECT 1 FROM main.cards
+        WHERE nid = ? AND
+          CASE WHEN odid = 0 THEN did ELSE odid END = ?
+        LIMIT 1
+        ''',
+        [_toSqlInt64(noteId), _toSqlInt64(deckId)],
+      )
+      .isNotEmpty;
+
+  Int64? _globalCsvDuplicateId(
+    Note note,
+    Int64 deckId,
+    protoImport.CsvMetadata_MatchScope matchScope,
+    Map<String, (int, Int64?, Int64?)> matchesByGuid,
+  ) {
+    final match = matchesByGuid[note.guid];
+    if (match == null) return null;
+    final (count, matchedId, notetypeId) = match;
+    if (count != 1) {
+      throw StateError('More than one note matches the imported GUID.');
+    }
+    final id = matchedId!;
+    if (notetypeId != note.notetypeId) {
+      throw StateError('The imported GUID belongs to a different note type.');
+    }
+    if (matchScope == protoImport.CsvMetadata_MatchScope.NOTETYPE_AND_DECK &&
+        !_csvNoteInOriginalDeck(id, deckId)) {
+      throw StateError('The imported GUID is outside the selected deck.');
+    }
+    return id;
+  }
+
+  String _newCsvCopyGuid(Random random, Set<String> reservedGuids) {
+    // Allocate against the in-memory request, including future explicit
+    // and generated input identities. Check the one chosen key against the
+    // actual collection via the single bounded global lookup, never by
+    // probing the whole notes table again or retrying after a DB conflict.
+    for (var attempt = 0; attempt < 16; attempt++) {
+      final guid = base64Url.encode(
+        List.generate(12, (_) => random.nextInt(256)),
+      );
+      if (reservedGuids.add(guid)) return guid;
+    }
+    throw StateError('Could not allocate a fresh GUID for the CSV copy.');
+  }
+
   NoteChecksumMatch? _csvDuplicateForNote(
     Note note, {
     required Int64 deckId,
     required protoImport.CsvMetadata_MatchScope matchScope,
     required bool hasSuppliedGuid,
     required Map<String, List<NoteChecksumMatch>> guidMatches,
+    bool originalDeckScope = false,
   }) {
     if (hasSuppliedGuid && note.guid.isNotEmpty) {
       final matches =
@@ -6553,11 +6792,13 @@ INSERT OR REPLACE INTO cards (
         continue;
       }
       if (matchScope == protoImport.CsvMetadata_MatchScope.NOTETYPE_AND_DECK) {
-        final exists = _database.select(
-          'SELECT 1 FROM cards WHERE nid = ? AND did = ? LIMIT 1',
-          [_toSqlInt64(match.noteId), _toSqlInt64(deckId)],
-        );
-        if (exists.isEmpty) continue;
+        final exists = originalDeckScope
+            ? _csvNoteInOriginalDeck(match.noteId, deckId)
+            : _database.select(
+                'SELECT 1 FROM cards WHERE nid = ? AND did = ? LIMIT 1',
+                [_toSqlInt64(match.noteId), _toSqlInt64(deckId)],
+              ).isNotEmpty;
+        if (!exists) continue;
       }
       if (selected != null) {
         throw StateError(

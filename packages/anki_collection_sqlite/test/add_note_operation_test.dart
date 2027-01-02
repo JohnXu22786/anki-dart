@@ -261,23 +261,66 @@ void main() {
     () async {
       Note row() => _newNote(guid: 'source', fields: ['a', 'b']);
       final source = row();
-      await storage.importNotesAtomically(
-        [source, row()],
+      final secondSource = row();
+      final copied = await storage.importNotesAtomically(
+        [source, secondSource],
         deckId: Int64.ONE,
         dupeResolution: import_proto.CsvMetadata_DupeResolution.DUPLICATE,
+        guidValuesToMatch: const {},
       );
+      expect((copied.added, copied.updated, copied.preserved), (2, 0, 0));
       expect(
         await storage.queryInt('SELECT COUNT(DISTINCT guid) FROM notes'),
         2,
       );
+      final copies = await storage.getAllNoteIds();
+      expect(copies, hasLength(2));
       expect(source.id, Int64.ZERO);
+      expect(secondSource.id, Int64.ZERO);
+      for (final id in copies) {
+        final note = (await storage.getNote(id))!;
+        expect(note.guid, isNot('source'));
+        expect(note.fields, ['a', 'b']);
+      }
       await storage.addNoteToDeck(row(), Int64.ONE);
       await storage.addNoteToDeck(row(), Int64.ONE);
+      final before = database
+          .select('SELECT * FROM notes ORDER BY id')
+          .map((r) => r.values.toList())
+          .toList();
+      final beforeCards = database
+          .select('SELECT * FROM cards ORDER BY id')
+          .map((r) => r.values.toList())
+          .toList();
       await expectLater(
-        storage.importNotesAtomically([row()], deckId: Int64.ONE),
-        throwsStateError,
+        storage.importNotesAtomically(
+          [row()],
+          deckId: Int64.ONE,
+          guidValuesToMatch: const {},
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'reason',
+            'More than one note matches the imported first field.',
+          ),
+        ),
       );
       expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 4);
+      expect(
+        database
+            .select('SELECT * FROM notes ORDER BY id')
+            .map((r) => r.values.toList())
+            .toList(),
+        before,
+      );
+      expect(
+        database
+            .select('SELECT * FROM cards ORDER BY id')
+            .map((r) => r.values.toList())
+            .toList(),
+        beforeCards,
+      );
     },
   );
 
@@ -303,30 +346,102 @@ void main() {
     expect(answers, unorderedEquals(['a', 'b']));
   });
 
-  test('CSV import resolves same GUID in the selected deck', () async {
-    await storage.addNoteToDeck(
-      _newNote(guid: 'multi-deck-guid', fields: ['default original', '']),
-      Int64.ONE,
-    );
-    await storage.addNoteToDeck(
-      _newNote(guid: 'multi-deck-guid', fields: ['other original', '']),
-      Int64(9007199254740995),
-    );
-
-    final result = await storage.importNotesAtomically(
-      [
-        _newNote(guid: 'multi-deck-guid', fields: ['changed front', '']),
-      ],
-      deckId: Int64.ONE,
-      guidValuesToMatch: const {'multi-deck-guid'},
-      dupeResolution: import_proto.CsvMetadata_DupeResolution.PRESERVE,
-      matchScope: import_proto.CsvMetadata_MatchScope.NOTETYPE_AND_DECK,
-    );
-
-    expect(result.added, 0);
-    expect(result.preserved, 1);
-    expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 2);
-  });
+  test(
+    'CSV import rejects a globally ambiguous GUID even in the selected deck',
+    () async {
+      final first = await storage.addNoteToDeck(
+        _newNote(guid: 'multi-deck-guid', fields: ['default original', '']),
+        Int64.ONE,
+      );
+      final second = await storage.addNoteToDeck(
+        _newNote(guid: 'multi-deck-guid', fields: ['other original', '']),
+        Int64(9007199254740995),
+      );
+      await storage.updateExistingNote(
+        Note(
+          id: first.note.id,
+          guid: first.note.guid,
+          notetypeId: first.note.notetypeId,
+          fields: ['default edited', ''],
+        ),
+      );
+      await storage.updateExistingNote(
+        Note(
+          id: second.note.id,
+          guid: second.note.guid,
+          notetypeId: second.note.notetypeId,
+          fields: ['other edited', ''],
+        ),
+      );
+      await storage.undoLastCollectionOperation();
+      expect(storage.canUndoCollectionOperation, isTrue);
+      expect(storage.canRedoCollectionOperation, isTrue);
+      Object history() => (
+        storage.canUndoCollectionOperation,
+        storage.canRedoCollectionOperation,
+        storage.collectionUndoLabel,
+        storage.collectionRedoLabel,
+        storage.collectionUndoLastStep,
+        storage.collectionUndoGeneration,
+      );
+      Object raw() => {
+        for (final (table, order) in [
+          ('notes', 'id'),
+          ('cards', 'id'),
+          ('col', 'mod'),
+          ('config', 'key'),
+          ('tags', 'tag'),
+        ])
+          table: database
+              .select('SELECT * FROM $table ORDER BY $order')
+              .map((r) => r.values.toList())
+              .toList(),
+      };
+      final before = raw();
+      final beforeHistory = history();
+      final incoming = _newNote(
+        guid: 'multi-deck-guid',
+        fields: ['changed front', ''],
+      );
+      await expectLater(
+        storage.importNotesAtomically(
+          [incoming],
+          deckId: Int64.ONE,
+          guidValuesToMatch: const {'multi-deck-guid'},
+          dupeResolution: import_proto.CsvMetadata_DupeResolution.PRESERVE,
+          matchScope: import_proto.CsvMetadata_MatchScope.NOTETYPE_AND_DECK,
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'reason',
+            'More than one note matches the imported GUID.',
+          ),
+        ),
+      );
+      expect(database.autocommit, isTrue);
+      expect(incoming.id, Int64.ZERO);
+      expect(incoming.fields, ['changed front', '']);
+      expect(await storage.queryInt('SELECT COUNT(*) FROM notes'), 2);
+      expect((await storage.getNote(first.note.id))!.fields, [
+        'default edited',
+        '',
+      ]);
+      expect((await storage.getNote(second.note.id))!.fields, [
+        'other original',
+        '',
+      ]);
+      expect(raw(), before);
+      expect(history(), beforeHistory);
+      await storage.redoLastCollectionOperation();
+      expect((await storage.getNote(second.note.id))!.fields, [
+        'other edited',
+        '',
+      ]);
+      await storage.undoLastCollectionOperation();
+      expect(raw(), before);
+    },
+  );
 
   test(
     'CSV import updates duplicate notes without replacing their cards',

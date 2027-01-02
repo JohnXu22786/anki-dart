@@ -56,6 +56,7 @@ import 'local_csv_import.dart' show CsvDestinationError;
 part 'legacy_collection_migrations.dart';
 part 'apkg_export_operation.dart';
 part 'apkg_import_operation.dart';
+part 'apkg_legacy_projection.dart';
 part 'database_check.dart';
 part 'csv_import.dart';
 
@@ -6242,6 +6243,8 @@ INSERT OR REPLACE INTO cards (
     protoImport.CsvMetadata_MatchScope matchScope =
         protoImport.CsvMetadata_MatchScope.NOTETYPE,
     void Function()? beforeCommit,
+    FutureOr<void> Function()? validateBeforeWrite,
+    bool requireAllAdded = false,
   }) async {
     if (notes.length > 100000) {
       throw ArgumentError.value(notes.length, 'notes', 'exceeds import limit');
@@ -6268,7 +6271,7 @@ INSERT OR REPLACE INTO cards (
       if (destinations != null && destinations.length != notes.length) {
         throw ArgumentError('Every CSV row must have a destination.');
       }
-      if (expectedDeckNames == null) {
+      if (expectedDeckNames == null && validateBeforeWrite == null) {
         for (final id in destinations?.toSet() ?? {deckId}) {
           if (_deckStorage.getDeck(id)?.configId == null) {
             throw ArgumentError.value(
@@ -6294,6 +6297,7 @@ INSERT OR REPLACE INTO cards (
         var updated = 0;
         var preserved = 0;
         try {
+          if (validateBeforeWrite != null) await validateBeforeWrite();
           if (expectedDeckNames != null) {
             if (destinations == null ||
                 expectedDeckNames.length != notes.length) {
@@ -6462,6 +6466,12 @@ INSERT OR REPLACE INTO cards (
                     ),
                   );
             }
+          }
+          if (requireAllAdded &&
+              (added != notes.length || updated != 0 || preserved != 0)) {
+            throw const CollectionApkgImportRejectedException(
+              'Legacy APKG: import did not add every note.',
+            );
           }
           beforeCommit?.call();
           _database.execute('COMMIT');

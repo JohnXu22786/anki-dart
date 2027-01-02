@@ -410,7 +410,7 @@
 - [A16-14](areas/A16.md) 展示卡片/笔记字段、模板及调度信息 — Dart本地可读存储字段；Core路径卡片信息结构与Android显示字段需逐项对照；[#667](https://github.com/JohnXu22786/anki-dart/pull/667) 本地 SQLite 浏览器实际卡片详情补充有序字段、模板（含 c2）、过滤牌组原始牌组/预设、原始位置与原始到期日区分、已存 FSRS 稳定性/难度及原始自定义数据；同配置 ABA/切换配置使旧详情失效。仍需 AnkiDroid 全字段对照、Core 与实际 Web 卡片详情、设备验收以及计算型 FSRS 回忆概率；既有 Core 路径保持原样，未证明其只读或字段等价。
 - [A16-17](areas/A16.md) 统计筛选、范围和本地/Core支持能力之间保持数据语义一致 — Core图完整；SQLite确有图表缺口，不能把未覆盖解释为等价
 - [A17-03](areas/A17.md) APKG调度/复习历史导入前征求用户同意 — Android 模拟器、Linux、Windows 的 Core 真实牌组菜单已验证取消、默认不带和明确带调度，测试替代系统选择器；本地 SQLite 遇到含调度的包另行确认，既有切库拒绝测试仍保留。
-- [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — 本地快照只接受 schema 18，旧容器识别不等于旧库可导入
+- [A17-05](areas/A17.md) APKG牌组冲突、类型不兼容、文件/条目和数量上限失败 — 新增受限 Legacy2 schema 11 主库只读投影：仅无媒体、无HTML标记/LaTeX/声音引用的纯文本、无调度历史、英文 stock Basic 普通单牌组（可含独立 Default 壳）、空的目标普通牌组、目标库全新 GUID；不导入 compatibility dummy，schema 18 原路径保留。真实 Dart/SQLite 验证使用独立只读回调打开实际解码主库，未扩张原生驱动能力或实测应用导入入口；固定 Core e64c6b1a 源码派生样本不等于真实 Core 导入。 仍待真实 Core/Android 与其他宿主实际导入、系统选择器、实际 Web 只读及媒体能力/原子文件冲突、含调度/复杂类型/多源牌组/一般 Legacy2 的完整兼容；本轮不关闭原 criterion。
 - [A17-08](areas/A17.md) 导入COLPKG关闭集合、导入包与媒体并重新打开 — 牌组页仅 Core 支持整库操作。Android 模拟器、Linux、Windows 已实测取消和确认坏包后的原集合保留（系统文件选择以流替代）；同三平台已实测成功导入后注入首次重开 RPC 故障，牌组页能仅重开而不重复导入，覆盖重试、同资料库页面重进及切换资料库后的旧操作隔离，并用新 runtime 复查；本次无 Apple/Web 运行证据。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-09](areas/A17.md) COLPKG内调度、复习历史、配置与媒体恢复 — 牌组页仅 Core 支持整库操作。Android 模拟器、Linux、Windows 已实测确认替换含媒体的 Core 导出包并用新 runtime 重开（以流替代系统文件选择；未测试导出界面）；本次无 Apple/Web 运行证据。Web SQLite 从备份历史下载与恢复，见 A17-16
 - [A17-13](areas/A17.md) 导出COLPKG并配置是否含媒体及旧格式 — 牌组页仅 Core 支持整库操作。Linux CI 的 Flutter 部件测试连接真实原生 Core，覆盖四种导出→恢复组合；替换了最终保存交付，未操作系统文件选择器，未验收其他原生平台同组合。Web SQLite 从备份历史下载与恢复，见 A17-16

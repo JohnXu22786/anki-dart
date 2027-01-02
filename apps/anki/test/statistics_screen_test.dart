@@ -3801,7 +3801,63 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(calls, 2);
-    expect(find.text('2'), findsOneWidget);
+    final answersToday = find.widgetWithText(ListTile, 'Answers today');
+    expect(answersToday, findsOneWidget);
+    expect(
+      find.descendant(of: answersToday, matching: find.text('2')),
+      findsOneWidget,
+    );
+    final trailing = tester.widget<ListTile>(answersToday).trailing;
+    expect(trailing, isA<Text>());
+    expect((trailing as Text).data, '2');
+    expect(find.text('Statistics report could not be loaded.'), findsNothing);
+    expect(find.text('Try again'), findsNothing);
+  });
+
+  testWidgets('empty review calendar still renders the fixed day-two label', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: StatisticsReviewCalendar(
+            title: 'Review calendar',
+            dayCounts: const {},
+            firstDayOfWeek: GraphPreferences_Weekday.MONDAY,
+            weekdayLabels: const [
+              'Sun',
+              'Mon',
+              'Tue',
+              'Wed',
+              'Thu',
+              'Fri',
+              'Sat',
+            ],
+            now: DateTime(2026, 12, 2, 12),
+          ),
+        ),
+      ),
+    );
+    final calendar = find.byType(StatisticsReviewCalendar);
+    expect(calendar, findsOneWidget);
+    final date = find.descendant(
+      of: calendar,
+      matching: find.byTooltip('2026-12-2: 0'),
+    );
+    expect(date, findsOneWidget);
+    final dayLabel = find.descendant(of: date, matching: find.text('2'));
+    expect(dayLabel, findsOneWidget);
+    expect(
+      tester.widget<Text>(dayLabel).style,
+      Theme.of(tester.element(dayLabel)).textTheme.labelSmall,
+    );
   });
 
   testWidgets('Android print action uses the loaded Core report', (

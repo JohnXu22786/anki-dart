@@ -20,10 +20,16 @@ const _maxCollectionBytes = 64 * 1024 * 1024;
 const _maxMediaManifestBytes = 2 * 1024 * 1024;
 const _maxMediaFileBytes = 16 * 1024 * 1024;
 
+enum ApkgPrimaryLayout { legacy2, latest }
+
 /// A validated APKG. `compatibilityDatabase` is intentionally
 /// not exposed: Anki's collection.anki2 member is a compatibility dummy.
 final class LegacyApkgContents {
-  LegacyApkgContents._(this.collectionDatabase, this.mediaFiles) {
+  LegacyApkgContents._(
+    this.collectionDatabase,
+    this.mediaFiles,
+    this.primaryLayout,
+  ) {
     // Core checkpoints packaged databases but leaves the WAL read/write
     // version bytes set. SQLite WASM cannot open a WAL without a sidecar.
     // Only normalize the detached copy from this validated single-file ZIP.
@@ -37,6 +43,7 @@ final class LegacyApkgContents {
 
   final Uint8List collectionDatabase;
   final Map<String, Uint8List> mediaFiles;
+  final ApkgPrimaryLayout primaryLayout;
 }
 
 /// Decodes the bounded legacy archive emitted by [ApkgPackageBuilder].
@@ -127,7 +134,11 @@ LegacyApkgContents decodeApkg(List<int> input, {bool legacyOnly = false}) {
       expectedEntries.difference(entryNames).isNotEmpty) {
     throw const FormatException('The APKG contains unsupported entries.');
   }
-  return LegacyApkgContents._(database, Map.unmodifiable(media));
+  return LegacyApkgContents._(
+    database,
+    Map.unmodifiable(media),
+    ApkgPrimaryLayout.legacy2,
+  );
 }
 
 /// Decodes modern Anki packages using Zstandard framed collection and media.
@@ -193,7 +204,11 @@ LegacyApkgContents _modern(Map<String, Uint8List> files) {
   if (files.keys.toSet().difference(expected).isNotEmpty ||
       expected.difference(files.keys.toSet()).isNotEmpty)
     throw const FormatException('The APKG contains unsupported entries.');
-  return LegacyApkgContents._(database, Map.unmodifiable(media));
+  return LegacyApkgContents._(
+    database,
+    Map.unmodifiable(media),
+    ApkgPrimaryLayout.latest,
+  );
 }
 
 int _crc32(List<int> bytes) {

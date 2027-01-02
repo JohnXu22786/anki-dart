@@ -81,6 +81,20 @@ extension ApkgImportCollection on CollectionSqliteStorage {
     if (readSnapshot == null) {
       throw const PortableIoUnsupported('isolated read-only APKG database');
     }
+    // A Legacy2 wrapper can still carry the existing supported schema18.
+    // Capture only a prospective read-only receipt now, before any source-read
+    // await; never enforce the new guard unless the actual primary is V11.
+    _LegacyApkgEntry? legacyEntry;
+    _LegacyApkgTargetReceipt? legacyReceipt;
+    if (contents.primaryLayout == ApkgPrimaryLayout.legacy2) {
+      try {
+        legacyEntry = _LegacyApkgEntry.capture(this, deckId);
+      } on SqliteException {
+        // Only the prospective V11 request uses this receipt; keep the
+        // original normalized V18 branch and its real error contract.
+      }
+    }
+    var legacyV11 = false;
     _ApkgSchedule? schedule;
     final _ApkgSnapshot snapshot;
     final List<Note> notes;
@@ -92,6 +106,34 @@ extension ApkgImportCollection on CollectionSqliteStorage {
         database.execute('PRAGMA query_only = ON');
         registerUnicaseCollation(database);
         _validateApkgTable(database, 'col', ['ver']);
+        // Only a real ordinary INTEGER version cell can select the new
+        // projection. Do not infer legacy from missing normalized tables.
+        final versionColumns = database.select('PRAGMA main.table_xinfo(col)');
+        final ordinaryVersion = versionColumns
+            .where((row) => row['name'] == 'ver' && row['hidden'] == 0)
+            .toList();
+        if (ordinaryVersion.length == 1) {
+          final versions = database.select(
+            'SELECT typeof(ver),ver FROM main.col NOT INDEXED LIMIT 2',
+          );
+          if (versions.length == 1 &&
+              versions.single.columnAt(0) == 'integer') {
+            final version = versions.single.columnAt(1);
+            if (version == 11) {
+              if (contents.primaryLayout != ApkgPrimaryLayout.legacy2) {
+                _legacyReject('incompatible package layout');
+              }
+              legacyV11 = true;
+              return _readLegacyApkgSnapshot(database);
+            }
+            if (version != collectionSchemaMaximumVersion &&
+                contents.primaryLayout == ApkgPrimaryLayout.legacy2) {
+              throw const FormatException(
+                'Only current schema 18 APKG collection databases are supported.',
+              );
+            }
+          }
+        }
         for (final entry in const <String, List<String>>{
           'notetypes': ['id', 'name', 'config'],
           'fields': ['ntid', 'ord', 'name'],
@@ -170,7 +212,24 @@ extension ApkgImportCollection on CollectionSqliteStorage {
         if (scheduled) schedule = _ApkgSchedule.read(database, parsed, this);
         return parsed;
       });
-      notes = await _compatibleApkgNotes(snapshot);
+      if (legacyV11) {
+        final receipt = _LegacyApkgTargetReceipt.capture(legacyEntry);
+        legacyReceipt = receipt;
+        if (receipt == null) {
+          _legacyReject('destination owner or catalog changed');
+        }
+        notes = [
+          for (final source in snapshot.notes)
+            Note(
+              notetypeId: receipt.basicId,
+              guid: source.guid,
+              tags: source.tags,
+              fields: source.fields,
+            ),
+        ];
+      } else {
+        notes = await _compatibleApkgNotes(snapshot);
+      }
     } on FormatException catch (error) {
       throw CollectionApkgImportRejectedException(error.message.toString());
     }
@@ -182,6 +241,43 @@ extension ApkgImportCollection on CollectionSqliteStorage {
     if (contents.mediaFiles.isNotEmpty &&
         _driver.mediaStorage is! CollectionMediaImportStorage) {
       throw const PortableIoUnsupported('atomic collection media import');
+    }
+    if (legacyV11) {
+      if (contents.mediaFiles.isNotEmpty) {
+        throw const CollectionApkgImportRejectedException(
+          'Legacy APKG: media import is unsupported.',
+        );
+      }
+      final receipt = legacyReceipt!;
+      try {
+        final result = await _importNotesAtomically(
+          notes,
+          deckId: deckId,
+          rowDeckIds: List.filled(notes.length, deckId),
+          dupeResolution: protoImport.CsvMetadata_DupeResolution.PRESERVE,
+          matchScope: protoImport.CsvMetadata_MatchScope.NOTETYPE_AND_DECK,
+          validateBeforeWrite: () => receipt.validate(this, notes, snapshot),
+          requireAllAdded: true,
+          beforeCommit: () => receipt.verifyAdded(notes),
+        );
+        return CollectionApkgImportResult(
+          added: result.added,
+          updated: result.updated,
+          preserved: result.preserved,
+          media: 0,
+        );
+      } on CollectionCsvImportCommittedFlushException catch (error) {
+        throw CollectionApkgImportCommittedFlushException(error.cause);
+      } on FormatException catch (error) {
+        throw CollectionApkgImportRejectedException(error.message.toString());
+      } on StateError {
+        if (_closing || _connectionClosed || _closed) {
+          throw const CollectionApkgImportRejectedException(
+            'Legacy APKG: destination owner or catalog changed.',
+          );
+        }
+        rethrow;
+      }
     }
     if (_deckStorage.getDeck(deckId)?.configId == null) {
       throw ArgumentError.value(
@@ -663,12 +759,20 @@ List<String> _splitApkgTags(String value) {
 }
 
 final class _ApkgType {
-  _ApkgType(this.id, this.name, this.config);
+  _ApkgType(this.id, this.name, this.config) : fieldNames = [], templates = [];
+  _ApkgType.legacy(
+    this.id,
+    this.name,
+    this.config,
+    List<String> fields,
+    List<protoNotetype.Notetype_Template_Config> cards,
+  ) : fieldNames = List.unmodifiable(fields),
+      templates = List.unmodifiable(cards);
   final Int64 id;
   final String name;
   final protoNotetype.Notetype_Config config;
-  final List<String> fieldNames = [];
-  final List<protoNotetype.Notetype_Template_Config> templates = [];
+  final List<String> fieldNames;
+  final List<protoNotetype.Notetype_Template_Config> templates;
 }
 
 final class _ApkgSourceNote {

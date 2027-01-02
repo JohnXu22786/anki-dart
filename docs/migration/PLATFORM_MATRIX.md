@@ -18,7 +18,7 @@
 
 - [A21-18](areas/A21.md) 旧集合结构升级 — SQLite 迁移与 Core 独立，须对照数据。 固定 Core `e64c6b1a` `rslib/src/storage/upgrades/mod.rs`、schema11/14/15/17/18 SQL、deckconfig/tag/config/notetype/deck/card 迁移与 schema11 数据转换源，独立推导字段及调度语义，对照真实 Dart/SQLite 数据。`schema_upgrade_physical_actual_test.dart`（测试叶 `5e418e3dc7edb08301b1ac0642481570f6c80ee6`）在本地 Linux Dart 3.13.7、真实原生 SQLite 官方资产 SHA256 `0a65852703763619a7a34633b4959b3b86c4103804a4dfe4e8b27b5de1c0647b`，11/14/15/16/17/18×client/server 共12项完整物理旧库（真实 catalog 前缀建库、实际 openOrCreateCollection 剩余迁移、18 无迁移写入、独立只读 quick_check 和冷重开）；逐字段 ID/ord、模板四侧/req、typed/完整 other 数据、TEXT/INTEGER/相邻 REAL bits、宽 ID、标签 alias 等价及非 alias 原字面/usn、17 collapsed/config、graves 复合键/去重、媒体 bytes/mtime。调度只修 invalid preset 对应 did/odid 的低 factor 1800/2000→2500，0/2001/valid preset 1400 保留，server USN42/client −1，其余卡片/复习记录及原始数值不变。6项真实失败（11 坏 conf/第二 type req、14 坏 deck JSON、15 坏 protobuf、16 tag USN 预读失败不声称已写、17 实际 DDL 索引冲突）验证原始错误、事务回滚、完整 schema/typed raw/媒体、独立冷检及精确修复重开；8项不支持/非法 ver（10/12/13/19/−1/256/TEXT/非整数REAL）验证零迁移写入及原样冷检/修复后重开。原 11→18→11 往返保留，提交前实际目标26/26（29.220 s，日志 SHA256 `3d1bac16e640770114f14b19847f0b9dd6be32ae5bd3484037440dbdb3927194`）；完整 adapter694/694（119.549 s，日志 SHA256 `398276a286dba112c50a9edc5ea6013f371454bcd69b2eb590974e7e6267e4c6`），65 原锁 hosted archive、4540 实际缓存 payload、73 真实解析路径，119 文件严格格式零变化、fatal analyze、native exe/Web JS、3 个 JS/Node、共享正则 Node861 与 provenance，19 个本地步骤 exit0。独立 schema 原锁49 hosted archive、3443 payload、50 解析路径，严格格式/分析、全量16/16（13.032 s，日志 SHA256 `43e73ae1f7b861085de695dbf02b4d27966f4b294d9f01c80075c5f9ad2767e9`），JS compile、Node 本地补充 smoke（非该包官方 CI 命令）、provenance29 pinned source 均真实通过；原外层误计31后停并独立只续3项，未重复16，31为未改 backend_storage 的旧 [#724](https://github.com/JohnXu22786/anki-dart/pull/724) 实际回归。归档取得初次 DNS 错误后用正常官方受管网络取得唯一 crypto3.0.7，锁定 SHA256 已核；两套离线测试的原锁、正式源、依赖及独立无外网 namespace 验证前后不变。此为原标准的 SQLite 数据语义验证，不声称实际同库 Core runtime 差分、全设备 Flutter 迁移/真实 Web 持久化或任意损坏库验证；最终仓库门以本 PR 实际检查为准。
 
-## IMPLEMENTED（317）
+## IMPLEMENTED（316）
 - [A22-20](areas/A22.md) 全量下载覆盖本地之前创建并等待安全备份 — 原生 Core 下载前保护本地集合；Dart 上传前也另存本地副本，但不保护远端数据。备份不含媒体；Web 无 Core 同步传输
 - [A22-17](areas/A22.md) 手动同步 — 手动入口连接 Anki Core sync RPC，但仅 native active profile 有 Core transport；Web SQLite 不支持。真实同步仍需隔离端点验证
 
@@ -265,7 +265,6 @@
 - [A18-05](areas/A18.md) 预览列并把列映射到所选笔记类型字段 — Flutter配置可选字段与预览；本地校验映射长度需匹配目标类型字段
 - [A18-06](areas/A18.md) 通过文件指令映射 deck、notetype、tags、guid 等特殊列 — 本地 local_csv_import.dart:83–119 只识别 separator、html 和四种特殊列声明，遇非指令停止读取头部
 - [A18-08](areas/A18.md) 指定导入目标牌组与默认笔记类型 — 本地默认当前牌组及当前/首选类型；Core使用metadata配置
-- [A18-10](areas/A18.md) 对重复笔记按更新、保留或复制策略处理 — Flutter显示 UPDATE/PRESERVE/DUPLICATE；按deck列时本地限定类型和牌组匹配
 - [A18-11](areas/A18.md) 保留HTML或将字段按纯文本导入 — 由CSV指令/metadata标记控制；渲染结果依字段消费者
 - [A18-12](areas/A18.md) 取消预览或提交导入，显示进度、完成和失败结果 — Flutter本地/Core分别返回摘要；界面捕获CSV目的地异常并显示行号
 - [A18-13](areas/A18.md) 导出笔记为分隔文本 — app_services.dart:175–200 Core 产物命名 notes.csv，本地 collection_text_export.dart:96 使用 notes.txt。扩展名不保证逗号分隔
@@ -338,7 +337,7 @@
 - [A24-07](areas/A24.md) 卡片浏览退出时清理搜索、焦点及滚动控制器 — Android搜索组件由宿主持有；Flutter控件显式dispose
 - [A24-11](areas/A24.md) 牌组列表刷新与增删改计数一致 — Flutter刷新状态与Activity/ViewModel观察周期不同
 
-## PARTIAL（118）
+## PARTIAL（119）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 原生以 Activity/Fragment 承载概览和选项；Dart 单屏路由内展示牌组及动作
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 原生手机 Activity、平板侧栏；Dart 路由进入 Reviewer
@@ -417,6 +416,7 @@
 - [A17-14](areas/A17.md) 文件导出交付和取消 — Android文件访问框架、桌面保存对话框与Web下载行为不同；宿主文件访问失败可能发生在Core导出之后
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — [#619](https://github.com/JohnXu22786/anki-dart/pull/619) 本地预览检查普通牌组并显示行号，写入时复核目标身份；真实 Flutter SQLite 已验，Core 路径不变，未验证所有宿主。
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
+- [A18-10](areas/A18.md) 对重复笔记按更新、保留或复制策略处理 — Flutter显示 UPDATE/PRESERVE/DUPLICATE；固定 Core `e64c6b1a` `rslib/src/import_export/text/import.rs` 及 `notes_types_checksums_decks.sql` 源码对照（非 Core runtime 差分）。实际本地 CSV parser→metadata/batch→公开 SQLite `importNotesAtomically`：显式 GUID 全库二进制精确判定，唯一同类型及允许原牌组时 UPDATE 更新映射字段、PRESERVE/DUPLICATE 保留，未见显式 GUID 三策略均添加且保来源 GUID；无 GUID 按完整首字段比较及 scope 处理，DUPLICATE 才分配独立新身份。筛选卡按 odid 非零否则 did 判定原牌组，更新不动既有卡片/复习历史；多目标/跨类型或选定原牌组范围外一律安全拒绝，不等同 Core 可能多目标更新或跨范围匹配。源显式 GUID 预留、同批实际索引、调用方确认集合冻结及真实事务回滚，私有 APKG 路径不变。 旧真实首测38项19通过/19失败（日志 SHA256 `03ad99192d024567a0657348c4e3be27da908429afca99e02896612edb6b1c84`）：显式 GUID DUPLICATE 错误复制或丢原身份、全局歧义/跨类型与牌组及同批越界未拒、筛选原牌组错加。修复后实际原生 SQLite 3.54.1（sqlite3.dart 3.9.1 官方资产）/Dart 3.13.7，`csv_duplicate_physical_actual_test.dart` 53/53（日志 SHA256 `7962e0ee10138757160ec6762bc17d9a278fed47c791c584f21a6653ba16cb0e`），两独立磁盘集合 A/B 的真实 UTF-8 CSV 字节、独立 schema/raw12 与存储类型/HEX/REAL 位、实际新 note11/card18 字段和顺序、新旧 GUID/ID、卡片/revlog/graves、原字段/标签、媒体 bytes/mtime、真正冷重开/quick_check。具名覆盖两种身份 × 三策略、同批重复/大小写/混合空列、全局冲突拒绝、原牌组及混合兄弟卡、实际晚触发器回滚、并发等待及变更确认集合、提交后回执失败不重放；真实新物理用例逐条核对源 CSV 字节不变。三组32行各实际 trace 唯一全库 GUID 批量键查询，EXPLAIN 均一次 `SCAN n` 和 `SEARCH g USING PRIMARY KEY (guid=?)` 及 `USE TEMP B-TREE FOR GROUP BY`，未增持久索引；实际同名他有 TEMP 拒绝与 sentinel 不变、成功/拒绝无自有 TEMP 残留。旧 `add_note_operation_test.dart` 两处矛盾契约狭义纠正并加强断言，33/33；完整 adapter794/794（349.319 s，日志 SHA256 `df9ae2dcd62cb4e6b8279aea62f4aa58fe35329bed96f77d6ddd682a38076fbe`），原 #729 APKG 37具名同集保留；20 本地步骤 exit0，包括严格格式123/0、fatal analyze、65 原锁 archive/4540 实际 payload/73 解析路径、原564叶与锁不变、同次独立无外网 namespace/真实 JIT native asset、原生 exe/Web JS 编译、3 个 JS/Node 与额外本地 regex Node861+126（987）及来源校验。 真实随机正常分配互斥已验，未构造随机或校验和碰撞；无现成的异文本同校验和物理 fixture，保留残余。尚待同一真实 Core runtime 对照、真实 Flutter 三策略/匹配范围及系统选文件、各宿主/Web 持久化和完整 preserved/错误反馈（A18-12 原状态与验收不变）；非本项实际 UI/Core/实体设备通过。最终仓库门以本 PR 实际检查为准；保留 PARTIAL。
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — [#665](https://github.com/JohnXu22786/anki-dart/pull/665) 本地 SQLite 明确严格 UTF-8，单个起始 BOM 作为文件标记，保留真实字段 U+FEFF；拒绝 UTF-16/32 BOM、malformed UTF-8、重复起始 BOM 和 NUL，不猜测转码；Core 路径未改，需独立核验各宿主编码矩阵。
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — Dart本地扫描会尝试静态替换模板字段，但条件模板依赖卡片上下文，未能解析时保持不确定。Linux Flutter 测试覆盖真实 SQLite 和媒体检查页；使用测试垃圾箱适配器。未验证 Core、其他平台、动态/未知模板的完整解析。
 - [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — Flutter非Core路径静态扫描HTML/字段/CSS并报告不确定项；无法执行卡片脚本或动态HTML；本地临时目录防误删已有运行证据，非 Core/Web 验证

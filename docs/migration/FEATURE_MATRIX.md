@@ -8,7 +8,7 @@
 
 ## 已对账 24 / 24 个领域，共 453 个行为条目
 
-VERIFIED 6 · IMPLEMENTED 317 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
+VERIFIED 6 · IMPLEMENTED 316 · PARTIAL 119 · MISSING 12 · BLOCKED 0 · EXCLUDED 0
 
 [A10-09 / A10-25](areas/A10.md)：本地 parser24、SQL80、adapter662 与共享正则 JS861 项已实证；App 用户入口尚待真实 Flutter 和最终 App/Web 验证，两项仍 PARTIAL，状态计数不变。 A10-09 后续：上述 App 待验为当时本地阶段，#723 旧基线实际 App1730+2、9项具名及三Web通过；原方向断言/数字逃逸差异已由本次本地定向23/23、adapter698/698、Node861+126、16步真实检查修复，原完整regex/其它consumer/实际UI设备与Core runtime残余及本次最终仓库门仍待，详见 A10-09 证据。
 
@@ -377,7 +377,7 @@ VERIFIED 6 · IMPLEMENTED 317 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A18-07](areas/A18.md) | 为行指定牌组并检查不可用/冲突目标 | PARTIAL |
 | [A18-08](areas/A18.md) | 指定导入目标牌组与默认笔记类型 | IMPLEMENTED |
 | [A18-09](areas/A18.md) | 按行notetype列解析异构类型笔记 | PARTIAL |
-| [A18-10](areas/A18.md) | 对重复笔记按更新、保留或复制策略处理 | IMPLEMENTED |
+| [A18-10](areas/A18.md) | 对重复笔记按更新、保留或复制策略处理（本地真实 SQLite 53/53、adapter794/794；GUID 同批及原牌组安全修复，Core/真实 UI 残余） | PARTIAL |
 | [A18-11](areas/A18.md) | 保留HTML或将字段按纯文本导入 | IMPLEMENTED |
 | [A18-12](areas/A18.md) | 取消预览或提交导入，显示进度、完成和失败结果 | IMPLEMENTED |
 | [A18-13](areas/A18.md) | 导出笔记为分隔文本 | IMPLEMENTED |

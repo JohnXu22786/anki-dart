@@ -9,7 +9,7 @@
 - [A22-17](areas/A22.md) 从牌组页手动启动普通同步并显示完成或失败结果 — 仅原生 Core 路径已接通；需隔离端点实测，Web 无 Core transport
 - [A22-20](areas/A22.md) 全量下载覆盖本地前安全备份当前集合并等待完成 — 仅原生 Core 下载覆盖路径已接通；需核验可恢复及失败安全
 
-## PARTIAL（118）
+## PARTIAL（119）
 
 - [A02-01](areas/A02.md) 在牌组概览查看新卡、待复习、学习中数量并进入学习选项 — 手工确认牌组计数刷新与 AnkiDroid 在空/有卡两态一致
 - [A02-02](areas/A02.md) 从牌组数量/学习按钮打开选项，并开始学习 — 端到端核对选中牌组、学习队列及返回概览恢复
@@ -88,6 +88,7 @@
 - [A17-14](areas/A17.md) 文件导出交付和取消 — 各目标平台验证取消、权限拒绝、同名文件和下载落盘；失败时应保留活动集合并显示可恢复错误 Deferred: pending export ownership and safe recovery are not ready. Resume when an integrated candidate can verify profile switches, exact dialog ownership, and Save/Cancel without losing an export.
 - [A18-07](areas/A18.md) 为行指定牌组并检查不可用/冲突目标 — [#619](https://github.com/JohnXu22786/anki-dart/pull/619) 本地已验预览禁用、双牌组重开和陈旧目标拒绝；Core 的 CSV 解析规则仍独立；未验证所有宿主、原因反馈细分或 Core 的目标冲突行为。
 - [A18-09](areas/A18.md) 按行notetype列解析异构类型笔记 — Web 已实测异构类型持久化与非法末行拒绝，本地真实 SQLite 已实测旧资料库确认不写入。仍待实测超出 Web 安全整数范围的真实导入、其他宿主及 Core 差异；本地整批拒绝与 Core 可跳过不等同
+- [A18-10](areas/A18.md) 对重复笔记按更新、保留或复制策略处理 — 对GUID匹配、无GUID及三策略逐个做实际数据库验证。 固定 Core `e64c6b1a` `rslib/src/import_export/text/import.rs` 及 `notes_types_checksums_decks.sql` 源码对照（非 Core runtime 差分）。实际本地 CSV parser→metadata/batch→公开 SQLite `importNotesAtomically`：显式 GUID 全库二进制精确判定，唯一同类型及允许原牌组时 UPDATE 更新映射字段、PRESERVE/DUPLICATE 保留，未见显式 GUID 三策略均添加且保来源 GUID；无 GUID 按完整首字段比较及 scope 处理，DUPLICATE 才分配独立新身份。筛选卡按 odid 非零否则 did 判定原牌组，更新不动既有卡片/复习历史；多目标/跨类型或选定原牌组范围外一律安全拒绝，不等同 Core 可能多目标更新或跨范围匹配。源显式 GUID 预留、同批实际索引、调用方确认集合冻结及真实事务回滚，私有 APKG 路径不变。 旧真实首测38项19通过/19失败（日志 SHA256 `03ad99192d024567a0657348c4e3be27da908429afca99e02896612edb6b1c84`）：显式 GUID DUPLICATE 错误复制或丢原身份、全局歧义/跨类型与牌组及同批越界未拒、筛选原牌组错加。修复后实际原生 SQLite 3.54.1（sqlite3.dart 3.9.1 官方资产）/Dart 3.13.7，`csv_duplicate_physical_actual_test.dart` 53/53（日志 SHA256 `7962e0ee10138757160ec6762bc17d9a278fed47c791c584f21a6653ba16cb0e`），两独立磁盘集合 A/B 的真实 UTF-8 CSV 字节、独立 schema/raw12 与存储类型/HEX/REAL 位、实际新 note11/card18 字段和顺序、新旧 GUID/ID、卡片/revlog/graves、原字段/标签、媒体 bytes/mtime、真正冷重开/quick_check。具名覆盖两种身份 × 三策略、同批重复/大小写/混合空列、全局冲突拒绝、原牌组及混合兄弟卡、实际晚触发器回滚、并发等待及变更确认集合、提交后回执失败不重放；真实新物理用例逐条核对源 CSV 字节不变。三组32行各实际 trace 唯一全库 GUID 批量键查询，EXPLAIN 均一次 `SCAN n` 和 `SEARCH g USING PRIMARY KEY (guid=?)` 及 `USE TEMP B-TREE FOR GROUP BY`，未增持久索引；实际同名他有 TEMP 拒绝与 sentinel 不变、成功/拒绝无自有 TEMP 残留。旧 `add_note_operation_test.dart` 两处矛盾契约狭义纠正并加强断言，33/33；完整 adapter794/794（349.319 s，日志 SHA256 `df9ae2dcd62cb4e6b8279aea62f4aa58fe35329bed96f77d6ddd682a38076fbe`），原 #729 APKG 37具名同集保留；20 本地步骤 exit0，包括严格格式123/0、fatal analyze、65 原锁 archive/4540 实际 payload/73 解析路径、原564叶与锁不变、同次独立无外网 namespace/真实 JIT native asset、原生 exe/Web JS 编译、3 个 JS/Node 与额外本地 regex Node861+126（987）及来源校验。 真实随机正常分配互斥已验，未构造随机或校验和碰撞；无现成的异文本同校验和物理 fixture，保留残余。尚待同一真实 Core runtime 对照、真实 Flutter 三策略/匹配范围及系统选文件、各宿主/Web 持久化和完整 preserved/错误反馈（A18-12 原状态与验收不变）；非本项实际 UI/Core/实体设备通过。最终仓库门以本 PR 实际检查为准；保留 PARTIAL。
 - [A18-17](areas/A18.md) 导入及导出文本编码、BOM与非UTF-8内容 — 验证UTF-8、BOM、非UTF-8样本并记录各路径接受范围；[#665](https://github.com/JohnXu22786/anki-dart/pull/665) 本地严格 UTF-8、单个文件起始 BOM、字段内 U+FEFF 与精确文本往返已实测，明确拒绝非 UTF-8、重复起始 BOM、NUL 和 malformed UTF-8；仍需实际 Core 导入解码接受范围、Web 同一编码矩阵、目标设备系统选文件及 Apple 验收。其他直接 SQL 文本读取路径未据此验证。
 - [A19-06](areas/A19.md) 从模板字段展开常见媒体引用 — 已验证受支持条件的仅报告路径；继续覆盖动态/未知模板及平台行为，不放宽清理保护。
 - [A19-07](areas/A19.md) 从笔记、模板、CSS收集静态引用并阻止不确定结果的删除 — 保留“未知不可删”限制；补实际入口、生产 Core/IndexedDB 及更多条件模板覆盖
@@ -145,7 +146,7 @@
 - [A14-23](areas/A14.md) 卡片脚本 API · 标签与语音识别 — 按权限逐项定义可调用范围、失败返回和版本握手，验证未授权模板不能读写集合或启动设备功能
 - [A20-18](areas/A20.md) 无法通过完整性检查时抢救损坏集合 — [SQLite 隔离恢复测试](https://github.com/JohnXu22786/anki-dart/actions/runs/50470285239/job/155729566741) 已验证关闭副本修复后只读重开的五表保全；该样本的 `quick_check` 不报错，仍需对齐入口检测与恢复条件、验证应用端到端且原始库不变，并接入 Core 和适用平台
 
-## IMPLEMENTED（317）
+## IMPLEMENTED（316）
 
 - [A01-01](areas/A01.md) 打开牌组页后加载牌组树、计数并显示树节点 — 在目标平台验证空集合、重新载入及计数刷新时机
 - [A01-02](areas/A01.md) 展示父子牌组、层级缩进、展开/折叠 — 验证长层级、收起父级后的子项可见性及屏幕阅读器顺序
@@ -390,7 +391,6 @@
 - [A18-05](areas/A18.md) 预览列并把列映射到所选笔记类型字段 — 用实际集合验证重排、跳过字段、空列及提交结果
 - [A18-06](areas/A18.md) 通过文件指令映射 deck、notetype、tags、guid 等特殊列 — 逐项对照锁定Core支持指令；实际导入验证各指令列
 - [A18-08](areas/A18.md) 指定导入目标牌组与默认笔记类型 — 实际选择不同目标牌组和类型后检查新增笔记归属
-- [A18-10](areas/A18.md) 对重复笔记按更新、保留或复制策略处理 — 对GUID匹配、无GUID及三策略逐个做实际数据库验证
 - [A18-11](areas/A18.md) 保留HTML或将字段按纯文本导入 — 导入带标签内容，核对源字段、预览及卡片渲染
 - [A18-12](areas/A18.md) 取消预览或提交导入，显示进度、完成和失败结果 — 集成验证取消无写入、失败回滚、进度和失败后可重试
 - [A18-13](areas/A18.md) 导出笔记为分隔文本 — 同一集合对照两后端字段、转义、HTML及牌组范围

@@ -396,6 +396,24 @@ String _translateInlineCaseFlags(String pattern) {
       }
     }
     if (escaped) {
+      _rejectNumericRustEscape(character);
+      if (character == '<' || character == '>') {
+        if (inCharacterClass) {
+          throw FormatException(
+            'word-boundary assertions are not supported inside character classes',
+          );
+        }
+        final wordClass = unicode ? _rustWordClass : _rustAsciiWordClass;
+        output.write(
+          _atScalarPosition(
+            character == '<'
+                ? '(?<!$wordClass)(?=$wordClass)'
+                : '(?<=$wordClass)(?!$wordClass)',
+          ),
+        );
+        escaped = false;
+        continue;
+      }
       if ((character == 'p' || character == 'P') &&
           index + 1 < pattern.length) {
         if (!unicode) {
@@ -534,6 +552,7 @@ String _translateInlineCaseFlags(String pattern) {
         final contents = extended
             ? _stripExtendedClassWhitespace(rawContents)
             : rawContents;
+        _rejectClassRustEscapes(contents);
         final modeContents = unicode
             ? contents
             : _translateAsciiPerlClassesInClass(contents);
@@ -648,6 +667,33 @@ String _translateInlineCaseFlags(String pattern) {
   }
   if (escaped) output.write(r'\');
   return output.toString();
+}
+
+void _rejectNumericRustEscape(String character) {
+  final code = character.codeUnitAt(0);
+  if (code == 0x30) {
+    throw FormatException('octal escapes are disabled in Core regex');
+  }
+  if (code >= 0x31 && code <= 0x39) {
+    throw FormatException('backreferences are not supported by Core regex');
+  }
+}
+
+void _rejectClassRustEscapes(String contents) {
+  var escaped = false;
+  for (final character in contents.split('')) {
+    if (escaped) {
+      _rejectNumericRustEscape(character);
+      if (character == '<' || character == '>') {
+        throw FormatException(
+          'word-boundary assertions are not supported inside character classes',
+        );
+      }
+      escaped = false;
+    } else if (character == r'\') {
+      escaped = true;
+    }
+  }
 }
 
 String _stripExtendedClassWhitespace(String contents) {
@@ -1254,10 +1300,9 @@ void _rejectUnsupportedRustSyntax(String pattern) {
     final character = pattern[index];
     if (escaped) {
       if (!inCharacterClass &&
-          (RegExp(r'[1-9]').hasMatch(character) ||
-              (character == 'k' &&
-                  index + 1 < pattern.length &&
-                  pattern[index + 1] == '<'))) {
+          character == 'k' &&
+          index + 1 < pattern.length &&
+          pattern[index + 1] == '<') {
         throw FormatException('backreferences are not supported by Core regex');
       }
       escaped = false;

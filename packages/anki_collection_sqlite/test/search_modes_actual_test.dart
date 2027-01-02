@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:anki_backend_models/anki_backend_models.dart';
+import 'package:anki_backend_models/anki_backend_models.dart' hide Tag;
 import 'package:anki_collection_sqlite/anki_collection_sqlite.dart';
 import 'package:anki_collection_sqlite/anki_collection_sqlite_native.dart';
 import 'package:anki_collection_sqlite/src/process_text.dart';
@@ -626,6 +626,239 @@ void main() {
       await f.dispose();
     },
   );
+  for (final normalize in [false, true]) {
+    test(
+      'A10-09 actual directional aliases/numeric errors Cards/Notes, NFC=$normalize, cold',
+      () async {
+        final f = await _Fixture.create(
+          normalize: normalize,
+          ignoreAccents: !normalize,
+        );
+        try {
+          final before = await f.closeAndRead();
+          final failures = <String>[];
+          for (var cycle = 0; cycle < 2; cycle++) {
+            await f.open();
+            f.storage.addCustomUndoEntry('directional regex read preservation');
+            final undo = f.undoState();
+            expect(undo.$1, isTrue);
+            for (final (prefix, pattern, expected)
+                in <(String, String, Set<String>)>[
+                  ('re', r'\<foo\>', {'C', 'I'}),
+                  ('Front:re', r'\<foo\>', {'C', 'I'}),
+                  ('Front:re', r'\<word\>', {'C'}),
+                  ('Front:re', r'\<word', {'C', 'D', 'O'}),
+                  ('Front:re', r'foo\>', {'B', 'C', 'D', 'I'}),
+                  ('re', r'\<𐐀\>', {'H'}),
+                  ('Front:re', r'\<𐐀\>', {'H'}),
+                  (
+                    're',
+                    r'(?-u:\<foo\>)',
+                    {'C', 'I', 'K', if (!normalize) 'J'},
+                  ),
+                  ('re', r'\<shadowonly\>', {}),
+                  ('Back:re', r'\<shadowonly\>', {'A'}),
+                  ('*:re', r'\<shadowonly\>', {'A'}),
+                  ('re', r'\<sortsecret\>', {}),
+                  ('Front:re', r'\<sortsecret\>', {'E'}),
+                  ('*:re', r'\<sortsecret\>', {'E'}),
+                  ('re', r'\<visibleone\>', {'E'}),
+                  ('Back:re', r'\<visibleone\>', {'E'}),
+                  ('tag:re', r'\<one\>', {'A'}),
+                  ('tag:re', r'\<café\>', {'C'}),
+                  ('tag:re', r'\<slash\\tag\>', {'E'}),
+                  ('tag:re', r'\\', {'E'}),
+                  // Valid literal NUL pattern. Stored notes need not contain NUL;
+                  // the positive matching byte is independently tested at the UDF.
+                  ('re', r'\x00', {}),
+                  ('Front:re', r'\x00', {}),
+                  ('tag:re', r'\x00', {}),
+                ]) {
+              final query = await _assertAliasPayload(f, prefix, pattern);
+              await f.assertContextResult(failures, query, expected);
+              await f.assertStatisticsResult(failures, query, expected);
+            }
+            for (final prefix in ['re', 'Front:re', 'tag:re']) {
+              for (final pattern in [
+                r'\0',
+                r'[\0]',
+                r'\\\0',
+                r'[\<]',
+                r'[\>]',
+                r'\1',
+              ]) {
+                final query = await _assertAliasPayload(f, prefix, pattern);
+                await _assertAliasQueryRejected(f, failures, query);
+                // Actual same-owner query and statistics remain usable.
+                await f.assertContextResult(failures, 're:visibleone', {'E'});
+                await f.assertStatisticsResult(failures, 're:visibleone', {
+                  'E',
+                });
+              }
+            }
+            expect(f.undoState(), undo);
+            expect(await f.closeAndRead(), before);
+          }
+          expect(failures, isEmpty);
+        } catch (error, stack) {
+          await f.closeAfterFailure();
+          Error.throwWithStackTrace(error, stack);
+        }
+        await f.dispose();
+      },
+    );
+  }
+
+  test(
+    'A10-09 directional aliases retain empty visibility and explicit-field errors, cold',
+    () async {
+      final f = await _Fixture.create(
+        normalize: true,
+        ignoreAccents: false,
+        allExcluded: true,
+        excludeAllTypes: true,
+      );
+      try {
+        final before = await f.closeAndRead();
+        final failures = <String>[];
+        for (var cycle = 0; cycle < 2; cycle++) {
+          await f.open();
+          f.storage.addCustomUndoEntry('empty directional read preservation');
+          final undo = f.undoState();
+          final allHidden = await _assertAliasPayload(
+            f,
+            're',
+            r'\<lockedonly\>',
+          );
+          await f.assertContextResult(failures, allHidden, {});
+          await f.assertStatisticsResult(failures, allHidden, {});
+          // An explicitly empty visible search is compiled to false before
+          // binding/evaluating the UDF. Do not claim invalid-pattern rejection
+          // from this zero-target case.
+          final unqualifiedInvalid = await _assertAliasPayload(f, 're', r'\0');
+          await f.assertContextResult(failures, unqualifiedInvalid, {});
+          await f.assertStatisticsResult(failures, unqualifiedInvalid, {});
+          for (final prefix in ['Front:re', '*:re']) {
+            final explicit = await _assertAliasPayload(
+              f,
+              prefix,
+              r'\<lockedonly\>',
+            );
+            await f.assertContextResult(failures, explicit, {'X'});
+            await f.assertStatisticsResult(failures, explicit, {'X'});
+            final invalid = await _assertAliasPayload(f, prefix, r'\0');
+            await _assertAliasQueryRejected(f, failures, invalid);
+            await f.assertContextResult(failures, explicit, {'X'});
+            await f.assertStatisticsResult(failures, explicit, {'X'});
+          }
+          expect(f.undoState(), undo);
+          expect(await f.closeAndRead(), before);
+        }
+        expect(failures, isEmpty);
+      } catch (error, stack) {
+        await f.closeAfterFailure();
+        Error.throwWithStackTrace(error, stack);
+      }
+      await f.dispose();
+    },
+  );
+}
+
+// Parser and public compiler preserve the exact regex payload and use the
+// actual field catalog. These direct plan checks do not pretend to supply
+// the collection's visibility context; actual searchWithContext and
+// statisticsCards above execute the production full-context path.
+Future<String> _assertAliasPayload(
+  _Fixture fixture,
+  String prefix,
+  String pattern,
+) async {
+  final query = '"$prefix:$pattern"';
+  final parsed = parse(query);
+  expect(parsed, hasLength(1), reason: query);
+  final node = parsed.single as Search;
+  if (prefix == 're') {
+    expect(
+      node.value,
+      isA<RegexSearch>().having((v) => v.pattern, 'pattern', pattern),
+      reason: query,
+    );
+  } else if (prefix == 'tag:re') {
+    expect(
+      node.value,
+      isA<Tag>()
+          .having((v) => v.tag, 'tag', pattern)
+          .having((v) => v.mode, 'mode', FieldSearchMode.regex),
+      reason: query,
+    );
+  } else {
+    expect(
+      node.value,
+      SingleFieldSearch(
+        field: prefix.substring(0, prefix.length - 3),
+        text: pattern,
+        mode: FieldSearchMode.regex,
+      ),
+      reason: query,
+    );
+  }
+  final fields = await fixture.storage.resolveFieldSearchContext();
+  for (final mode in [SearchResultType.notes, SearchResultType.cards]) {
+    final plan = compileSearchSqlWithSort(
+      node,
+      resultType: mode,
+      fieldSearchContext: fields,
+      normalizeNoteText: fixture.normalize,
+      sortOrder: SearchSqlSortOrder.custom(
+        mode == SearchResultType.cards ? 'c.id' : 'n.id',
+      ),
+    );
+    expect(plan.preparationSql, isEmpty);
+    expect(plan.search.arguments, ['(?i)$pattern'], reason: query);
+    expect(
+      plan.search.requiredTable,
+      mode == SearchResultType.cards
+          ? RequiredTable.cardsAndNotes
+          : RequiredTable.notes,
+      reason: query,
+    );
+    expect(
+      plan.search.sql,
+      contains(switch (prefix) {
+        're' => 'n.flds regexp ?1',
+        'tag:re' => 'regexp_tags(?1, n.tags)',
+        '*:re' => 'regexp_fields(?1, n.flds)',
+        _ => 'regexp_fields(?1, n.flds, ',
+      }),
+      reason: query,
+    );
+  }
+  return query;
+}
+
+Future<void> _assertAliasQueryRejected(
+  _Fixture fixture,
+  List<String> failures,
+  String query,
+) async {
+  for (final mode in [SearchResultType.notes, SearchResultType.cards]) {
+    try {
+      final actual = await fixture.searchWithContext(query, mode);
+      failures.add('invalid alias $query ${mode.name} returned $actual');
+    } on SqliteException {
+      // Actual backend syntax error; parser acceptance is deliberate.
+    } catch (error) {
+      failures.add('invalid alias $query ${mode.name} wrong error $error');
+    }
+  }
+  try {
+    final actual = await fixture.storage.statisticsCards(query);
+    failures.add('invalid alias statistics $query returned ${actual.keys}');
+  } on SqliteException {
+    // Actual full collection context, not a synthetic regex-only plan.
+  } catch (error) {
+    failures.add('invalid alias statistics $query wrong error $error');
+  }
 }
 
 final class _Fixture {

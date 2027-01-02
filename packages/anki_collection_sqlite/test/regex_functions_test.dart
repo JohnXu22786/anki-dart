@@ -3,6 +3,9 @@ import 'package:anki_collection_sqlite/src/regex_functions.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import '../tool/regex_boundary_web_smoke.dart'
+    show directionalAliasCases, directionalAliasInvalidPatterns;
+
 void main() {
   test('Core regex matching supports the generated global flag prefixes', () {
     expect(coreRegexHasMatch(r'(?i)needle', 'hay NEEDLE'), isTrue);
@@ -275,4 +278,105 @@ void main() {
       throwsA(isA<SqliteException>()),
     );
   });
+
+  test(
+    'A10-09 directional aliases and disabled octal in real registered regex functions',
+    () {
+      final db = sqlite3.openInMemory();
+      addTearDown(db.close);
+      registerRegexFunctions(db);
+      final failures = <String>[];
+      for (final (pattern, value, expected) in directionalAliasCases()) {
+        final expectedSql = expected ? 1 : 0;
+        final sqliteResultCases = <(String, Object? Function())>[
+          ('helper', () => coreRegexHasMatch(pattern, value) ? 1 : 0),
+          (
+            'regexp',
+            () => db.select('SELECT regexp(?, ?)', [pattern, value]).single[0],
+          ),
+          (
+            'regexp_fields ordinal 1',
+            () => db.select('SELECT regexp_fields(?, ?, 1)', [
+              pattern,
+              'control\x1f$value',
+            ]).single[0],
+          ),
+          // Tag atoms cannot contain a space or NUL. These are ordinary
+          // tag values, while the NUL tests above are synthetic raw SQL.
+          if (value.isNotEmpty &&
+              !value.contains(' ') &&
+              !value.contains('\x00'))
+            (
+              'regexp_tags',
+              () => db.select('SELECT regexp_tags(?, ?)', [
+                pattern,
+                value,
+              ]).single[0],
+            ),
+        ];
+        for (final (label, run) in sqliteResultCases) {
+          try {
+            final actual = run();
+            if (actual != expectedSql) {
+              failures.add(
+                '$label $pattern on ${value.codeUnits}: expected $expectedSql got $actual',
+              );
+            }
+          } catch (error) {
+            failures.add(
+              '$label $pattern on ${value.codeUnits}: unexpected $error',
+            );
+          }
+        }
+      }
+      // Verify the ordinal argument cannot match a different field and tags
+      // preserve their actual whitespace-splitting semantics.
+      for (final (sql, params, expected) in <(String, List<Object?>, int)>[
+        ('SELECT regexp_fields(?, ?, 0)', [r'\<foo\>', 'foo\x1fother'], 1),
+        ('SELECT regexp_fields(?, ?, 1)', [r'\<foo\>', 'foo\x1fother'], 0),
+        ('SELECT regexp_fields(?, ?, 0)', [r'\<foo\>', 'suffixfoo\x1ffoo'], 0),
+        ('SELECT regexp_fields(?, ?, 1)', [r'\<foo\>', 'suffixfoo\x1ffoo'], 1),
+        ('SELECT regexp_fields(?, ?)', [r'\<foo\>', 'suffixfoo\x1ffoo'], 1),
+        ('SELECT regexp_tags(?, ?)', [r'\<foo\>', ' other foo '], 1),
+        ('SELECT regexp_tags(?, ?)', [r'\<foo\>', ' word_foo foo\u0301 '], 0),
+        ('SELECT regexp_tags(?, ?)', [r'\<foo\>', ' 😀foo😀 '], 1),
+      ]) {
+        try {
+          final actual = db.select(sql, params).single[0];
+          if (actual != expected)
+            failures.add('$sql $params expected $expected got $actual');
+        } catch (error) {
+          failures.add('$sql $params unexpected $error');
+        }
+      }
+      for (final pattern in directionalAliasInvalidPatterns) {
+        try {
+          final actual = coreRegexHasMatch(pattern, 'word');
+          failures.add('invalid helper $pattern returned $actual');
+        } on FormatException {
+          // The pinned grammar rejects the complete pattern.
+        } catch (error) {
+          failures.add('invalid helper $pattern wrong error $error');
+        }
+        for (final (sql, data) in [
+          ('SELECT regexp(?, ?)', 'word'),
+          ('SELECT regexp_fields(?, ?)', 'word\x1fother'),
+          ('SELECT regexp_fields(?, ?, 1)', 'other\x1fword'),
+          ('SELECT regexp_tags(?, ?)', ' word other '),
+        ]) {
+          try {
+            final actual = db.select(sql, [pattern, data]).single[0];
+            failures.add('invalid $sql / $pattern returned $actual');
+          } on SqliteException {
+            // Native callback error, not an empty result.
+          } catch (error) {
+            failures.add('invalid $sql / $pattern wrong error $error');
+          }
+          // Same connection and same UDF immediately recovers.
+          expect(db.select(sql, [r'^word$', data]).single[0], 1, reason: sql);
+        }
+      }
+      expect(failures, isEmpty);
+    },
+  );
 }

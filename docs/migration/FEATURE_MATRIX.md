@@ -419,7 +419,7 @@ VERIFIED 6 · IMPLEMENTED 317 · PARTIAL 118 · MISSING 12 · BLOCKED 0 · EXCLU
 | [A20-14](areas/A20.md) | 复习回答和复习后操作使用集合历史回退并刷新队列 | IMPLEMENTED |
 | [A20-15](areas/A20.md) | 防止过期空卡报告删除新的/已变化卡片 | IMPLEMENTED |
 | [A20-16](areas/A20.md) | 本地空卡删除事务 | IMPLEMENTED |
-| [A20-17](areas/A20.md) | 本地修复提交与失败回滚 | IMPLEMENTED |
+| [A20-17](areas/A20.md) | 本地修复提交与失败回滚（真实 SQLite 物理6/6、adapter704/704；已提交后 ack 失败非回滚，原 UI/Core 全链未验） | IMPLEMENTED |
 | [A20-18](areas/A20.md) | 无法通过完整性检查时抢救损坏集合 | MISSING |
 | [A21-01](areas/A21.md) | 查看备份历史并读取快照列表 | IMPLEMENTED |
 | [A21-02](areas/A21.md) | 用户手动创建即时备份 | IMPLEMENTED |
